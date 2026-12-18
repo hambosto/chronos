@@ -1,0 +1,27 @@
+## 20. Milestones and Acceptance Criteria
+
+Complete in order. Do not start a milestone until the previous one passes its checks. Write the conformance test for each parity row before implementing it. Commit at the end of each milestone with a conventional commit message.
+
+| Milestone | Scope | Accept when |
+| --- | --- | --- |
+| M0 Scaffolding and audit | Repo layout from section 17, Makefile, flake, buf and sqlc setup, compose Postgres, config, migrations runner, health endpoints, CI skeleton, naming check, the parity audit of section 3.3 committed as docs/PARITY\_AUDIT.md | `make test` and `docker compose up` work, CI green, audit committed |
+| M1 Persistence core | Schema, namespaces, start workflow with ID policies, history append with CAS, mutable state, describe and history read, API key auth, system limits (W01, W02, N01, N02, L02) | Property test: mutable state equals state rebuilt from history; ID policy tests pass |
+| M2 Workflow tasks and replay | Dispatcher poll and claim, workflow task lifecycle, buffered events, SDK deterministic scheduler and replay engine, hello-world workflow (W03, Q01, Q02, T05) | Hello workflow completes; changing workflow code against a recorded history raises non-determinism; 50 concurrent pollers never double-claim |
+| M3 Activities | Schedule, poll, complete, fail, retry policy, four timeouts, heartbeat, async completion, cancellation (A01 to A05) | Chaos test kills workers mid-activity and every activity still completes; timeout scenarios pass |
+| M4 Timers | Timer processor, sleep, workflow timeouts, workflow task timeout (W07, W13 timeouts) | 10,000 timers fire within 100ms of due time at idle and survive a server restart |
+| M5 Messaging and state | Signals, signal-or-start, queries, updates with validators, recorded effects, version gates, annotations and indexed attributes (W04, W05, W06, W11, W12, W14) | Each row's conformance test passes, including a version gate migration scenario |
+| M6 Composition | Child workflows, parent close policies, external signal and cancel, cancel and terminate, rollover with limits, workflow retry policy (W08, W09, W10, W13, W16) | Fan-out of 1,000 children completes; history limit guard triggers the rollover suggestion |
+| M7 Catalog and operations | Catalog table and filter language, count, typed indexed attributes, reset, history export, import and replay (V01, V02, W15) | Filter parser fuzz test passes; reset produces a runnable new run; 100k-row list query meets a documented latency |
+| M8 Schedules | Cron and interval schedules, pause, trigger, delete (S01) | Two replicas never double-fire; schedule survives restarts |
+| M9 Web UI core | Pages 1 to 6 and 11 of section 11, SSE updates, embedded build (T01) | Playwright smoke passes; accessibility score 90 or higher |
+| M10 Chronos+ core | Jobs fast path, concurrency groups, approvals, declarative workflows, visual debugging, strongly consistent catalog (X01, X02, X03, X04, X06, X07) | Fairness test passes; jobs reach at least 5x workflow throughput; declarative sample runs in the UI |
+| M11 Tooling | CLI, dev mode, Go SDK test environment with time skipping, metrics and tracing (T02, T03, T04, T06) | A new user runs the quick start in under 60 seconds; the test environment skips a 30-day timer instantly |
+| M12 Hardening and ship v0.1.0 | Torture test, all Tier 1 conformance rows (W01, W02, W03, W04, W05, W06, W07, W08, W09, W10, W11, W12, W13, W14, W15, W16, A01, A02, A03, A04, A05, Q01, Q02, N01, N02, L02, V01, V02, S01, T01, T02, T03, T04, T05, T06, X01, X02, X03, X04, X06, X07), generated PARITY.md, benchmarks, docs, README with GIF, release pipeline, demo deployed | All Tier 1 rows pass; torture test passes 3 consecutive runs; `v0.1.0` tagged |
+| M13a Tier 2 execution depth | W17, W18, W20, W21, W22, W23, W26, W27, W28, W29, W31, W32, W33, A06, A07, A08, A09, A10, A11, A12, A13, A14, Q03, Q04, Q05, Q07, Q08, Q10, Q11, Q12, Q13, Q15, Q16, Q17, Q18, V03, V04, V05, S02, S03, S04 | Each row's conformance test passes; affinity routing cuts replay cost in the benchmark |
+| M13b Tier 2 platform and extras | N03, N06, N08, D01, D02, L01, Q14, T07, T08, T09, T16, T17, T18, T19, T20, T21, T22, T26, T27, T28, T30, T33, T34, X05, X08, X09, X11, X12, X13, X14, X15, X16, T37 | Each row's conformance test passes; linter catches all seeded violations; `v0.2.0` tagged |
+| M14 Full parity (Tier 3) | W19, W24, W25, W30, Q06, Q09, N04, N05, N07, N09, T10, T11, T12, T13, T14, T15, T23, T24, T25, T29, T31, T32, T35, T36, X10: bridge and direct bridge calls with access policy, serialization context and callbacks, unified bridge operation handlers and bridge handler callbacks, namespace soft delete and restore, update completion callbacks, multi-cluster replication with failover and failback, archival, mTLS, shard ownership leases, task queue partitioning, update-or-start, links and completion callbacks, reset with move, rollover onto new builds, reference-platform wire compatibility (T10), Python, Java, .NET, PHP, Ruby and Rust SDKs (native or through T10), on-demand workers and the release controller, catalog migration (T29), alert rules (X10), a second parity audit | All Tier 3 rows pass; replication and failover tests pass; the final audit has no unmapped feature; `v1.0.0` tagged, the only release allowed to claim 100% parity |
+
+M14 starts only after M13b is green. Re-run the parity audit (section 3.3) before starting M14 and again before tagging v1.0.0.
+
+---
+

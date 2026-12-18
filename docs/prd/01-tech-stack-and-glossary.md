@@ -1,0 +1,122 @@
+## 2. Tech Stack (fixed)
+
+Versions below are the current latest stable releases verified on 2026-12-18. Keep them current with `go get` and the package manager commands for each toolchain; the exact resolved Go versions are recorded in `go.mod` and `go.sum`, not in this table.
+
+| Area | Choice |
+| --- | --- |
+| Language | Go 1.27.4 (Go 1.27+; toolchain and `tool` directives are managed in `go.mod` only through Go commands) |
+| API definition | Protobuf (`google.golang.org/protobuf` v1.36.12) with `buf` v1.76.0 for lint, breaking-change checks and codegen |
+| API transport | ConnectRPC (`connectrpc.com/connect` v1.21.1): gRPC, gRPC-Web and JSON over HTTP from one definition |
+| Database | PostgreSQL 15, 16, 17 via `github.com/jackc/pgx/v5` v5.13.0 and `pgxpool` |
+| Queries | `sqlc` v1.31.1 for static queries, hand-written transactional code in `internal/store/postgres` |
+| Migrations | `github.com/golang-migrate/migrate/v4` v4.20.1, embedded SQL, run with `chronos migrate` |
+| Event storage | JSONB produced with `protojson` (debuggable, queryable); payload bodies are opaque bytes |
+| Payload converter | JSON payloads with a metadata map (encoding, type), pluggable codec |
+| Logging, metrics, tracing | `log/slog`, `github.com/prometheus/client_golang` v1.25.0, OpenTelemetry Go `go.opentelemetry.io/otel` v1.48.0 (including `otel/sdk`) |
+| Concurrency helpers | `golang.org/x/sync` v0.25.0 (`errgroup`), `golang.org/x/time` v0.16.0 (`rate`), `context` everywhere |
+| Tooling | `buf` v1.76.0, `sqlc` v1.31.1, `golangci-lint` v2.16.0 (`github.com/golangci/golangci-lint/v2`), `goreleaser` v2.20.6 (`github.com/goreleaser/goreleaser/v2`), `gofumpt` v0.12.0, `goimports` (`golang.org/x/tools` v0.54.0), `govulncheck` (`golang.org/x/vuln` v1.11.0), pinned with `tool` directives |
+| Web UI | React 19.3.1, TypeScript 7.0.2, Vite 8.4.4, TanStack Query 5.108.8, Tailwind CSS 4.3.5, `@xyflow/react` 13.1.0 |
+| Web tooling | Vitest 5.1.2, Playwright 1.66.0, ESLint 10.17.0 |
+| Realtime UI updates | Server-Sent Events |
+| TypeScript SDK (Tier 2) | Node 26 LTS+ (26.15.1 verified), ESM, workflow sandbox on `node:vm` |
+| Testing | `testing` (including `testing/synctest`), `github.com/testcontainers/testcontainers-go` v0.45.0, `pgregory.net/rapid` v1.3.0 (property tests), `go.uber.org/goleak` v1.3.0, `github.com/Shopify/toxiproxy/v2` v2.13.0 (fault injection), `github.com/google/go-cmp` v0.7.0, `github.com/stretchr/testify` v1.12.1 |
+| Dependency management | Go modules only; never hand-edit `go.mod` or `go.sum` — use `go get` commands |
+| Packaging | Multi-stage Dockerfile, `docker-compose.yml`, `flake.nix` dev shell |
+| CI | GitHub Actions |
+
+The web UI is built with Vite and embedded in the Go binary with `embed`, so a release is one file.
+
+**Dependency and toolchain rules.** These rules apply to the root module, the `sdk/` module and every satellite module:
+
+- **Never edit `go.mod` or `go.sum` manually.** Add, upgrade, downgrade or remove dependencies only with Go commands from the repository root (for example `go get github.com/jackc/pgx/v5@v5.13.0`, `go get -u ./...`, `go mod tidy`, `go mod verify`). Review the generated changes and commit them with the code that needs them. Use `go work use`, `go work sync` and `go work edit` for `go.work` instead of hand-editing workspace directives.
+- **Pin every tool through the module graph.** Add or update tools with `go get -tool <package>@<version>` (for example `go get -tool github.com/bufbuild/buf/cmd/buf@v1.76.0`) and run them with `go tool <name>`. Do not depend on globally installed or unversioned binaries.
+- **Keep versions current.** Use Renovate or Dependabot (configured to run `go get` and open a PR after tests pass) to track latest stable releases. Record every new dependency and major upgrade in `docs/DECISIONS.md`, including rationale and affected PRD sections.
+- **CI guards.** CI fails on a dirty tree after `go mod tidy`, runs `go mod verify` and `govulncheck`, and verifies that `make generate` produces no diff. Generated module files are never edited by hand.
+
+### 2.1 Glossary: Chronos names for Temporal concepts
+
+Use the Chronos name everywhere in code, APIs, UI and docs. The Temporal name is for traceability only.
+
+| Temporal term | Chronos term |
+| --- | --- |
+| Nexus: endpoints, services, operations | **Bridge**: bridge endpoints, services, calls |
+| Nexus Operation Handler / Temporal Operation Handler (unified synchronous, workflow, update and activity handler) | **Bridge operation handler** |
+| Nexus `nexusHandler` completion callback target (`Callback.NexusHandler`) | **Bridge handler callback**, callback kind `bridgeHandler` |
+| Nexus notification `OnCompleteRequest` / `OnCompleteResponse` | **Bridge completion notification request** / **completion notification acknowledgement** |
+| Standalone Nexus operation | Direct bridge call |
+| Nexus completion callbacks for a Standalone Nexus operation | Direct bridge call callbacks (HTTP `bridge` kind or worker `bridgeHandler` kind) |
+| Nexus endpoint access policy | Bridge access policy |
+| Nexus serialization context | Bridge serialization context |
+| Principal `auth_context` opaque authorization attributes | **Principal auth context** (`auth_context`) |
+| Worker Deployment, Deployment Version | **Release**, **Build** |
+| Pinned, Auto-Upgrade behaviors | `pinned`, `following` |
+| Versioning override | Build override |
+| Standalone Activity | **Direct Activity** |
+| Workflow pause, activity pause | **Pause** (workflow pause, activity pause) |
+| TemporalPauseInfo (pending-activity pause marker attribute) | **PauseInfo** |
+| ScanWorkflowExecutions | **ScanWorkflows** |
+| Worker task slots | **Capacity** |
+| Principal Attribution | **Principal attribution** |
+| Detached context (disconnected context) | **Detached context**, `NewDetachedContext` |
+| Saga helper / compensation pattern | **Compensation plan**, `NewCompensationPlan` |
+| Continue-As-New | **Rollover** |
+| Sticky task queue, sticky execution | **Affinity** queue, affinity routing |
+| Memo | **Annotations** |
+| Search Attributes | **Indexed attributes** |
+| Visibility | **Catalog** |
+| SignalWithStart, UpdateWithStart | **Signal-or-start**, **Update-or-start** |
+| SignalWithStart called from inside a Workflow | **Signal-or-start from workflow** |
+| Workflow cancellation cause (`workflow.WithCancelCause`, `workflow.Cause`) | **Cancellation cause** |
+| Event Groups and `EventGroupMarker` | **Event groups** (`EventGroup`, `EventGroupMarker`; explicit label and implicit inbound update group) |
+| GetVersion, Patched | `VersionGate`, `ChangeGate` |
+| Local Activity | **Inline activity** |
+| SideEffect, MutableSideEffect | **Recorded effect**, **Refreshable effect** |
+| Frontend, History, Matching services | **Gateway**, **Engine**, **Dispatcher** |
+| Operator API, OperatorService | **Admin API** plus the NamespaceService restore methods |
+| Codec Server | **Codec endpoint** |
+| Data Converter | **Payload converter** |
+| Worker Controller (Kubernetes) | **Release controller** |
+| tctl, reference CLI | `chronos` |
+| Workflow Streams | Live streams |
+| External Storage (claim check) | Payload offload |
+| Serverless Workers | On-demand workers |
+| Worker Sessions (host-side session activities) | Host sessions |
+| Server-side session worker options (single-session, multi-session worker sessions) | **Session workers** (single-session, multi-session), **session binding**, **session worker queue**, **workflow-session activity** |
+| Plugins | Extensions |
+| Worker heartbeats, worker list | Worker registry |
+| Worker configuration (`FetchWorkerConfig`, `UpdateWorkerConfig`) | **Worker settings** (`GetWorkerSettings`, `UpdateWorkerSettings`) |
+| Worker commands and control queue | Worker control channel and **worker control queue** |
+| Workflow heartbeat notification | **Early workflow task heartbeat** |
+| Workflow task completion pagination | **Completion pagination**, **completion buffer**, **completion buffer lost** |
+| Speculative and transient workflow tasks | **Speculative workflow task** |
+| Workflow update completion callbacks | **Update completion callbacks** |
+| Poller scaling decision, poller autoscaling auto-enroll | **Poller scaling decision**, **automatic poller enrollment** |
+| Poller groups and poller group weights | **Poller groups** |
+| Worker activity binding delta, automatic activity rescheduling | **Activity binding changes**, **automatic activity rescheduling** |
+| Namespace soft delete, restore job, restore record | **Namespace restore**, **restore job**, **restore record** |
+| Namespace capabilities and limits | **Namespace capabilities**, **Namespace limits** |
+| Workflow rules (activity-start trigger) | **Activity rules** |
+| Rule-sourced pending-activity pause marker | **PauseInfo** source `rule` |
+| Benign exceptions | Expected failures |
+| Manager Identity | Release owner |
+| Sync match | Direct handoff |
+| Slot suppliers, tuners | Capacity governors |
+| Dual Visibility | Dual catalog |
+| Query consistency (server-side buffered or direct dispatch) | Query buffering (server-managed) |
+| Time skipping v2 (per-execution/schedule virtual clock and fast-forward) | **Virtual time** (`VirtualTimeConfig`, `FastForwardConfig`, SDK package `virtualtime`) |
+| WorkflowExecutionTimeSkippingTransitioned event | `ExecutionVirtualTimeTransitioned` |
+| Worker build ID compatibility (legacy versioning) | **Build compatibility** (legacy) |
+| Task Failures view | Failure watchlist |
+| Saved Views | Saved views |
+| Workflow Execution callback, link | **Completion callback**, **link** |
+| Companion gRPC proxy (`temporal-proxy`) and pre-release schema/code generator (`nexgen`) | Excluded companion tools; Chronos gateway provides TLS, codecs and payload transforms and Chronos API protobufs are the contract (section 3.3) |
+| Reference diagnostic admin CLI (`tdbg`) and schema tool (`temporal-sql-tool`) | **Diagnostic admin tool** (`chronos admin db`) and **database schema tool** (`chronos admin db setup-schema|update-schema|create-database|drop-database`) (T37) |
+| Reference WorkerDeployment CRD (and deprecated TemporalWorkerDeployment CRD) | **Release resource** (Kubernetes `Release`); deprecated alias only through T10 |
+| Reference WorkerResourceTemplate CRD | **Build resource template** (Kubernetes `BuildResourceTemplate`) |
+| Reference Connection and ClusterConnection CRDs (and deprecated TemporalConnection CRD) | **Connection** and **ClusterConnection**; deprecated connection alias only through T10 |
+| Reference web UI example `catalog` page | **Local example workbench** (development-only example browser/runner) |
+| SDK workflow service proxy server helper | **Service proxy server** (`client.NewWorkflowServiceProxyServer`, `WorkflowServiceProxyOptions`) |
+| HTTP CONNECT proxy support in SDK clients | **HTTP CONNECT proxy** (`HTTPS_PROXY`/`HTTP_PROXY`, `grpc_proxy` or explicit connection proxy option) |
+
+---
+

@@ -1,0 +1,31 @@
+# Parity research tooling
+
+These entry points reproduce and verify the source-complete parity inventories under `docs/parity/`. All pinned repository URLs, tags, commit SHAs, documentation snapshot facts and source-reading mappings live in `docs/parity/` and are described in `docs/parity/SOURCES.md`; the executable implementation used by the thin wrappers here lives under `docs/parity/tools/` so that reference names remain only in the policy-allowed parity directory. No reference source code, protobuf text, comments, strings, UI assets or branding is copied into the product specifications.
+
+## Scripts
+
+- `scripts/parity/fetch_sources.sh [cache_dir]` — clones the pinned source repositories (default cache `/tmp/opencode/parity_20261218`), downloads the documentation snapshot and release JSON snapshots, and writes `docs/urls.txt` for the cached pages. It skips already cached clones and downloads.
+- `scripts/parity/generate_inventories.py [--cache-dir DIR] [--only NAME ...]` — regenerates every CSV in `docs/parity/` from the pinned snapshot. Every row has the required columns: `item`, `kind`, `source_path_or_url`, `source_version`, `notes`, `chronos_name`, `prd_location`, `status`.
+- `scripts/parity/render_reference_tables.py` — deterministically renders the marked generated blocks in `docs/prd/26-appendix-a-limits-and-defaults.md` (dynamic configuration), `docs/prd/28-appendix-c-event-catalog.md` (event types), `docs/prd/29-appendix-d-commands-and-failures.md` (command types, failure causes, typed API errors) and `docs/prd/34-appendix-i-metrics-ui-security.md` (metric catalog). It is idempotent.
+- `scripts/parity/verify.py` — checks CSV headers, nonblank cells, statuses and exclusion/internal justification, unique inventory items, allowed reference names, PRD path references, generated table counts, SOURCES pins, parity matrix row IDs/counts, PRD mirror sync, forbidden deferral wording, documented totals and the naming check.
+
+## Order of operation
+
+```sh
+scripts/parity/fetch_sources.sh            # optional if the pinned cache already exists
+scripts/parity/generate_inventories.py
+scripts/parity/render_reference_tables.py
+scripts/sync-prd.sh
+scripts/parity/verify.py
+```
+
+## Inventories
+
+There are 19 inventory CSVs under `docs/parity/` covering API RPCs, messages and enums; events/commands; failure causes; dynamic configuration; metrics; server configuration; system workflows; admin tools; CLI; UI; Go SDK API and cross-SDK features; tests; documentation pages; releases; catalog attributes; and errors/limits. Each CSV uses the statuses `covered`, `added`, `corrected`, `excluded`, `internal-only` or `unverified`; exclusions carry their reason in `notes`, and `internal-only` is restricted to non-user-reachable sentinels or metadata.
+
+## Reference table locations
+
+- `docs/prd/26-appendix-a-limits-and-defaults.md` — section A.1 dynamic configuration key/scope/default table.
+- `docs/prd/28-appendix-c-event-catalog.md` — section C.1 event-type enumeration.
+- `docs/prd/29-appendix-d-commands-and-failures.md` — sections D.4 command enumeration, D.5 failure-cause/resource-exhaustion catalog and D.6 typed API error-detail catalog.
+- `docs/prd/34-appendix-i-metrics-ui-security.md` — section I.5 service and SDK metric reference.
