@@ -8,7 +8,7 @@
 6. **Concurrency tests:** 50 pollers contending for tasks never claim a task twice, concurrency limits are never exceeded, and two replicas never both fire the same schedule or timer.
 7. **Replication tests (T11):** two servers with two Postgres instances, failover and failback under partitions.
 8. **Integration tests** with `testcontainers-go` for every API method, auth scope check and retention path, behind the `integration` build tag.
-9. **Naming check:** `scripts/check-naming.sh` fails CI if a reference-branded name appears in code, protobuf, SQL, UI strings or docs outside the four allowed locations: the glossary (`docs/prd/01-tech-stack-and-glossary.md`), `docs/PARITY_AUDIT.md`, `docs/parity/**` and the compatibility layer (`internal/compat/**`). The generated `PRD.md` mirror is exempt only for lines copied from allowed files. Run `scripts/check-naming.sh` before every commit.
+9. **Naming check:** `scripts/check-naming.sh` fails CI if a reference-branded name appears in code, protobuf, SQL, UI strings or docs outside the four allowed locations: the glossary (`docs/prd/01-tech-stack-and-glossary.md`), `docs/PARITY_AUDIT.md`, `docs/parity/**` and the compatibility layer (`internal/wire/**`). The generated `PRD.md` mirror is exempt only for lines copied from allowed files. Run `scripts/check-naming.sh` before every commit.
 10. **Web UI:** Vitest for components, Playwright end to end (login, start a workflow through the API, watch it appear live, signal it, see it complete, reset a failed one, decide an approval).
 11. Run with `-race`, use `goleak` in `TestMain` of every package that starts goroutines, and require at least 80% coverage on core `internal/` packages, with a badge.
 
