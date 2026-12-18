@@ -93,7 +93,7 @@ def render_commands_and_failures():
         note = cmd_note.get(name, 'Reserved enum sentinel; never emitted.' if r['status'] == 'internal-only' else '')
         out.append(f'| {n} | `{md_cell(name)}` | {md_cell(note)} |')
 
-    fail_rows = read_csv('failure-causes')
+    fail_rows = [r for r in read_csv('failure-causes') if r['kind'] == 'failure-cause']
     cats = {
         'WorkflowTaskFailedCause': 'Workflow task failure cause',
         'ActivityTaskFailedCause': 'Activity task failure cause',

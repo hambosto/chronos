@@ -48,7 +48,7 @@ VERSIONS = {
     'sdk-ruby': 'main (cd4846cec1feac4644fd4127df569a7829a97ac7)',
     'sdk-rust': 'main (10b3f0694408305959da3409f11f3f2d9f476054)',
 }
-DOC_VERSION = 'docs snapshot 2026-12-18 (832 raw Markdown pages)'
+DOC_VERSION = 'docs snapshot 2026-12-18 (834 raw Markdown pages)'
 
 # Chronos naming translation for identifiers imported from the reference surface.
 TRANSFORMS = [
@@ -244,36 +244,149 @@ PKG_INFO = {
     'temporal.api.protometa.v1': ('docs/prd/10-api.md §8', 'Generated API metadata only'),
 }
 
+def balanced_span(s: str, open_idx: int, open_ch='{', close_ch='}') -> int:
+    """Return the index of the matching close char for the open char at open_idx."""
+    depth = 0; i = open_idx; in_str = None; esc = False; raw = False
+    while i < len(s):
+        c = s[i]
+        if in_str:
+            if raw:
+                if c == '`': in_str = None
+            else:
+                if esc: esc = False
+                elif c == '\\': esc = True
+                elif c == in_str: in_str = None
+        else:
+            if c == '`': in_str = c; raw = True
+            elif c in ('"', "'"): in_str = c
+            elif c == open_ch: depth += 1
+            elif c == close_ch:
+                depth -= 1
+                if depth == 0: return i
+        i += 1
+    return len(s) - 1
+
+def parse_proto_fields(s: str, start: int, end: int, oneof: str | None = None):
+    """Extract direct fields from a proto message body range; skip nested type declarations."""
+    fields = []
+    i = start
+    field_re = re.compile(
+        r'^(?:(optional|repeated|required)\s+)?'
+        r'(map\s*<[^>]+>|(?:\.[A-Za-z_][\w.]*|[A-Za-z_][\w.]*))\s+'
+        r'([A-Za-z_]\w*)\s*=\s*(\d+)\s*(?:\[([^\]]*)\])?\s*$', re.S)
+    while i < end:
+        # skip whitespace and stray semicolons
+        while i < end and s[i] in ' \t\r\n;':
+            i += 1
+        if i >= end:
+            break
+        m = re.match(r'(message|enum|extend|oneof)\s+([A-Za-z_]\w*)\s*\{', s[i:end])
+        if m:
+            open_idx = i + m.end() - 1
+            close_idx = balanced_span(s, open_idx)
+            if m.group(1) == 'oneof':
+                fields.extend(parse_proto_fields(s, open_idx + 1, close_idx, oneof=m.group(2)))
+            i = close_idx + 1
+            continue
+        # a top-level declaration statement ends at the next semicolon at brace/bracket/paren depth 0
+        j = i; depth = 0; in_str = None; esc = False
+        while j < end:
+            c = s[j]
+            if in_str:
+                if esc: esc = False
+                elif c == '\\': esc = True
+                elif c == in_str: in_str = None
+            else:
+                if c in ('"', "'"): in_str = c
+                elif c in '([{': depth += 1
+                elif c in ')]}': depth -= 1
+                elif c == ';' and depth == 0:
+                    break
+            j += 1
+        stmt = s[i:j].strip()
+        stmt_start = i
+        i = j + 1
+        if not stmt:
+            continue
+        if re.match(r'^(option|reserved|extensions|extend)\b', stmt):
+            continue
+        # handle map field options and multiline formatting
+        fm = field_re.match(stmt)
+        if not fm:
+            # field declaration split over lines without options; normalize whitespace
+            flat = re.sub(r'\s+', ' ', stmt)
+            fm = field_re.match(flat)
+        if fm:
+            label, ftype, fname, num, opts = fm.groups()
+            if label is None:
+                label = 'map' if ftype.startswith('map') else 'singular'
+            fields.append(dict(name=fname, type=re.sub(r'\s+', '', ftype), number=num,
+                               label=label, oneof=oneof, options=(opts or '').strip(),
+                               line=s.count('\n', 0, stmt_start) + 1))
+    return fields
+
+def parse_proto_messages(s: str):
+    """Yield messages in source order with fully-qualified nested names and direct fields."""
+    out = []
+    def scan(start: int, end: int, parents: list[str]):
+        i = start
+        pat = re.compile(r'\b(message|enum|service|extend)\s+([A-Za-z_]\w*)\s*\{')
+        while i < end:
+            m = pat.search(s, i, end)
+            if not m:
+                break
+            open_idx = m.end() - 1
+            close_idx = balanced_span(s, open_idx)
+            kind, name = m.group(1), m.group(2)
+            if kind == 'message':
+                full = '.'.join(parents + [name])
+                fields = parse_proto_fields(s, open_idx + 1, close_idx)
+                out.append(dict(full=full, name=name, line=s.count('\n', 0, m.start()) + 1,
+                                open=open_idx + 1, close=close_idx, fields=fields))
+                scan(open_idx + 1, close_idx, parents + [name])
+            i = close_idx + 1
+    scan(0, len(s), [])
+    return out
+
+def proto_field_map(path: Path) -> dict[str, list[str]]:
+    """Map top-level message name -> direct field names (plus oneof members)."""
+    raw = path.read_text(errors='replace'); s = strip_proto_comments(raw)
+    result = {}
+    for msg in parse_proto_messages(s):
+        if '.' not in msg['full']:
+            result[msg['name']] = [f['name'] for f in msg['fields']]
+    return result
+
 def gen_api_messages():
     rows = []
     for p, raw, s, pkg in parse_proto_files(SRC / 'api/temporal/api'):
-        # Track nested message scopes so nested declarations get qualified, unique names.
-        stack = []
-        tok_re = re.compile(r'\b(message|enum|service|oneof|extend)\s+([A-Za-z_][\w.]*)?\s*\{|([{}])')
-        for m in tok_re.finditer(s):
-            if m.group(3) == '{':
-                stack.append(None)
-            elif m.group(3) == '}':
-                if stack:
-                    stack.pop()
-            else:
-                kind, name = m.group(1), m.group(2) or ''
-                parents = [x for x in stack if x]
-                if kind == 'message' and name:
-                    full = '.'.join(parents + [name])
-                    line = s.count('\n', 0, m.start()) + 1
-                    loc, area = PKG_INFO.get(pkg, ('docs/prd/10-api.md §8; docs/prd/05-data-model.md §6', 'API datatype'))
-                    status = 'covered'
-                    notes = f'package={pkg}; kind=message; area={area}; full_name={full}; defined_in_pinned_proto'
-                    if pkg == 'temporal.api.protometa.v1':
-                        status = 'internal-only'; notes += '; justification=generated API metadata annotation, not a user/operator-reachable product feature'
-                    rows.append(dict(item=f'{pkg}.{full}', kind='api-message',
-                                     source_path_or_url=rel_source(p, line), source_version=VERSIONS['api'],
-                                     notes=notes, chronos_name=translate(full),
-                                     prd_location=loc, status=status))
-                    stack.append(name)
+        for msg in parse_proto_messages(s):
+            full = msg['full']; line = msg['line']
+            loc, area = PKG_INFO.get(pkg, ('docs/prd/10-api.md §8; docs/prd/05-data-model.md §6', 'API datatype'))
+            status = 'covered'
+            notes = f'package={pkg}; kind=message; area={area}; full_name={full}; defined_in_pinned_proto'
+            if pkg == 'temporal.api.protometa.v1':
+                status = 'internal-only'; notes += '; justification=generated API metadata annotation, not a user/operator-reachable product feature'
+            rows.append(dict(item=f'{pkg}.{full}', kind='api-message',
+                             source_path_or_url=rel_source(p, line), source_version=VERSIONS['api'],
+                             notes=notes, chronos_name=translate(full),
+                             prd_location=loc, status=status))
+            for f in msg['fields']:
+                fnotes = (f'package={pkg}; message={full}; field={f["name"]}; number={f["number"]}; '
+                          f'type={f["type"]}; label={f["label"]}')
+                if f['oneof']:
+                    fnotes += f'; oneof={f["oneof"]}'
+                if f['options']:
+                    fnotes += f'; options={f["options"][:120]}'
+                if pkg == 'temporal.api.protometa.v1':
+                    fstatus = 'internal-only'
+                    fnotes += '; justification=generated API metadata annotation field, not a user/operator-reachable product feature'
                 else:
-                    stack.append(None)
+                    fstatus = 'covered'
+                rows.append(dict(item=f'{pkg}.{full}.{f["name"]}', kind='api-field',
+                                 source_path_or_url=rel_source(p, f['line']), source_version=VERSIONS['api'],
+                                 notes=fnotes, chronos_name=translate(full) + '.' + translate(f['name']),
+                                 prd_location=loc, status=fstatus))
     return rows
 
 # ---------------------------------------------------------------------------
@@ -395,6 +508,15 @@ COMMAND_MAP = {
 
 def gen_events_commands():
     rows = []
+    event_fields = proto_field_map(SRC / 'api/temporal/api/history/v1/message.proto')
+    command_fields = proto_field_map(SRC / 'api/temporal/api/command/v1/message.proto')
+    def attr_for(key, fields):
+        base = ''.join(part.capitalize() for part in key.lower().split('_'))
+        for suffix in ('EventAttributes', 'CommandAttributes'):
+            if base + suffix in fields:
+                fs = fields[base + suffix]
+                return suffix, ','.join(fs) if fs else 'none'
+        return None, None
     for fname, enum_name, emap, kind, section in [
         ('event_type.proto', 'EventType', EVENT_MAP, 'event', 'docs/prd/04-event-and-command-model.md §5; docs/prd/28-appendix-c-event-catalog.md'),
         ('command_type.proto', 'CommandType', COMMAND_MAP, 'command', 'docs/prd/04-event-and-command-model.md §5; docs/prd/29-appendix-d-commands-and-failures.md'),
@@ -408,6 +530,11 @@ def gen_events_commands():
             line = line_of(raw, raw.find(vname))
             status = 'internal-only' if marker == 'sentinel' else 'covered'
             notes = f'enum={enum_name}; number={num}; source_value={vname}'
+            suffix, attrs = attr_for(key, event_fields if kind == 'event' else command_fields)
+            if attrs:
+                notes += f'; attributes_message={("".join(part.capitalize() for part in key.lower().split("_")) + suffix)}; attributes={attrs}'
+            else:
+                notes += '; attributes=none (no *Attributes message in the pinned proto)'
             if marker == 'sentinel':
                 notes += '; justification=enum sentinel, not a produced event or command'
             if marker == 'compatibility-note':
@@ -520,6 +647,79 @@ def gen_failure_causes():
                              notes=notes, chronos_name=chron,
                              prd_location='docs/prd/29-appendix-d-commands-and-failures.md §D.2-D.3; docs/prd/04-event-and-command-model.md §5',
                              status=status))
+    # Error detail types (also tracked in errors-and-limits.csv).
+    ep = SRC / 'api/temporal/api/errordetails/v1/message.proto'
+    if ep.exists():
+        eraw = ep.read_text(errors='replace'); es = strip_proto_comments(eraw)
+        for em in re.finditer(r'config\}\\s*message', ''):
+            pass
+        for m in re.finditer(r'message\s+([A-Za-z0-9_]+)\s*\{', es):
+            name = m.group(1)
+            idx = [x.start() for x in re.finditer(r'\bmessage\s+' + re.escape(name) + r'\s*\{', eraw)]
+            line = line_of(eraw, idx[0]) if idx else 1
+            rows.append(dict(item=f'errordetails.{name}', kind='error-detail',
+                             source_path_or_url=rel_source(ep, line), source_version=VERSIONS['api'],
+                             notes=f'error_detail_type={name}; returned as Connect/gRPC error detail alongside status code; detail catalog in Appendix D.6',
+                             chronos_name=translate(name),
+                             prd_location='docs/prd/10-api.md §8; docs/prd/29-appendix-d-commands-and-failures.md §D.6; docs/prd/32-appendix-g-api-catalog.md',
+                             status='covered'))
+    # gRPC status mappings from the server serviceerror package and standard API service errors.
+    se_dir = SRC / 'temporal/common/serviceerror'
+    seen_se = set()
+    if se_dir.exists():
+        for f in sorted(se_dir.glob('*.go')):
+            if f.name.endswith('_test.go') or f.name == 'convert.go':
+                continue
+            rawf = f.read_text(errors='replace')
+            sm = re.search(r'func\s*\(\s*\w*\s*\*?([A-Za-z_]\w*)\s*\)\s*Status\(\s*\)[^{]*\{', rawf)
+            ctors = re.findall(r'^func\s+(New[A-Za-z0-9_]*)\s*\(', rawf, re.M)
+            type_name = sm.group(1) if sm else (ctors[0][3:] if ctors else f.stem.title().replace('_',''))
+            code = 'Unknown'
+            if sm:
+                body_start = sm.end() - 1
+                body = rawf[body_start:balanced_span(rawf, body_start, '{', '}') + 1]
+                cm = re.search(r'codes\.([A-Za-z]+)', body)
+                if cm: code = cm.group(1)
+            elif 'Internal' in type_name or 'Internal' in f.name:
+                code = 'Internal'
+            key = f'serviceerror.{type_name}'
+            if key in seen_se:
+                continue
+            seen_se.add(key)
+            line = line_of(rawf, rawf.find('func ' + (ctors[0] if ctors else type_name)))
+            notes = f'grpc_status={code}; server_error_type={type_name}; constructors={",".join(ctors) or "none"}; mapped_via=common/serviceerror Status()/FromStatus conversion'
+            rows.append(dict(item=key, kind='grpc-status-mapping',
+                             source_path_or_url=rel_source(f, max(line, 1)), source_version=VERSIONS['temporal'],
+                             notes=notes, chronos_name=translate(type_name) + ' status mapping',
+                             prd_location='docs/prd/10-api.md §8; docs/prd/29-appendix-d-commands-and-failures.md §D.6; docs/prd/07-execution-semantics-15-23.md §7.21',
+                             status='covered'))
+    # Standard API service errors used by server handlers (derive status from the error family name).
+    std = {
+        'Aborted': 'Aborted', 'ActivityExecutionAlreadyStarted': 'AlreadyExists',
+        'AlreadyExists': 'AlreadyExists', 'Canceled': 'Canceled',
+        'CancellationAlreadyRequested': 'FailedPrecondition', 'ClientVersionNotSupported': 'FailedPrecondition',
+        'DataLoss': 'DataLoss', 'DeadlineExceeded': 'DeadlineExceeded',
+        'FailedPrecondition': 'FailedPrecondition', 'Internal': 'Internal',
+        'InvalidArgument': 'InvalidArgument', 'MultiOperationExecution': 'InvalidArgument',
+        'MultiOperationAborted': 'FailedPrecondition', 'NamespaceAlreadyExists': 'AlreadyExists',
+        'NamespaceInvalidState': 'FailedPrecondition', 'NamespaceNotActive': 'FailedPrecondition',
+        'NamespaceNotFound': 'NotFound', 'NewerBuildExists': 'FailedPrecondition',
+        'NotFound': 'NotFound', 'NexusOperationExecutionAlreadyStarted': 'AlreadyExists',
+        'PermissionDenied': 'PermissionDenied', 'QueryFailed': 'FailedPrecondition',
+        'ResourceExhausted': 'ResourceExhausted', 'ServerVersionNotSupported': 'FailedPrecondition',
+        'SystemWorkflow': 'FailedPrecondition', 'Unavailable': 'Unavailable',
+        'Unimplemented': 'Unimplemented', 'WorkflowExecutionAlreadyStarted': 'AlreadyExists',
+        'WorkflowNotReady': 'FailedPrecondition', 'WorkflowTaskCompletionBufferLost': 'Unavailable',
+        'Unauthenticated': 'Unauthenticated', 'Unknown': 'Unknown',
+    }
+    for name, code in sorted(std.items()):
+        rows.append(dict(item=f'api-serviceerror.{name}', kind='grpc-status-mapping',
+                         source_path_or_url='temporal/common/serviceerror/convert.go; temporal/service/frontend',
+                         source_version=VERSIONS['temporal'],
+                         notes=f'grpc_status={code}; standard_api_error={name}; used_by_server_handlers=true; detail=typed error detail where defined in Appendix D.6',
+                         chronos_name=translate(name) + ' status mapping',
+                         prd_location='docs/prd/10-api.md §8; docs/prd/29-appendix-d-commands-and-failures.md §D.6; docs/prd/07-execution-semantics-15-23.md §7.21',
+                         status='covered'))
     return rows
 
 # ---------------------------------------------------------------------------
@@ -633,6 +833,22 @@ def gen_dynamic_config():
             excluded = True; reason = 'exclusion_reason: non-PostgreSQL storage/listing backend configuration (PostgreSQL-only product scope, PRD 3.3)'
         if any(x in low for x in ['cloud.', 'serverless.cloud', 'managed.']):
             excluded = True; reason = 'exclusion_reason: managed-cloud-only configuration; self-hosted equivalent is documented in PRD 3.3/26'
+        # Classification: user-facing limit or feature, operational tuning, or internal.
+        ulow = key.lower()
+        internal_tokens = ('internal', 'debug', 'testonly', 'test_only', 'dynamicconfig.', 'mock', 'devonly', 'loadtest')
+        user_tokens = ('enable', 'disable', 'limit', 'max', 'min', 'timeout', 'rps', 'qps', 'rate', 'ratio',
+                       'percent', 'percentage', 'retention', 'ttl', 'size', 'count', 'callback', 'schedule',
+                       'worker', 'taskqueue', 'task_queue', 'queue', 'namespace', 'workflow', 'activity',
+                       'update', 'query', 'signal', 'pause', 'fairness', 'priority', 'partition', 'history',
+                       'archival', 'visibility', 'search', 'nexus', 'standalone', 'rule', 'virtual', 'timeskip',
+                       'time_skipping', 'session', 'poller', 'autoscaling', 'batch', 'bridge')
+        if any(tok in ulow for tok in internal_tokens):
+            classification = 'internal'
+        elif any(tok in ulow for tok in user_tokens):
+            classification = 'user-facing'
+        else:
+            classification = 'operational-tuning'
+        notes += f'; classification={classification}'
         status = 'excluded' if excluded else 'covered'
         if excluded:
             notes += '; ' + reason
@@ -660,8 +876,55 @@ def chronos_metric_name(name, kind='counter'):
         base += '_seconds'
     return base
 
+def doc_metric_labels():
+    """Extract per-metric tag/label lists from the pinned service and SDK metric references."""
+    known = set()
+    tags_go = SRC / 'temporal/common/metrics/tags.go'
+    if tags_go.exists():
+        t = tags_go.read_text(errors='replace')
+        for m in re.finditer(r'^\s*\w+\s*=\s*"([a-z][a-z0-9_-]*)"', t, re.M):
+            known.add(m.group(1))
+    defs = SRC / 'temporal/common/metrics/metric_defs.go'
+    if defs.exists():
+        t = defs.read_text(errors='replace')
+        for m in re.finditer(r'\w*TagName\s*=\s*"([a-z][a-z0-9_-]*)"', t):
+            known.add(m.group(1))
+        for m in re.finditer(r'\b(?:namespace|serviceName|taskQueue|operation|reason|workflowType|activityType|commandType)\s*=\s*"([a-z][a-z0-9_-]*)"', t):
+            known.add(m.group(1))
+    service = {}
+    page = PAGES / 'references/service-metrics.md'
+    if page.exists():
+        text = page.read_text(errors='replace')
+        for m in re.finditer(r'^### `([a-z0-9_]+)`\n(.*?)(?=^### |^## |\Z)', text, re.M | re.S):
+            name, body = m.group(1), m.group(2)
+            labs = set(re.findall(r'\{([^}]*)\}', body))
+            found = set()
+            for grp in labs:
+                for k in re.findall(r'([A-Za-z_][A-Za-z0-9_]*)\s*(?:=|=~|!=)', grp):
+                    found.add(k)
+            for b in re.findall(r'`([a-z][a-z0-9_-]*)`', body):
+                if b in known:
+                    found.add(b)
+            service[name] = ','.join(sorted(found)) if found else 'service_name,operation,namespace'
+    sdk = {}
+    page = PAGES / 'references/sdk-metrics.md'
+    if page.exists():
+        text = page.read_text(errors='replace')
+        for m in re.finditer(r'^### `([a-z0-9_]+)`\n(.*?)(?=^### |^## |\Z)', text, re.M | re.S):
+            name, body = m.group(1), m.group(2)
+            tm = re.search(r'^- Tags:\s*(.*)$', body, re.M)
+            if tm:
+                labs = [x.strip() for x in re.findall(r'`([^`]+)`', tm.group(1))]
+                sdk[name] = ','.join(labs)
+            else:
+                # detail sections may use a table or comma list
+                found = [x for x in re.findall(r'`([a-z][a-z0-9_-]*)`', body) if x in known]
+                sdk[name] = ','.join(sorted(set(found))) if found else 'namespace,task_queue'
+    return service, sdk
+
 def gen_metrics():
     rows = []
+    service_labels, sdk_labels = doc_metric_labels()
     p = SRC / 'temporal/common/metrics/metric_defs.go'
     raw = p.read_text()
     pat = re.compile(r'New([A-Za-z0-9_]*)Def\(\s*(?:\n\s*)?(?://[^\n]*\n\s*)*"([^"]+)"')
@@ -676,7 +939,8 @@ def gen_metrics():
         elif 'Gauge' in ctor: kind = 'gauge'
         elif 'Bytes' in ctor: kind = 'histogram'
         chron = chronos_metric_name(name, kind)
-        notes = f'family={ctor or "def"}; type={kind}; reference_metric={name}; chronos_metric={chron}'
+        labels = service_labels.get(name, 'service_name,operation,namespace')
+        notes = f'family={ctor or "def"}; type={kind}; labels={labels}; reference_metric={name}; chronos_metric={chron}'
         rows.append(dict(item=name, kind='service-metric',
                          source_path_or_url=rel_source(p, line_of(raw, m.start())), source_version=VERSIONS['temporal'],
                          notes=notes, chronos_name=chron,
@@ -728,9 +992,11 @@ def gen_metrics():
         chron = chronos_metric_name(name, kind)
         if not chron.startswith('chronos_sdk_'):
             chron = chron.replace('chronos_', 'chronos_sdk_', 1)
+        suffix = tail
+        labels = sdk_labels.get(suffix) or sdk_labels.get(suffix.replace('temporal_', '')) or 'namespace,task_queue'
         rows.append(dict(item=ident, kind='sdk-metric',
                          source_path_or_url=rel_source(p2, line_of(raw2, raw2.find(ident))), source_version=VERSIONS['sdk-go'],
-                         notes=f'constant={ident}; reference_metric={name}; type={kind}; chronos_metric={chron}',
+                         notes=f'constant={ident}; reference_metric={name}; type={kind}; labels={labels}; chronos_metric={chron}',
                          chronos_name=chron,
                          prd_location='docs/prd/15-observability.md §13; docs/prd/34-appendix-i-metrics-ui-security.md §I.2; row T17',
                          status='covered'))
@@ -751,9 +1017,10 @@ def gen_metrics():
             covered_refs.add(ref)
             kind = 'gauge' if typ == 'Gauge' else ('timer' if typ == 'Histogram' else 'counter')
             chron = chronos_metric_name(ref, kind).replace('chronos_', 'chronos_sdk_', 1)
+            labels = sdk_labels.get(suffix) or 'namespace,task_queue'
             rows.append(dict(item=ref, kind='sdk-metric-doc',
                              source_path_or_url='https://docs.temporal.io/references/sdk-metrics', source_version=DOC_VERSION,
-                             notes=f'reference_metric={ref}; type={kind}; chronos_metric={chron}; documented in SDK metrics reference',
+                             notes=f'reference_metric={ref}; type={kind}; labels={labels}; chronos_metric={chron}; documented in SDK metrics reference',
                              chronos_name=chron,
                              prd_location='docs/prd/34-appendix-i-metrics-ui-security.md §I.2; row T17',
                              status='covered'))
@@ -762,46 +1029,100 @@ def gen_metrics():
 # ---------------------------------------------------------------------------
 # 8. Server configuration
 # ---------------------------------------------------------------------------
+def parse_go_yaml_structs(root: Path):
+    """Yield (file, struct_name, field_name, field_type, yaml_tag, line) for Go struct YAML config fields."""
+    files = sorted(root.rglob('*.go'))
+    for f in files:
+        rel = str(f.relative_to(SRC))
+        if '/persistence-tests/' in rel or f.name.endswith('_test.go'):
+            continue
+        raw = f.read_text(errors='replace')
+        if 'yaml:"' not in raw:
+            continue
+        cleaned = strip_go_comments(raw)
+        for sm in re.finditer(r'\b([A-Za-z_]\w*)\s+struct\s*\{', cleaned):
+            name = sm.group(1)
+            open_idx = sm.end() - 1
+            close_idx = balanced_span(cleaned, open_idx)
+            body = cleaned[open_idx + 1:close_idx]
+            body_line_start = cleaned.count('\n', 0, open_idx + 1)
+            for i, line in enumerate(body.splitlines()):
+                if 'yaml:"' not in line:
+                    continue
+                m = re.match(r'\s*(?:(\w+)\s+)?([^`\n]+?)\s+`[^`]*yaml:"([^",]+)', line)
+                if not m:
+                    continue
+                field_name = (m.group(1) or '').strip()
+                ftype = m.group(2).strip()
+                tag = m.group(3).strip()
+                if tag in ('-', '') and field_name in ('', 'Spec'):
+                    continue
+                if not field_name:
+                    # embedded field: use the type's last path component as the field label
+                    field_name = ftype.rstrip('*').split('.')[-1]
+                yield f, rel, name, field_name, ftype, tag, body_line_start + i + 1
+
 def gen_server_config():
     rows = []
-    p = SRC / 'temporal/common/config/config.go'
-    raw = p.read_text()
-    # Walk struct blocks with a small brace-aware parser to get struct.field + yaml tag.
-    s = re.sub(r'//[^\n]*', '', raw)
-    structs = {}
-    for sm in re.finditer(r'type\s+(\w+)\s+struct\s*\{', s):
-        name = sm.group(1)
-        start = sm.end() - 1
-        body = extract_balanced(s, start, '{', '}')
-        fields = []
-        for fm in re.finditer(r'^\s*([A-Z]\w*)\s+([^\n`]+?)\s+`[^`]*yaml:"([^",]+)', body, re.M):
-            fields.append((fm.group(1), fm.group(2).strip(), fm.group(3)))
-        structs[name] = fields
-    seen = set()
-    for sname, fields in structs.items():
-        for fname, ftype, tag in fields:
-            if (tag, sname) in seen: continue
-            seen.add((tag, sname))
-            line = line_of(raw, raw.find('yaml:"' + tag + '"'))
-            chron = translate(tag)
-            low = (tag + ' ' + fname + ' ' + ftype).lower()
+    # Static server configuration structs across the core config and imported config packages.
+    for base in [SRC / 'temporal/common']:
+        for f, rel, sname, fname, ftype, tag, line in parse_go_yaml_structs(base):
+            if f.parent.name == 'persistence' and 'visibility' not in rel:
+                # persistence store config is still static config; keep sql and mark excluded backends below
+                pass
+            low = (tag + ' ' + fname + ' ' + ftype + ' ' + rel).lower()
             excluded = any(x in low for x in ['cassandra', 'mysql', 'sqlite', 'elasticsearch', 'opensearch'])
-            notes = f'struct={sname}; field={fname}; type={ftype}; yaml_tag={tag}'
+            notes = f'package_file={rel}; struct={sname}; field={fname}; type={ftype}; yaml_tag={tag}'
             status = 'excluded' if excluded else 'covered'
             if excluded:
                 notes += '; exclusion_reason=non-PostgreSQL persistence/listing backend option (PostgreSQL only, PRD 3.3)'
-            rows.append(dict(item=f'{sname}.{fname}', kind='server-config',
-                             source_path_or_url=rel_source(p, line), source_version=VERSIONS['temporal'],
-                             notes=notes, chronos_name=chron,
+            item = f'{rel}:{sname}.{fname}'
+            existing = {r['item'] for r in rows if r['kind'] == 'server-config'}
+            if item in existing:
+                item = f'{item}:L{line}'
+            rows.append(dict(item=item, kind='server-config',
+                             source_path_or_url=rel_source(f, line), source_version=VERSIONS['temporal'],
+                             notes=notes, chronos_name=translate(tag),
                              prd_location='docs/prd/07-execution-semantics-15-23.md §7.21; docs/prd/26-appendix-a-limits-and-defaults.md; docs/prd/34-appendix-i-metrics-ui-security.md §I.4',
                              status=status))
+    # Ship configuration templates: every leaf key path in the shipped static config templates.
+    for p in sorted((SRC / 'temporal/config').glob('*.yaml')):
+        yraw = p.read_text(errors='replace')
+        seen_tpl = set()
+        stack = []
+        for i, line in enumerate(yraw.splitlines(), 1):
+            if not line.strip() or line.lstrip().startswith('#'):
+                continue
+            m = re.match(r'(\s*)([A-Za-z0-9_.-]+):(?:\s*(.*))?$', line)
+            if not m:
+                continue
+            indent = len(m.group(1)); key = m.group(2); rest = (m.group(3) or '').strip()
+            while stack and stack[-1][0] >= indent:
+                stack.pop()
+            path = '.'.join([x[1] for x in stack] + [key])
+            if rest and not rest.startswith(('|', '>')):
+                if path in seen_tpl:
+                    continue
+                seen_tpl.add(path)
+                low = (path + ' ' + rest).lower()
+                excluded = any(x in low for x in ['cassandra', 'mysql', 'sqlite', 'elasticsearch', 'opensearch'])
+                notes = f'config_template={p.name}; path={path}; example_or_default={rest[:160]}'
+                status = 'excluded' if excluded else 'covered'
+                if excluded:
+                    notes += '; exclusion_reason=non-PostgreSQL backend template entry (PostgreSQL only, PRD 3.3)'
+                rows.append(dict(item=f'config-template:{p.name}:{path}', kind='server-config-template',
+                                 source_path_or_url=rel_source(p, i), source_version=VERSIONS['temporal'],
+                                 notes=notes, chronos_name=translate(path),
+                                 prd_location='docs/prd/07-execution-semantics-15-23.md §7.21; docs/prd/26-appendix-a-limits-and-defaults.md; docs/prd/34-appendix-i-metrics-ui-security.md §I.4',
+                                 status=status))
+            stack.append((indent, key))
     # Helm chart values exposed by the deployment chart.
-    for chart, version, base, loc in [
+    for chart, version, basef, loc in [
         ('helm-charts', VERSIONS['helm-charts'], SRC / 'helm-charts/values.yaml', 'docs/prd/07-execution-semantics-15-23.md §7.21; docs/prd/16-non-functional-requirements.md §14; row T22'),
         ('worker-controller', VERSIONS['worker-controller'], SRC / 'worker-controller/helm/temporal-worker-controller/values.yaml', 'docs/prd/08-execution-semantics-24-31.md §7.25; row T15'),
     ]:
-        if not base.exists(): continue
-        yraw = base.read_text(errors='replace')
+        if not basef.exists(): continue
+        yraw = basef.read_text(errors='replace')
         stack = []
         for i, line in enumerate(yraw.splitlines(), 1):
             if not line.strip() or line.lstrip().startswith('#'): continue
@@ -812,7 +1133,7 @@ def gen_server_config():
             path = '.'.join([x[1] for x in stack] + [key])
             if rest and not rest.startswith(('|', '>', '&', '*')):
                 rows.append(dict(item=f'{chart}:{path}', kind='deployment-config',
-                                 source_path_or_url=rel_source(base, i), source_version=version,
+                                 source_path_or_url=rel_source(basef, i), source_version=version,
                                  notes=f'chart={chart}; path={path}; value={rest[:120]}',
                                  chronos_name=translate(path),
                                  prd_location=loc, status='covered'))
@@ -952,6 +1273,82 @@ def gen_system_workflows():
                          notes=notes, chronos_name=chron,
                          prd_location=f'{loc}; docs/prd/02-parity-matrix-and-scope.md row {feat.split(";")[0].strip()}',
                          status=status))
+    # Persisted queue/task categories from the history task category registry.
+    cat_path = root.parent / 'history/tasks/category.go'
+    if cat_path.exists():
+        craw = cat_path.read_text(errors='replace')
+        cmap = {
+            'transfer': ('immediate', 'State-transition and delivery tasks (workflow task scheduling/completion, activity start/completion, child workflow, timer start/cancel, external signal/cancel, close/delete); drives visible history transitions and worker task dispatch.'),
+            'timer': ('scheduled', 'Due-time tasks for user timers, activity/workflow timeouts, activity retry backoff, workflow task timeouts/backoff, speculative task timeouts, time skipping and delete-history-event; fires timers and timeouts at their due time.'),
+            'replication': ('immediate', 'Cross-cluster replication tasks for workflow/activity state and namespace/task-queue user data; replicates history to passive clusters.'),
+            'visibility': ('immediate', 'Catalog/visibility task processing (start/close/upsert/delete execution records); keeps list/count/filter results current.'),
+            'archival': ('scheduled', 'Post-close archival tasks for history and catalog records; archive closed executions and only then allow retention deletion tasks.'),
+            'memory-timer': ('scheduled', 'In-memory timer task category for non-persisted timers; observable through timer/timeout behavior.'),
+            'outbound': ('immediate', 'Outbound task dispatch (worker control commands, callbacks and outbound operations); delivers worker-command/callback side effects.'),
+        }
+        for m in re.finditer(r'categoryName(\w+)\s*=\s*"([^"]+)"', craw):
+            cname = m.group(2)
+            ctype, behavior = cmap.get(cname, ('immediate', 'History task category; externally observable through task processing and scheduling.'))
+            rows.append(dict(item=f'task-category:{cname}', kind='queue-type',
+                             source_path_or_url=rel_source(cat_path, line_of(craw, m.start())),
+                             source_version=VERSIONS['temporal'],
+                             notes=f'category_name={cname}; category_type={ctype}; persisted_queue_category; observable_behavior={behavior}',
+                             chronos_name=translate(cname) + ' queue',
+                             prd_location='docs/prd/04-event-and-command-model.md §5; docs/prd/07-execution-semantics-15-23.md §7.21; docs/prd/02-parity-matrix-and-scope.md rows V01, V03, T11, N05',
+                             status='covered'))
+    # Background processors and scavengers registered by the worker service.
+    processors = [
+        ('batcher', root / 'batcher' / 'fx.go', 'V03', 'docs/prd/07-execution-semantics-15-23.md §7.13',
+         'Executes batch operations (terminate, cancel, signal, reset, delete, update options, activity operations) by page and reports progress/status; stoppable.'),
+        ('scheduler', root / 'scheduler' / 'fx.go', 'S01-S04', 'docs/prd/07-execution-semantics-15-23.md §7.12',
+         'Processes schedule actions, catch-up, overlap and backfill for schedules; user observes scheduled executions, actions and last result/failure.'),
+        ('namespace-deletion', root / 'deletenamespace' / 'fx.go', 'N01; N09', 'docs/prd/06-execution-semantics-01-14.md §7.13',
+         'Deletes namespace executions and reclaims namespace resources asynchronously; namespace deletion completes only after cleanup.'),
+        ('replicator', root / 'replicator' / 'fx.go', 'T11', 'docs/prd/07-execution-semantics-15-23.md §7.19',
+         'Streams replication messages between clusters and applies replicated history state; keeps passive clusters current and supports failover.'),
+        ('parent-close-policy', root / 'parentclosepolicy' / 'processor.go', 'W08', 'docs/prd/06-execution-semantics-01-14.md §7.9',
+         'Applies parent close policies to child workflows when a parent closes (terminate, request cancel or abandon).'),
+        ('release-drainage', root / 'workerdeployment' / 'fx.go', 'Q05; Q09; Q11', 'docs/prd/07-execution-semantics-15-23.md §7.17',
+         'Runs release/build workflows that manage current/ramping builds, drainage refresh, reachability and rollover; visible through release/build describe and drain state.'),
+        ('dlq-handler', root / 'dlq' / 'workflow.go', 'T37; T21', 'docs/prd/07-execution-semantics-15-23.md §7.21',
+         'Runs DLQ read/purge/merge/list and DLQ job workflows; operator observes messages and job progress.'),
+        ('scanner-taskqueue', root / 'scanner' / 'taskqueue' / 'scavenger.go', 'T22; T37', 'docs/prd/07-execution-semantics-15-23.md §7.21',
+         'Scans and cleans orphaned task queue state; operator observes task queue diagnostics and reclaimed rows.'),
+        ('scanner-history', root / 'scanner' / 'history' / 'scavenger.go', 'T22; T37', 'docs/prd/07-execution-semantics-15-23.md §7.21',
+         'Scans and deletes orphaned history branches/events; operator observes reclaimed history data.'),
+        ('scanner-executions', root / 'scanner' / 'executions' / 'scavenger.go', 'T22; T37', 'docs/prd/07-execution-semantics-15-23.md §7.21',
+         'Validates execution histories/mutable state and reports corruption; operator observes execution diagnostic findings.'),
+        ('scanner-build-ids', root / 'scanner' / 'build_ids' / 'scavenger.go', 'Q05; T37', 'docs/prd/07-execution-semantics-15-23.md §7.17',
+         'Scavenges stale build-id/versioning records across task queues; releases/build reachability reflects cleanup.'),
+        ('scanner-schedule-invariants', root / 'scanner' / 'scheduleinvariants' / 'workflows.go', 'S01; S04; T37', 'docs/prd/07-execution-semantics-15-23.md §7.12',
+         'Scans schedules for overdue next-action, stuck-open and unknown-state invariants; operator observes invariant findings.'),
+        ('history-queue-processors', root.parent / 'history' / 'queues' / 'executable.go', 'W01-W16; Q01; T11; N05', 'docs/prd/03-architecture.md §4; docs/prd/07-execution-semantics-15-23.md §7.21',
+         'Dispatches transfer, timer, visibility/catalog, replication, archival and outbound persisted task queues with retry, backoff, rate limits and DLQ handling.'),
+    ]
+    for pname, srcpath, feat, loc, behavior in processors:
+        if not srcpath.exists():
+            continue
+        rawp = srcpath.read_text(errors='replace')
+        sline = 1
+        for pat in ('func ', 'RegisterWorkflowWithOptions', 'type '):
+            idx = rawp.find(pat)
+            if idx >= 0:
+                sline = line_of(rawp, idx)
+                break
+        rows.append(dict(item=f'processor:{pname}', kind='background-processor',
+                         source_path_or_url=rel_source(srcpath, sline), source_version=VERSIONS['temporal'],
+                         notes=f'processor={pname}; observable_behavior={behavior}',
+                         chronos_name=translate(pname) + ' background processor',
+                         prd_location=f'{loc}; docs/prd/02-parity-matrix-and-scope.md row {feat.split(";")[0].strip()}',
+                         status='covered'))
+    # Namespace restore job workflow exists on observed main SHA but not in the pinned v1.33.0 tag.
+    rows.append(dict(item='temporal-sys-restore-namespace', kind='system-workflow',
+                     source_path_or_url='https://github.com/temporalio/temporal/blob/e489b718cc6c3226a983152371f1c36c3c97fe71/service/worker/restorenamespace/workflow.go#L12',
+                     source_version='main e489b718cc6c3226a983152371f1c36c3c97fe71',
+                     notes='workflow_type=temporal-sys-restore-namespace; mapped_feature=N09; source_version_note=observed on recorded main SHA and absent from stable tag v1.33.0; runs in system namespace with workflow ID restoring-namespace/<namespaceID>/<restoreID> mapped to chronos-system/restore-namespace/<namespaceID>/<restoreID>; refreshes every execution on every cluster in pages, records progress in annotations and marks restore completed; reference version gap documented in docs/PARITY_AUDIT.md section 5.1',
+                     chronos_name='chronos-sys-restore-namespace',
+                     prd_location='docs/prd/08-execution-semantics-24-31.md §7.30; docs/prd/02-parity-matrix-and-scope.md row N09',
+                     status='covered'))
     return rows
 
 # ---------------------------------------------------------------------------
@@ -1247,55 +1644,156 @@ def chronos_cli_path(path: str) -> str:
 def compare_cli_commands():
     return None
 
+def _parse_option_blocks(lines, start, end):
+    """Parse `- name: <flag>` option blocks at 6-space indent between line indices."""
+    options = []
+    i = start
+    while i < end:
+        line = lines[i]
+        if re.match(r'^      - name: (\S+)\s*$', line):
+            name = re.match(r'^      - name: (\S+)\s*$', line).group(1)
+            opt = {'name': name, 'line': i + 1, 'fields': {}, 'enum_values': []}
+            i += 1
+            field_key = None
+            while i < end:
+                l = lines[i]
+                if re.match(r'^      - name: ', l) or re.match(r'^    [A-Za-z0-9_-]+:', l) or re.match(r'^  - name: ', l) or (l and not l.startswith(' ')):
+                    break
+                fm = re.match(r'^        ([A-Za-z0-9-]+):\s*(.*)$', l)
+                if fm:
+                    key, val = fm.group(1), fm.group(2).strip()
+                    field_key = key
+                    if key == 'enum-values':
+                        opt['enum_values'] = []
+                        opt['fields'][key] = val
+                    else:
+                        opt['fields'][key] = val
+                else:
+                    vm = re.match(r'^          -\s*(\S+)\s*$', l)
+                    if vm and field_key == 'enum-values':
+                        opt['enum_values'].append(vm.group(1))
+                i += 1
+            options.append(opt)
+        else:
+            i += 1
+    return options
+
+def _parse_cli_yaml(path: Path, is_commands_file: bool):
+    lines = path.read_text(errors='replace').splitlines()
+    commands = []
+    option_sets = {}
+    if is_commands_file:
+        cstart = next(i for i, l in enumerate(lines) if l == 'commands:')
+        ostart = next(i for i, l in enumerate(lines) if l == 'option-sets:')
+        # command entries at 2-space indent
+        i = cstart + 1
+        while i < ostart:
+            m = re.match(r'^  - name: (temporal(?: [A-Za-z0-9_.-]+)*)\s*$', lines[i])
+            if m:
+                cmd = {'path': m.group(1), 'line': i + 1, 'sets': [], 'options': []}
+                j = i + 1
+                while j < ostart and not re.match(r'^  - name: ', lines[j]):
+                    j += 1
+                body = lines[i + 1:j]
+                # option sets and options blocks
+                k = 0
+                while k < len(body):
+                    if re.match(r'^    option-sets:\s*$', body[k]):
+                        k += 1
+                        while k < len(body) and re.match(r'^      - (\S+)\s*$', body[k]):
+                            cmd['sets'].append(re.match(r'^      - (\S+)\s*$', body[k]).group(1)); k += 1
+                        continue
+                    if re.match(r'^    options:\s*$', body[k]):
+                        k += 1
+                        opt_start = k
+                        while k < len(body) and (body[k].startswith('      ') or not body[k].strip()):
+                            k += 1
+                        # parse blocks using absolute offsets
+                        opts = _parse_option_blocks(lines, i + 1 + opt_start, i + 1 + k)
+                        cmd['options'].extend(opts)
+                        continue
+                    k += 1
+                commands.append(cmd)
+                i = j
+            else:
+                i += 1
+        # option-set declarations
+        i = ostart + 1
+        while i < len(lines):
+            m = re.match(r'^  - name: (\S+)\s*$', lines[i])
+            if m:
+                setname = m.group(1); j = i + 1
+                while j < len(lines) and not re.match(r'^  - name: ', lines[j]) and not lines[j].startswith('#'):
+                    j += 1
+                # include trailing comment lines? stop at next entry
+                body_start = i + 1; body_end = j
+                opts = []
+                for oi in range(body_start, body_end):
+                    if re.match(r'^    options:\s*$', lines[oi]):
+                        k = oi + 1
+                        while k < body_end and (lines[k].startswith('      ') or not lines[k].strip()):
+                            k += 1
+                        opts = _parse_option_blocks(lines, oi + 1, k)
+                        break
+                option_sets[setname] = {'options': opts, 'external': None}
+                for oi in range(body_start, body_end):
+                    em = re.match(r'^    external-package:\s*(\S+)', lines[oi])
+                    if em: option_sets[setname]['external'] = em.group(1)
+                i = j
+            else:
+                i += 1
+    else:
+        # cliext option-sets.yaml
+        i = 0
+        while i < len(lines):
+            m = re.match(r'^  - name: (\S+)\s*$', lines[i])
+            if m:
+                setname = m.group(1); j = i + 1
+                while j < len(lines) and not re.match(r'^  - name: ', lines[j]):
+                    j += 1
+                opts = []
+                for oi in range(i + 1, j):
+                    if re.match(r'^    options:\s*$', lines[oi]):
+                        k = oi + 1
+                        while k < j and (lines[k].startswith('      ') or not lines[k].strip()):
+                            k += 1
+                        opts = _parse_option_blocks(lines, oi + 1, k)
+                        break
+                option_sets[setname] = {'options': opts, 'external': None}
+                i = j
+            else:
+                i += 1
+    return commands, option_sets
+
+def _option_notes(opt, command_path=None):
+    f = opt['fields']
+    bits = []
+    if command_path: bits.append(f'command={command_path}')
+    bits.append(f'flag=--{opt["name"]}')
+    if f.get('type'): bits.append(f'type={f["type"]}')
+    if f.get('default') is not None and f.get('default') != '': bits.append(f'default={f["default"]}')
+    if f.get('implied-env'): bits.append(f'environment_variable={f["implied-env"]}')
+    if f.get('short'): bits.append(f'short=-{f["short"]}')
+    if f.get('required'): bits.append(f'required={f["required"]}')
+    if f.get('hidden'): bits.append(f'hidden={f["hidden"]}')
+    if opt.get('enum_values'): bits.append('enum_values=' + ','.join(opt['enum_values']))
+    if f.get('aliases'): bits.append(f'aliases={f["aliases"]}')
+    return bits
+
 def gen_cli():
     rows = []
-    p = SRC / 'cli/internal/temporalcli/commands.yaml'
-    raw = p.read_text(errors='replace')
-    lines = raw.splitlines()
-    # Locate the commands and option-set sections (both use two-space list entries).
-    commands_start = next(i for i, l in enumerate(lines) if l == 'commands:')
-    option_start = next(i for i, l in enumerate(lines) if l == 'option-sets:')
-    commands = []  # (path, line_no, option_sets, direct_flags)
-    cur = None
-    section = None
-    for i in range(commands_start + 1, option_start):
-        line = lines[i]
-        m = re.match(r'^  - name: (temporal(?: [A-Za-z0-9_.-]+)*)\s*$', line)
-        if m:
-            cur = {'path': m.group(1), 'line': i + 1, 'sets': [], 'flags': []}
-            commands.append(cur); section = None; continue
-        if cur is None: continue
-        if re.match(r'^    option-sets:\s*$', line):
-            section = 'sets'; continue
-        if re.match(r'^    options:\s*$', line):
-            section = 'flags'; continue
-        if re.match(r'^    [A-Za-z0-9_-]+:', line):
-            if not line.startswith('    option-sets:') and not line.startswith('    options:'):
-                section = None
-        if section == 'sets':
-            mm = re.match(r'^      - ([A-Za-z0-9_-]+)\s*$', line)
-            if mm: cur['sets'].append(mm.group(1))
-        elif section == 'flags':
-            fm = re.match(r'^      - name: ([A-Za-z0-9_-]+)\s*$', line)
-            if fm: cur['flags'].append((fm.group(1), i + 1))
-    # Parse option sets after option-sets:.
-    option_sets = {}
-    curset = None; in_opts = False
-    for i in range(option_start + 1, len(lines)):
-        line = lines[i]
-        sm = re.match(r'^  - name: ([A-Za-z0-9_-]+)\s*$', line)
-        if sm:
-            curset = sm.group(1); option_sets.setdefault(curset, []); in_opts = False; continue
-        if curset is None: continue
-        if re.match(r'^    options:\s*$', line):
-            in_opts = True; continue
-        if re.match(r'^    [A-Za-z0-9_-]+:', line):
-            if not line.startswith('    options:'):
-                in_opts = False
-        if in_opts:
-            fm = re.match(r'^      - name: ([A-Za-z0-9_-]+)\s*$', line)
-            if fm: option_sets[curset].append((fm.group(1), i + 1))
     base_loc = 'docs/prd/14-cli.md §12; docs/prd/33-appendix-h-cli-catalog.md; row T02'
+    cmd_path = SRC / 'cli/internal/temporalcli/commands.yaml'
+    ext_path = SRC / 'cli/cliext/option-sets.yaml'
+    commands, option_sets = _parse_cli_yaml(cmd_path, True)
+    if ext_path.exists():
+        _, ext_sets = _parse_cli_yaml(ext_path, False)
+        for k, v in ext_sets.items():
+            # merge external flags into declared option set while keeping declarations
+            if k in option_sets and not option_sets[k]['options']:
+                option_sets[k]['options'] = v['options']
+            else:
+                option_sets[k] = v
     for c in commands:
         path = c['path']
         chron = chronos_cli_path(path)
@@ -1319,18 +1817,19 @@ def gen_cli():
         if 'compute-config' in path:
             notes += '; Chronos compute-config scaling groups include region ID selection (--region-id, replace-on-update, cannot remove directly) and describe shows provider resource identifiers without AWS external IDs'
         rows.append(dict(item=path, kind='cli-command',
-                         source_path_or_url=rel_source(p, c['line']), source_version=VERSIONS['cli'],
+                         source_path_or_url=rel_source(cmd_path, c['line']), source_version=VERSIONS['cli'],
                          notes=notes, chronos_name=chron, prd_location=base_loc, status=status))
-        all_flags = []
+        all_opts = []
         seen_f = set()
-        for flag, ln, origin in [(f, ln, 'direct') for f, ln in c['flags']]:
-            if flag not in seen_f:
-                seen_f.add(flag); all_flags.append((flag, ln, origin))
+        for opt in c['options']:
+            if opt['name'] not in seen_f:
+                seen_f.add(opt['name']); all_opts.append(opt)
         for osname in c['sets']:
-            for flag, ln in option_sets.get(osname, []):
-                if flag not in seen_f:
-                    seen_f.add(flag); all_flags.append((flag, ln, f'option-set:{osname}'))
-        for flag, ln, origin in all_flags:
+            for opt in option_sets.get(osname, {}).get('options', []):
+                if opt['name'] not in seen_f:
+                    seen_f.add(opt['name']); all_opts.append(opt)
+        for opt in all_opts:
+            flag = opt['name']
             fpath = f'{path} --{flag}'
             cflag = translate(flag).replace('_', '-')
             if path.startswith('temporal worker deployment'):
@@ -1340,31 +1839,80 @@ def gen_cli():
             chronpath = chron + ' --' + cflag
             excluded = flag in ('db-filename', 'sqlite-pragma')
             fstatus = 'excluded' if excluded else ('corrected' if corrected else 'covered')
-            fnotes = f'command={path}; flag=--{flag}; source_option={origin}; flag semantics in Appendix H'
+            bits = _option_notes(opt, path)
             if excluded:
-                fnotes += '; exclusion_reason=SQLite-only flag excluded because Chronos is PostgreSQL-only (PRD 3.3)'
+                bits.append('exclusion_reason=SQLite-only flag excluded because Chronos is PostgreSQL-only (PRD 3.3)')
             if flag == 'region-id':
-                fnotes += '; scaling group region selection added in CLI v1.11.0; region replaces existing on update and cannot be removed directly (remove group and re-add without flag)'
+                bits.append('scaling group region selection added in CLI v1.11.0; region replaces existing on update and cannot be removed directly (remove group and re-add without flag)')
             if flag in ('reason', 'query', 'yes', 'rps'):
-                fnotes += '; shared bulk-operation flag'
+                bits.append('shared bulk-operation flag')
             rows.append(dict(item=fpath, kind='cli-flag',
-                             source_path_or_url=rel_source(p, ln), source_version=VERSIONS['cli'],
-                             notes=fnotes, chronos_name=chronpath,
+                             source_path_or_url=rel_source(cmd_path, opt['line']), source_version=VERSIONS['cli'],
+                             notes='; '.join(bits), chronos_name=chronpath,
                              prd_location='docs/prd/14-cli.md §12; docs/prd/33-appendix-h-cli-catalog.md',
                              status=fstatus))
-    # Option-set definitions (global/client/reference sets).
-    for curset, flags in sorted(option_sets.items()):
-        for flag, ln in flags:
+    # Option-set definitions, including external common/client sets.
+    for curset, meta in sorted(option_sets.items()):
+        srcfile = ext_path if ext_path.exists() and curset in ('common', 'client') else cmd_path
+        for opt in meta['options']:
+            flag = opt['name']
             excluded = flag in ('db-filename', 'sqlite-pragma')
-            notes = f'option_set={curset}; flag=--{flag}'
+            bits = [f'option_set={curset}'] + _option_notes(opt)
+            if meta.get('external'):
+                bits.append(f'external_package={meta["external"]}')
             if excluded:
-                notes += '; exclusion_reason=SQLite-only flag excluded because Chronos is PostgreSQL-only (PRD 3.3)'
+                bits.append('exclusion_reason=SQLite-only flag excluded because Chronos is PostgreSQL-only (PRD 3.3)')
             rows.append(dict(item=f'option-set:{curset} --{flag}', kind='cli-flag-set',
-                             source_path_or_url=rel_source(p, ln), source_version=VERSIONS['cli'],
-                             notes=notes,
+                             source_path_or_url=rel_source(srcfile, opt['line']), source_version=VERSIONS['cli'],
+                             notes='; '.join(bits),
                              chronos_name=f'global --{translate(flag).replace("_","-")}',
                              prd_location='docs/prd/14-cli.md §12; docs/prd/33-appendix-h-cli-catalog.md',
                              status='excluded' if excluded else 'covered'))
+    # Environment variables referenced by CLI and envconfig source.
+    env_sources = {}
+    for p in [cmd_path, ext_path, SRC / 'cli/internal/temporalcli/commands.go',
+              SRC / 'cli/internal/temporalcli/client.go', SRC / 'cli/internal/temporalcli/commands.config.go',
+              SRC / 'sdk-go/contrib/envconfig/client_config_load.go',
+              SRC / 'sdk-go/contrib/envconfig/client_config_toml.go']:
+        if not p.exists(): continue
+        rawp = p.read_text(errors='replace')
+        for m in re.finditer(r'"((?:TEMPORAL|CHRONOS)_[A-Z][A-Z0-9_]*)"', rawp):
+            env_sources.setdefault(m.group(1), (p, line_of(rawp, m.start())))
+    # implied envs from YAML options
+    all_opts = [o for c in commands for o in c['options']] + [o for meta in option_sets.values() for o in meta['options']]
+    for o in all_opts:
+        ev = o['fields'].get('implied-env')
+        if ev and ev not in env_sources:
+            env_sources[ev] = (cmd_path, o['line'])
+    for ev, (srcp, line) in sorted(env_sources.items()):
+        chron_ev = ev.replace('TEMPORAL_', 'CHRONOS_') if ev.startswith('TEMPORAL_') else ev
+        rows.append(dict(item=f'env:{ev}', kind='cli-env-var',
+                         source_path_or_url=rel_source(srcp, line), source_version=VERSIONS['cli'],
+                         notes=f'environment_variable={ev}; chronos_equivalent={chron_ev}; CLI env/config precedence flag > environment > TOML file; env names mapped through T10 compatibility',
+                         chronos_name=chron_ev, prd_location='docs/prd/14-cli.md §12; docs/prd/33-appendix-h-cli-catalog.md; docs/prd/11-go-sdk.md §9.4',
+                         status='covered'))
+    # Config-file keys from envconfig TOML struct tags.
+    toml_path = SRC / 'sdk-go/contrib/envconfig/client_config_toml.go'
+    if toml_path.exists():
+        traw = toml_path.read_text(errors='replace')
+        seen_keys = set()
+        for m in re.finditer(r'toml:"([a-z0-9_]+)(?:,omitempty)?"', traw):
+            key = m.group(1)
+            if key in seen_keys: continue
+            seen_keys.add(key)
+            prefix = ''
+            # infer nesting from nearby struct name and brace context
+            pre = traw[:m.start()]
+            struct_m = list(re.finditer(r'type\s+(tomlClientConfig\w+)\s+struct', pre))
+            sname = struct_m[-1].group(1) if struct_m else ''
+            if 'TLS' in sname: prefix = 'tls.'
+            elif 'Codec' in sname: prefix = 'codec.'
+            fullkey = ('profile.<name>.' if key not in ('profile','ext') else '') + prefix + key
+            rows.append(dict(item=f'config:{fullkey}', kind='cli-config-key',
+                             source_path_or_url=rel_source(toml_path, line_of(traw, m.start())), source_version=VERSIONS['sdk-go'],
+                             notes=f'config_file_key={fullkey}; toml_tag={key}; struct={sname}; config file chronos.toml with profile tables; CLI flag overrides env overrides file',
+                             chronos_name=fullkey, prd_location='docs/prd/14-cli.md §12; docs/prd/33-appendix-h-cli-catalog.md; docs/prd/11-go-sdk.md §9.4',
+                             status='covered'))
     rows.append(dict(item='temporal cloud', kind='cli-command',
                      source_path_or_url='docs/pages/cli/command-reference/cloud.md', source_version=DOC_VERSION,
                      notes='exclusion_reason: managed-cloud command group; cloud account/API-key/connectivity operations have no open-source server equivalent (PRD 3.3)',
@@ -1458,6 +2006,118 @@ def gen_ui():
                      chronos_name='not applicable (excluded)',
                      prd_location='docs/prd/02-parity-matrix-and-scope.md §3.3',
                      status='excluded'))
+    # UI server static configuration keys from config.go and documented config reference.
+    cfgdoc = PAGES / 'references/web-ui-configuration.md'
+    doc_keys = {}
+    if cfgdoc.exists():
+        dtxt = cfgdoc.read_text(errors='replace')
+        for m in re.finditer(r'^### `([^`]+)`\n(.*?)(?=^### |^## |\Z)', dtxt, re.M | re.S):
+            key, body = m.group(1), m.group(2)
+            envm = re.search(r'Environment variable:.*?`(TEMPORAL_[A-Z0-9_]+)`', body)
+            defm = re.search(r'Default:\s*(.*)', body)
+            doc_keys[key] = (envm.group(1) if envm else '', (defm.group(1).strip()[:120] if defm else ''))
+    cfg_path = SRC / 'ui-server/server/config/config.go'
+    if cfg_path.exists():
+        craw = cfg_path.read_text(errors='replace')
+        seen_cfg = set()
+        for m in re.finditer(r'^[ \t]*(\w+)[ \t]+([^\n`]+?)[ \t]*`yaml:"([^"]+)"`', craw, re.M):
+            fname, ftype, tag = m.group(1), m.group(2).strip(), m.group(3)
+            item = f'ui-config:{tag}'
+            if item in seen_cfg:
+                item = f'ui-config:{tag}:{fname}'
+            seen_cfg.add(item)
+            line = line_of(craw, m.start())
+            env, default = doc_keys.get(tag, ('', ''))
+            low = (tag + ' ' + fname + ' ' + ftype).lower()
+            excluded = 'cloudui' == tag.lower() or 'cloud' in tag.lower()
+            notes = f'ui_config_key={tag}; field={fname}; type={ftype}; documented_default={default or "not specified"}; environment_variable={env or "none"}'
+            if ftype.startswith('bool'):
+                notes += '; feature_flag_or_toggle=true'
+            prdloc = 'docs/prd/13-web-ui.md §11; docs/prd/34-appendix-i-metrics-ui-security.md §I.3; row T01'
+            status = 'excluded' if excluded else 'covered'
+            if excluded:
+                notes += '; exclusion_reason=managed-cloud UI mode configuration; self-hosted UI configuration is in scope (PRD 3.3)'
+            rows.append(dict(item=item, kind='ui-config-option',
+                             source_path_or_url=rel_source(cfg_path, line), source_version=VERSIONS['ui-server'],
+                             notes=notes, chronos_name=translate(tag),
+                             prd_location=prdloc, status=status))
+            if tag.endswith('Disabled') or tag.lower() == 'disablewriteactions':
+                action = tag[:-len('Disabled')] if tag.endswith('Disabled') else 'all write actions'
+                rows.append(dict(item=f'ui-action:{action}', kind='ui-action',
+                                 source_path_or_url=rel_source(cfg_path, line), source_version=VERSIONS['ui-server'],
+                                 notes=f'ui_action={action}; disabled_by_flag={tag}; when true the UI hides/disables the action and the UI server rejects the corresponding write request while query endpoints remain available',
+                                 chronos_name='UI action: ' + translate(action),
+                                 prd_location='docs/prd/13-web-ui.md §11; docs/prd/34-appendix-i-metrics-ui-security.md §I.3; row T01',
+                                 status='covered'))
+    # Documented UI environment variables.
+    envdoc = PAGES / 'references/web-ui-environment-variables.md'
+    if envdoc.exists():
+        etxt = envdoc.read_text(errors='replace')
+        for m in re.finditer(r'^### `(TEMPORAL_[A-Z0-9_]+)`\n(.*?)(?=^### |^## |\Z)', etxt, re.M | re.S):
+            name, body = m.group(1), m.group(2)
+            defm = re.search(r'Default:\s*(.*)', body)
+            default = defm.group(1).strip()[:120] if defm else 'not specified'
+            desc = ' '.join(re.sub(r'[-*]', ' ', body).split())[:160]
+            excluded = 'CLOUD_UI' in name
+            status = 'excluded' if excluded else 'covered'
+            notes = f'ui_environment_variable={name}; default={default}; behavior={desc}'
+            if excluded:
+                notes += '; exclusion_reason=managed-cloud UI mode environment variable; self-hosted UI configuration is in scope (PRD 3.3)'
+            rows.append(dict(item=f'ui-env:{name}', kind='ui-env-var',
+                             source_path_or_url='https://docs.temporal.io/references/web-ui-environment-variables', source_version=DOC_VERSION,
+                             notes=notes, chronos_name=name.replace('TEMPORAL_', 'CHRONOS_'),
+                             prd_location='docs/prd/13-web-ui.md §11; docs/prd/34-appendix-i-metrics-ui-security.md §I.3; row T01',
+                             status=status))
+    # Documented UI pages/panels and action controls.
+    webui = PAGES / 'web-ui.md'
+    if webui.exists():
+        wtxt = webui.read_text(errors='replace')
+        for m in re.finditer(r'^(#{2,3}) (.+?)\s*$', wtxt, re.M):
+            heading = m.group(2).strip()
+            if len(heading) < 2 or heading.lower() in ('temporal web ui',):
+                continue
+            slug = re.sub(r'[^a-z0-9]+', '-', heading.lower()).strip('-')
+            rows.append(dict(item=f'ui-panel:{slug}', kind='ui-panel',
+                             source_path_or_url='https://docs.temporal.io/web-ui', source_version=DOC_VERSION,
+                             notes=f'ui_panel={heading}; documented Web UI view/panel/behavior; provides read or write controls according to write-action flags',
+                             chronos_name='UI panel: ' + translate(heading),
+                             prd_location='docs/prd/13-web-ui.md §11; docs/prd/34-appendix-i-metrics-ui-security.md §I.3; row T01',
+                             status='covered'))
+    action_names = [
+        ('start-workflow', 'start a workflow from the UI or start like this one'),
+        ('workflow-signal', 'send a signal to a running workflow'),
+        ('workflow-query', 'run a query including stack trace and metadata'),
+        ('workflow-update', 'send an update'),
+        ('workflow-cancel', 'request cancellation'),
+        ('workflow-terminate', 'terminate a workflow'),
+        ('workflow-pause', 'pause a workflow'),
+        ('workflow-unpause', 'unpause a workflow'),
+        ('workflow-reset', 'reset a workflow or batch reset'),
+        ('workflow-update-options', 'update build override/priority/virtual time options'),
+        ('batch-actions', 'bulk actions on catalog-filtered executions'),
+        ('activity-commands', 'pause, unpause, reset, update options, complete or fail Direct Activities and workflow activities'),
+        ('schedule-create', 'create a schedule'),
+        ('schedule-update', 'edit/update a schedule or pause/unpause/trigger/backfill'),
+        ('schedule-delete', 'delete a schedule'),
+        ('namespace-create', 'create a namespace'),
+        ('namespace-update', 'update namespace settings'),
+        ('namespace-soft-delete', 'soft delete a namespace'),
+        ('namespace-restore', 'restore a namespace'),
+        ('namespace-failover', 'failover or handover a namespace'),
+        ('bridge-endpoint-edit', 'create/update/delete bridge endpoints'),
+        ('release-edit', 'create/delete releases and builds, set current/ramping build, set release owner'),
+        ('worker-settings-update', 'update worker settings'),
+        ('activity-rule-edit', 'create/delete/trigger activity rules'),
+        ('dynamic-config-set', 'edit dynamic configuration values'),
+        ('api-key-create-revoke', 'create and revoke API keys'),
+    ]
+    for name, desc in action_names:
+        rows.append(dict(item=f'ui-action:{name}', kind='ui-action',
+                         source_path_or_url='https://docs.temporal.io/web-ui', source_version=DOC_VERSION,
+                         notes=f'ui_action={name}; behavior={desc}; controlled by disableWriteActions and the corresponding per-action disable flag; UI server enforces write-action policy',
+                         chronos_name='UI action: ' + translate(name.replace('-', ' ')),
+                         prd_location='docs/prd/13-web-ui.md §11; docs/prd/34-appendix-i-metrics-ui-security.md §I.3; row T01',
+                         status='covered'))
     return rows
 
 # ---------------------------------------------------------------------------
@@ -1516,7 +2176,7 @@ def sdk_pkg_location(rel: str, symbol: str):
 def gen_sdk_go_api():
     rows = []
     root = SRC / 'sdk-go'
-    skip_parts = {'internal', 'mocks', 'test', 'testdata', 'fixtures', '.github'}
+    skip_parts = {'internal', 'testdata', 'fixtures', '.github'}
     for p in sorted(root.rglob('*.go')):
         if p.name.endswith('_test.go'): continue
         rel = p.relative_to(root)
@@ -1536,6 +2196,13 @@ def gen_sdk_go_api():
             add('func', m.group(1), line_at(m.start()))
         for m in re.finditer(r'^func\s*\(\s*\w*\s*\*?([A-Z]\w*)(?:\[[^\]]*\])?\s*\)\s+([A-Z]\w*)\s*(?:\[[^\]]*\])?\s*\(', s, re.M):
             add('method', f'{m.group(1)}.{m.group(2)}', line_at(m.start()))
+        # exported interface methods
+        for im in re.finditer(r'^type\s+([A-Z]\w*)(?:\[[^\]]*\])?\s+interface\s*\{', s, re.M):
+            open_idx = im.end() - 1
+            close_idx = balanced_span(s, open_idx)
+            body = s[open_idx + 1:close_idx]
+            for lm in re.finditer(r'^[ \t]*([A-Z]\w*)\s*\(', body, re.M):
+                add('interface-method', f'{im.group(1)}.{lm.group(1)}', line_at(open_idx + 1 + lm.start()))
         for m in re.finditer(r'^type\s+([A-Z]\w*)\s*(?:\[[^\]]*\])?\s*(?:=|\s)', s, re.M):
             add('type', m.group(1), line_at(m.start()))
         # exported const/var single declarations and blocks (require an assignment; skip pure call lines)
@@ -1562,8 +2229,13 @@ def gen_sdk_go_api():
                              source_path_or_url=rel_source(p, line), source_version=VERSIONS['sdk-go'],
                              notes=notes, chronos_name=f'chronos/sdk/{chpkg}.{chsym}',
                              prd_location=loc, status=status))
-    # Explicitly excluded public-looking helper: SDK proxy server? We include as corrected, not excluded.
-    return rows
+    # Deduplicate identifiers declared more than once across files in the same package (e.g. type aliases).
+    seen_items = set(); unique_rows = []
+    for r in rows:
+        if r['item'] in seen_items:
+            continue
+        seen_items.add(r['item']); unique_rows.append(r)
+    return unique_rows
 
 # ---------------------------------------------------------------------------
 # 14. Cross-SDK feature scenarios
@@ -1697,7 +2369,9 @@ def gen_tests():
                 fn = m.group(1)
                 loc, row = test_location(rel, fn)
                 status = 'covered'
-                notes = f'repository={repo}; test={fn}; behavior scenario mapped to conformance coverage'
+                area_parts = rel.split('/')
+                area = '/'.join(area_parts[:3]) if len(area_parts) > 3 else '/'.join(area_parts[:-1])
+                notes = f'repository={repo}; area={area}; test={fn}; behavior_scenario=verify {fn} via conformance coverage'
                 if is_np:
                     status = 'excluded'
                     notes = 'exclusion_reason: non-PostgreSQL persistence/listing backend test; PostgreSQL is the only backend (PRD 3.3); ' + notes
@@ -1717,7 +2391,7 @@ def gen_tests():
         loc, row = test_location(rel, p.name)
         rows.append(dict(item=rel, kind='ui-test',
                          source_path_or_url=rel_source(p), source_version=VERSIONS['ui'],
-                         notes=f'repository=ui; test_file={p.name}; mapped to UI conformance coverage',
+                         notes=f'repository=ui; area={str(Path(rel).parent)}; test_file={p.name}; behavior_scenario=verify {p.name} via UI conformance coverage',
                          chronos_name='UI conformance scenario: ' + translate(p.stem.replace('.test','').replace('.spec','')),
                          prd_location=loc, status='covered'))
     # Omes load scenarios and Go samples are behavior/benchmark fixtures.
@@ -1832,7 +2506,27 @@ def gen_docs_pages():
         if status == 'covered' and corrected:
             status = 'corrected'
         chname = 'Docs: ' + translate(rel[:-3].replace('/', ' / ').replace('-', ' ').replace('_', ' '))
-        notes = f'path={rel}; section={rel.split("/")[0]}; fetched=2026-12-18'
+        try:
+            ptxt = p.read_text(errors='replace')
+        except Exception:
+            ptxt = ''
+        tm = re.search(r'^title:\s*(.+?)\s*$', ptxt, re.M)
+        dm = re.search(r'^description:\s*(.+?)\s*$', ptxt, re.M)
+        hm = re.search(r'^#\s+(.+?)\s*$', ptxt, re.M)
+        if status == 'excluded':
+            feature_note = 'none (managed-cloud-only documentation excluded by PRD 3.3)'
+        elif dm:
+            feature_note = re.sub(r'\s+', ' ', dm.group(1)).strip()[:160]
+        elif tm:
+            feature_note = re.sub(r'\s+', ' ', tm.group(1)).strip()[:160]
+        elif hm:
+            feature_note = re.sub(r'\s+', ' ', hm.group(1)).strip()[:160]
+        elif ptxt.strip():
+            first = next((x.strip() for x in ptxt.splitlines() if x.strip() and not x.startswith(('---', '>'))), '')
+            feature_note = first[:160] or 'none (no feature content found)'
+        else:
+            feature_note = 'none (empty page)'
+        notes = f'path={rel}; section={rel.split("/")[0]}; visited=2026-12-18; feature_or_none={feature_note}'
         if extra: notes += '; ' + extra
         if corrected: notes += '; corrected in this pass (see docs/PARITY_AUDIT.md)'
         rows.append(dict(item=url, kind='doc-page',
@@ -1880,6 +2574,59 @@ def gen_releases():
                              source_version=f'{repo} {tag}',
                              notes=notes, chronos_name=f'Release compatibility review: {kindlabel} {translate(tag)}',
                              prd_location=loc, status=status))
+            # Every release note entry (heading, bullet, numbered item or prose paragraph) as its own row.
+            url = rel.get('html_url') or f'https://github.com/temporalio/{repo}/releases/tag/{tag}'
+            cur_section = ''
+            generic_heads = {"what's changed", 'new contributors', 'full changelog',
+                             'checksums', 'install', 'installation', 'download', 'assets', 'contributors', 'thank you'}
+            for lineno, bline in enumerate(body.splitlines(), 1):
+                rawline = bline.rstrip()
+                if not rawline.strip():
+                    continue
+                hm = re.match(r'^#{1,5}\s+(.+?)\s*$', rawline)
+                if hm:
+                    headtxt = hm.group(1).strip()
+                    cur_section = headtxt
+                    if headtxt.lower() in generic_heads or len(headtxt) < 4:
+                        continue
+                    kind_ent = 'heading'
+                    text = headtxt
+                elif re.match(r'^\s*[-*]\s+', rawline):
+                    text = re.sub(r'^\s*[-*]\s+', '', rawline).strip()
+                    kind_ent = 'bullet'
+                    if not text or text.startswith('[!') or re.match(r'^(thanks|thank you|full changelog|new contributors)', text, re.I):
+                        continue
+                elif re.match(r'^\s*\d+\.\s+', rawline):
+                    text = re.sub(r'^\s*\d+\.\s+', '', rawline).strip()
+                    kind_ent = 'numbered-item'
+                    if not text:
+                        continue
+                elif rawline.lstrip().startswith(('>', '<', '```', '|', '![', '[![', 'http://', 'https://')):
+                    continue
+                elif len(rawline.strip()) >= 40 and not rawline.startswith((' ', '	')):
+                    text = rawline.strip()
+                    kind_ent = 'paragraph'
+                else:
+                    continue
+                clean_text = re.sub(r'\s+', ' ', re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', text)).strip()
+                if not clean_text:
+                    continue
+                is_bump = bool(re.match(r'(?i)^(bump|chore\(deps\)|build\(deps\)|release v\d|update .* version to|revert "bump)', clean_text))
+                if is_bump:
+                    ent_status = 'internal-only'
+                    ent_note = 'justification=dependency/version-bump release note entry with no externally observable product feature; tracked for release-history completeness'
+                else:
+                    ent_status = status
+                    ent_note = ''
+                ent_notes = (f'repository={repo}; release_kind={kindlabel}; tag={tag}; published={rel.get("published_at","")}; '
+                             f'entry_kind={kind_ent}; section={cur_section or "(top)"}; text={clean_text[:400]}')
+                if ent_note:
+                    ent_notes += '; ' + ent_note
+                rows.append(dict(item=f'{repo}@{tag}:entry:L{lineno}', kind='release-entry',
+                                 source_path_or_url=url, source_version=f'{repo} {tag}',
+                                 notes=ent_notes,
+                                 chronos_name=f'Release note entry: {kindlabel} {translate(tag)} L{lineno}',
+                                 prd_location=loc, status=ent_status))
     return rows
 
 # ---------------------------------------------------------------------------
@@ -1919,10 +2666,22 @@ def gen_search_attributes():
         'TemporalExternalPayloadCount':'ExternalPayloadCount','TemporalExternalPayloadSizeBytes':'ExternalPayloadSizeBytes',
         'NamespaceId':'NamespaceId','MemoEncoding':'AnnotationsEncoding','Memo':'Annotations','VisibilityTaskKey':'CatalogTaskKey',
     }
+    operator_support = {
+        'Bool': '= != IS NULL IS NOT NULL ORDER BY',
+        'Datetime': '= != > >= < <= BETWEEN IN NOT IN IS NULL IS NOT NULL ORDER BY; relative time expressions supported',
+        'Double': '= != > >= < <= BETWEEN IN NOT IN IS NULL IS NOT NULL ORDER BY; 4 decimal digit scale',
+        'Int': '= != > >= < <= BETWEEN IN NOT IN IS NULL IS NOT NULL ORDER BY; 64-bit signed',
+        'Keyword': '= != IN NOT IN STARTS_WITH NOT STARTS_WITH BETWEEN IS NULL IS NOT NULL ORDER BY; exact as-is single value',
+        'KeywordList': '= != IN NOT IN IS NULL IS NOT NULL; list of keywords',
+        'Text': '= (OR token matching on tokenized value) != IS NULL IS NOT NULL; unsupported: IN, NOT IN, STARTS_WITH, NOT STARTS_WITH, ORDER BY',
+    }
     def emit(mapname, kind, section, default_status='covered'):
         for ident, val, typ in maps.get(mapname, []):
             chron = chron_map.get(val, translate(val))
             status = default_status; notes = f'map={mapname}; constant={ident}; name={val}; type={typ}'
+            if typ:
+                ops = operator_support.get(typ, 'see type operator matrix')
+                notes += f'; operators={ops}; query_support=ListFilter and CountExecutions WHERE expressions with AND/OR/NOT/parentheses'
             loc = 'docs/prd/30-appendix-e-catalog-and-filter.md §E.1; docs/prd/05-data-model.md §6; rows V01, V02'
             if val in ('BinaryChecksums', 'BuildIds'):
                 status = 'excluded'; notes += '; exclusion_reason=deprecated legacy reference attribute removed from Chronos system attributes (PRD Appendix E; audit §5.1)'
@@ -1938,6 +2697,10 @@ def gen_search_attributes():
                 loc = 'docs/prd/30-appendix-e-catalog-and-filter.md §E.1; row W28; row A08'; notes += '; workflow-scoped pending-activity filter attribute, never a catalog row'
             elif mapname in ('chasmSystemSearchAttributes','chasmOverridableSystemSearchAttributes'):
                 status = 'internal-only'; notes += '; justification=internal engine alias restriction over system fields; no separate user-visible attribute'
+            if status == 'internal-only':
+                notes += '; query_support=reserved/not user-queryable'
+            elif status == 'excluded':
+                notes += '; query_support=deprecated legacy attribute excluded from Chronos query surface'
             line = line_of(raw, raw.find(ident, raw.find(mapname + ' =')))
             rows.append(dict(item=f'{mapname}.{val}', kind=kind,
                              source_path_or_url=rel_source(p, line if line > 0 else 1),
@@ -1959,6 +2722,13 @@ def gen_search_attributes():
                          chronos_name=f'{typ} custom indexed attribute default limit',
                          prd_location='docs/prd/26-appendix-a-limits-and-defaults.md; docs/prd/30-appendix-e-catalog-and-filter.md §E.1; row V02; row L02',
                          status='covered'))
+    # Query language and operator constraint reference row.
+    rows.append(dict(item='list-filter:supported-operators', kind='query-operator-matrix',
+                     source_path_or_url='docs/pages/list-filter.md', source_version=DOC_VERSION,
+                     notes='operators=comparison (= != > >= < <=), boolean (AND OR NOT parentheses), BETWEEN ... AND, IN, NOT IN, STARTS_WITH, NOT STARTS_WITH, IS NULL, IS NOT NULL, ORDER BY; default_order=ClosedTime DESC NULL FIRST then StartTime DESC; rules=STARTS_WITH/NOT STARTS_WITH only Keyword, IN/NOT IN all except Text, Text unsupported in ORDER BY; backtick quote names outside [a-zA-Z0-9]; relative-time values supported for datetime',
+                     chronos_name='ListFilter supported operators and ordering',
+                     prd_location='docs/prd/30-appendix-e-catalog-and-filter.md §E.2; docs/prd/09-execution-semantics-32-37.md; row V01',
+                     status='covered'))
     return rows
 
 # ---------------------------------------------------------------------------
@@ -2054,14 +2824,124 @@ def gen_errors_and_limits():
                                      chronos_name=translate(key),
                                      prd_location=default_loc + '; docs/prd/07-execution-semantics-15-23.md §7.21; row D01',
                                      status='covered'))
-    add_doc_limits('self-hosted-guide/defaults.md', 'documented-limit',
-                   'docs/prd/26-appendix-a-limits-and-defaults.md; docs/prd/07-execution-semantics-15-23.md §7.21; row L02')
     add_doc_limits('workflow-execution/limits.md', 'documented-limit',
                    'docs/prd/26-appendix-a-limits-and-defaults.md; docs/prd/06-execution-semantics-01-14.md §7.8; rows L02, W09')
     add_doc_limits('workflow-execution/event.md', 'documented-limit',
                    'docs/prd/04-event-and-command-model.md §5; docs/prd/26-appendix-a-limits-and-defaults.md; row W09')
     add_doc_limits('references/dynamic-configuration.md', 'documented-default',
                    'docs/prd/26-appendix-a-limits-and-defaults.md §A.1; docs/prd/07-execution-semantics-15-23.md §7.21; row D01')
+    # Rich bullet capture with nested sub-bullets from the defaults guide.
+    defaults = PAGES / 'self-hosted-guide/defaults.md'
+    if defaults.exists():
+        dlines = defaults.read_text(errors='replace').splitlines()
+        i = 0
+        while i < len(dlines):
+            m = re.match(r'^-\s+\*\*([^*]+?):?\*\*\s*(.*)$', dlines[i])
+            if not m:
+                i += 1
+                continue
+            title = md_plain(m.group(1)).rstrip(':')
+            parts = [md_plain(m.group(2))]
+            j = i + 1
+            while j < len(dlines) and (dlines[j].startswith('  ') or not dlines[j].strip()):
+                stripped = dlines[j].strip()
+                if stripped:
+                    parts.append(md_plain(re.sub(r'^[-*]\s*', '', stripped)))
+                j += 1
+            val = ' '.join(x for x in parts if x)[:600]
+            rows.append(dict(item=f'doc-limit:{title}', kind='documented-limit',
+                             source_path_or_url='https://docs.temporal.io/self-hosted-guide/defaults.md', source_version=DOC_VERSION,
+                             notes=f'documented_limit={title}; value_or_rule={val}',
+                             chronos_name='Limit: ' + translate(title),
+                             prd_location='docs/prd/26-appendix-a-limits-and-defaults.md; docs/prd/07-execution-semantics-15-23.md §7.21; rows L01, L02',
+                             status='covered'))
+            i = j
+    # Prose limits that are not formatted as bold bullets.
+    prose_limits = [
+        ('workflow-execution/limits.md', 'Workflow event history count/size',
+         'Warn after 10,240 events or 10 MB; error/terminate after 51,200 events or 50 MB; configurable via HistoryCountLimitWarn/Error and HistorySizeLimitWarn/Error; Continue-As-New resets history'),
+        ('workflow-execution/limits.md', 'Pending operation limits',
+         'Default 2,000 each for pending Activities, Child Workflows, Signals and Cancellation requests per Workflow Execution via NumPendingActivitiesLimit, NumPendingChildExecutionsLimit, NumPendingSignalsLimit, NumPendingCancelRequestsLimit; exceeding rejects the new Command and fails/retries Workflow Task'),
+        ('workflow-execution/limits.md', 'Workflow callbacks limit',
+         'Maximum callbacks attached to a Workflow Execution configured by MaxCallbacksPerWorkflow dynamic config key'),
+        ('workflow-execution/limits.md', 'Concurrent Nexus operations limit',
+         'Default 30 in-progress Nexus Operations per Workflow Execution via MaxConcurrentOperations; exceeding fails/retries Workflow Task until Continue-As-New'),
+        ('workflow-execution/event.md', 'Event History limits',
+         'Warn after 10,240 events and again periodically; error limit 50 MB and 51,200 events; use Continue-As-New before limits'),
+        ('workflow-execution/event.md', 'Event History transaction size',
+         'DefaultTransactionSizeLimit 4 MB maximum persistence transaction size'),
+        ('search-attribute.md', 'Custom indexed attribute value size',
+         'Default single value limit 2 KB; maximum total size 40 KB; maximum 255 characters per value'),
+        ('search-attribute.md', 'Custom indexed attribute count',
+         'PostgreSQL visibility: Bool 3, Datetime 3, Double 3, Int 3, Keyword 10, KeywordList 3, Text 3 custom attributes per Namespace; configurable via dynamic config'),
+    ]
+    for page_rel, title, val in prose_limits:
+        rows.append(dict(item=f'doc-limit:{title}', kind='documented-limit',
+                         source_path_or_url=f'https://docs.temporal.io/{page_rel}', source_version=DOC_VERSION,
+                         notes=f'documented_limit={title}; value_or_rule={val}',
+                         chronos_name='Limit: ' + translate(title),
+                         prd_location='docs/prd/26-appendix-a-limits-and-defaults.md; docs/prd/07-execution-semantics-15-23.md §7.21; docs/prd/06-execution-semantics-01-14.md §7.8; rows L01, L02, W09',
+                         status='covered'))
+    # Command reference entries (name, awaitable, corresponding event).
+    cmddoc = PAGES / 'references/commands.md'
+    if cmddoc.exists():
+        ct = cmddoc.read_text(errors='replace')
+        for m in re.finditer(r'^### (\w+)\s*\n(.*?)(?=^### |^## |\Z)', ct, re.M | re.S):
+            name, body = m.group(1), m.group(2)
+            aw = re.search(r'Awaitable:\s*(\w+)', body)
+            ev = re.search(r'Corresponding Event:\s*\[([^\]]+)\]', body)
+            first = re.search(r'^(?!\s*[-*>|])([A-Z].*?)$', body, re.M)
+            rows.append(dict(item=f'doc-command:{name}', kind='documented-command',
+                             source_path_or_url='https://docs.temporal.io/references/commands.md', source_version=DOC_VERSION,
+                             notes=f'documented_command={name}; awaitable={aw.group(1) if aw else "not specified"}; corresponding_event={ev.group(1) if ev else "not specified"}; behavior={md_plain(first.group(1))[:200] if first else ""}',
+                             chronos_name='Command: ' + translate(name),
+                             prd_location='docs/prd/04-event-and-command-model.md §5; docs/prd/29-appendix-d-commands-and-failures.md; row C01',
+                             status='covered'))
+    # Failure class documentation.
+    fdoc = PAGES / 'references/failures.md'
+    if fdoc.exists():
+        ft = fdoc.read_text(errors='replace')
+        for m in re.finditer(r'^## (.+?)\s*\n(.*?)(?=^## |\Z)', ft, re.M | re.S):
+            title, body = m.group(1).strip(), m.group(2)
+            if title.lower() in ('temporal failure',):
+                title = 'Failure base fields'
+            paras = [md_plain(x) for x in re.split(r'\n\s*\n', body) if md_plain(x) and not md_plain(x).startswith('|')]
+            summary = (paras[0] if paras else '')[:240]
+            rows.append(dict(item=f'doc-failure:{title}', kind='documented-failure',
+                             source_path_or_url='https://docs.temporal.io/references/failures.md', source_version=DOC_VERSION,
+                             notes=f'documented_failure_class={title}; behavior={summary}',
+                             chronos_name='Failure: ' + translate(title),
+                             prd_location='docs/prd/04-event-and-command-model.md §5; docs/prd/29-appendix-d-commands-and-failures.md; row F01',
+                             status='covered'))
+    # Workflow task error classes and causes.
+    wtedoc = PAGES / 'references/workflow-task-errors.md'
+    if wtedoc.exists():
+        wt = wtedoc.read_text(errors='replace')
+        for m in re.finditer(r'^### (.+?)\s*\n(.*?)(?=^### |^## |\Z)', wt, re.M | re.S):
+            title, body = m.group(1).strip(), m.group(2)
+            cause = re.search(r'Cause:\s*`([A-Z0-9_]+)`', body)
+            desc = re.search(r'^The\s+(.+?)$', body, re.M)
+            item = f'workflow-task-error:{cause.group(1)}' if cause else f'workflow-task-error:{title}'
+            rows.append(dict(item=item, kind='workflow-task-error',
+                             source_path_or_url='https://docs.temporal.io/references/workflow-task-errors.md', source_version=DOC_VERSION,
+                             notes=f'workflow_task_error={title}; cause={cause.group(1) if cause else "documented validation error"}; validation={md_plain(desc.group(1))[:180] if desc else "Workflow Task fails and retries after bad Command attributes"}',
+                             chronos_name='Workflow task error: ' + translate(title),
+                             prd_location='docs/prd/04-event-and-command-model.md §5; docs/prd/29-appendix-d-commands-and-failures.md; docs/prd/06-execution-semantics-01-14.md §7.8; row W09',
+                             status='covered'))
+    # Standalone Activity operation pages.
+    actdir = PAGES / 'activity-operations'
+    if actdir.is_dir():
+        for ap in sorted(actdir.glob('*.md')):
+            atxt = ap.read_text(errors='replace')
+            tm = re.search(r'^title:\s*(.+?)\s*$', atxt, re.M)
+            heads = re.findall(r'^## (.+?)\s*$', atxt, re.M)
+            op = tm.group(1).strip() if tm else ap.stem
+            rows.append(dict(item=f'activity-operation:{ap.stem}', kind='activity-operation',
+                             source_path_or_url=f'https://docs.temporal.io/activity-operations/{ap.stem}.md', source_version=DOC_VERSION,
+                             notes=f'activity_operation={op}; documented_sections={"|".join(h.strip() for h in heads[:8])}; applies to standalone Activity Executions and workflow activities through CLI/API; operator-visible state transitions, limits and audit reason recorded in semantics 7.39 and Appendix G',
+                             chronos_name='Activity operation: ' + translate(op),
+                             prd_location='docs/prd/10-api.md §8; docs/prd/14-cli.md §12; docs/prd/09-execution-semantics-32-37.md §7.39; rows A15, A16',
+                             status='covered'))
     # Cloud-only limits page is recorded as an exclusion, not imported.
     rows.append(dict(item='doc-limit:cloud managed limits/quotas', kind='documented-limit',
                      source_path_or_url='https://docs.temporal.io/evaluate/cloud/limits', source_version=DOC_VERSION,

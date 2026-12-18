@@ -29,6 +29,8 @@ Fetch date for every entry: **2026-12-18** (UTC). Clones and raw documentation p
 
 Note: `sdk-core` v1.4.0 corresponds to Core v0.13.0; its commit was verified locally against the pinned tag.
 
+Note: namespace restore job implementation (`service/worker/restorenamespace`) was observed on the recorded `main` SHA `e489b718cc6c3226a983152371f1c36c3c97fe71` but is absent from the pinned stable tag `v1.33.0`; this is recorded as a reference version gap in `docs/PARITY_AUDIT.md` and `docs/parity/system-workflows.csv` uses the `main` SHA as its source version for that row.
+
 ### Latest `main` branch SHAs observed at fetch time (2026-12-18; for drift tracking)
 
 | Repository | `main` SHA observed |
@@ -57,8 +59,9 @@ Note: `sdk-core` v1.4.0 corresponds to Core v0.13.0; its commit was verified loc
 ## Documentation
 
 - Index: `https://docs.temporal.io/llms.txt` (fetched 2026-12-18; 22 section indexes under `docs/indexes/`).
-- Raw Markdown pages: **830** pages fetched into `docs/pages/` from the index and every linked section index (`https://docs.temporal.io/<path>.md`).
+- Raw Markdown pages: **834** pages fetched into `docs/pages/` from the index and every linked section index (`https://docs.temporal.io/<path>.md`).
 - URLs in the index intentionally not fetched: malformed prose/example links (`/api/feedback'`, `/api/feedback?...`, backtick-punctuated `workflows.md` and `llms-full.txt`), the aggregate `https://docs.temporal.io/llms-full.txt` (about 7 MB; individual raw pages were used instead), `https://docs.temporal.io/api/mcp` (not a Markdown page), and the three `/api/retrieve?...` prompt/API query links (index examples, not documentation pages). No documentation page required for a parity item was inaccessible.
+- Documentation snapshot details: 834 raw pages fetched across 22 section indexes (`llms.txt` and section index pages); every page is recorded in `docs/parity/docs-pages.csv` with fetch date and one-line feature-or-none note. No page failed to fetch.
 - Primary documentation pages used for the mapping include the events, commands, failures, workflow-task errors, dynamic configuration, self-hosted defaults, workflow execution limits, catalog/filter, indexed attributes, schedules, releases/builds, worker registry, custom bridge operations/callbacks, Direct Activities, payload offload, live streams, release controller, Web UI configuration, security, embedded server, upgrade, archival, multi-cluster replication and all Go/CLI/SDK reference pages linked from `llms.txt`.
 
 ## Release history snapshots
