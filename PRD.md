@@ -338,7 +338,7 @@ Rows T23 to T25 are satisfied either by native Chronos SDKs or by T10 passing a 
 
 **Third audit pass (2026-12-17).** Reconciled against the full cached documentation set (830 pages), including events, commands, failures, workflow task errors, the indexed attribute and list filter references, dynamic configuration, self-hosted defaults, security, archival, multi-cluster replication, catalog and dual-catalog setup, principal attribution, live streams, payload offload, Direct Activities, activity operations, workflow pause, releases and builds, on-demand workers, the Bridge (endpoint registry, operations, security, direct calls and callbacks, Direct Activities), the CLI references for workflow, activity, schedule, batch, task-queue, admin, bridge/endpoint, worker, config, env and server, the Go SDK guides for message passing, cancellation, child workflows, schedules, timers, testing, interceptors, sessions, worker tuning, on-demand workers, async activities, expected failures, payload offload, live streams and the Google ADK integration, and the self-hosted embedded server, upgrade, multi-cluster, archival and security guides. It added rows Q12, Q13, N08, T31, T32 and T33; corrected the pause, activity operation, Direct Activity, update-or-start, schedule, archival, release, bridge, retention, catalog, event, command, failure-cause, UI and CLI sections against the sources; and populated the appendices with the verified values. A verification pass then rechecked the numeric limits, rate limits, on-demand provider defaults, activity operations, workflow pause, schedule rules and SDK names, and renamed the remaining reference-derived helper names to Chronos names (including compensation plan). The source list, mapping table, unverified items and list of changes are in `docs/PARITY_AUDIT.md`.
 
-**Source-complete inventory and specification pass (2026-12-18).** Re-read and pinned the public API, server, CLI, Web UI, UI server, Go SDK, core SDK, cross-SDK feature suite, bridge specification, deployment charts, samples, load generator, release controller and other SDK repositories at the versions in `docs/parity/SOURCES.md`, plus an 830-page documentation snapshot. All 19 parity inventories under `docs/parity/` were regenerated with exact source paths/lines, source versions, Chronos names, PRD locations and statuses; every row is mapped or carries an exclusion/justification and no row is unverified. The pass added row T37 (diagnostic admin tools) and corrected T15/T01, worker-controller resources and rollout semantics, CLI v1.11.0 scaling-group region selection/provider output and deprecated legacy aliases, Go SDK service proxy server/HTTP CONNECT proxy behavior, UI local example workbench/informational agents page, system attributes `ParentRunId`/`RootRunId`/`ExternalPayloadCount`/`ExternalPayloadSizeBytes`/`BatchNamespace` and reserved internal names, failure causes, event/command enum compatibility notes, and the complete dynamic-configuration and metric reference tables. Section 3.1 now has **124** parity rows (35 Tier 1, 65 Tier 2, 24 Tier 3); with the 16 Chronos+ rows the matrix has **140** tracked rows (41 Tier 1, 74 Tier 2, 25 Tier 3). No managed-cloud or non-PostgreSQL feature was added; excluded inventory rows record the reason in `docs/parity/*.csv` and `docs/PARITY_AUDIT.md`.
+**Source-complete inventory and specification pass (2026-12-18).** Re-read and pinned the public API, server, CLI, Web UI, UI server, Go SDK, core SDK, cross-SDK feature suite, bridge specification, deployment charts, samples, load generator, release controller and other SDK repositories at the versions in `docs/parity/SOURCES.md`, plus an 834-page documentation snapshot. All 19 parity inventories under `docs/parity/` were regenerated with exact source paths/lines, source versions, Chronos names, PRD locations and statuses; every row is mapped or carries an exclusion/justification and no row is unverified. The complete inventory now has 27,640 rows: 26,262 covered, 52 added, 449 corrected, 489 excluded, 388 internal-only and 0 unverified, with a generated evidence row for all 140 parity rows and Appendices A-J and an independent pinned-source rescan reporting zero unmapped items. The pass added row T37 (diagnostic admin tools) and corrected T15/T01, worker-controller resources and rollout semantics, CLI v1.11.0 scaling-group region selection/provider output and deprecated legacy aliases, Go SDK service proxy server/HTTP CONNECT proxy behavior, UI local example workbench/informational agents page, system attributes `ParentRunId`/`RootRunId`/`ExternalPayloadCount`/`ExternalPayloadSizeBytes`/`BatchNamespace` and reserved internal names, failure causes, event/command enum compatibility notes, and the complete dynamic-configuration and metric reference tables. Section 3.1 now has **124** parity rows (35 Tier 1, 65 Tier 2, 24 Tier 3); with the 16 Chronos+ rows the matrix has **140** tracked rows (41 Tier 1, 74 Tier 2, 25 Tier 3). No managed-cloud or non-PostgreSQL feature was added; excluded inventory rows record the reason in `docs/parity/*.csv` and `docs/PARITY_AUDIT.md`.
 
 **Explicit exclusions (not part of the open-source server).**
 
@@ -1174,6 +1174,28 @@ The complete command catalog with flags is Appendix H.
 - **Configuration and metrics catalogs:** every key in Appendix A.1 loads/validates with its scope and default and the excluded non-PostgreSQL key is rejected; every metric in Appendix I.5 has the documented type/suffix and can be registered without conflicts; dynamic config constraints (`namespace`, `taskQueueName`, `taskType`) select the most specific match and reload metrics update.
 - **CLI and controller corrections:** `compute-config` scaling-group `validate`/create/update/describe/remove tests cover `--region-id` replacement/removal limitation, multiple groups/regions, provider identifier output and absence of AWS external IDs, legacy worker-deployment alias deprecation/hidden status and T10 mapping; release-controller tests cover `Release`/`BuildResourceTemplate`/`Connection`/`ClusterConnection` reconcile, worker groups, Manual/AllAtOnce/Progressive/gate/rollback/sunset, conditions, ownership claim/set/unset, limits and legacy alias rejection; pre-release/experimental controller features are exercised behind build flags.
 - **SDK proxy and UI informational routes:** service proxy server tests forward headers by default, honor `DisableHeaderForwarding` and pass through interceptors; HTTP CONNECT proxy tests cover Go environment behavior (including the loopback caveat), TypeScript `grpc_proxy` and explicit language proxy options with Basic Auth and TLS server-name override; UI tests prove the local example workbench returns 404 outside development+local settings and otherwise filters/runs examples, and the agents page renders informational content without runtime controls.
+13. **Behaviour-verification scenarios (Phase 3):** every semantic rule in sections 5-10 and Appendices A-J has a named conformance or integration scenario proving observable behaviour, not only catalog mapping.
+- **Update and query semantics (W05, W06, W19, W30, W31, W32):** validators accept or reject deterministically, wait-for-accepted and wait-for-completed return the documented outcome, a rejected update never appears in history, update-or-start starts the workflow even when the update is rejected or cannot attach, update completion callbacks validate aggregate limits and fire on completion, rejection, close and rollover, speculative workflow tasks convert or discard with the correct history pointer, and event-group markers add context and inbound update groups with first-ID-wins deduplication. Queries honour server-managed buffering or direct dispatch, rejection conditions, max buffered events and the built-in stack-trace query.
+- **Reset, reapply and activity reset (W15, W25, W27, A09):** workflow reset returns to a chosen workflow-task boundary with history rebuilt from the new point; reset options reapply signals and updates using all, signals-only, none and exclusion sets; batch reset accepts first workflow task, last workflow task, last rollover and build targets; activity reset returns to attempt 1, keeps heartbeat details and heartbeat history unless cleared, re-arms per-attempt timeouts, discards retry backoff, leaves the schedule-to-close deadline unchanged, unpauses unless asked to stay paused and emits no history event; reset with move to another build rejects unknown builds and moves the execution as specified.
+- **Release and build versioning (Q05, Q09, W22, W25):** current and ramping builds split by hash, 100% does not make a ramping build current, `pinned` and `following` behaviors, build overrides (`pinned`, `one_time`, `following`, `unspecified`), drain status refreshed from open pinned work, 100-build limit with oldest-drained garbage collection, reachability queries, poller and task-queue checks, and moving pinned work through rollover. Option updates on running executions change build override or priority with the documented immediate or next-task effect.
+- **Priority and fairness (Q07, Q08, Q12, X02):** priority keys 1 to 5 dispatch lower values first for workflows, activities and schedules with default 3; fairness keys up to 64 bytes and weights 0.001 to 1000 shape dispatch; per-queue default fairness-key rate limits and weight overrides (up to 1,000 keys) use get/set APIs and dynamic-config fallbacks; a concurrency-group test proves one noisy tenant cannot starve quiet tenants and enforces `max_running` and `rate_per_sec` per key.
+- **Affinity queues, workflow cache and host/session placement (Q03, Q15, T12, A14):** affinity task queues and workflow cache deliver tasks to the worker holding the execution, reset affinity queues clear ownership correctly, session-worker single and multi-session binding, exclusivity, inheritance, dead-worker drain and unbind follow section 7.31, workflow-session activity placement rejects incompatible task queues and waits while unbound, host sessions pin activities and detect host failure, and shard ownership leases prevent two engines from owning the same shard during membership changes.
+- **Schedules (S01-S04, W17, W29):** cron and interval specs, calendar specs with exclusions, jitter and time zones including DST, pause/unpause, trigger, delete, overlap policies, catch-up window, backfill, update field replacement and conflict tokens, upcoming actions in describe, and schedule action workflow IDs. Cron-on-start re-runs after close with the same backoff timer, never combines with start delay, and virtual time skips schedule next-fire calculations according to section 7.12 and 7.29.
+- **Batch operations (V03, V04, T37):** batch terminate, cancel, signal, reset, delete and activity operations validate filters, enforce page/cap limits, support pause/resume/stop by job ID, report failures per item and continue retryable work; count by execution status returns approximate grouped counts and rejects unsupported group-by attributes; delegated admin batch operations require authorization and confirmation rules.
+- **Archival (N05):** closed workflow histories and catalog records archive to filesystem, S3-compatible and Google Cloud Storage drivers, read APIs return archived histories and listings with fallback, external-storage failures map to `OffloadFailure` and `ExternalStorageError`, and the archival deletion task retries indefinitely after successful archive without losing records.
+- **Replication and failover (T11, N07, N09, N06):** two engines on separate PostgreSQL instances propagate histories and catalogs, active-passive global namespaces fail over and fail back under network partitions without double execution, remote-cluster management and namespace replication records converge, namespace soft-delete/restore propagates across clusters, restore jobs refresh every execution and expose progress or ETA, and namespace capabilities and limits follow section 7.30.
+- **Bridge operations and callbacks (T13, T14, T31, T32, T35, T36):** endpoint registry create/describe/update/delete enforces unique names, synchronous and asynchronous calls route cross-namespace and cross-cluster, standalone direct calls honor documented limitations and default enablement, per-endpoint caller allowlist defaults to deny, serialization-context propagation encodes and decodes every payload category in the section 7.18 table, the bridge operation handler backs operations synchronously or with one asynchronous backing, supports dynamic handlers and cancel callbacks, enforces one signal per invocation and version gates, and bridge handler callbacks deliver completion notifications at least once with idempotent acknowledgement, links and 10-second deadline.
+- **Task queue behavior and partitioning (Q01, Q02, Q06, Q13, Q16, Q17, Q18):** long-poll dispatch, describe task queue pollers/backlog, partition routing and gradual partition movement, eager handoff to a local worker with queue fallback and ignoring build pinning, completion pagination with intermediate/final page validation and buffer-lost errors, per-workflow/process/namespace memory limits and attempt-sensitive overflow behavior, early workflow-task heartbeat best-effort notification and trigger attribution, and poller scaling decisions, automatic poller enrollment and weighted poller-group snapshots.
+- **Rate limits and quotas (L01, L02, A07, Q12, X14):** gateway per-namespace and per-API rate limits reject with the retry contract and do not leak tokens across namespaces, task-queue rate limits and per-task-queue activity rate limits take precedence over worker-side limits, system limits warn at warning thresholds and fail or terminate at error thresholds for payloads, history size/count, pending activities/children/signals/cancel requests and per-execution signals/updates, and quota metering counts actions/bytes/concurrent executions transactionally and rejects over-quota starts with `ResourceExhausted` while recovering after window reset.
+- **Dynamic configuration scoping and worker settings (D01, Q10, Q11, Q14, N08):** each key in Appendix A.1 loads with its scope and default and reloads live; overrides resolve most-specific namespace, task queue and task type precedence; constraints reject invalid scopes; worker settings get/update use partial field masks for cache size and poller behavior; release owner changes require the owner identity; principal attribution records type/name at write time on events and Direct Activity state and never exposes `auth_context` or stores it in the catalog.
+- **Catalog, listing and filtering (V01, V02, V05, W14, W23, X07):** SQL-like filter grammar, ordering, keyset pagination and 1,000-row maximum page across workflow listings and compatibility `ScanWorkflows`/legacy list APIs; custom typed indexed attributes validate types and limits; upsert annotations and indexed attributes from workflow code; count by status; strongly consistent catalog updates in the same transaction as state changes; offload row count/size updates transactionally; reserved and system attribute names rejected; metadata query name and user metadata exposure follow sections 7.6, 7.11 and Appendix E.
+- **Cron and start-delay interaction (W17, W21, S01):** cron-on-start creates sequential runs with same workflow ID, applies backoff on close, rejects combination with start delay, records retries and guards overlap; start delay holds only the initial run and signal-or-start/update-or-start bypasses remaining delay while a plain signal is recorded without interrupting it.
+- **Retry and timeout defaults (A01, A02, A05, A08, A10, T30, D01):** activity retry policy computes next interval with coefficient, maximum interval, max attempts and non-retryable error types; schedule-to-start, start-to-close, schedule-to-close and heartbeat defaults and validation match Appendix B; heartbeat details resume; cancellation through heartbeat honors try-cancel, wait-cancel and abandon; pause/unpause counts toward schedule-to-close; option updates change timeouts, retry policy and task queue immediately or at next attempt; worker graceful shutdown stops dispatch and redelivers quickly.
+- **History, rollover and limit enforcement (W09, L02, Q16, W27):** rollover finishes the current run and starts a new run with the same ID and fresh history while preserving run chain; history size and event count warning/error thresholds terminate at error; payload size warning/error and 4 MiB request cap; pending activity, child, outgoing signal and cancel-request limits; execution signal and update limits; completion pagination memory limits and attempt-dependent overflow behavior prove no history divergence.
+- **Indexed-attribute definitions and limits (V02, W14, A11, Appendix E):** each supported type (Keyword, Text, Int, Double, Bool, Datetime, KeywordList) round-trips, reserved and system names cannot be registered or filtered, per-namespace limits and query operator matrix enforce allowed comparisons and reject unsupported queries, and invalid attribute values fail the workflow task or update deterministically.
+- **Payload and failure handling (T08, T10, D02, A13, A03, Q17):** payload converters, codecs, encryption at rest and codec endpoints round-trip workflow inputs/results and external-storage references; offload thresholds default to 256 KiB and map failures to `OffloadFailure`/`ExternalStorageError`; expected activity errors are excluded from error metrics and error logs while still recorded in history; failure causes and typed API errors match Appendices D and D.6; bridge serialization contexts preserve encoding; reference wire compatibility smoke tests pass for supported SDKs and feature flags gate experimental surfaces.
+- **Authorization hooks and security boundaries (N02, N03, N04, N06, T21, T32):** role and namespace-scoped authorization enforces read/write/worker/admin permissions and system role distinctions, JWT/OIDC and mTLS authentication work for client and inter-service connections, pluggable authorizer and claim-mapper interfaces receive documented claims, principal attribution and bridge caller allowlists enforce default-deny, admin/destructive endpoints require authorization and explicit confirmation, and UI write-disable controls prevent write calls while allowing reads.
+- **Web UI and CLI behaviour (T01, T02, T26, T27, T37):** browser tests cover login, workflow start and live event stream, signal/update/query, reset, approvals, release pages, Direct Activity pages, bridge pages, archival and namespace replication status, alert rules and virtual time; CLI command groups mirror API behaviors including `chronos admin db` destructive confirmation/`--yes`, schema setup/update/create/drop and query/options output modes; legacy command aliases remain hidden and mapped only through compatibility.
 ## 16. Benchmarks (portfolio centerpiece)
 
 `chronos bench` and `/bench` produce `docs/BENCHMARKS.md` with machine specs, Postgres version and settings, and the commit hash. Scenarios: (a) workflow start throughput, (b) end-to-end throughput of a workflow with 5 sequential no-op activities, (c) fan-out of 1,000 parallel activities, (d) timer-heavy load (100,000 workflows each sleeping 1 to 60 seconds) with timer lag, (e) signal throughput, (f) replay cost versus history length (100, 1,000, 10,000 events) with and without affinity routing, (g) jobs fast path throughput versus workflows, (h) fairness under a noisy tenant. Include a tuning section: indexes, `fillfactor` and autovacuum settings for hot tables, pool sizing, batch sizes, and what the bottleneck was in each scenario. Never include numbers you did not measure. Compare against other systems only if you can run them yourself fairly.
@@ -1500,689 +1522,689 @@ Every key is a Chronos dynamic configuration key with its scope and default. Key
 
 | Key | Scope | Default |
 | --- | --- | --- |
-| `admin.enableDescribeMutableStateRateLimit` | global | `false` |
-| `admin.enableListHistoryTasks` | global | `true` |
-| `admin.matchingNamespaceTaskqueueToPartitionDispatchRate` | task queue | `1000` |
-| `admin.matchingNamespaceToPartitionDispatchRate` | namespace | `10000` |
-| `chasm.maxLinksPerComponent` | namespace | `2000` |
-| `dynamicconfig.subscriptionPollInterval` | global | `1m` |
-| `frontend.ListWorkersEnabled` | namespace | `true` |
-| `frontend.MaxConcurrentAdminBatchOperation` | global | `10` |
-| `frontend.MaxConcurrentAdminBatchOperationPerNamespace` | namespace | `1` |
-| `frontend.MaxConcurrentBatchOperationPerNamespace` | namespace | `1` |
-| `frontend.MaxExecutionCountBatchOperationPerNamespace` | namespace | `1000` |
-| `frontend.WorkerCommandsEnabled` | namespace | `false` |
-| `frontend.WorkerHeartbeatsEnabled` | namespace | `true` |
-| `frontend.WorkflowPauseEnabled` | namespace | `false` |
-| `frontend.allowDeleteNamespaceIfBridgeEndpointTarget` | global | `false` |
-| `frontend.allowedExperiments` | namespace | `empty list` |
-| `frontend.blockOldVersioningPollers` | namespace | `false` |
-| `frontend.bridgeForwardRequestUseEndpointDispatch` | global | `false` |
-| `frontend.bridgeRequestHeadersBlacklist` | global | `ConvertWildcardStringListToRegexp` |
-| `frontend.callbackHeaderMaxLength` | namespace | `8*1024` |
-| `frontend.callbackURLMaxLength` | namespace | `1000` |
-| `frontend.catalogArchivalQueryMaxPageSize` | global | `10000` |
-| `frontend.catalogMaxPageSize` | namespace | `1000` |
-| `frontend.contextMetadataSetTrailer` | global | `false` |
-| `frontend.deleteNamespaceConcurrentDeleteExecutionsActivities` | global | `4` |
-| `frontend.deleteNamespaceDeleteActivityRPS` | global | `100` |
-| `frontend.deleteNamespaceDeletePageSize` | global | `1000` |
-| `frontend.deleteNamespaceNamespaceDeleteDelay` | global | `0*1h` |
-| `frontend.deleteNamespacePagesPerExecution` | global | `256` |
-| `frontend.deleteNamespaceUseChasmDeleteExecution` | global | `false` |
-| `frontend.disableListCatalogByFilter` | namespace | `false` |
-| `frontend.disabledScheduleValidations` | namespace | `empty list` |
-| `frontend.enableBatchOperationsForStandaloneActivities` | namespace | `false` |
-| `frontend.enableBatcher` | namespace | `true` |
-| `frontend.enableCancelWorkerPollsOnShutdown` | namespace | `true` |
-| `frontend.enableMatchingFanOutForPollCancellation` | namespace | `true` |
-| `frontend.enablePrincipalHeader` | namespace | `true` |
-| `frontend.enablePrincipalPropagation` | namespace | `false` |
-| `frontend.enableSchedules` | namespace | `true` |
-| `frontend.enableServerVersionCheck` | global | `os.Getenv("Chronos_VERSION_CHECK_DISABLED") == ""` |
-| `frontend.enableTokenNamespaceEnforcement` | global | `true` |
-| `frontend.enableUpdateWorkflowExecution` | namespace | `true` |
-| `frontend.enableUpdateWorkflowExecutionAsyncAccepted` | namespace | `true` |
-| `frontend.exposeAuthorizerErrors` | global | `false` |
-| `frontend.globalInternalPerNSNamespaceCount` | namespace | `0` |
-| `frontend.globalNamespaceCount` | namespace | `0` |
-| `frontend.globalNamespaceRPS` | namespace | `0` |
-| `frontend.globalNamespaceRPS.catalog` | namespace | `0` |
-| `frontend.globalNamespaceRPS.namespaceReplicationInducingAPIs` | namespace | `10` |
-| `frontend.globalNamespaceWorkerDeploymentReadBurstRatio` | namespace | `10` |
-| `frontend.globalNamespaceWorkerDeploymentReadRPS` | namespace | `50` |
-| `frontend.globalRPS` | global | `0` |
-| `frontend.historyHostErrorPercentage` | global | `0.5` |
-| `frontend.historyMaxPageSize` | namespace | `primitives.GetHistoryMaxPageSize` |
-| `frontend.httpAllowedHosts` | global | `ConvertWildcardStringListToRegexp` |
-| `frontend.indexed_attributesNumberOfKeysLimit` | namespace | `100` |
-| `frontend.indexed_attributesSizeOfValueLimit` | namespace | `2*1024` |
-| `frontend.indexed_attributesTotalSizeLimit` | namespace | `40*1024` |
-| `frontend.internalPerNSNamespaceCount` | namespace | `1200` |
-| `frontend.keepAliveMaxConnectionAge` | global | `5*1m` |
-| `frontend.keepAliveMaxConnectionAgeGrace` | global | `70*1s` |
-| `frontend.keepAliveMaxConnectionIdle` | global | `2*1m` |
-| `frontend.keepAliveMinTime` | global | `10*1s` |
-| `frontend.keepAlivePermitWithoutStream` | global | `true` |
-| `frontend.keepAliveTime` | global | `1*1m` |
-| `frontend.keepAliveTimeout` | global | `10*1s` |
-| `frontend.linkMaxSize` | namespace | `4000` |
-| `frontend.maskInternalErrorDetails` | namespace | `true` |
-| `frontend.maxBadBinaries` | namespace | `10` |
-| `frontend.maxWorkflowRulesPerNamespace` | namespace | `10` |
-| `frontend.maxlinksPerRequest` | namespace | `10` |
-| `frontend.namespaceBurstRatio` | namespace | `2` |
-| `frontend.namespaceBurstRatio.catalog` | namespace | `1` |
-| `frontend.namespaceBurstRatio.namespaceReplicationInducingAPIs` | namespace | `10` |
-| `frontend.namespaceCount` | namespace | `1200` |
-| `frontend.namespaceRPS` | namespace | `2400` |
-| `frontend.namespaceRPS.catalog` | namespace | `10` |
-| `frontend.namespaceRPS.namespaceReplicationInducingAPIs` | namespace | `1` |
-| `frontend.persistenceDynamicRateLimitingParams` | global | `DefaultDynamicRateLimitingParams` |
-| `frontend.persistenceGlobalMaxQPS` | global | `0` |
-| `frontend.persistenceGlobalNamespaceMaxQPS` | namespace | `0` |
-| `frontend.persistenceMaxQPS` | global | `2000` |
-| `frontend.persistenceNamespaceMaxQPS` | namespace | `0` |
-| `frontend.pollerAutoscalingAutoEnroll` | namespace | `false` |
-| `frontend.reachabilityQuerySetDurationSinceDefault` | global | `5*1m` |
-| `frontend.resourceExhaustedRetryDelayFloor` | namespace | `0` |
-| `frontend.rps` | global | `2400` |
-| `frontend.rps.namespaceReplicationInducingAPIs` | global | `20` |
-| `frontend.sendRawWorkflowHistory` | namespace | `false` |
-| `frontend.shutdownDrainDuration` | global | `0*1s` |
-| `frontend.shutdownFailHealthCheckDuration` | global | `0*1s` |
-| `frontend.throttledLogRPS` | global | `20` |
-| `frontend.workerVersioningDataAPIs` | namespace | `false` |
-| `frontend.workerVersioningRuleAPIs` | namespace | `false` |
-| `frontend.workerVersioningWorkflowAPIs` | namespace | `true` |
-| `frontend.workflowRulesAPIsEnabled` | namespace | `false` |
-| `history.ChasmStandbyTaskDiscardDelay` | engine task type | `24*1h` |
-| `history.EnableHistoryReplicationRateLimiter` | namespace | `convertHistoryReplicationRateLimiterSettings` |
-| `history.EnableReplicationReaderGroup` | global | `false` |
-| `history.EnableReplicationReceiverSlowSubmissionFlowControl` | global | `false` |
-| `history.EnableReplicationTaskBatching` | global | `false` |
-| `history.EnableReplicationTaskTieredProcessing` | global | `false` |
-| `history.MaxBufferedQueryCount` | global | `1` |
-| `history.ReplicationDLQMaxRetryAttempts` | global | `0` |
-| `history.ReplicationEnableDLQMetrics` | global | `true` |
-| `history.ReplicationEnableRateLimit` | global | `true` |
-| `history.ReplicationEnableRateLimitShadowMode` | global | `false` |
-| `history.ReplicationEnableUpdateWithNewTaskMerge` | global | `false` |
-| `history.ReplicationExecutableTaskErrorRetryBackoffCoefficient` | global | `1.2` |
-| `history.ReplicationExecutableTaskErrorRetryExpiration` | global | `10*1m` |
-| `history.ReplicationExecutableTaskErrorRetryMaxAttempts` | global | `80` |
-| `history.ReplicationExecutableTaskErrorRetryMaxInterval` | global | `5*1s` |
-| `history.ReplicationExecutableTaskErrorRetryWait` | global | `1*1s` |
-| `history.ReplicationLowPriorityProcessorSchedulerWorkerCount` | global | `128` |
-| `history.ReplicationLowPriorityTaskParallelism` | global | `1` |
-| `history.ReplicationMultipleBatches` | global | `false` |
-| `history.ReplicationProcessorSchedulerQueueSize` | global | `128` |
-| `history.ReplicationProcessorSchedulerWorkerCount` | global | `512` |
-| `history.ReplicationProgressCacheMaxSize` | global | `128000` |
-| `history.ReplicationProgressCacheTTL` | global | `1h` |
-| `history.ReplicationReceiverLivenessMultiplier` | global | `3` |
-| `history.ReplicationReceiverMaxOutstandingTaskCount` | global | `500` |
-| `history.ReplicationReceiverSlowSubmissionWindow` | global | `10*1s` |
-| `history.ReplicationReceiverSubmissionLatencyThreshold` | global | `1*1s` |
-| `history.ReplicationResendMaxBatchCount` | global | `10` |
-| `history.ReplicationStreamEventLoopRetryMaxAttempts` | global | `100` |
-| `history.ReplicationStreamMaxLifetime` | global | `0` |
-| `history.ReplicationStreamMaxLifetimeJitter` | global | `0.1` |
-| `history.ReplicationStreamReadBufferSize` | global | `0` |
-| `history.ReplicationStreamSendEmptyTaskDuration` | global | `1m` |
-| `history.ReplicationStreamSenderErrorRetryBackoffCoefficient` | global | `1.2` |
-| `history.ReplicationStreamSenderErrorRetryExpiration` | global | `3*1m` |
-| `history.ReplicationStreamSenderErrorRetryMaxAttempts` | global | `80` |
-| `history.ReplicationStreamSenderErrorRetryMaxInterval` | global | `3*1s` |
-| `history.ReplicationStreamSenderErrorRetryWait` | global | `1*1s` |
-| `history.ReplicationStreamSenderHighPriorityQPS` | global | `100` |
-| `history.ReplicationStreamSenderLivenessMultiplier` | global | `10` |
-| `history.ReplicationStreamSenderLowPriorityQPS` | global | `100` |
-| `history.ReplicationStreamSenderSkipStuckTask` | global | `false` |
-| `history.ReplicationStreamSyncStatusDuration` | global | `1*1s` |
-| `history.ReplicationTaskApplyTimeout` | global | `20*1s` |
-| `history.ReplicationTaskConverterLowPriorityLockMaxAttempts` | global | `3` |
-| `history.ReplicationTaskFetcherAggregationInterval` | global | `2*1s` |
-| `history.ReplicationTaskFetcherErrorRetryWait` | global | `1s` |
-| `history.ReplicationTaskFetcherParallelism` | global | `4` |
-| `history.ReplicationTaskFetcherTimerJitterCoefficient` | global | `0.15` |
-| `history.ReplicationTaskProcessorCleanupInterval` | shard ID | `1*1m` |
-| `history.ReplicationTaskProcessorCleanupJitterCoefficient` | shard ID | `0.15` |
-| `history.ReplicationTaskProcessorErrorRetryBackoffCoefficient` | shard ID | `1.2` |
-| `history.ReplicationTaskProcessorErrorRetryExpiration` | shard ID | `5*1m` |
-| `history.ReplicationTaskProcessorErrorRetryMaxAttempts` | shard ID | `80` |
-| `history.ReplicationTaskProcessorErrorRetryMaxInterval` | shard ID | `5*1s` |
-| `history.ReplicationTaskProcessorErrorRetryWait` | shard ID | `1*1s` |
-| `history.ReplicationTaskProcessorHostQPS` | global | `1500` |
-| `history.ReplicationTaskProcessorNoTaskInitialWait` | shard ID | `2*1s` |
-| `history.ReplicationTaskProcessorShardQPS` | global | `30` |
-| `history.SkipReapplicationByNamespaceID` | namespace ID | `false` |
-| `history.TaskDLQEnabled` | global | `true` |
-| `history.TaskDLQErrorPattern` | global | `""` |
-| `history.TaskDLQInternalErrors` | global | `false` |
-| `history.TaskDLQUnexpectedErrorAttempts` | global | `70` |
-| `history.acquireShardConcurrency` | global | `10` |
-| `history.acquireShardInterval` | global | `1m` |
-| `history.alignMembershipChange` | global | `0*1s` |
-| `history.allowResetWithPendingChildren` | namespace | `true` |
-| `history.archivalBackendMaxRPS` | global | `10000.0` |
-| `history.archivalProcessorArchiveDelay` | global | `5*1m` |
-| `history.archivalProcessorMaxPollHostRPS` | global | `0` |
-| `history.archivalProcessorMaxPollInterval` | global | `5*1m` |
-| `history.archivalProcessorMaxPollIntervalJitterCoefficient` | global | `0.15` |
-| `history.archivalProcessorMaxPollRPS` | global | `20` |
-| `history.archivalProcessorPollBackoffInterval` | global | `5*1s` |
-| `history.archivalProcessorSchedulerWorkerCount` | global | `512` |
-| `history.archivalProcessorUpdateAckInterval` | global | `30*1s` |
-| `history.archivalProcessorUpdateAckIntervalJitterCoefficient` | global | `0.15` |
-| `history.archivalQueueMaxReaderCount` | global | `2` |
-| `history.archivalTaskBatchSize` | global | `100` |
-| `history.businessIDReuseBurstRatio` | namespace | `1.0` |
-| `history.businessIDReuseLimiterCacheSize` | global | `10000` |
-| `history.businessIDReuseLimiterCacheTTL` | global | `60*1s` |
-| `history.businessIDReuseRate` | namespace | `0` |
-| `history.cacheBackgroundEvict` | global | `DefaultHistoryCacheBackgroundEvictSettings` |
-| `history.cacheNonUserContextLockTimeout` | global | `500*1ms` |
-| `history.cacheSizeBasedLimit` | global | `false` |
-| `history.cacheTTL` | global | `1h` |
-| `history.catalogProcessorEnableCloseWorkflowCleanup` | namespace | `false` |
-| `history.catalogProcessorEnsureCloseBeforeDelete` | global | `false` |
-| `history.catalogProcessorMaxPollHostRPS` | global | `0` |
-| `history.catalogProcessorMaxPollInterval` | global | `1*1m` |
-| `history.catalogProcessorMaxPollIntervalJitterCoefficient` | global | `0.15` |
-| `history.catalogProcessorMaxPollRPS` | global | `20` |
-| `history.catalogProcessorPollBackoffInterval` | global | `5*1s` |
-| `history.catalogProcessorRelocateAttributesMinBlobSize` | namespace | `0` |
-| `history.catalogProcessorSchedulerActiveRoundRobinWeights` | namespace | `nil` |
-| `history.catalogProcessorSchedulerStandbyRoundRobinWeights` | namespace | `nil` |
-| `history.catalogProcessorSchedulerWorkerCount` | global | `512` |
-| `history.catalogProcessorUpdateAckInterval` | global | `30*1s` |
-| `history.catalogProcessorUpdateAckIntervalJitterCoefficient` | global | `0.15` |
-| `history.catalogQueueMaxReaderCount` | global | `2` |
-| `history.catalogTaskBatchSize` | global | `100` |
-| `history.chasmDLQScheduledPureTaskOnValidation` | namespace | `false` |
-| `history.chasmLogicalTaskCountAlertThreshold` | engine task type | `0` |
-| `history.chasmMaxInMemoryPureTasks` | global | `32` |
-| `history.chasmSchedulerCreationRolloutPercent` | namespace | `0` |
-| `history.chasmSchedulerMigrationRolloutPercent` | namespace | `0` |
-| `history.clientOwnershipCachingEnabled` | global | `false` |
-| `history.clientOwnershipCachingUnusedTTL` | global | `30*1s` |
-| `history.connectionCloseDelay` | global | `60*1s` |
-| `history.defaultActivityRetryPolicy` | namespace | `retrypolicy.DefaultDefaultRetrySettings` |
-| `history.defaultWorkflowRetryPolicy` | namespace | `retrypolicy.DefaultDefaultRetrySettings` |
-| `history.defaultWorkflowTaskTimeout` | namespace | `primitives.DefaultWorkflowTaskTimeout` |
-| `history.disableFetchRelocatableAttributesFromCatalog` | namespace | `false` |
-| `history.discardSpeculativeWorkflowTaskMaximumEventsCount` | global | `10` |
-| `history.emitImmediateQueueBacklogAge` | global | `true` |
-| `history.emitReplicationLifecycleEvents` | global | `false` |
-| `history.emitShardLagLog` | global | `false` |
-| `history.enableAsyncParentWorkflowResend` | global | `false` |
-| `history.enableBestEffortDeleteTasksOnWorkflowUpdate` | global | `false` |
-| `history.enableCHASMCallbacks` | namespace | `true` |
-| `history.enableCHASMSchedulerCreation` | namespace | `false` |
-| `history.enableCHASMSchedulerMigration` | namespace | `false` |
-| `history.enableCHASMSchedulerMigrationWithRunningWorkflows` | namespace | `false` |
-| `history.enableCHASMSchedulerRouting` | namespace | `true` |
-| `history.enableCHASMSchedulerSentinels` | namespace | `true` |
-| `history.enableCHASMSignalBacklinks` | namespace | `false` |
-| `history.enableCHASMSkipPersistence` | namespace | `false` |
-| `history.enableCHASMWorkflowRootOnStart` | namespace | `true` |
-| `history.enableCatalogArchivalRecordDeduplication` | namespace | `false` |
-| `history.enableChasm` | namespace | `true` |
-| `history.enableChasmRequestIDDataNode` | namespace | `true` |
-| `history.enableChildWorkflowCompletionRecovery` | namespace | `true` |
-| `history.enableChildWorkflowResend` | global | `false` |
-| `history.enableCloseInboundReplicationStreamOnShutdown` | global | `true` |
-| `history.enableCrossRunRequestIDDedup` | namespace | `false` |
-| `history.enableDropRepeatedWorkflowTaskFailures` | namespace | `false` |
-| `history.enableHistoryNodeTransactionIDValidation` | global | `false` |
-| `history.enableHistoryReplicationDLQV2` | global | `true` |
-| `history.enableHostLevelEventsCache` | global | `true` |
-| `history.enableOrphanedChildWorkflowReplacement` | namespace | `false` |
-| `history.enableOutboundTaskThrottleController` | global | `false` |
-| `history.enablePaginationTokenBranchReplacement` | global | `true` |
-| `history.enablePaginationTokenBranchValidation` | global | `true` |
-| `history.enablePaginationTokenBranchValidationShadowMode` | global | `false` |
-| `history.enableParentClosePolicy` | namespace | `true` |
-| `history.enableReplicationGradualConnect` | global | `false` |
-| `history.enableReplicationStream` | global | `true` |
-| `history.enableResetWorkflowRequestIdDeduplication` | namespace | `true` |
-| `history.enableSeparateReplicationEnableFlag` | global | `false` |
-| `history.enableSignalWithStartFromWorkflow` | namespace | `false` |
-| `history.enableSignalWithStartRequestIdDeduplication` | namespace | `true` |
-| `history.enableSignalWithStartWorkflowTaskBackoff` | namespace | `false` |
-| `history.enableTransitionHistory` | namespace | `true` |
-| `history.enableUpdateCallbacks` | namespace | `false` |
-| `history.enableUpdateWithStartRetryOnClosedWorkflowAbort` | namespace | `true` |
-| `history.enableUpdateWithStartRetryableErrorOnClosedWorkflowAbort` | namespace | `true` |
-| `history.enableUpdateWorkflowModeIgnoreCurrent` | global | `true` |
-| `history.enableVersionReactivationSignals` | global | `true` |
-| `history.enableWorkflowExecutionTimeoutTimer` | global | `true` |
-| `history.enableWorkflowIdReuseStartTimeValidation` | namespace | `false` |
-| `history.enableWorkflowTaskCompletionPagination` | namespace | `false` |
-| `history.enableWorkflowTaskStampIncrementOnFailure` | global | `false` |
-| `history.eventsCacheMaxSizeBytes` | global | `512*1024` |
-| `history.eventsCacheTTL` | global | `1h` |
-| `history.eventsHostLevelCacheMaxSizeBytes` | global | `512*512*1024` |
-| `history.externalPayloadsEnabled` | namespace | `true` |
-| `history.healthHistoryInitializationTime` | global | `60*1s` |
-| `history.healthPersistenceErrorRatio` | global | `0.90` |
-| `history.healthPersistenceLatencyFailure` | global | `500` |
-| `history.healthRPCErrorRatio` | global | `0.90` |
-| `history.healthRPCLatencyFailure` | global | `500` |
-| `history.historyMaxAutoResetPoints` | namespace | `primitives.DefaultHistoryMaxAutoResetPoints` |
-| `history.hostLevelCacheMaxSize` | global | `128000` |
-| `history.hostLevelCacheMaxSizeBytes` | global | `256000*4*1024` |
-| `history.longPollExpirationInterval` | namespace | `1s*20` |
-| `history.maxInFlightUpdatePayloads` | namespace | `20*1024*1024` |
-| `history.maxInFlightUpdates` | namespace | `10` |
-| `history.maxLocalParentWorkflowVerificationDuration` | global | `5*1m` |
-| `history.maxTotalUpdates` | namespace | `2000` |
-| `history.maxTotalUpdates.suggestRolloverThreshold` | namespace | `0.9` |
-| `history.maximumBufferedEventsBatch` | global | `100` |
-| `history.maximumBufferedEventsSizeInBytes` | global | `2*1024*1024` |
-| `history.maximumEventBatchSizeInBytes` | global | `0` |
-| `history.maximumRequestIDsInChasmDataNode` | namespace | `50` |
-| `history.maximumRequestIDsPerExecution` | namespace | `25` |
-| `history.maximumSignalsPerExecution` | namespace | `10000` |
-| `history.memoryTimerProcessorSchedulerWorkerCount` | global | `64` |
-| `history.mutableStateChecksumGenProbability` | namespace | `0` |
-| `history.mutableStateChecksumInvalidateBefore` | global | `0` |
-| `history.mutableStateChecksumVerifyProbability` | namespace | `0` |
-| `history.namespaceRPS` | namespace | `0` |
-| `history.numParentClosePolicySystemWorkflows` | global | `1000` |
-| `history.outboundProcessorMaxPollHostRPS` | global | `0` |
-| `history.outboundProcessorMaxPollInterval` | global | `1*1m` |
-| `history.outboundProcessorMaxPollIntervalJitterCoefficient` | global | `0.15` |
-| `history.outboundProcessorMaxPollRPS` | global | `20` |
-| `history.outboundProcessorPollBackoffInterval` | global | `5*1s` |
-| `history.outboundProcessorUpdateAckInterval` | global | `30*1s` |
-| `history.outboundProcessorUpdateAckIntervalJitterCoefficient` | global | `0.15` |
-| `history.outboundQueue.circuitBreakerSettings` | destination | `CircuitBreakerSettings{}` |
-| `history.outboundQueue.groupLimiter.bufferSize` | destination | `100` |
-| `history.outboundQueue.groupLimiter.concurrency` | destination | `100` |
-| `history.outboundQueue.hostScheduler.maxTaskRPS` | destination | `100.0` |
-| `history.outboundQueue.standbyTaskMissingEventsDestinationDownErr` | destination | `true` |
-| `history.outboundQueue.standbyTaskMissingEventsDiscardDelay` | destination | `math.MaxInt64` |
-| `history.outboundQueueMaxPredicateSize` | global | `10*1024` |
-| `history.outboundQueueMaxReaderCount` | global | `4` |
-| `history.outboundQueuePendingTaskCriticalCount` | global | `9000` |
-| `history.outboundQueuePendingTasksMaxCount` | global | `10000` |
-| `history.outboundTaskBatchSize` | global | `100` |
-| `history.parentClosePolicyThreshold` | namespace | `10` |
-| `history.persistenceDynamicRateLimitingParams` | global | `DefaultDynamicRateLimitingParams` |
-| `history.persistenceGlobalMaxQPS` | global | `0` |
-| `history.persistenceGlobalNamespaceMaxQPS` | namespace | `0` |
-| `history.persistenceMaxQPS` | global | `9000` |
-| `history.persistenceNamespaceMaxQPS` | namespace | `0` |
-| `history.persistencePerShardNamespaceMaxQPS` | namespace | `0` |
-| `history.queueCriticalSlicesCount` | global | `50` |
-| `history.queueMaxPredicateSize` | global | `10*1024` |
-| `history.queueMoveGroupTaskCountBase` | global | `500` |
-| `history.queueMoveGroupTaskCountMultiplier` | global | `3.0` |
-| `history.queuePendingTaskCriticalCount` | global | `9000` |
-| `history.queuePendingTasksMaxCount` | global | `10000` |
-| `history.queueRangeCompleteBatchSize` | global | `0` |
-| `history.queueRangeCompleteTimeout` | global | `5*1s` |
-| `history.queueReaderStuckCriticalAttempts` | global | `3` |
-| `history.queueReaderStuckShadowMode` | global | `false` |
-| `history.queueShrinkPredicateMaxPendingKeys` | global | `10` |
-| `history.replicatorMaxSkipTaskCount` | global | `250` |
-| `history.replicatorProcessorMaxPollInterval` | global | `1*1m` |
-| `history.replicatorProcessorMaxPollIntervalJitterCoefficient` | global | `0.15` |
-| `history.replicatorTaskBatchSize` | global | `100` |
-| `history.requestIDMaxAge` | namespace | `7*24*1h` |
-| `history.retentionTimerJitterDuration` | global | `30*1m` |
-| `history.routingInfoCacheMaxSize` | global | `10000` |
-| `history.routingInfoCacheTTL` | global | `1*1s` |
-| `history.rps` | global | `3000` |
-| `history.sendRawHistoryBetweenInternalServices` | global | `false` |
-| `history.sendRawHistoryBytesToMatchingService` | global | `false` |
-| `history.sendTransientOrSpeculativeWorkflowTaskEvents` | namespace | `true` |
-| `history.shardFinalizerTimeout` | global | `2*1s` |
-| `history.shardFirstUpdateInterval` | global | `10*1s` |
-| `history.shardIOConcurrency` | global | `1` |
-| `history.shardIOTimeout` | global | `5*1s*debug.TimeoutMultiplier` |
-| `history.shardLingerOwnershipCheckQPS` | global | `4` |
-| `history.shardLingerTimeLimit` | global | `0` |
-| `history.shardSyncMinInterval` | global | `5*1m` |
-| `history.shardUpdateMinInterval` | global | `5*1m` |
-| `history.shardUpdateMinTasksCompleted` | global | `1000` |
-| `history.shutdownDrainDuration` | global | `0*1s` |
-| `history.standbyClusterDelay` | global | `5*1m` |
-| `history.standbyTaskMissingEventsDiscardDelay` | task type | `15*1m` |
-| `history.standbyTaskMissingEventsResendDelay` | task type | `10*1m` |
-| `history.standbyTaskReReplicationContextTimeout` | namespace ID | `30*1s` |
-| `history.startupMembershipJoinDelay` | global | `0*1s` |
-| `history.taskSchedulerEnableExecutionQueueScheduler` | global | `false` |
-| `history.taskSchedulerEnableRateLimiter` | global | `false` |
-| `history.taskSchedulerEnableRateLimiterShadowMode` | global | `true` |
-| `history.taskSchedulerExecutionQueueSchedulerMaxQueues` | global | `500` |
-| `history.taskSchedulerExecutionQueueSchedulerQueueConcurrency` | global | `2` |
-| `history.taskSchedulerExecutionQueueSchedulerQueueTTL` | global | `5*1s` |
-| `history.taskSchedulerGlobalMaxQPS` | global | `0` |
-| `history.taskSchedulerGlobalNamespaceMaxQPS` | namespace | `0` |
-| `history.taskSchedulerInactiveChannelDeletionDelay` | global | `1h` |
-| `history.taskSchedulerMaxQPS` | global | `0` |
-| `history.taskSchedulerNamespaceMaxQPS` | namespace | `0` |
-| `history.taskSchedulerRateLimiterStartupDelay` | global | `5*1s` |
-| `history.taskThrottleController` | global | `DefaultTaskThrottleControllerSettings` |
-| `history.throttledLogRPS` | global | `4` |
-| `history.timerProcessorMaxPollHostRPS` | global | `0` |
-| `history.timerProcessorMaxPollInterval` | global | `5*1m` |
-| `history.timerProcessorMaxPollIntervalJitterCoefficient` | global | `0.15` |
-| `history.timerProcessorMaxPollRPS` | global | `20` |
-| `history.timerProcessorMaxTimeShift` | global | `1*1s` |
-| `history.timerProcessorPollBackoffInterval` | global | `5*1s` |
-| `history.timerProcessorSchedulerActiveRoundRobinWeights` | namespace | `nil` |
-| `history.timerProcessorSchedulerStandbyRoundRobinWeights` | namespace | `nil` |
-| `history.timerProcessorSchedulerWorkerCount` | global | `512` |
-| `history.timerProcessorUpdateAckInterval` | global | `30*1s` |
-| `history.timerProcessorUpdateAckIntervalJitterCoefficient` | global | `0.15` |
-| `history.timerQueueMaxReaderCount` | global | `2` |
-| `history.timerTaskBatchSize` | global | `100` |
-| `history.transferProcessorEnsureCloseBeforeDelete` | global | `true` |
-| `history.transferProcessorMaxPollHostRPS` | global | `0` |
-| `history.transferProcessorMaxPollInterval` | global | `1*1m` |
-| `history.transferProcessorMaxPollIntervalJitterCoefficient` | global | `0.15` |
-| `history.transferProcessorMaxPollRPS` | global | `20` |
-| `history.transferProcessorPollBackoffInterval` | global | `5*1s` |
-| `history.transferProcessorSchedulerActiveRoundRobinWeights` | namespace | `nil` |
-| `history.transferProcessorSchedulerStandbyRoundRobinWeights` | namespace | `nil` |
-| `history.transferProcessorSchedulerWorkerCount` | global | `512` |
-| `history.transferProcessorUpdateAckInterval` | global | `30*1s` |
-| `history.transferProcessorUpdateAckIntervalJitterCoefficient` | global | `0.15` |
-| `history.transferQueueMaxReaderCount` | global | `2` |
-| `history.transferTaskBatchSize` | global | `100` |
-| `history.validateReplicationTaskSourceCluster` | global | `true` |
-| `history.versionMembershipCacheMaxSize` | global | `10000` |
-| `history.versionMembershipCacheTTL` | global | `1*1s` |
-| `history.workflowIdReuseMinimalInterval` | namespace | `1*1s` |
-| `history.workflowResendHostMaxInFlight` | global | `16` |
-| `history.workflowTaskCompletionBufferNamespaceRatio` | namespace | `0.5` |
-| `history.workflowTaskCompletionBufferNewPaginationRatio` | namespace | `0.75` |
-| `history.workflowTaskCompletionBufferSizeLimit` | namespace | `40*1024*1024` |
-| `history.workflowTaskCompletionBufferTotalSizeLimit` | global | `1024*1024*1024` |
-| `history.workflowTaskCriticalAttempt` | global | `10` |
-| `history.workflowTaskHeartbeatTimeout` | namespace | `1m*30` |
-| `history.workflowTaskRetryMaxInterval` | global | `1m*10` |
-| `history.xdcCacheMaxSizeBytes` | global | `8*1024*1024` |
-| `internal-frontend.globalNamespaceRPS` | namespace | `0` |
-| `internal-frontend.globalNamespaceRPS.catalog` | namespace | `0` |
-| `limit.blobSize.error` | namespace | `2*1024*1024` |
-| `limit.blobSize.warn` | namespace | `512*1024` |
-| `limit.endpointDescriptionMaxSize` | namespace | `20000` |
-| `limit.endpointExternalURLMaxLength` | global | `4*1024` |
-| `limit.endpointListDefaultPageSize` | global | `100` |
-| `limit.endpointListMaxPageSize` | global | `1000` |
-| `limit.endpointNameMaxLength` | global | `200` |
-| `limit.historyCount.error` | namespace | `50*1024` |
-| `limit.historyCount.suggestRollover` | namespace | `4*1024` |
-| `limit.historyCount.warn` | namespace | `10*1024` |
-| `limit.historyMaxPageSize` | namespace | `primitives.GetHistoryMaxPageSize` |
-| `limit.historySize.error` | namespace | `50*1024*1024` |
-| `limit.historySize.suggestRollover` | namespace | `4*1024*1024` |
-| `limit.historySize.warn` | namespace | `10*1024*1024` |
-| `limit.maxIDLength` | global | `1000` |
-| `limit.memoSize.error` | namespace | `2*1024*1024` |
-| `limit.memoSize.warn` | namespace | `2*1024` |
-| `limit.mutableStateActivityFailureSize.error` | namespace | `4*1024` |
-| `limit.mutableStateActivityFailureSize.warn` | namespace | `2*1024` |
-| `limit.mutableStateActivityFailureTotalSize.error` | namespace | `4*1024*1024` |
-| `limit.mutableStateActivityFailureTotalSize.warn` | namespace | `2*1024*1024` |
-| `limit.mutableStateSize.error` | global | `8*1024*1024` |
-| `limit.mutableStateSize.warn` | global | `1*1024*1024` |
-| `limit.mutableStateTombstoneCountLimit` | global | `16` |
-| `limit.numPendingActivities.error` | namespace | `2000` |
-| `limit.numPendingCancelRequests.error` | namespace | `2000` |
-| `limit.numPendingChildExecutions.error` | namespace | `2000` |
-| `limit.numPendingSignals.error` | namespace | `2000` |
-| `limit.reachabilityQueryBuildIds` | global | `5` |
-| `limit.reachabilityTaskQueueScan` | global | `20` |
-| `limit.taskQueuesPerBuildId` | namespace | `20` |
-| `limit.userMetadataDetailsSize` | namespace | `20000` |
-| `limit.userMetadataSummarySize` | namespace | `400` |
-| `limit.versionBuildIdLimitPerQueue` | namespace | `100` |
-| `limit.versionCompatibleSetLimitPerQueue` | namespace | `10` |
-| `limit.workerBuildIdSize` | global | `255` |
-| `limit.wv.AssignmentRuleLimitPerQueue` | namespace | `100` |
-| `limit.wv.RedirectRuleLimitPerQueue` | namespace | `500` |
-| `limit.wv.RedirectRuleMaxUpstreamBuildIDsPerQueue` | namespace | `50` |
-| `matching.PollerHistoryTTL` | namespace | `5*1m` |
-| `matching.TaskQueueInfoByBuildIdTTL` | task queue | `5*1s` |
-| `matching.alignMembershipChange` | global | `0*1s` |
-| `matching.backlogMetricsEmitInterval` | task queue | `1m` |
-| `matching.backlogNegligibleAge` | task queue | `5*1s` |
-| `matching.backlogTaskForwardTimeout` | task queue | `60*1s` |
-| `matching.bridgeEndpointsRefreshInterval` | global | `10*1s` |
-| `matching.connectionCloseDelay` | global | `30*1s` |
-| `matching.deploymentVersionMonitorGracePeriod` | task queue | `5*1m` |
-| `matching.deploymentVersionMonitorInterval` | task queue | `1m` |
-| `matching.deploymentWorkflowVersion` | namespace | `2` |
-| `matching.emitTaskDispatchLatencyAtPoll` | task queue | `true` |
-| `matching.enableFairness` | task queue | `ConvertGradualChange(false)` |
-| `matching.enablePollerAutoscalingMetrics` | global | `false` |
-| `matching.enablePollerScalingDecisionMetrics` | task queue | `true` |
-| `matching.enableTaskQueueUserDataRevisionMerge` | namespace | `true` |
-| `matching.enableWorkerConfigEvents` | namespace | `false` |
-| `matching.enableWorkerDeploymentVersionDemotionSignal` | global | `false` |
-| `matching.enableWorkerMetricsEvents` | namespace | `false` |
-| `matching.enableWorkerPluginMetrics` | global | `false` |
-| `matching.ephemeralDataUpdateInterval` | task queue | `5*1s` |
-| `matching.fairnessCounter` | task queue | `counter.DefaultCounterParams` |
-| `matching.fairnessKeyRateLimitCacheSize` | task queue | `2000` |
-| `matching.fairnessPassDither` | task queue | `false` |
-| `matching.forwardPollRetryMaxInterval` | task queue | `10*1s` |
-| `matching.forwarderMaxChildrenPerNode` | task queue | `20` |
-| `matching.forwarderMaxOutstandingPolls` | task queue | `1` |
-| `matching.forwarderMaxOutstandingTasks` | task queue | `1` |
-| `matching.forwarderMaxRatePerSecond` | task queue | `10` |
-| `matching.getTasksBatchSize` | task queue | `1000` |
-| `matching.getTasksReloadAt` | task queue | `100` |
-| `matching.getUserDataLongPollTimeout` | global | `5*1m-10*1s` |
-| `matching.getUserDataRefresh` | global | `5*1m` |
-| `matching.gradualMembershipChange` | global | `0*1s` |
-| `matching.historyMaxPageSize` | namespace | `primitives.GetHistoryMaxPageSize` |
-| `matching.listBridgeEndpointsLongPollTimeout` | global | `5*1m-10*1s` |
-| `matching.longPollExpirationInterval` | task queue | `1m` |
-| `matching.maxDeployments` | namespace | `100` |
-| `matching.maxFairnessKeyWeightOverrides` | task queue | `1000` |
-| `matching.maxTaskBatchSize` | task queue | `100` |
-| `matching.maxTaskDeleteBatchSize` | task queue | `100` |
-| `matching.maxTaskQueueIdleTime` | task queue | `5*1m` |
-| `matching.maxTaskQueuesInDeployment` | namespace | `1000` |
-| `matching.maxTaskQueuesInDeploymentVersion` | namespace | `100` |
-| `matching.maxVersionsInDeployment` | namespace | `100` |
-| `matching.maxVersionsInTaskQueue` | namespace | `200` |
-| `matching.maxWaitForPollerBeforeFwd` | task queue | `200*1ms` |
-| `matching.membershipUnloadDelay` | global | `500*1ms` |
-| `matching.metadataUpdateOnAppendInterval` | task queue | `5*1s` |
-| `matching.namespaceRPS` | namespace | `0` |
-| `matching.numTaskqueueReadPartitions` | task queue | `defaultNumTaskQueuePartitions` |
-| `matching.numTaskqueueWritePartitions` | task queue | `defaultNumTaskQueuePartitions` |
-| `matching.outstandingTaskAppendsThreshold` | task queue | `250` |
-| `matching.partitionScaleAllowedDrift` | task queue | `PartitionScaleAllowedDrift{ Delta: 1, Ratio: 1.5, }` |
-| `matching.partitionScaleManager` | task queue | `PartitionScaleManagerSettings{ Enabled: false, MaxRate: 0.33, ShrinkRatio: 0.1, ShrinkDelta: 8, BatchSize: 100, BackgroundInterval: 23 * 1s, DrainBufferTime: 15 * 1s, ShadowModeLogInterval: 30 * 1s, }` |
-| `matching.partitionScaler` | task queue | `ConvertSimplePartitionScalerSettings` |
-| `matching.persistenceDynamicRateLimitingParams` | global | `DefaultDynamicRateLimitingParams` |
-| `matching.persistenceGlobalMaxQPS` | global | `0` |
-| `matching.persistenceGlobalNamespaceMaxQPS` | namespace | `0` |
-| `matching.persistenceMaxQPS` | global | `3000` |
-| `matching.persistenceNamespaceMaxQPS` | namespace | `0` |
-| `matching.pollerScalingDecisionsPerSecond` | task queue | `10` |
-| `matching.pollerScalingMinimumBacklog` | task queue | `200*1ms` |
-| `matching.pollerScalingTaskAddToDispatchRatio` | task queue | `1.05` |
-| `matching.pollerScalingWaitTime` | task queue | `5*1s` |
-| `matching.priorityBacklogForwarding` | task queue | `true` |
-| `matching.priorityLevels` | task queue | `5` |
-| `matching.queryPollerUnavailableWindow` | global | `20*1s` |
-| `matching.queryWorkflowTaskTimeoutLogRate` | task queue | `0.0` |
-| `matching.rps` | global | `1200` |
-| `matching.shutdownDrainDuration` | global | `0*1s` |
-| `matching.spreadRoutingBatchSize` | global | `ConvertGradualChange[int](0)` |
-| `matching.taskDeleteInterval` | task queue | `15*1s` |
-| `matching.throttledLogRPS` | global | `20` |
-| `matching.updateAckInterval` | task queue | `1 * 1m` |
-| `matching.useSignalsV2ForPollerScaling` | task queue | `true` |
-| `matching.validatorBatchSize` | task queue | `10` |
-| `matching.validatorValidationThreshold` | task queue | `600*1s` |
-| `matching.workerControllerNoPollerHookWindow` | global | `5*1s` |
-| `matching.workerMetricsEventInterval` | namespace | `5*1m` |
-| `matching.workerRegistryEntryTTL` | global | `5*1m` |
-| `matching.workerRegistryEvictionInterval` | global | `1*1m` |
-| `matching.workerRegistryMaxEntries` | global | `1_000_000` |
-| `matching.workerRegistryMinEvictAge` | global | `1*1m` |
-| `matching.workerRegistryNumBuckets` | global | `10` |
-| `matching.wv.DeletedRuleRetentionTime` | namespace | `14*24*1h` |
-| `matching.wv.ReachabilityBuildIdCatalogGracePeriod` | namespace | `3*1m` |
-| `matching.wv.VersionDrainageStatusCatalogGracePeriod` | namespace | `3*1m` |
-| `matching.wv.VersionDrainageStatusRefreshInterval` | namespace | `3*1m` |
-| `matching.wv.reachabilityCacheClosedWFsTTL` | global | `10*1m` |
-| `matching.wv.reachabilityCacheOpenWFsTTL` | global | `1m` |
-| `metrics.breakdownByBuildID` | task queue | `true` |
-| `metrics.breakdownByPartition` | task queue | `true` |
-| `metrics.breakdownByTaskQueue` | task queue | `true` |
-| `rpc.slowRequestLoggingThreshold` | global | `5*1s` |
-| `scheduler.specMaxIterations` | global | `2*7*24*60*60` |
-| `scheduler.specWarnIterations` | global | `24*60*60` |
-| `system.bridgeReadThroughCacheSize` | global | `100` |
-| `system.bridgeReadThroughCacheTTL` | global | `30*1s` |
-| `system.catalogAllowList` | namespace | `false` |
-| `system.catalogArchivalState` | global | `""` |
-| `system.catalogDisableOrderByClause` | namespace | `true` |
-| `system.catalogEnableManualPagination` | namespace | `true` |
-| `system.catalogEnableShadowReadMode` | global | `false` |
-| `system.catalogPersistenceMaxReadQPS` | global | `9000` |
-| `system.catalogPersistenceMaxWriteQPS` | global | `9000` |
-| `system.catalogPersistenceSlowQueryThreshold` | global | `1s` |
-| `system.chasmSchedulerTimeSkippingEnabled` | namespace | `false` |
-| `system.clusterMetadataRefreshInterval` | global | `1m` |
-| `system.deadlock.AbortProcess` | global | `false` |
-| `system.deadlock.DumpGoroutines` | global | `true` |
-| `system.deadlock.FailHealthCheck` | global | `false` |
-| `system.deadlock.Interval` | global | `60*1s` |
-| `system.deadlock.MaxWorkersPerRoot` | global | `10` |
-| `system.disableStreamingAuthorizer` | global | `false` |
-| `system.disallowQuery` | namespace | `false` |
-| `system.emitNamespaceLifecycleEvents` | global | `false` |
-| `system.enableActivityEagerDispatchCheck` | namespace | `false` |
-| `system.enableActivityEagerExecution` | namespace | `true` |
-| `system.enableActivityRetryStampIncrement` | global | `false` |
-| `system.enableAffinityQuery` | namespace | `true` |
-| `system.enableCancelActivityWorkerCommand` | namespace | `false` |
-| `system.enableCrossNamespaceCommands` | global | `false` |
-| `system.enableDataLossMetrics` | global | `false` |
-| `system.enableDeploymentVersions` | namespace | `true` |
-| `system.enableDeployments` | namespace | `false` |
-| `system.enableEagerWorkflowStart` | namespace | `true` |
-| `system.enableInternodeClientKeepAlive` | global | `false` |
-| `system.enableInternodeServerKeepAlive` | global | `false` |
-| `system.enableNamespaceNotActiveAutoForwarding` | namespace | `true` |
-| `system.enableParentClosePolicyWorker` | global | `true` |
-| `system.enableReadFromCatalogArchival` | global | `false` |
-| `system.enableReadFromHistoryArchival` | global | `false` |
-| `system.enableReadFromSecondaryCatalog` | namespace | `false` |
-| `system.enableRingpopTLS` | global | `false` |
-| `system.enableSendTargetVersionChanged` | namespace | `true` |
-| `system.enableSuggestCaNOnNewTargetVersion` | namespace | `false` |
-| `system.enableWorkflowEagerDispatchCheck` | namespace | `false` |
-| `system.forceBridgeEndpointRefreshOnRead` | global | `false` |
-| `system.forceIndexedAttributesCacheRefreshOnRead` | global | `false` |
-| `system.forceNamespaceSelectedAPIAutoForwarding` | namespace | `false` |
-| `system.healthCheckHistoryGRPCSettings` | global | `health.Settings{}` |
-| `system.historyArchivalState` | global | `""` |
-| `system.historyHealthSignalLatencyWindowCount` | global | `10` |
-| `system.historyHealthSignalLatencyWindowSize` | global | `5*1s` |
-| `system.historyHealthSignalMetricsEnabled` | global | `true` |
-| `system.historyHealthSignalPercentileLatencySettings` | global | `LatencyHealthChecksPerPercentile{}` |
-| `system.historyHealthSignalUsePercentiles` | global | `false` |
-| `system.logAllReqErrors` | namespace | `false` |
-| `system.maxCallbacksPerWorkflow` | namespace | `32` |
-| `system.maxServiceErrorMessageLength` | global | `4000` |
-| `system.namespaceCacheRefreshInterval` | global | `2*1s` |
-| `system.namespaceMinRetentionGlobal` | global | `24*1h` |
-| `system.namespaceMinRetentionLocal` | global | `1h` |
-| `system.namespaceReplicationTransportMode` | global | `convertStringEnum([]string{NamespaceReplicationTransportModeLegacy, NamespaceReplicationTransportModeShadow, NamespaceReplicationTransportModeCHASM})` |
-| `system.numConsecutiveWorkflowTaskProblemsToTriggerIndexedAttribute` | namespace | `5` |
-| `system.operatorRPSRatio` | global | `0.2` |
-| `system.persistenceHealthSignalAggregationEnabled` | global | `true` |
-| `system.persistenceHealthSignalBufferSize` | global | `5000` |
-| `system.persistenceHealthSignalLatencyWindowCount` | global | `10` |
-| `system.persistenceHealthSignalLatencyWindowSize` | global | `5*1s` |
-| `system.persistenceHealthSignalMetricsEnabled` | global | `true` |
-| `system.persistenceHealthSignalPercentileLatencySettings` | global | `LatencyHealthChecksPerPercentile{}` |
-| `system.persistenceHealthSignalPercentilesEnabled` | global | `false` |
-| `system.persistenceHealthSignalWindowSize` | global | `10*1s` |
-| `system.persistenceQPSBurstRatio` | global | `1.0` |
-| `system.pollWaitForNamespaceRateLimitToken` | namespace | `false` |
-| `system.refreshBridgeEndpointsLongPollTimeout` | global | `5*1m` |
-| `system.refreshBridgeEndpointsMinWait` | global | `1*1s` |
-| `system.retryUnboundedOnSystemResourceExhausted` | global | `false` |
-| `system.ringpopApproximateMaxPropagationTime` | global | `3*1s` |
-| `system.ringpopReplicaPoints` | global | `100` |
-| `system.secondaryCatalogWritingMode` | global | `convertStringEnum([]string{"off", "on", "dual"})` |
-| `system.suppressErrorSetSystemIndexedAttribute` | namespace | `false` |
-| `system.timeSkippingMaxAccumulatedDuration` | global | `10*365*24*1h` |
-| `system.timeSkippingMaxSkipPerSession` | namespace | `200` |
-| `system.transactionSizeLimit` | global | `primitives.DefaultTransactionSizeLimit` |
-| `system.useRevisionNumberForWorkerVersioning` | namespace | `true` |
-| `system.workerCommandsDispatchTimeout` | global | `5*1s*debug.TimeoutMultiplier` |
-| `system.workerCommandsMaxAttempts` | global | `30` |
-| `system.workflowTimeSkippingEnabled` | namespace | `false` |
-| `worker.ESProcessorAckTimeout` | global | `30*1s` |
-| `worker.ESProcessorBulkActions` | global | `500` |
-| `worker.ESProcessorBulkSize` | global | `16*1024*1024` |
-| `worker.ESProcessorFlushInterval` | global | `1*1s` |
-| `worker.ESProcessorNumOfWorkers` | global | `2` |
-| `worker.ParentCloseMaxConcurrentActivityExecutionSize` | global | `1000` |
-| `worker.ParentCloseMaxConcurrentActivityTaskPollers` | global | `4` |
-| `worker.ParentCloseMaxConcurrentWorkflowTaskExecutionSize` | global | `1000` |
-| `worker.ParentCloseMaxConcurrentWorkflowTaskPollers` | global | `4` |
-| `worker.ScannerMaxConcurrentActivityExecutionSize` | global | `10` |
-| `worker.ScannerMaxConcurrentActivityTaskPollers` | global | `8` |
-| `worker.ScannerMaxConcurrentWorkflowTaskExecutionSize` | global | `10` |
-| `worker.ScannerMaxConcurrentWorkflowTaskPollers` | global | `8` |
-| `worker.adminBatcherGlobalRPS` | global | `0` |
-| `worker.adminBatcherHostRPS` | global | `100` |
-| `worker.affinityCacheSize` | global | `0` |
-| `worker.batcherConcurrency` | namespace | `5` |
-| `worker.batcherRPS` | namespace | `50` |
-| `worker.buildIdScavengerCatalogRPS` | global | `1.0` |
-| `worker.buildIdScavengerEnabled` | global | `false` |
-| `worker.deleteNamespaceActivityLimitsConfig` | global | `sdkworker.Options{}` |
-| `worker.enableHistoryRateLimiter` | global | `false` |
-| `worker.enableNamespaceBatcher` | namespace | `true` |
-| `worker.enableScheduler` | namespace | `true` |
-| `worker.executionDataDurationBuffer` | global | `1h*24*90` |
-| `worker.executionEnableHistoryEventIdValidator` | global | `true` |
-| `worker.executionScannerPerHostQPS` | global | `10` |
-| `worker.executionScannerPerShardQPS` | global | `1` |
-| `worker.executionScannerWorkerCount` | global | `8` |
-| `worker.executionsScannerEnabled` | global | `false` |
-| `worker.generateMigrationTaskViaFrontend` | global | `false` |
-| `worker.historyScannerDataMinAge` | global | `60*24*1h` |
-| `worker.historyScannerEnabled` | global | `true` |
-| `worker.historyScannerVerifyRetention` | global | `true` |
-| `worker.indexerConcurrency` | global | `100` |
-| `worker.perNamespaceWorkerCount` | namespace | `1` |
-| `worker.perNamespaceWorkerOptions` | namespace | `sdkworker.Options{}` |
-| `worker.perNamespaceWorkerStartRate` | global | `10.0` |
-| `worker.persistenceDynamicRateLimitingParams` | global | `DefaultDynamicRateLimitingParams` |
-| `worker.persistenceGlobalMaxQPS` | global | `0` |
-| `worker.persistenceGlobalNamespaceMaxQPS` | namespace | `0` |
-| `worker.persistenceMaxQPS` | global | `500` |
-| `worker.persistenceNamespaceMaxQPS` | namespace | `0` |
-| `worker.protectedNamespaces` | global | `([]string)(nil)` |
-| `worker.reactivationSignalDedupCacheMaxSize` | global | `10000` |
-| `worker.removableBuildIdDurationSinceDefault` | global | `1h` |
-| `worker.scannerPersistenceMaxQPS` | global | `100` |
-| `worker.scheduleInvariantsScannerOptions` | global | `DefaultScheduleInvariantsScannerParams` |
-| `worker.schedulerLocalActivitySleepLimit` | namespace | `5*1s` |
-| `worker.schedulerNamespaceStartWorkflowRPS` | namespace | `30.0` |
-| `worker.schedulerV1VersionCeiling` | namespace | `-1` |
-| `worker.schedulerV1VersionOverride` | namespace | `-1` |
-| `worker.taskQueueScannerEnabled` | global | `true` |
-| `worker.throttledLogRPS` | global | `20` |
+| `admin.enableDescribeMutableStateRateLimit` | global | `false; classification=user-facing` |
+| `admin.enableListHistoryTasks` | global | `true; classification=user-facing` |
+| `admin.matchingNamespaceTaskqueueToPartitionDispatchRate` | task queue | `1000; classification=user-facing` |
+| `admin.matchingNamespaceToPartitionDispatchRate` | namespace | `10000; classification=user-facing` |
+| `chasm.maxLinksPerComponent` | namespace | `2000; classification=user-facing` |
+| `dynamicconfig.subscriptionPollInterval` | global | `1m; classification=internal` |
+| `frontend.ListWorkersEnabled` | namespace | `true; classification=user-facing` |
+| `frontend.MaxConcurrentAdminBatchOperation` | global | `10; classification=user-facing` |
+| `frontend.MaxConcurrentAdminBatchOperationPerNamespace` | namespace | `1; classification=user-facing` |
+| `frontend.MaxConcurrentBatchOperationPerNamespace` | namespace | `1; classification=user-facing` |
+| `frontend.MaxExecutionCountBatchOperationPerNamespace` | namespace | `1000; classification=user-facing` |
+| `frontend.WorkerCommandsEnabled` | namespace | `false; classification=user-facing` |
+| `frontend.WorkerHeartbeatsEnabled` | namespace | `true; classification=user-facing` |
+| `frontend.WorkflowPauseEnabled` | namespace | `false; classification=user-facing` |
+| `frontend.allowDeleteNamespaceIfBridgeEndpointTarget` | global | `false; classification=user-facing` |
+| `frontend.allowedExperiments` | namespace | `empty list; classification=operational-tuning` |
+| `frontend.blockOldVersioningPollers` | namespace | `false; classification=user-facing` |
+| `frontend.bridgeForwardRequestUseEndpointDispatch` | global | `false; classification=user-facing` |
+| `frontend.bridgeRequestHeadersBlacklist` | global | `ConvertWildcardStringListToRegexp; classification=user-facing` |
+| `frontend.callbackHeaderMaxLength` | namespace | `8*1024; classification=user-facing` |
+| `frontend.callbackURLMaxLength` | namespace | `1000; classification=user-facing` |
+| `frontend.catalogArchivalQueryMaxPageSize` | global | `10000; classification=user-facing` |
+| `frontend.catalogMaxPageSize` | namespace | `1000; classification=user-facing` |
+| `frontend.contextMetadataSetTrailer` | global | `false; classification=operational-tuning` |
+| `frontend.deleteNamespaceConcurrentDeleteExecutionsActivities` | global | `4; classification=user-facing` |
+| `frontend.deleteNamespaceDeleteActivityRPS` | global | `100; classification=user-facing` |
+| `frontend.deleteNamespaceDeletePageSize` | global | `1000; classification=user-facing` |
+| `frontend.deleteNamespaceNamespaceDeleteDelay` | global | `0*1h; classification=user-facing` |
+| `frontend.deleteNamespacePagesPerExecution` | global | `256; classification=user-facing` |
+| `frontend.deleteNamespaceUseChasmDeleteExecution` | global | `false; classification=user-facing` |
+| `frontend.disableListCatalogByFilter` | namespace | `false; classification=user-facing` |
+| `frontend.disabledScheduleValidations` | namespace | `empty list; classification=user-facing` |
+| `frontend.enableBatchOperationsForStandaloneActivities` | namespace | `false; classification=user-facing` |
+| `frontend.enableBatcher` | namespace | `true; classification=user-facing` |
+| `frontend.enableCancelWorkerPollsOnShutdown` | namespace | `true; classification=user-facing` |
+| `frontend.enableMatchingFanOutForPollCancellation` | namespace | `true; classification=user-facing` |
+| `frontend.enablePrincipalHeader` | namespace | `true; classification=user-facing` |
+| `frontend.enablePrincipalPropagation` | namespace | `false; classification=user-facing` |
+| `frontend.enableSchedules` | namespace | `true; classification=user-facing` |
+| `frontend.enableServerVersionCheck` | global | `os.Getenv("Chronos_VERSION_CHECK_DISABLED") == ""; classification=user-facing` |
+| `frontend.enableTokenNamespaceEnforcement` | global | `true; classification=user-facing` |
+| `frontend.enableUpdateWorkflowExecution` | namespace | `true; classification=user-facing` |
+| `frontend.enableUpdateWorkflowExecutionAsyncAccepted` | namespace | `true; classification=user-facing` |
+| `frontend.exposeAuthorizerErrors` | global | `false; classification=operational-tuning` |
+| `frontend.globalInternalPerNSNamespaceCount` | namespace | `0; classification=internal` |
+| `frontend.globalNamespaceCount` | namespace | `0; classification=user-facing` |
+| `frontend.globalNamespaceRPS` | namespace | `0; classification=user-facing` |
+| `frontend.globalNamespaceRPS.catalog` | namespace | `0; classification=user-facing` |
+| `frontend.globalNamespaceRPS.namespaceReplicationInducingAPIs` | namespace | `10; classification=user-facing` |
+| `frontend.globalNamespaceWorkerDeploymentReadBurstRatio` | namespace | `10; classification=user-facing` |
+| `frontend.globalNamespaceWorkerDeploymentReadRPS` | namespace | `50; classification=user-facing` |
+| `frontend.globalRPS` | global | `0; classification=user-facing` |
+| `frontend.historyHostErrorPercentage` | global | `0.5; classification=user-facing` |
+| `frontend.historyMaxPageSize` | namespace | `primitives.GetHistoryMaxPageSize; classification=user-facing` |
+| `frontend.httpAllowedHosts` | global | `ConvertWildcardStringListToRegexp; classification=operational-tuning` |
+| `frontend.indexed_attributesNumberOfKeysLimit` | namespace | `100; classification=user-facing` |
+| `frontend.indexed_attributesSizeOfValueLimit` | namespace | `2*1024; classification=user-facing` |
+| `frontend.indexed_attributesTotalSizeLimit` | namespace | `40*1024; classification=user-facing` |
+| `frontend.internalPerNSNamespaceCount` | namespace | `1200; classification=internal` |
+| `frontend.keepAliveMaxConnectionAge` | global | `5*1m; classification=user-facing` |
+| `frontend.keepAliveMaxConnectionAgeGrace` | global | `70*1s; classification=user-facing` |
+| `frontend.keepAliveMaxConnectionIdle` | global | `2*1m; classification=user-facing` |
+| `frontend.keepAliveMinTime` | global | `10*1s; classification=user-facing` |
+| `frontend.keepAlivePermitWithoutStream` | global | `true; classification=operational-tuning` |
+| `frontend.keepAliveTime` | global | `1*1m; classification=operational-tuning` |
+| `frontend.keepAliveTimeout` | global | `10*1s; classification=user-facing` |
+| `frontend.linkMaxSize` | namespace | `4000; classification=user-facing` |
+| `frontend.maskInternalErrorDetails` | namespace | `true; classification=internal` |
+| `frontend.maxBadBinaries` | namespace | `10; classification=user-facing` |
+| `frontend.maxWorkflowRulesPerNamespace` | namespace | `10; classification=user-facing` |
+| `frontend.maxlinksPerRequest` | namespace | `10; classification=user-facing` |
+| `frontend.namespaceBurstRatio` | namespace | `2; classification=user-facing` |
+| `frontend.namespaceBurstRatio.catalog` | namespace | `1; classification=user-facing` |
+| `frontend.namespaceBurstRatio.namespaceReplicationInducingAPIs` | namespace | `10; classification=user-facing` |
+| `frontend.namespaceCount` | namespace | `1200; classification=user-facing` |
+| `frontend.namespaceRPS` | namespace | `2400; classification=user-facing` |
+| `frontend.namespaceRPS.catalog` | namespace | `10; classification=user-facing` |
+| `frontend.namespaceRPS.namespaceReplicationInducingAPIs` | namespace | `1; classification=user-facing` |
+| `frontend.persistenceDynamicRateLimitingParams` | global | `DefaultDynamicRateLimitingParams; classification=user-facing` |
+| `frontend.persistenceGlobalMaxQPS` | global | `0; classification=user-facing` |
+| `frontend.persistenceGlobalNamespaceMaxQPS` | namespace | `0; classification=user-facing` |
+| `frontend.persistenceMaxQPS` | global | `2000; classification=user-facing` |
+| `frontend.persistenceNamespaceMaxQPS` | namespace | `0; classification=user-facing` |
+| `frontend.pollerAutoscalingAutoEnroll` | namespace | `false; classification=user-facing` |
+| `frontend.reachabilityQuerySetDurationSinceDefault` | global | `5*1m; classification=user-facing` |
+| `frontend.resourceExhaustedRetryDelayFloor` | namespace | `0; classification=operational-tuning` |
+| `frontend.rps` | global | `2400; classification=user-facing` |
+| `frontend.rps.namespaceReplicationInducingAPIs` | global | `20; classification=user-facing` |
+| `frontend.sendRawWorkflowHistory` | namespace | `false; classification=user-facing` |
+| `frontend.shutdownDrainDuration` | global | `0*1s; classification=user-facing` |
+| `frontend.shutdownFailHealthCheckDuration` | global | `0*1s; classification=user-facing` |
+| `frontend.throttledLogRPS` | global | `20; classification=user-facing` |
+| `frontend.workerVersioningDataAPIs` | namespace | `false; classification=user-facing` |
+| `frontend.workerVersioningRuleAPIs` | namespace | `false; classification=user-facing` |
+| `frontend.workerVersioningWorkflowAPIs` | namespace | `true; classification=user-facing` |
+| `frontend.workflowRulesAPIsEnabled` | namespace | `false; classification=user-facing` |
+| `history.ChasmStandbyTaskDiscardDelay` | engine task type | `24*1h; classification=user-facing` |
+| `history.EnableHistoryReplicationRateLimiter` | namespace | `convertHistoryReplicationRateLimiterSettings; classification=user-facing` |
+| `history.EnableReplicationReaderGroup` | global | `false; classification=user-facing` |
+| `history.EnableReplicationReceiverSlowSubmissionFlowControl` | global | `false; classification=user-facing` |
+| `history.EnableReplicationTaskBatching` | global | `false; classification=user-facing` |
+| `history.EnableReplicationTaskTieredProcessing` | global | `false; classification=user-facing` |
+| `history.MaxBufferedQueryCount` | global | `1; classification=user-facing` |
+| `history.ReplicationDLQMaxRetryAttempts` | global | `0; classification=user-facing` |
+| `history.ReplicationEnableDLQMetrics` | global | `true; classification=user-facing` |
+| `history.ReplicationEnableRateLimit` | global | `true; classification=user-facing` |
+| `history.ReplicationEnableRateLimitShadowMode` | global | `false; classification=user-facing` |
+| `history.ReplicationEnableUpdateWithNewTaskMerge` | global | `false; classification=user-facing` |
+| `history.ReplicationExecutableTaskErrorRetryBackoffCoefficient` | global | `1.2; classification=user-facing` |
+| `history.ReplicationExecutableTaskErrorRetryExpiration` | global | `10*1m; classification=user-facing` |
+| `history.ReplicationExecutableTaskErrorRetryMaxAttempts` | global | `80; classification=user-facing` |
+| `history.ReplicationExecutableTaskErrorRetryMaxInterval` | global | `5*1s; classification=user-facing` |
+| `history.ReplicationExecutableTaskErrorRetryWait` | global | `1*1s; classification=user-facing` |
+| `history.ReplicationLowPriorityProcessorSchedulerWorkerCount` | global | `128; classification=user-facing` |
+| `history.ReplicationLowPriorityTaskParallelism` | global | `1; classification=user-facing` |
+| `history.ReplicationMultipleBatches` | global | `false; classification=user-facing` |
+| `history.ReplicationProcessorSchedulerQueueSize` | global | `128; classification=user-facing` |
+| `history.ReplicationProcessorSchedulerWorkerCount` | global | `512; classification=user-facing` |
+| `history.ReplicationProgressCacheMaxSize` | global | `128000; classification=user-facing` |
+| `history.ReplicationProgressCacheTTL` | global | `1h; classification=user-facing` |
+| `history.ReplicationReceiverLivenessMultiplier` | global | `3; classification=user-facing` |
+| `history.ReplicationReceiverMaxOutstandingTaskCount` | global | `500; classification=user-facing` |
+| `history.ReplicationReceiverSlowSubmissionWindow` | global | `10*1s; classification=user-facing` |
+| `history.ReplicationReceiverSubmissionLatencyThreshold` | global | `1*1s; classification=user-facing` |
+| `history.ReplicationResendMaxBatchCount` | global | `10; classification=user-facing` |
+| `history.ReplicationStreamEventLoopRetryMaxAttempts` | global | `100; classification=user-facing` |
+| `history.ReplicationStreamMaxLifetime` | global | `0; classification=user-facing` |
+| `history.ReplicationStreamMaxLifetimeJitter` | global | `0.1; classification=user-facing` |
+| `history.ReplicationStreamReadBufferSize` | global | `0; classification=user-facing` |
+| `history.ReplicationStreamSendEmptyTaskDuration` | global | `1m; classification=user-facing` |
+| `history.ReplicationStreamSenderErrorRetryBackoffCoefficient` | global | `1.2; classification=user-facing` |
+| `history.ReplicationStreamSenderErrorRetryExpiration` | global | `3*1m; classification=user-facing` |
+| `history.ReplicationStreamSenderErrorRetryMaxAttempts` | global | `80; classification=user-facing` |
+| `history.ReplicationStreamSenderErrorRetryMaxInterval` | global | `3*1s; classification=user-facing` |
+| `history.ReplicationStreamSenderErrorRetryWait` | global | `1*1s; classification=user-facing` |
+| `history.ReplicationStreamSenderHighPriorityQPS` | global | `100; classification=user-facing` |
+| `history.ReplicationStreamSenderLivenessMultiplier` | global | `10; classification=user-facing` |
+| `history.ReplicationStreamSenderLowPriorityQPS` | global | `100; classification=user-facing` |
+| `history.ReplicationStreamSenderSkipStuckTask` | global | `false; classification=user-facing` |
+| `history.ReplicationStreamSyncStatusDuration` | global | `1*1s; classification=user-facing` |
+| `history.ReplicationTaskApplyTimeout` | global | `20*1s; classification=user-facing` |
+| `history.ReplicationTaskConverterLowPriorityLockMaxAttempts` | global | `3; classification=user-facing` |
+| `history.ReplicationTaskFetcherAggregationInterval` | global | `2*1s; classification=user-facing` |
+| `history.ReplicationTaskFetcherErrorRetryWait` | global | `1s; classification=user-facing` |
+| `history.ReplicationTaskFetcherParallelism` | global | `4; classification=user-facing` |
+| `history.ReplicationTaskFetcherTimerJitterCoefficient` | global | `0.15; classification=user-facing` |
+| `history.ReplicationTaskProcessorCleanupInterval` | shard ID | `1*1m; classification=user-facing` |
+| `history.ReplicationTaskProcessorCleanupJitterCoefficient` | shard ID | `0.15; classification=user-facing` |
+| `history.ReplicationTaskProcessorErrorRetryBackoffCoefficient` | shard ID | `1.2; classification=user-facing` |
+| `history.ReplicationTaskProcessorErrorRetryExpiration` | shard ID | `5*1m; classification=user-facing` |
+| `history.ReplicationTaskProcessorErrorRetryMaxAttempts` | shard ID | `80; classification=user-facing` |
+| `history.ReplicationTaskProcessorErrorRetryMaxInterval` | shard ID | `5*1s; classification=user-facing` |
+| `history.ReplicationTaskProcessorErrorRetryWait` | shard ID | `1*1s; classification=user-facing` |
+| `history.ReplicationTaskProcessorHostQPS` | global | `1500; classification=user-facing` |
+| `history.ReplicationTaskProcessorNoTaskInitialWait` | shard ID | `2*1s; classification=user-facing` |
+| `history.ReplicationTaskProcessorShardQPS` | global | `30; classification=user-facing` |
+| `history.SkipReapplicationByNamespaceID` | namespace ID | `false; classification=user-facing` |
+| `history.TaskDLQEnabled` | global | `true; classification=user-facing` |
+| `history.TaskDLQErrorPattern` | global | `""; classification=user-facing` |
+| `history.TaskDLQInternalErrors` | global | `false; classification=internal` |
+| `history.TaskDLQUnexpectedErrorAttempts` | global | `70; classification=user-facing` |
+| `history.acquireShardConcurrency` | global | `10; classification=user-facing` |
+| `history.acquireShardInterval` | global | `1m; classification=user-facing` |
+| `history.alignMembershipChange` | global | `0*1s; classification=user-facing` |
+| `history.allowResetWithPendingChildren` | namespace | `true; classification=user-facing` |
+| `history.archivalBackendMaxRPS` | global | `10000.0; classification=user-facing` |
+| `history.archivalProcessorArchiveDelay` | global | `5*1m; classification=user-facing` |
+| `history.archivalProcessorMaxPollHostRPS` | global | `0; classification=user-facing` |
+| `history.archivalProcessorMaxPollInterval` | global | `5*1m; classification=user-facing` |
+| `history.archivalProcessorMaxPollIntervalJitterCoefficient` | global | `0.15; classification=user-facing` |
+| `history.archivalProcessorMaxPollRPS` | global | `20; classification=user-facing` |
+| `history.archivalProcessorPollBackoffInterval` | global | `5*1s; classification=user-facing` |
+| `history.archivalProcessorSchedulerWorkerCount` | global | `512; classification=user-facing` |
+| `history.archivalProcessorUpdateAckInterval` | global | `30*1s; classification=user-facing` |
+| `history.archivalProcessorUpdateAckIntervalJitterCoefficient` | global | `0.15; classification=user-facing` |
+| `history.archivalQueueMaxReaderCount` | global | `2; classification=user-facing` |
+| `history.archivalTaskBatchSize` | global | `100; classification=user-facing` |
+| `history.businessIDReuseBurstRatio` | namespace | `1.0; classification=user-facing` |
+| `history.businessIDReuseLimiterCacheSize` | global | `10000; classification=user-facing` |
+| `history.businessIDReuseLimiterCacheTTL` | global | `60*1s; classification=user-facing` |
+| `history.businessIDReuseRate` | namespace | `0; classification=user-facing` |
+| `history.cacheBackgroundEvict` | global | `DefaultHistoryCacheBackgroundEvictSettings; classification=user-facing` |
+| `history.cacheNonUserContextLockTimeout` | global | `500*1ms; classification=user-facing` |
+| `history.cacheSizeBasedLimit` | global | `false; classification=user-facing` |
+| `history.cacheTTL` | global | `1h; classification=user-facing` |
+| `history.catalogProcessorEnableCloseWorkflowCleanup` | namespace | `false; classification=user-facing` |
+| `history.catalogProcessorEnsureCloseBeforeDelete` | global | `false; classification=user-facing` |
+| `history.catalogProcessorMaxPollHostRPS` | global | `0; classification=user-facing` |
+| `history.catalogProcessorMaxPollInterval` | global | `1*1m; classification=user-facing` |
+| `history.catalogProcessorMaxPollIntervalJitterCoefficient` | global | `0.15; classification=user-facing` |
+| `history.catalogProcessorMaxPollRPS` | global | `20; classification=user-facing` |
+| `history.catalogProcessorPollBackoffInterval` | global | `5*1s; classification=user-facing` |
+| `history.catalogProcessorRelocateAttributesMinBlobSize` | namespace | `0; classification=user-facing` |
+| `history.catalogProcessorSchedulerActiveRoundRobinWeights` | namespace | `nil; classification=user-facing` |
+| `history.catalogProcessorSchedulerStandbyRoundRobinWeights` | namespace | `nil; classification=user-facing` |
+| `history.catalogProcessorSchedulerWorkerCount` | global | `512; classification=user-facing` |
+| `history.catalogProcessorUpdateAckInterval` | global | `30*1s; classification=user-facing` |
+| `history.catalogProcessorUpdateAckIntervalJitterCoefficient` | global | `0.15; classification=user-facing` |
+| `history.catalogQueueMaxReaderCount` | global | `2; classification=user-facing` |
+| `history.catalogTaskBatchSize` | global | `100; classification=user-facing` |
+| `history.chasmDLQScheduledPureTaskOnValidation` | namespace | `false; classification=user-facing` |
+| `history.chasmLogicalTaskCountAlertThreshold` | engine task type | `0; classification=user-facing` |
+| `history.chasmMaxInMemoryPureTasks` | global | `32; classification=user-facing` |
+| `history.chasmSchedulerCreationRolloutPercent` | namespace | `0; classification=user-facing` |
+| `history.chasmSchedulerMigrationRolloutPercent` | namespace | `0; classification=user-facing` |
+| `history.clientOwnershipCachingEnabled` | global | `false; classification=user-facing` |
+| `history.clientOwnershipCachingUnusedTTL` | global | `30*1s; classification=user-facing` |
+| `history.connectionCloseDelay` | global | `60*1s; classification=user-facing` |
+| `history.defaultActivityRetryPolicy` | namespace | `retrypolicy.DefaultDefaultRetrySettings; classification=user-facing` |
+| `history.defaultWorkflowRetryPolicy` | namespace | `retrypolicy.DefaultDefaultRetrySettings; classification=user-facing` |
+| `history.defaultWorkflowTaskTimeout` | namespace | `primitives.DefaultWorkflowTaskTimeout; classification=user-facing` |
+| `history.disableFetchRelocatableAttributesFromCatalog` | namespace | `false; classification=user-facing` |
+| `history.discardSpeculativeWorkflowTaskMaximumEventsCount` | global | `10; classification=user-facing` |
+| `history.emitImmediateQueueBacklogAge` | global | `true; classification=user-facing` |
+| `history.emitReplicationLifecycleEvents` | global | `false; classification=user-facing` |
+| `history.emitShardLagLog` | global | `false; classification=user-facing` |
+| `history.enableAsyncParentWorkflowResend` | global | `false; classification=user-facing` |
+| `history.enableBestEffortDeleteTasksOnWorkflowUpdate` | global | `false; classification=user-facing` |
+| `history.enableCHASMCallbacks` | namespace | `true; classification=user-facing` |
+| `history.enableCHASMSchedulerCreation` | namespace | `false; classification=user-facing` |
+| `history.enableCHASMSchedulerMigration` | namespace | `false; classification=user-facing` |
+| `history.enableCHASMSchedulerMigrationWithRunningWorkflows` | namespace | `false; classification=user-facing` |
+| `history.enableCHASMSchedulerRouting` | namespace | `true; classification=user-facing` |
+| `history.enableCHASMSchedulerSentinels` | namespace | `true; classification=user-facing` |
+| `history.enableCHASMSignalBacklinks` | namespace | `false; classification=user-facing` |
+| `history.enableCHASMSkipPersistence` | namespace | `false; classification=user-facing` |
+| `history.enableCHASMWorkflowRootOnStart` | namespace | `true; classification=user-facing` |
+| `history.enableCatalogArchivalRecordDeduplication` | namespace | `false; classification=user-facing` |
+| `history.enableChasm` | namespace | `true; classification=user-facing` |
+| `history.enableChasmRequestIDDataNode` | namespace | `true; classification=user-facing` |
+| `history.enableChildWorkflowCompletionRecovery` | namespace | `true; classification=user-facing` |
+| `history.enableChildWorkflowResend` | global | `false; classification=user-facing` |
+| `history.enableCloseInboundReplicationStreamOnShutdown` | global | `true; classification=user-facing` |
+| `history.enableCrossRunRequestIDDedup` | namespace | `false; classification=user-facing` |
+| `history.enableDropRepeatedWorkflowTaskFailures` | namespace | `false; classification=user-facing` |
+| `history.enableHistoryNodeTransactionIDValidation` | global | `false; classification=user-facing` |
+| `history.enableHistoryReplicationDLQV2` | global | `true; classification=user-facing` |
+| `history.enableHostLevelEventsCache` | global | `true; classification=user-facing` |
+| `history.enableOrphanedChildWorkflowReplacement` | namespace | `false; classification=user-facing` |
+| `history.enableOutboundTaskThrottleController` | global | `false; classification=user-facing` |
+| `history.enablePaginationTokenBranchReplacement` | global | `true; classification=user-facing` |
+| `history.enablePaginationTokenBranchValidation` | global | `true; classification=user-facing` |
+| `history.enablePaginationTokenBranchValidationShadowMode` | global | `false; classification=user-facing` |
+| `history.enableParentClosePolicy` | namespace | `true; classification=user-facing` |
+| `history.enableReplicationGradualConnect` | global | `false; classification=user-facing` |
+| `history.enableReplicationStream` | global | `true; classification=user-facing` |
+| `history.enableResetWorkflowRequestIdDeduplication` | namespace | `true; classification=user-facing` |
+| `history.enableSeparateReplicationEnableFlag` | global | `false; classification=user-facing` |
+| `history.enableSignalWithStartFromWorkflow` | namespace | `false; classification=user-facing` |
+| `history.enableSignalWithStartRequestIdDeduplication` | namespace | `true; classification=user-facing` |
+| `history.enableSignalWithStartWorkflowTaskBackoff` | namespace | `false; classification=user-facing` |
+| `history.enableTransitionHistory` | namespace | `true; classification=user-facing` |
+| `history.enableUpdateCallbacks` | namespace | `false; classification=user-facing` |
+| `history.enableUpdateWithStartRetryOnClosedWorkflowAbort` | namespace | `true; classification=user-facing` |
+| `history.enableUpdateWithStartRetryableErrorOnClosedWorkflowAbort` | namespace | `true; classification=user-facing` |
+| `history.enableUpdateWorkflowModeIgnoreCurrent` | global | `true; classification=user-facing` |
+| `history.enableVersionReactivationSignals` | global | `true; classification=user-facing` |
+| `history.enableWorkflowExecutionTimeoutTimer` | global | `true; classification=user-facing` |
+| `history.enableWorkflowIdReuseStartTimeValidation` | namespace | `false; classification=user-facing` |
+| `history.enableWorkflowTaskCompletionPagination` | namespace | `false; classification=user-facing` |
+| `history.enableWorkflowTaskStampIncrementOnFailure` | global | `false; classification=user-facing` |
+| `history.eventsCacheMaxSizeBytes` | global | `512*1024; classification=user-facing` |
+| `history.eventsCacheTTL` | global | `1h; classification=user-facing` |
+| `history.eventsHostLevelCacheMaxSizeBytes` | global | `512*512*1024; classification=user-facing` |
+| `history.externalPayloadsEnabled` | namespace | `true; classification=user-facing` |
+| `history.healthHistoryInitializationTime` | global | `60*1s; classification=user-facing` |
+| `history.healthPersistenceErrorRatio` | global | `0.90; classification=user-facing` |
+| `history.healthPersistenceLatencyFailure` | global | `500; classification=user-facing` |
+| `history.healthRPCErrorRatio` | global | `0.90; classification=user-facing` |
+| `history.healthRPCLatencyFailure` | global | `500; classification=user-facing` |
+| `history.historyMaxAutoResetPoints` | namespace | `primitives.DefaultHistoryMaxAutoResetPoints; classification=user-facing` |
+| `history.hostLevelCacheMaxSize` | global | `128000; classification=user-facing` |
+| `history.hostLevelCacheMaxSizeBytes` | global | `256000*4*1024; classification=user-facing` |
+| `history.longPollExpirationInterval` | namespace | `1s*20; classification=user-facing` |
+| `history.maxInFlightUpdatePayloads` | namespace | `20*1024*1024; classification=user-facing` |
+| `history.maxInFlightUpdates` | namespace | `10; classification=user-facing` |
+| `history.maxLocalParentWorkflowVerificationDuration` | global | `5*1m; classification=user-facing` |
+| `history.maxTotalUpdates` | namespace | `2000; classification=user-facing` |
+| `history.maxTotalUpdates.suggestRolloverThreshold` | namespace | `0.9; classification=user-facing` |
+| `history.maximumBufferedEventsBatch` | global | `100; classification=user-facing` |
+| `history.maximumBufferedEventsSizeInBytes` | global | `2*1024*1024; classification=user-facing` |
+| `history.maximumEventBatchSizeInBytes` | global | `0; classification=user-facing` |
+| `history.maximumRequestIDsInChasmDataNode` | namespace | `50; classification=user-facing` |
+| `history.maximumRequestIDsPerExecution` | namespace | `25; classification=user-facing` |
+| `history.maximumSignalsPerExecution` | namespace | `10000; classification=user-facing` |
+| `history.memoryTimerProcessorSchedulerWorkerCount` | global | `64; classification=user-facing` |
+| `history.mutableStateChecksumGenProbability` | namespace | `0; classification=user-facing` |
+| `history.mutableStateChecksumInvalidateBefore` | global | `0; classification=user-facing` |
+| `history.mutableStateChecksumVerifyProbability` | namespace | `0; classification=user-facing` |
+| `history.namespaceRPS` | namespace | `0; classification=user-facing` |
+| `history.numParentClosePolicySystemWorkflows` | global | `1000; classification=user-facing` |
+| `history.outboundProcessorMaxPollHostRPS` | global | `0; classification=user-facing` |
+| `history.outboundProcessorMaxPollInterval` | global | `1*1m; classification=user-facing` |
+| `history.outboundProcessorMaxPollIntervalJitterCoefficient` | global | `0.15; classification=user-facing` |
+| `history.outboundProcessorMaxPollRPS` | global | `20; classification=user-facing` |
+| `history.outboundProcessorPollBackoffInterval` | global | `5*1s; classification=user-facing` |
+| `history.outboundProcessorUpdateAckInterval` | global | `30*1s; classification=user-facing` |
+| `history.outboundProcessorUpdateAckIntervalJitterCoefficient` | global | `0.15; classification=user-facing` |
+| `history.outboundQueue.circuitBreakerSettings` | destination | `CircuitBreakerSettings{}; classification=user-facing` |
+| `history.outboundQueue.groupLimiter.bufferSize` | destination | `100; classification=user-facing` |
+| `history.outboundQueue.groupLimiter.concurrency` | destination | `100; classification=user-facing` |
+| `history.outboundQueue.hostScheduler.maxTaskRPS` | destination | `100.0; classification=user-facing` |
+| `history.outboundQueue.standbyTaskMissingEventsDestinationDownErr` | destination | `true; classification=user-facing` |
+| `history.outboundQueue.standbyTaskMissingEventsDiscardDelay` | destination | `math.MaxInt64; classification=user-facing` |
+| `history.outboundQueueMaxPredicateSize` | global | `10*1024; classification=user-facing` |
+| `history.outboundQueueMaxReaderCount` | global | `4; classification=user-facing` |
+| `history.outboundQueuePendingTaskCriticalCount` | global | `9000; classification=user-facing` |
+| `history.outboundQueuePendingTasksMaxCount` | global | `10000; classification=user-facing` |
+| `history.outboundTaskBatchSize` | global | `100; classification=user-facing` |
+| `history.parentClosePolicyThreshold` | namespace | `10; classification=user-facing` |
+| `history.persistenceDynamicRateLimitingParams` | global | `DefaultDynamicRateLimitingParams; classification=user-facing` |
+| `history.persistenceGlobalMaxQPS` | global | `0; classification=user-facing` |
+| `history.persistenceGlobalNamespaceMaxQPS` | namespace | `0; classification=user-facing` |
+| `history.persistenceMaxQPS` | global | `9000; classification=user-facing` |
+| `history.persistenceNamespaceMaxQPS` | namespace | `0; classification=user-facing` |
+| `history.persistencePerShardNamespaceMaxQPS` | namespace | `0; classification=user-facing` |
+| `history.queueCriticalSlicesCount` | global | `50; classification=user-facing` |
+| `history.queueMaxPredicateSize` | global | `10*1024; classification=user-facing` |
+| `history.queueMoveGroupTaskCountBase` | global | `500; classification=user-facing` |
+| `history.queueMoveGroupTaskCountMultiplier` | global | `3.0; classification=user-facing` |
+| `history.queuePendingTaskCriticalCount` | global | `9000; classification=user-facing` |
+| `history.queuePendingTasksMaxCount` | global | `10000; classification=user-facing` |
+| `history.queueRangeCompleteBatchSize` | global | `0; classification=user-facing` |
+| `history.queueRangeCompleteTimeout` | global | `5*1s; classification=user-facing` |
+| `history.queueReaderStuckCriticalAttempts` | global | `3; classification=user-facing` |
+| `history.queueReaderStuckShadowMode` | global | `false; classification=user-facing` |
+| `history.queueShrinkPredicateMaxPendingKeys` | global | `10; classification=user-facing` |
+| `history.replicatorMaxSkipTaskCount` | global | `250; classification=user-facing` |
+| `history.replicatorProcessorMaxPollInterval` | global | `1*1m; classification=user-facing` |
+| `history.replicatorProcessorMaxPollIntervalJitterCoefficient` | global | `0.15; classification=user-facing` |
+| `history.replicatorTaskBatchSize` | global | `100; classification=user-facing` |
+| `history.requestIDMaxAge` | namespace | `7*24*1h; classification=user-facing` |
+| `history.retentionTimerJitterDuration` | global | `30*1m; classification=user-facing` |
+| `history.routingInfoCacheMaxSize` | global | `10000; classification=user-facing` |
+| `history.routingInfoCacheTTL` | global | `1*1s; classification=user-facing` |
+| `history.rps` | global | `3000; classification=user-facing` |
+| `history.sendRawHistoryBetweenInternalServices` | global | `false; classification=internal` |
+| `history.sendRawHistoryBytesToMatchingService` | global | `false; classification=user-facing` |
+| `history.sendTransientOrSpeculativeWorkflowTaskEvents` | namespace | `true; classification=user-facing` |
+| `history.shardFinalizerTimeout` | global | `2*1s; classification=user-facing` |
+| `history.shardFirstUpdateInterval` | global | `10*1s; classification=user-facing` |
+| `history.shardIOConcurrency` | global | `1; classification=user-facing` |
+| `history.shardIOTimeout` | global | `5*1s*debug.TimeoutMultiplier; classification=user-facing` |
+| `history.shardLingerOwnershipCheckQPS` | global | `4; classification=user-facing` |
+| `history.shardLingerTimeLimit` | global | `0; classification=user-facing` |
+| `history.shardSyncMinInterval` | global | `5*1m; classification=user-facing` |
+| `history.shardUpdateMinInterval` | global | `5*1m; classification=user-facing` |
+| `history.shardUpdateMinTasksCompleted` | global | `1000; classification=user-facing` |
+| `history.shutdownDrainDuration` | global | `0*1s; classification=user-facing` |
+| `history.standbyClusterDelay` | global | `5*1m; classification=user-facing` |
+| `history.standbyTaskMissingEventsDiscardDelay` | task type | `15*1m; classification=user-facing` |
+| `history.standbyTaskMissingEventsResendDelay` | task type | `10*1m; classification=user-facing` |
+| `history.standbyTaskReReplicationContextTimeout` | namespace ID | `30*1s; classification=user-facing` |
+| `history.startupMembershipJoinDelay` | global | `0*1s; classification=user-facing` |
+| `history.taskSchedulerEnableExecutionQueueScheduler` | global | `false; classification=user-facing` |
+| `history.taskSchedulerEnableRateLimiter` | global | `false; classification=user-facing` |
+| `history.taskSchedulerEnableRateLimiterShadowMode` | global | `true; classification=user-facing` |
+| `history.taskSchedulerExecutionQueueSchedulerMaxQueues` | global | `500; classification=user-facing` |
+| `history.taskSchedulerExecutionQueueSchedulerQueueConcurrency` | global | `2; classification=user-facing` |
+| `history.taskSchedulerExecutionQueueSchedulerQueueTTL` | global | `5*1s; classification=user-facing` |
+| `history.taskSchedulerGlobalMaxQPS` | global | `0; classification=user-facing` |
+| `history.taskSchedulerGlobalNamespaceMaxQPS` | namespace | `0; classification=user-facing` |
+| `history.taskSchedulerInactiveChannelDeletionDelay` | global | `1h; classification=user-facing` |
+| `history.taskSchedulerMaxQPS` | global | `0; classification=user-facing` |
+| `history.taskSchedulerNamespaceMaxQPS` | namespace | `0; classification=user-facing` |
+| `history.taskSchedulerRateLimiterStartupDelay` | global | `5*1s; classification=user-facing` |
+| `history.taskThrottleController` | global | `DefaultTaskThrottleControllerSettings; classification=user-facing` |
+| `history.throttledLogRPS` | global | `4; classification=user-facing` |
+| `history.timerProcessorMaxPollHostRPS` | global | `0; classification=user-facing` |
+| `history.timerProcessorMaxPollInterval` | global | `5*1m; classification=user-facing` |
+| `history.timerProcessorMaxPollIntervalJitterCoefficient` | global | `0.15; classification=user-facing` |
+| `history.timerProcessorMaxPollRPS` | global | `20; classification=user-facing` |
+| `history.timerProcessorMaxTimeShift` | global | `1*1s; classification=user-facing` |
+| `history.timerProcessorPollBackoffInterval` | global | `5*1s; classification=user-facing` |
+| `history.timerProcessorSchedulerActiveRoundRobinWeights` | namespace | `nil; classification=user-facing` |
+| `history.timerProcessorSchedulerStandbyRoundRobinWeights` | namespace | `nil; classification=user-facing` |
+| `history.timerProcessorSchedulerWorkerCount` | global | `512; classification=user-facing` |
+| `history.timerProcessorUpdateAckInterval` | global | `30*1s; classification=user-facing` |
+| `history.timerProcessorUpdateAckIntervalJitterCoefficient` | global | `0.15; classification=user-facing` |
+| `history.timerQueueMaxReaderCount` | global | `2; classification=user-facing` |
+| `history.timerTaskBatchSize` | global | `100; classification=user-facing` |
+| `history.transferProcessorEnsureCloseBeforeDelete` | global | `true; classification=user-facing` |
+| `history.transferProcessorMaxPollHostRPS` | global | `0; classification=user-facing` |
+| `history.transferProcessorMaxPollInterval` | global | `1*1m; classification=user-facing` |
+| `history.transferProcessorMaxPollIntervalJitterCoefficient` | global | `0.15; classification=user-facing` |
+| `history.transferProcessorMaxPollRPS` | global | `20; classification=user-facing` |
+| `history.transferProcessorPollBackoffInterval` | global | `5*1s; classification=user-facing` |
+| `history.transferProcessorSchedulerActiveRoundRobinWeights` | namespace | `nil; classification=user-facing` |
+| `history.transferProcessorSchedulerStandbyRoundRobinWeights` | namespace | `nil; classification=user-facing` |
+| `history.transferProcessorSchedulerWorkerCount` | global | `512; classification=user-facing` |
+| `history.transferProcessorUpdateAckInterval` | global | `30*1s; classification=user-facing` |
+| `history.transferProcessorUpdateAckIntervalJitterCoefficient` | global | `0.15; classification=user-facing` |
+| `history.transferQueueMaxReaderCount` | global | `2; classification=user-facing` |
+| `history.transferTaskBatchSize` | global | `100; classification=user-facing` |
+| `history.validateReplicationTaskSourceCluster` | global | `true; classification=user-facing` |
+| `history.versionMembershipCacheMaxSize` | global | `10000; classification=user-facing` |
+| `history.versionMembershipCacheTTL` | global | `1*1s; classification=user-facing` |
+| `history.workflowIdReuseMinimalInterval` | namespace | `1*1s; classification=user-facing` |
+| `history.workflowResendHostMaxInFlight` | global | `16; classification=user-facing` |
+| `history.workflowTaskCompletionBufferNamespaceRatio` | namespace | `0.5; classification=user-facing` |
+| `history.workflowTaskCompletionBufferNewPaginationRatio` | namespace | `0.75; classification=user-facing` |
+| `history.workflowTaskCompletionBufferSizeLimit` | namespace | `40*1024*1024; classification=user-facing` |
+| `history.workflowTaskCompletionBufferTotalSizeLimit` | global | `1024*1024*1024; classification=user-facing` |
+| `history.workflowTaskCriticalAttempt` | global | `10; classification=user-facing` |
+| `history.workflowTaskHeartbeatTimeout` | namespace | `1m*30; classification=user-facing` |
+| `history.workflowTaskRetryMaxInterval` | global | `1m*10; classification=user-facing` |
+| `history.xdcCacheMaxSizeBytes` | global | `8*1024*1024; classification=user-facing` |
+| `internal-frontend.globalNamespaceRPS` | namespace | `0; classification=internal` |
+| `internal-frontend.globalNamespaceRPS.catalog` | namespace | `0; classification=internal` |
+| `limit.blobSize.error` | namespace | `2*1024*1024; classification=user-facing` |
+| `limit.blobSize.warn` | namespace | `512*1024; classification=user-facing` |
+| `limit.endpointDescriptionMaxSize` | namespace | `20000; classification=user-facing` |
+| `limit.endpointExternalURLMaxLength` | global | `4*1024; classification=user-facing` |
+| `limit.endpointListDefaultPageSize` | global | `100; classification=user-facing` |
+| `limit.endpointListMaxPageSize` | global | `1000; classification=user-facing` |
+| `limit.endpointNameMaxLength` | global | `200; classification=user-facing` |
+| `limit.historyCount.error` | namespace | `50*1024; classification=user-facing` |
+| `limit.historyCount.suggestRollover` | namespace | `4*1024; classification=user-facing` |
+| `limit.historyCount.warn` | namespace | `10*1024; classification=user-facing` |
+| `limit.historyMaxPageSize` | namespace | `primitives.GetHistoryMaxPageSize; classification=user-facing` |
+| `limit.historySize.error` | namespace | `50*1024*1024; classification=user-facing` |
+| `limit.historySize.suggestRollover` | namespace | `4*1024*1024; classification=user-facing` |
+| `limit.historySize.warn` | namespace | `10*1024*1024; classification=user-facing` |
+| `limit.maxIDLength` | global | `1000; classification=user-facing` |
+| `limit.memoSize.error` | namespace | `2*1024*1024; classification=user-facing` |
+| `limit.memoSize.warn` | namespace | `2*1024; classification=user-facing` |
+| `limit.mutableStateActivityFailureSize.error` | namespace | `4*1024; classification=user-facing` |
+| `limit.mutableStateActivityFailureSize.warn` | namespace | `2*1024; classification=user-facing` |
+| `limit.mutableStateActivityFailureTotalSize.error` | namespace | `4*1024*1024; classification=user-facing` |
+| `limit.mutableStateActivityFailureTotalSize.warn` | namespace | `2*1024*1024; classification=user-facing` |
+| `limit.mutableStateSize.error` | global | `8*1024*1024; classification=user-facing` |
+| `limit.mutableStateSize.warn` | global | `1*1024*1024; classification=user-facing` |
+| `limit.mutableStateTombstoneCountLimit` | global | `16; classification=user-facing` |
+| `limit.numPendingActivities.error` | namespace | `2000; classification=user-facing` |
+| `limit.numPendingCancelRequests.error` | namespace | `2000; classification=user-facing` |
+| `limit.numPendingChildExecutions.error` | namespace | `2000; classification=user-facing` |
+| `limit.numPendingSignals.error` | namespace | `2000; classification=user-facing` |
+| `limit.reachabilityQueryBuildIds` | global | `5; classification=user-facing` |
+| `limit.reachabilityTaskQueueScan` | global | `20; classification=user-facing` |
+| `limit.taskQueuesPerBuildId` | namespace | `20; classification=user-facing` |
+| `limit.userMetadataDetailsSize` | namespace | `20000; classification=user-facing` |
+| `limit.userMetadataSummarySize` | namespace | `400; classification=user-facing` |
+| `limit.versionBuildIdLimitPerQueue` | namespace | `100; classification=user-facing` |
+| `limit.versionCompatibleSetLimitPerQueue` | namespace | `10; classification=user-facing` |
+| `limit.workerBuildIdSize` | global | `255; classification=user-facing` |
+| `limit.wv.AssignmentRuleLimitPerQueue` | namespace | `100; classification=user-facing` |
+| `limit.wv.RedirectRuleLimitPerQueue` | namespace | `500; classification=user-facing` |
+| `limit.wv.RedirectRuleMaxUpstreamBuildIDsPerQueue` | namespace | `50; classification=user-facing` |
+| `matching.PollerHistoryTTL` | namespace | `5*1m; classification=user-facing` |
+| `matching.TaskQueueInfoByBuildIdTTL` | task queue | `5*1s; classification=user-facing` |
+| `matching.alignMembershipChange` | global | `0*1s; classification=operational-tuning` |
+| `matching.backlogMetricsEmitInterval` | task queue | `1m; classification=operational-tuning` |
+| `matching.backlogNegligibleAge` | task queue | `5*1s; classification=operational-tuning` |
+| `matching.backlogTaskForwardTimeout` | task queue | `60*1s; classification=user-facing` |
+| `matching.bridgeEndpointsRefreshInterval` | global | `10*1s; classification=user-facing` |
+| `matching.connectionCloseDelay` | global | `30*1s; classification=operational-tuning` |
+| `matching.deploymentVersionMonitorGracePeriod` | task queue | `5*1m; classification=operational-tuning` |
+| `matching.deploymentVersionMonitorInterval` | task queue | `1m; classification=operational-tuning` |
+| `matching.deploymentWorkflowVersion` | namespace | `2; classification=user-facing` |
+| `matching.emitTaskDispatchLatencyAtPoll` | task queue | `true; classification=operational-tuning` |
+| `matching.enableFairness` | task queue | `ConvertGradualChange(false); classification=user-facing` |
+| `matching.enablePollerAutoscalingMetrics` | global | `false; classification=user-facing` |
+| `matching.enablePollerScalingDecisionMetrics` | task queue | `true; classification=user-facing` |
+| `matching.enableTaskQueueUserDataRevisionMerge` | namespace | `true; classification=user-facing` |
+| `matching.enableWorkerConfigEvents` | namespace | `false; classification=user-facing` |
+| `matching.enableWorkerDeploymentVersionDemotionSignal` | global | `false; classification=user-facing` |
+| `matching.enableWorkerMetricsEvents` | namespace | `false; classification=user-facing` |
+| `matching.enableWorkerPluginMetrics` | global | `false; classification=user-facing` |
+| `matching.ephemeralDataUpdateInterval` | task queue | `5*1s; classification=user-facing` |
+| `matching.fairnessCounter` | task queue | `counter.DefaultCounterParams; classification=user-facing` |
+| `matching.fairnessKeyRateLimitCacheSize` | task queue | `2000; classification=user-facing` |
+| `matching.fairnessPassDither` | task queue | `false; classification=user-facing` |
+| `matching.forwardPollRetryMaxInterval` | task queue | `10*1s; classification=user-facing` |
+| `matching.forwarderMaxChildrenPerNode` | task queue | `20; classification=user-facing` |
+| `matching.forwarderMaxOutstandingPolls` | task queue | `1; classification=user-facing` |
+| `matching.forwarderMaxOutstandingTasks` | task queue | `1; classification=user-facing` |
+| `matching.forwarderMaxRatePerSecond` | task queue | `10; classification=user-facing` |
+| `matching.getTasksBatchSize` | task queue | `1000; classification=user-facing` |
+| `matching.getTasksReloadAt` | task queue | `100; classification=operational-tuning` |
+| `matching.getUserDataLongPollTimeout` | global | `5*1m-10*1s; classification=user-facing` |
+| `matching.getUserDataRefresh` | global | `5*1m; classification=operational-tuning` |
+| `matching.gradualMembershipChange` | global | `0*1s; classification=operational-tuning` |
+| `matching.historyMaxPageSize` | namespace | `primitives.GetHistoryMaxPageSize; classification=user-facing` |
+| `matching.listBridgeEndpointsLongPollTimeout` | global | `5*1m-10*1s; classification=user-facing` |
+| `matching.longPollExpirationInterval` | task queue | `1m; classification=user-facing` |
+| `matching.maxDeployments` | namespace | `100; classification=user-facing` |
+| `matching.maxFairnessKeyWeightOverrides` | task queue | `1000; classification=user-facing` |
+| `matching.maxTaskBatchSize` | task queue | `100; classification=user-facing` |
+| `matching.maxTaskDeleteBatchSize` | task queue | `100; classification=user-facing` |
+| `matching.maxTaskQueueIdleTime` | task queue | `5*1m; classification=user-facing` |
+| `matching.maxTaskQueuesInDeployment` | namespace | `1000; classification=user-facing` |
+| `matching.maxTaskQueuesInDeploymentVersion` | namespace | `100; classification=user-facing` |
+| `matching.maxVersionsInDeployment` | namespace | `100; classification=user-facing` |
+| `matching.maxVersionsInTaskQueue` | namespace | `200; classification=user-facing` |
+| `matching.maxWaitForPollerBeforeFwd` | task queue | `200*1ms; classification=user-facing` |
+| `matching.membershipUnloadDelay` | global | `500*1ms; classification=operational-tuning` |
+| `matching.metadataUpdateOnAppendInterval` | task queue | `5*1s; classification=user-facing` |
+| `matching.namespaceRPS` | namespace | `0; classification=user-facing` |
+| `matching.numTaskqueueReadPartitions` | task queue | `defaultNumTaskQueuePartitions; classification=user-facing` |
+| `matching.numTaskqueueWritePartitions` | task queue | `defaultNumTaskQueuePartitions; classification=user-facing` |
+| `matching.outstandingTaskAppendsThreshold` | task queue | `250; classification=operational-tuning` |
+| `matching.partitionScaleAllowedDrift` | task queue | `PartitionScaleAllowedDrift{ Delta: 1, Ratio: 1.5, }; classification=user-facing` |
+| `matching.partitionScaleManager` | task queue | `PartitionScaleManagerSettings{ Enabled: false, MaxRate: 0.33, ShrinkRatio: 0.1, ShrinkDelta: 8, BatchSize: 100, BackgroundInterval: 23 * 1s, DrainBufferTime: 15 * 1s, ShadowModeLogInterval: 30 * 1s, }; classification=user-facing` |
+| `matching.partitionScaler` | task queue | `ConvertSimplePartitionScalerSettings; classification=user-facing` |
+| `matching.persistenceDynamicRateLimitingParams` | global | `DefaultDynamicRateLimitingParams; classification=user-facing` |
+| `matching.persistenceGlobalMaxQPS` | global | `0; classification=user-facing` |
+| `matching.persistenceGlobalNamespaceMaxQPS` | namespace | `0; classification=user-facing` |
+| `matching.persistenceMaxQPS` | global | `3000; classification=user-facing` |
+| `matching.persistenceNamespaceMaxQPS` | namespace | `0; classification=user-facing` |
+| `matching.pollerScalingDecisionsPerSecond` | task queue | `10; classification=user-facing` |
+| `matching.pollerScalingMinimumBacklog` | task queue | `200*1ms; classification=user-facing` |
+| `matching.pollerScalingTaskAddToDispatchRatio` | task queue | `1.05; classification=user-facing` |
+| `matching.pollerScalingWaitTime` | task queue | `5*1s; classification=user-facing` |
+| `matching.priorityBacklogForwarding` | task queue | `true; classification=user-facing` |
+| `matching.priorityLevels` | task queue | `5; classification=user-facing` |
+| `matching.queryPollerUnavailableWindow` | global | `20*1s; classification=user-facing` |
+| `matching.queryWorkflowTaskTimeoutLogRate` | task queue | `0.0; classification=user-facing` |
+| `matching.rps` | global | `1200; classification=user-facing` |
+| `matching.shutdownDrainDuration` | global | `0*1s; classification=user-facing` |
+| `matching.spreadRoutingBatchSize` | global | `ConvertGradualChange[int](0); classification=user-facing` |
+| `matching.taskDeleteInterval` | task queue | `15*1s; classification=operational-tuning` |
+| `matching.throttledLogRPS` | global | `20; classification=user-facing` |
+| `matching.updateAckInterval` | task queue | `1 * 1m; classification=user-facing` |
+| `matching.useSignalsV2ForPollerScaling` | task queue | `true; classification=user-facing` |
+| `matching.validatorBatchSize` | task queue | `10; classification=user-facing` |
+| `matching.validatorValidationThreshold` | task queue | `600*1s; classification=operational-tuning` |
+| `matching.workerControllerNoPollerHookWindow` | global | `5*1s; classification=user-facing` |
+| `matching.workerMetricsEventInterval` | namespace | `5*1m; classification=user-facing` |
+| `matching.workerRegistryEntryTTL` | global | `5*1m; classification=user-facing` |
+| `matching.workerRegistryEvictionInterval` | global | `1*1m; classification=user-facing` |
+| `matching.workerRegistryMaxEntries` | global | `1_000_000; classification=user-facing` |
+| `matching.workerRegistryMinEvictAge` | global | `1*1m; classification=user-facing` |
+| `matching.workerRegistryNumBuckets` | global | `10; classification=user-facing` |
+| `matching.wv.DeletedRuleRetentionTime` | namespace | `14*24*1h; classification=user-facing` |
+| `matching.wv.ReachabilityBuildIdCatalogGracePeriod` | namespace | `3*1m; classification=user-facing` |
+| `matching.wv.VersionDrainageStatusCatalogGracePeriod` | namespace | `3*1m; classification=user-facing` |
+| `matching.wv.VersionDrainageStatusRefreshInterval` | namespace | `3*1m; classification=operational-tuning` |
+| `matching.wv.reachabilityCacheClosedWFsTTL` | global | `10*1m; classification=user-facing` |
+| `matching.wv.reachabilityCacheOpenWFsTTL` | global | `1m; classification=user-facing` |
+| `metrics.breakdownByBuildID` | task queue | `true; classification=operational-tuning` |
+| `metrics.breakdownByPartition` | task queue | `true; classification=user-facing` |
+| `metrics.breakdownByTaskQueue` | task queue | `true; classification=user-facing` |
+| `rpc.slowRequestLoggingThreshold` | global | `5*1s; classification=operational-tuning` |
+| `scheduler.specMaxIterations` | global | `2*7*24*60*60; classification=user-facing` |
+| `scheduler.specWarnIterations` | global | `24*60*60; classification=user-facing` |
+| `system.bridgeReadThroughCacheSize` | global | `100; classification=user-facing` |
+| `system.bridgeReadThroughCacheTTL` | global | `30*1s; classification=user-facing` |
+| `system.catalogAllowList` | namespace | `false; classification=user-facing` |
+| `system.catalogArchivalState` | global | `""; classification=user-facing` |
+| `system.catalogDisableOrderByClause` | namespace | `true; classification=user-facing` |
+| `system.catalogEnableManualPagination` | namespace | `true; classification=user-facing` |
+| `system.catalogEnableShadowReadMode` | global | `false; classification=user-facing` |
+| `system.catalogPersistenceMaxReadQPS` | global | `9000; classification=user-facing` |
+| `system.catalogPersistenceMaxWriteQPS` | global | `9000; classification=user-facing` |
+| `system.catalogPersistenceSlowQueryThreshold` | global | `1s; classification=user-facing` |
+| `system.chasmSchedulerTimeSkippingEnabled` | namespace | `false; classification=user-facing` |
+| `system.clusterMetadataRefreshInterval` | global | `1m; classification=operational-tuning` |
+| `system.deadlock.AbortProcess` | global | `false; classification=operational-tuning` |
+| `system.deadlock.DumpGoroutines` | global | `true; classification=operational-tuning` |
+| `system.deadlock.FailHealthCheck` | global | `false; classification=operational-tuning` |
+| `system.deadlock.Interval` | global | `60*1s; classification=operational-tuning` |
+| `system.deadlock.MaxWorkersPerRoot` | global | `10; classification=user-facing` |
+| `system.disableStreamingAuthorizer` | global | `false; classification=user-facing` |
+| `system.disallowQuery` | namespace | `false; classification=user-facing` |
+| `system.emitNamespaceLifecycleEvents` | global | `false; classification=user-facing` |
+| `system.enableActivityEagerDispatchCheck` | namespace | `false; classification=user-facing` |
+| `system.enableActivityEagerExecution` | namespace | `true; classification=user-facing` |
+| `system.enableActivityRetryStampIncrement` | global | `false; classification=user-facing` |
+| `system.enableAffinityQuery` | namespace | `true; classification=user-facing` |
+| `system.enableCancelActivityWorkerCommand` | namespace | `false; classification=user-facing` |
+| `system.enableCrossNamespaceCommands` | global | `false; classification=user-facing` |
+| `system.enableDataLossMetrics` | global | `false; classification=user-facing` |
+| `system.enableDeploymentVersions` | namespace | `true; classification=user-facing` |
+| `system.enableDeployments` | namespace | `false; classification=user-facing` |
+| `system.enableEagerWorkflowStart` | namespace | `true; classification=user-facing` |
+| `system.enableInternodeClientKeepAlive` | global | `false; classification=user-facing` |
+| `system.enableInternodeServerKeepAlive` | global | `false; classification=user-facing` |
+| `system.enableNamespaceNotActiveAutoForwarding` | namespace | `true; classification=user-facing` |
+| `system.enableParentClosePolicyWorker` | global | `true; classification=user-facing` |
+| `system.enableReadFromCatalogArchival` | global | `false; classification=user-facing` |
+| `system.enableReadFromHistoryArchival` | global | `false; classification=user-facing` |
+| `system.enableReadFromSecondaryCatalog` | namespace | `false; classification=user-facing` |
+| `system.enableRingpopTLS` | global | `false; classification=user-facing` |
+| `system.enableSendTargetVersionChanged` | namespace | `true; classification=user-facing` |
+| `system.enableSuggestCaNOnNewTargetVersion` | namespace | `false; classification=user-facing` |
+| `system.enableWorkflowEagerDispatchCheck` | namespace | `false; classification=user-facing` |
+| `system.forceBridgeEndpointRefreshOnRead` | global | `false; classification=user-facing` |
+| `system.forceIndexedAttributesCacheRefreshOnRead` | global | `false; classification=user-facing` |
+| `system.forceNamespaceSelectedAPIAutoForwarding` | namespace | `false; classification=user-facing` |
+| `system.healthCheckHistoryGRPCSettings` | global | `health.Settings{}; classification=user-facing` |
+| `system.historyArchivalState` | global | `""; classification=user-facing` |
+| `system.historyHealthSignalLatencyWindowCount` | global | `10; classification=user-facing` |
+| `system.historyHealthSignalLatencyWindowSize` | global | `5*1s; classification=user-facing` |
+| `system.historyHealthSignalMetricsEnabled` | global | `true; classification=user-facing` |
+| `system.historyHealthSignalPercentileLatencySettings` | global | `LatencyHealthChecksPerPercentile{}; classification=user-facing` |
+| `system.historyHealthSignalUsePercentiles` | global | `false; classification=user-facing` |
+| `system.logAllReqErrors` | namespace | `false; classification=operational-tuning` |
+| `system.maxCallbacksPerWorkflow` | namespace | `32; classification=user-facing` |
+| `system.maxServiceErrorMessageLength` | global | `4000; classification=user-facing` |
+| `system.namespaceCacheRefreshInterval` | global | `2*1s; classification=user-facing` |
+| `system.namespaceMinRetentionGlobal` | global | `24*1h; classification=user-facing` |
+| `system.namespaceMinRetentionLocal` | global | `1h; classification=user-facing` |
+| `system.namespaceReplicationTransportMode` | global | `convertStringEnum([]string{NamespaceReplicationTransportModeLegacy, NamespaceReplicationTransportModeShadow, NamespaceReplicationTransportModeCHASM}); classification=user-facing` |
+| `system.numConsecutiveWorkflowTaskProblemsToTriggerIndexedAttribute` | namespace | `5; classification=user-facing` |
+| `system.operatorRPSRatio` | global | `0.2; classification=user-facing` |
+| `system.persistenceHealthSignalAggregationEnabled` | global | `true; classification=user-facing` |
+| `system.persistenceHealthSignalBufferSize` | global | `5000; classification=user-facing` |
+| `system.persistenceHealthSignalLatencyWindowCount` | global | `10; classification=user-facing` |
+| `system.persistenceHealthSignalLatencyWindowSize` | global | `5*1s; classification=user-facing` |
+| `system.persistenceHealthSignalMetricsEnabled` | global | `true; classification=user-facing` |
+| `system.persistenceHealthSignalPercentileLatencySettings` | global | `LatencyHealthChecksPerPercentile{}; classification=user-facing` |
+| `system.persistenceHealthSignalPercentilesEnabled` | global | `false; classification=user-facing` |
+| `system.persistenceHealthSignalWindowSize` | global | `10*1s; classification=user-facing` |
+| `system.persistenceQPSBurstRatio` | global | `1.0; classification=user-facing` |
+| `system.pollWaitForNamespaceRateLimitToken` | namespace | `false; classification=user-facing` |
+| `system.refreshBridgeEndpointsLongPollTimeout` | global | `5*1m; classification=user-facing` |
+| `system.refreshBridgeEndpointsMinWait` | global | `1*1s; classification=user-facing` |
+| `system.retryUnboundedOnSystemResourceExhausted` | global | `false; classification=operational-tuning` |
+| `system.ringpopApproximateMaxPropagationTime` | global | `3*1s; classification=user-facing` |
+| `system.ringpopReplicaPoints` | global | `100; classification=operational-tuning` |
+| `system.secondaryCatalogWritingMode` | global | `convertStringEnum([]string{"off", "on", "dual"}); classification=user-facing` |
+| `system.suppressErrorSetSystemIndexedAttribute` | namespace | `false; classification=user-facing` |
+| `system.timeSkippingMaxAccumulatedDuration` | global | `10*365*24*1h; classification=user-facing` |
+| `system.timeSkippingMaxSkipPerSession` | namespace | `200; classification=user-facing` |
+| `system.transactionSizeLimit` | global | `primitives.DefaultTransactionSizeLimit; classification=user-facing` |
+| `system.useRevisionNumberForWorkerVersioning` | namespace | `true; classification=user-facing` |
+| `system.workerCommandsDispatchTimeout` | global | `5*1s*debug.TimeoutMultiplier; classification=user-facing` |
+| `system.workerCommandsMaxAttempts` | global | `30; classification=user-facing` |
+| `system.workflowTimeSkippingEnabled` | namespace | `false; classification=user-facing` |
+| `worker.ESProcessorAckTimeout` | global | `30*1s; classification=user-facing` |
+| `worker.ESProcessorBulkActions` | global | `500; classification=user-facing` |
+| `worker.ESProcessorBulkSize` | global | `16*1024*1024; classification=user-facing` |
+| `worker.ESProcessorFlushInterval` | global | `1*1s; classification=user-facing` |
+| `worker.ESProcessorNumOfWorkers` | global | `2; classification=user-facing` |
+| `worker.ParentCloseMaxConcurrentActivityExecutionSize` | global | `1000; classification=user-facing` |
+| `worker.ParentCloseMaxConcurrentActivityTaskPollers` | global | `4; classification=user-facing` |
+| `worker.ParentCloseMaxConcurrentWorkflowTaskExecutionSize` | global | `1000; classification=user-facing` |
+| `worker.ParentCloseMaxConcurrentWorkflowTaskPollers` | global | `4; classification=user-facing` |
+| `worker.ScannerMaxConcurrentActivityExecutionSize` | global | `10; classification=user-facing` |
+| `worker.ScannerMaxConcurrentActivityTaskPollers` | global | `8; classification=user-facing` |
+| `worker.ScannerMaxConcurrentWorkflowTaskExecutionSize` | global | `10; classification=user-facing` |
+| `worker.ScannerMaxConcurrentWorkflowTaskPollers` | global | `8; classification=user-facing` |
+| `worker.adminBatcherGlobalRPS` | global | `0; classification=user-facing` |
+| `worker.adminBatcherHostRPS` | global | `100; classification=user-facing` |
+| `worker.affinityCacheSize` | global | `0; classification=user-facing` |
+| `worker.batcherConcurrency` | namespace | `5; classification=user-facing` |
+| `worker.batcherRPS` | namespace | `50; classification=user-facing` |
+| `worker.buildIdScavengerCatalogRPS` | global | `1.0; classification=user-facing` |
+| `worker.buildIdScavengerEnabled` | global | `false; classification=user-facing` |
+| `worker.deleteNamespaceActivityLimitsConfig` | global | `sdkworker.Options{}; classification=user-facing` |
+| `worker.enableHistoryRateLimiter` | global | `false; classification=user-facing` |
+| `worker.enableNamespaceBatcher` | namespace | `true; classification=user-facing` |
+| `worker.enableScheduler` | namespace | `true; classification=user-facing` |
+| `worker.executionDataDurationBuffer` | global | `1h*24*90; classification=user-facing` |
+| `worker.executionEnableHistoryEventIdValidator` | global | `true; classification=user-facing` |
+| `worker.executionScannerPerHostQPS` | global | `10; classification=user-facing` |
+| `worker.executionScannerPerShardQPS` | global | `1; classification=user-facing` |
+| `worker.executionScannerWorkerCount` | global | `8; classification=user-facing` |
+| `worker.executionsScannerEnabled` | global | `false; classification=user-facing` |
+| `worker.generateMigrationTaskViaFrontend` | global | `false; classification=user-facing` |
+| `worker.historyScannerDataMinAge` | global | `60*24*1h; classification=user-facing` |
+| `worker.historyScannerEnabled` | global | `true; classification=user-facing` |
+| `worker.historyScannerVerifyRetention` | global | `true; classification=user-facing` |
+| `worker.indexerConcurrency` | global | `100; classification=user-facing` |
+| `worker.perNamespaceWorkerCount` | namespace | `1; classification=user-facing` |
+| `worker.perNamespaceWorkerOptions` | namespace | `sdkworker.Options{}; classification=user-facing` |
+| `worker.perNamespaceWorkerStartRate` | global | `10.0; classification=user-facing` |
+| `worker.persistenceDynamicRateLimitingParams` | global | `DefaultDynamicRateLimitingParams; classification=user-facing` |
+| `worker.persistenceGlobalMaxQPS` | global | `0; classification=user-facing` |
+| `worker.persistenceGlobalNamespaceMaxQPS` | namespace | `0; classification=user-facing` |
+| `worker.persistenceMaxQPS` | global | `500; classification=user-facing` |
+| `worker.persistenceNamespaceMaxQPS` | namespace | `0; classification=user-facing` |
+| `worker.protectedNamespaces` | global | `([]string)(nil); classification=user-facing` |
+| `worker.reactivationSignalDedupCacheMaxSize` | global | `10000; classification=user-facing` |
+| `worker.removableBuildIdDurationSinceDefault` | global | `1h; classification=user-facing` |
+| `worker.scannerPersistenceMaxQPS` | global | `100; classification=user-facing` |
+| `worker.scheduleInvariantsScannerOptions` | global | `DefaultScheduleInvariantsScannerParams; classification=user-facing` |
+| `worker.schedulerLocalActivitySleepLimit` | namespace | `5*1s; classification=user-facing` |
+| `worker.schedulerNamespaceStartWorkflowRPS` | namespace | `30.0; classification=user-facing` |
+| `worker.schedulerV1VersionCeiling` | namespace | `-1; classification=user-facing` |
+| `worker.schedulerV1VersionOverride` | namespace | `-1; classification=user-facing` |
+| `worker.taskQueueScannerEnabled` | global | `true; classification=user-facing` |
+| `worker.throttledLogRPS` | global | `20; classification=user-facing` |
 <!-- END GENERATED A.1 DYNAMIC CONFIG -->
 ## Appendix B. Timeouts, Retries and Policies
 
