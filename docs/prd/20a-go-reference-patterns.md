@@ -263,13 +263,12 @@ The SDK scheduler (`sdk/internal/coroutine`) has exactly one dispatcher goroutin
 
 `iter.Seq` coroutines were evaluated and rejected: pull iteration cannot express push-style blocking workflow code (`future.Get()` in the middle of user code) without rewriting user workflows into generator form. Explicit state machines were rejected for the same reason (DECISIONS §12).
 
-### 18a.6 Store, ExecTx, and sqlc layout
+### 18a.6 sqlc layout and transactions (no helper)
 
 Layout (normative — authored SQL and generated Go never mix):
 
 ```text
 internal/persistence/postgres/
-  store.go        hand-written: Store, NewStore, ExecTx (below)
   sql/            authored statements (this is where SQL is written)
     executions.sql        -- name: ClaimWorkflowTask :one  (FOR UPDATE SKIP LOCKED ...)
     queue_tasks.sql
@@ -291,93 +290,48 @@ FOR UPDATE SKIP LOCKED
 LIMIT $3;
 ```
 
+The surface below is exactly what sqlc emits (`sql_package: pgx/v5` selects pgx types for generated params/results; the `DBTX` interface is the `database/sql` one from the sqlc transactions tutorial). There is no `Store` wrapper, no `ExecTx`, and no retry helper — transactions are inline at the call site:
+
 ```go
-package postgres
+package queries
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"math/rand/v2"
-	"time"
-
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"database/sql"
 )
 
-// Store embeds the generated Queries and owns the pool.
-type Store struct {
-	*Queries
-	connPool *pgxpool.Pool
+// DBTX is the database surface sqlc generates against.
+type DBTX interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	PrepareContext(ctx context.Context, query string) (*sql.Stmt, error)
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// NewStore constructs a Store over a pool.
-func NewStore(connPool *pgxpool.Pool) *Store {
-	return &Store{connPool: connPool, Queries: New(connPool)}
-}
+// Queries is the sqlc-generated query set.
+type Queries struct{ db DBTX }
 
-// ExecTx runs fn with transaction-scoped *Queries at Read Committed.
-// fn is transaction-pure: generated methods only, no external effects.
-// Retries are bounded; only 40001/40P01 (and 55P03 with lock_timeout)
-// are retried, with context-aware backoff and jitter.
-func (s *Store) ExecTx(ctx context.Context, fn func(*Queries) error) error {
-	const maxAttempts = 5
-	var lastErr error
-	for attempt := 0; attempt < maxAttempts; attempt++ {
-		if attempt > 0 {
-			if err := sleepBackoff(ctx, attempt); err != nil {
-				return err
-			}
-		}
-		err := s.execOnce(ctx, fn)
-		if err == nil {
-			return nil
-		}
-		lastErr = err
-		if !isRetryable(err) {
-			return fmt.Errorf("exec tx: %w", err)
-		}
-	}
-	return fmt.Errorf("exec tx after %d attempts: %w", maxAttempts, lastErr)
-}
+// New constructs the generated query set over a pool or transaction.
+func New(db DBTX) *Queries { return &Queries{db: db} }
 
-func (s *Store) execOnce(ctx context.Context, fn func(*Queries) error) error {
-	tx, err := s.connPool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadCommitted})
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer tx.Rollback(ctx) //nolint:errcheck // already rolling back on every path
-	q := New(tx)
-	if err := fn(q); err != nil {
-		return fmt.Errorf("tx work: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit tx: %w", err)
-	}
-	return nil
-}
+// WithTx returns a copy bound to tx.
+func (q *Queries) WithTx(tx *sql.Tx) *Queries { return &Queries{db: tx} }
+```
 
-func isRetryable(err error) bool {
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) {
-		return false
-	}
-	return pgErr.Code == "40001" || pgErr.Code == "40P01" || pgErr.Code == "55P03"
-}
+Call-site transaction (the whole flow — begin, bind, run, commit/rollback):
 
-// sleepBackoff waits with exponential backoff and full jitter, honoring ctx.
-func sleepBackoff(ctx context.Context, attempt int) error {
-	d := time.Duration(1<<attempt) * 10 * time.Millisecond
-	d = time.Duration(rand.Int64N(int64(d) + 1)) //nolint:gosec // jitter only, never secrets
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-ctx.Done():
-		return fmt.Errorf("retry backoff: %w", ctx.Err())
-	case <-t.C:
-		return nil
-	}
+```go
+tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+if err != nil {
+	return fmt.Errorf("begin tx: %w", err)
+}
+defer tx.Rollback(ctx) //nolint:errcheck // no-op error after Commit; also covers panic unwinding
+qtx := queries.WithTx(tx)
+if err := fn(qtx); err != nil {
+	return fmt.Errorf("tx work: %w", err)
+}
+if err := tx.Commit(ctx); err != nil {
+	return fmt.Errorf("commit tx: %w", err)
 }
 ```
 
