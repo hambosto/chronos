@@ -1831,9 +1831,54 @@ Table-driven tests with subtests, `t.Parallel()` where the section 15 rules allo
 - Modules: never hand-edit `go.mod`/`go.sum`/`go.work` — `go get`, `go get -tool`, `go work use|sync|edit`, `go mod tidy` (sections 2/17). CI builds every module standalone with `GOWORK=off`. `CGO_ENABLED=0`, `-trimpath`, version from `runtime/debug.ReadBuildInfo`, reproducible GoReleaser builds with SBOM; `govulncheck` + license check in CI. API-diff gate: `apidiff` per module against the last release tag (sdk tags `sdk/vX.Y.Z`); deprecations carry `// Deprecated:` for one minor release before removal (v0.x: remove only in a minor bump with changelog note).
 - **Security:** `crypto/rand` for secrets, constant-time comparisons, no custom crypto; all SQL parameterized; Markdown/HTML sanitized at render; outbound HTTP through the shared SSRF-validating transport (section 14); expression/filter evaluation bounded in time, memory and steps; secrets referenced, never embedded in payloads, logs or errors.
 
-### 18.13 Lint configuration (section 18.1 artifact)
+### 18.13 Lint configuration (specification artifact)
 
-The enforceable configuration is `docs/design/golangci.yml` (golangci-lint v2), validated with `golangci-lint config verify`, with a justification per enabled and disabled linter. It enables, among others: `gofumpt`, `goimports`, `govet`, `staticcheck`, `errcheck`, `errorlint`, `revive`, `gocritic`, `gosec`, `depguard` (encoding the section 17.2 dependency graph), `forbidigo` (`fmt.Print*`, `time.Now`/`time.Sleep` outside `internal/clock` and tests; panics are enforced by review checklist item 4 and the `MustX`-only rule), `contextcheck`, `noctx`, `bodyclose`, `sqlclosecheck`, `rowserrcheck`, `exhaustive`, `paralleltest`, `tparallel`, `misspell`, `unparam`, `ineffassign`. Per-path exclusions: `gen/**`, `internal/compat/**`, migrations, and generated sqlc output. Makefile fragments (`make lint`, `make lint-sketches`) run the same config over every module.
+The enforced configuration is normative text in this chapter: the implementation agent materializes it as the root `.golangci.yml` (golangci-lint v2, validated with `golangci-lint config verify`) and keeps the two in sync through `docs/DECISIONS.md`. No config file ships with this specification.
+
+| Linter | Why enabled | Settings that matter |
+| --- | --- | --- |
+| `gofumpt`, `goimports` (formatters) | Repo style; import grouping stdlib-first | `gofumpt` extra rules; `goimports` local prefix excluded |
+| `govet` | printf/struct-tag/shadow mistakes | default analyzer set |
+| `staticcheck` | Standard `SA`/`QF`/`ST`/`U` checks | default |
+| `errcheck` | Unchecked errors lose data silently | `check-blank: true`; only `tx.Rollback` deferred after commit is exempt, with a `//nolint` reason |
+| `errorlint` | `%w` wrapping; `Is`/`As` instead of `==`/string match | default |
+| `revive` | Exported naming/comments, receivers, package comments | rules: exported, package-comments, var-naming with initialisms `[ID, URL, HTTP, HTTPS, SQL, JSON, XML, API, SDK, RPC, TLS, UUID]`, receiver-naming, indent-error-flow |
+| `gocritic` | Diagnostic/style bug patterns beyond staticcheck | default |
+| `gosec` | Security audit (crypto, SQL, perms, weak rand) | exclude `G401` (SHA-256 API-key hashing is safe only because keys are high-entropy — stated at the hashing site, §18.9) and `G101` (DSN field names); generated code excluded |
+| `depguard` | Encodes the §17.2 dependency graph | deny rules: server → `sdk/**`; core SDK → root `internal/**` and `gen/**` (except `sdk/proxy`); any package named `utils`/`common`/`helpers`/`types` |
+| `forbidigo` | Banned calls at review time | forbid `fmt.Print*` (use injected `*slog.Logger`), `time.Now`/`time.Sleep` outside `internal/clock` and tests, `panic` outside `main`/tests/`MustX` files |
+| `contextcheck`, `noctx` | Context propagated, never dropped; HTTP requests carry ctx | default |
+| `bodyclose`, `sqlclosecheck`, `rowserrcheck` | Response bodies and rows always closed; `rows.Err()` checked | default |
+| `exhaustive` | Switches over enums are total | check `switch` and `mapliteral`; `gen/` excluded |
+| `paralleltest`, `tparallel` | Tests declare parallelism correctly | per-path exclusions where §15 rules forbid it (shared containers, synctest bubbles) |
+| `misspell`, `unparam`, `ineffassign`, `unused` | Spelling, dead parameters/values/code | default; sketches/tests excluded per §15 |
+
+Per-path exclusions: `gen/**` (generated protobuf — exhaustive/style cannot be hand-fixed), `internal/compat/**` (wire spellings), migrations (SQL data), generated sqlc output. Makefile targets (`make lint` over every module with the same config) run this table verbatim.
+
+```yaml
+# Excerpt of the normative configuration (materialize as .golangci.yml).
+version: "2"
+linters:
+  default: none
+  enable: [errcheck, govet, staticcheck, ineffassign, unused, revive,
+           gocritic, errorlint, contextcheck, noctx, bodyclose,
+           sqlclosecheck, rowserrcheck, exhaustive, paralleltest,
+           tparallel, misspell, unparam, gosec, depguard, forbidigo]
+  settings:
+    errcheck: { check-blank: true }
+    forbidigo:
+      forbid:
+        - { pattern: 'fmt\.Print.*', msg: "use the injected *slog.Logger" }
+        - { pattern: '\btime\.Now\b', msg: "use the injected clock.Clock" }
+        - { pattern: '\btime\.Sleep\b', msg: "use clock timers or context" }
+    depguard:
+      rules:
+        sdk-must-not-import-server:
+          deny:
+            - { pkg: 'github.com/<owner>/chronos/internal/**', desc: "core SDK never imports server internals" }
+formatters:
+  enable: [gofumpt, goimports]
+```
 
 ### 18.14 Review checklist
 
@@ -2360,6 +2405,93 @@ func TestBackoff(t *testing.T) {
 ```
 
 Helpers call `t.Helper()` first; tests use the injected fake `clock.Clock`, never `time.Sleep`; timing-sensitive suites run without `-race` (section 15).
+
+### 18a.10 Consumer-defined interface with a small test fake
+
+The consumer declares the narrow port; the test supplies a struct fake — never a generated mock of a giant interface (section 18.2).
+
+```go
+package engine
+
+import "context"
+
+// TaskSource is dispatcher's narrow view of the queue (consumer-defined).
+type TaskSource interface {
+	Claim(ctx context.Context, queue string, limit int) ([]Task, error)
+}
+
+// Task is one claimed unit of work.
+type Task struct {
+	ID      string
+	Payload []byte
+}
+
+package engine_test
+
+import (
+	"context"
+	"testing"
+
+	"chronos/internal/engine"
+)
+
+// fakeSource is a hand-written test fake for engine.TaskSource.
+type fakeSource struct {
+	tasks []engine.Task
+	err   error
+}
+
+func (f *fakeSource) Claim(ctx context.Context, queue string, limit int) ([]engine.Task, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.tasks, nil
+}
+
+func TestClaim(t *testing.T) {
+	t.Parallel()
+	src := &fakeSource{tasks: []engine.Task{{ID: "t1"}}}
+	got, err := src.Claim(t.Context(), "orders", 1)
+	if err != nil {
+		t.Fatalf("Claim: %v", err)
+	}
+	if len(got) != 1 || got[0].ID != "t1" {
+		t.Errorf("Claim = %+v; want one task t1", got)
+	}
+}
+```
+
+### 18a.11 HTTP server timeout setup
+
+Every server timeout is explicit from config and validated (section 18.8); `WriteTimeout` stays unset because long-poll/SSE handlers own deadlines via request context.
+
+```go
+package gateway
+
+import (
+	"errors"
+	"net/http"
+
+	"chronos/internal/config"
+)
+
+// NewServer builds the gateway HTTP server with validated timeouts.
+func NewServer(cfg config.ServerConfig, handler http.Handler) (*http.Server, error) {
+	if cfg.ReadHeaderTimeout <= 0 {
+		return nil, errors.New("gateway: ReadHeaderTimeout must be positive")
+	}
+	if cfg.IdleTimeout <= 0 {
+		return nil, errors.New("gateway: IdleTimeout must be positive")
+	}
+	return &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           handler,
+		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
+		IdleTimeout:       cfg.IdleTimeout,
+		MaxHeaderBytes:    1 << 20,
+	}, nil
+}
+```
 
 ---
 ## 19. Delivery and DevEx

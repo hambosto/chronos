@@ -510,4 +510,91 @@ func TestBackoff(t *testing.T) {
 
 Helpers call `t.Helper()` first; tests use the injected fake `clock.Clock`, never `time.Sleep`; timing-sensitive suites run without `-race` (section 15).
 
+### 18a.10 Consumer-defined interface with a small test fake
+
+The consumer declares the narrow port; the test supplies a struct fake — never a generated mock of a giant interface (section 18.2).
+
+```go
+package engine
+
+import "context"
+
+// TaskSource is dispatcher's narrow view of the queue (consumer-defined).
+type TaskSource interface {
+	Claim(ctx context.Context, queue string, limit int) ([]Task, error)
+}
+
+// Task is one claimed unit of work.
+type Task struct {
+	ID      string
+	Payload []byte
+}
+
+package engine_test
+
+import (
+	"context"
+	"testing"
+
+	"chronos/internal/engine"
+)
+
+// fakeSource is a hand-written test fake for engine.TaskSource.
+type fakeSource struct {
+	tasks []engine.Task
+	err   error
+}
+
+func (f *fakeSource) Claim(ctx context.Context, queue string, limit int) ([]engine.Task, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.tasks, nil
+}
+
+func TestClaim(t *testing.T) {
+	t.Parallel()
+	src := &fakeSource{tasks: []engine.Task{{ID: "t1"}}}
+	got, err := src.Claim(t.Context(), "orders", 1)
+	if err != nil {
+		t.Fatalf("Claim: %v", err)
+	}
+	if len(got) != 1 || got[0].ID != "t1" {
+		t.Errorf("Claim = %+v; want one task t1", got)
+	}
+}
+```
+
+### 18a.11 HTTP server timeout setup
+
+Every server timeout is explicit from config and validated (section 18.8); `WriteTimeout` stays unset because long-poll/SSE handlers own deadlines via request context.
+
+```go
+package gateway
+
+import (
+	"errors"
+	"net/http"
+
+	"chronos/internal/config"
+)
+
+// NewServer builds the gateway HTTP server with validated timeouts.
+func NewServer(cfg config.ServerConfig, handler http.Handler) (*http.Server, error) {
+	if cfg.ReadHeaderTimeout <= 0 {
+		return nil, errors.New("gateway: ReadHeaderTimeout must be positive")
+	}
+	if cfg.IdleTimeout <= 0 {
+		return nil, errors.New("gateway: IdleTimeout must be positive")
+	}
+	return &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           handler,
+		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
+		IdleTimeout:       cfg.IdleTimeout,
+		MaxHeaderBytes:    1 << 20,
+	}, nil
+}
+```
+
 ---
