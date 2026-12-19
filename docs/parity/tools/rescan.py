@@ -240,7 +240,7 @@ def main() -> int:
     lines = [
         f'# Independent parity rescan ({FETCH_DATE})',
         '',
-        'This report is produced by `scripts/parity/rescan.py` from the pinned cache described in',
+        'This report is produced by `docs/parity/tools/rescan.py` from the pinned cache described in',
         '`docs/parity/SOURCES.md`. The scanner walks documentation and source files directly and',
         'compares every discovered item with the corresponding inventory CSV; it does not import the',
         'inventory generator. Feature markers include `experimental`, `preview`, `pre-release` and',
@@ -270,7 +270,7 @@ def main() -> int:
     lines += [
         '',
         'Evidence rows for the 140 parity rows and appendices A-J are generated separately by',
-        '`scripts/parity/build_evidence.py` into `docs/parity/evidence/row-evidence.csv`.',
+        '`docs/parity/tools/build_evidence.py` into `docs/parity/evidence/row-evidence.csv`.',
         '',
     ]
     OUT.write_text('\n'.join(lines))

@@ -2,7 +2,7 @@
 """Generate the long reference tables in the PRD appendices from docs/parity CSVs.
 
 This script is deterministic and idempotent: it replaces the marked generated block
-in each target file. Run it after scripts/parity/generate_inventories.py and then run
+in each target file. Run it after docs/parity/tools/generate_inventories.py and then run
 scripts/sync-prd.sh.
 """
 from __future__ import annotations

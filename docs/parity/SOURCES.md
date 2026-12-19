@@ -1,6 +1,6 @@
 # Parity Research Sources (pinned snapshot)
 
-Fetch date for every entry: **2026-12-18** (UTC). Clones and raw documentation pages live outside the repository at `/tmp/opencode/parity_20261218` and are reproduced by `scripts/parity/fetch_sources.sh`. Stable release tags are pinned as primary source versions; `main` branch commits are also recorded so changes merged after the latest tag remain traceable. Only publicly available MIT-licensed source, API definitions, tests and documentation were read. No source code, protobuf text, comments, UI assets or branding was copied into the repository.
+Fetch date for every entry: **2026-12-18** (UTC). Clones and raw documentation pages live outside the repository at `/tmp/opencode/parity_20261218` and are reproduced by `docs/parity/tools/fetch_sources.sh`. Stable release tags are pinned as primary source versions; `main` branch commits are also recorded so changes merged after the latest tag remain traceable. Only publicly available MIT-licensed source, API definitions, tests and documentation were read. No source code, protobuf text, comments, UI assets or branding was copied into the repository.
 
 ## Repositories
 
@@ -66,5 +66,5 @@ Note: namespace restore job implementation (`service/worker/restorenamespace`) w
 
 ## Release history snapshots
 
-- `docs/parity/releases.csv` indexes server releases from `v1.20.0` through `v1.33.0` (including patch releases) plus the last 100 releases of the Go SDK, CLI, Web UI and Web UI Server fetched from the GitHub Releases API on 2026-12-18. JSON snapshots are stored in `/tmp/opencode/parity_20261218/gh_releases_*.json` and are refreshed by `scripts/parity/fetch_sources.sh`.
+- `docs/parity/releases.csv` indexes server releases from `v1.20.0` through `v1.33.0` (including patch releases) plus the last 100 releases of the Go SDK, CLI, Web UI and Web UI Server fetched from the GitHub Releases API on 2026-12-18. JSON snapshots are stored in `/tmp/opencode/parity_20261218/gh_releases_*.json` and are refreshed by `docs/parity/tools/fetch_sources.sh`.
 - Server `v1.33.0` was published on 2026-12-17 and is the first stable tag containing namespace-scoped indexed-attribute aliases work, relative-time catalog filtering, standalone bridge operations GA flags, time-skipping pre-release, poller-autoscaling default changes and gradual partition movement. All are mapped in the inventories and audit.

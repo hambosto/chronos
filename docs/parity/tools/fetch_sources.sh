@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Reproduce the pinned source snapshot used by the parity inventories.
-# Usage: scripts/parity/fetch_sources.sh [cache_dir]
+# Usage: docs/parity/tools/fetch_sources.sh [cache_dir]
 # Default cache dir: /tmp/opencode/parity_20261218 (outside the repository).
 set -euo pipefail
 cache="${1:-${PARITY_CACHE_DIR:-/tmp/opencode/parity_20261218}}"

@@ -223,10 +223,10 @@ def main() -> int:
         fail('SOURCES.md missing namespace restore reference-version gap note')
     if not (ROOT / 'docs/parity/tools/generate_inventories.py').exists():
         fail('missing generator implementation')
-    for wrapper in ['fetch_sources.sh', 'generate_inventories.py', 'render_reference_tables.py',
-                    'build_evidence.py', 'rescan.py', 'verify.py']:
-        if not (ROOT / 'scripts/parity' / wrapper).exists():
-            fail(f'missing scripts/parity/{wrapper}')
+    for tool in ['fetch_sources.sh', 'generate_inventories.py', 'render_reference_tables.py',
+                 'build_evidence.py', 'rescan.py', 'verify_parity.py']:
+        if not (ROOT / 'docs/parity/tools' / tool).exists():
+            fail(f'missing docs/parity/tools/{tool}')
 
     # Generated reference tables must match inventory counts.
     def block(path: Path, marker: str) -> str:
