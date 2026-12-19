@@ -568,7 +568,7 @@ import (
 	"errors"
 	"net/http"
 
-	"chronos/internal/configurationuration"
+	"chronos/internal/configuration"
 )
 
 // NewServer builds the gateway HTTP server with validated timeouts.
