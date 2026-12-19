@@ -86,7 +86,7 @@ The enforced configuration is normative text in this chapter: the implementation
 | `paralleltest`, `tparallel` | Tests declare parallelism correctly | per-path exclusions where §15 rules forbid it (shared containers, synctest bubbles) |
 | `misspell`, `unparam`, `ineffassign`, `unused` | Spelling, dead parameters/values/code | default; sketches/tests excluded per §15 |
 
-Per-path exclusions: `gen/**` (generated protobuf — exhaustive/style cannot be hand-fixed), `internal/wirecompatibility/**` (wire spellings), migrations (SQL data), generated sqlc output. Makefile targets (`make lint` over every module with the same config) run this table verbatim.
+Per-path exclusions: `gen/**` (generated protobuf — exhaustive/style cannot be hand-fixed), `internal/wire/**` (wire spellings), migrations (SQL data), generated sqlc output. Makefile targets (`make lint` over every module with the same config) run this table verbatim.
 
 ```yaml
 # Excerpt of the normative configuration (materialize as .golangci.yml).

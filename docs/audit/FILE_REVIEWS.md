@@ -295,13 +295,13 @@
 - L96 [sync.]: "│   ├── sync-prd.sh               # regenerates PRD.md from docs/prd/*.md"
 - L112 [package ]: "### 17.1 Module and package responsibilities"
 - L114 [pool]: "- **Composition root (`internal/bootstrap`)** is the only package that constructs concrete infrastructure: pgx pool, PostgreSQL adapter, gateway servers, background workers, em"
-- L117 [interface]: "- **Transport adapters (`internal/gateway`, `internal/stream`, `internal/wirecompatibility`)** decode and validate transport input, authenticate/authorize, translate to domain call"
-- L118 [context]: "- **Domain packages (`internal/workflowexecution` and feature packages such as `catalog`, `rules`, `virtual`, `releases`, `bridge`, `alerts`, `offload`, `provision`, `registry`, `se"
+- L117 [interface]: "- **Transport adapters (`internal/gateway`, `internal/stream`, `internal/wire`)** decode and validate transport input, authenticate/authorize, translate to domain call"
+- L118 [context]: "- **Domain packages (`internal/execution` and feature packages such as `catalog`, `rules`, `virtual`, `releases`, `bridge`, `alerts`, `offload`, `provision`, `registry`, `se"
 - L119 [interface]: "- **Persistence adapter (`internal/persistence`, `internal/persistence/postgres`)** owns pgx, sqlc-generated queries generated from `sqlc.yaml`, embedded migrations, catalog SQL bind"
 - L120 [context]: "- **Background workers (`actor loops in their owning slices`)** compose domain operations with task queues and store ports using leases and context cancellation. They are idempotent, b"
 - L121 [panic]: "- **Public SDK (`sdk/`)** exports only documented packages; `sdk/internal` holds replay, deterministic scheduling and wire-conversion code that is not part of the public "
 - L133 [global]: "| `internal/bootstrap` | all `internal/*` application/adapter packages, `gen`, `web` | `sdk` (including nested modules), package-level global state |"
-- L134 [interface]: "| `internal/commandline` | service interfaces it declares itself and that `internal/bootstrap` implements/adapts, `internal/administrationistration`, `internal/diagnosticsnostics`, output/format helpers; `sdk/lint` a"
+- L134 [interface]: "| `internal/command` | service interfaces it declares itself and that `internal/bootstrap` implements/adapts, `internal/administrationistration`, `internal/diagnosticsnostics`, output/format helpers; `sdk/lint` a"
 - L135 [interface]: "| `internal/diagnosticsnostics` | `internal/administrationistration` interfaces, schema-lifecycle helpers, `internal/persistence/postgres` only for PostgreSQL schema setup/update/create/drop | `internal/gatew"
 - ... and 10 more matching lines (see GO_AUDIT grep log).
 - Verdicts: statements enumerate Go design decisions; defects are numbered in GO_AUDIT.md (G-101+ this pass), fixes applied in Phase 5. Statements without a G-ID are idiomatic as written.

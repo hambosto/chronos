@@ -252,7 +252,7 @@ Rules illustrated: the spawning goroutine (errgroup) owns the child; the buffere
 
 ### 18a.5 Deterministic scheduler contract (workflow coroutines)
 
-The SDK scheduler (`sdk/internal/taskdispatch`) has exactly one dispatcher goroutine. Invariants:
+The SDK scheduler (`sdk/internal/coroutine`) has exactly one dispatcher goroutine. Invariants:
 
 - Each workflow coroutine runs on its own goroutine but is **parked** on its private `resume chan struct{}` (unbuffered) whenever it is not running. Only the dispatcher ever sends on it — that send is the happens-before edge that makes the single-runnable invariant race-free (Memory Model).
 - A coroutine yields by sending a `yield{kind}` message on the shared `events` channel and then receiving from its `resume` channel. SDK primitives (futures, channels, selectors, timers, `Sleep`) are the only legal blocking points; workflow code never blocks on a real channel, mutex or `time.Sleep` (enforced by `chronos check`, section 9.5).
@@ -528,7 +528,7 @@ import (
 	"context"
 	"testing"
 
-	"chronos/internal/workflowexecution"
+	"chronos/internal/execution"
 )
 
 // fakeSource is a hand-written test fake for engine.TaskSource.
