@@ -325,10 +325,7 @@ def main() -> int:
     verify_evidence([(i, '3.1' if (i, t) in rows31 else '3.2') for i, t in rows31 + rows32], all_rows)
     verify_rescan()
 
-    # PRD mirror and forbidden deferral text.
-    expected_prd = ''.join(p.read_text() for p in sorted(PRD.glob('*.md')))
-    if (ROOT / 'PRD.md').read_text() != expected_prd:
-        fail('PRD.md is out of sync with docs/prd/*.md (run scripts/sync-prd.sh)')
+    # Forbidden deferral text (the PRD is docs/prd/*.md; no generated mirror).
     for p in list(PRD.glob('*.md')) + [ROOT / 'TASKS.md', ROOT / 'docs/DECISIONS.md', ROOT / 'docs/PARITY_AUDIT.md']:
         text = p.read_text()
         m = FORBIDDEN.search(text)

@@ -18,8 +18,7 @@ lint-sketches:
 test-sketches:
 	cd $(SKETCHES_DIR) && GOWORK=off go build ./... && GOWORK=off go test ./...
 
-# Naming gate + PRD sync check + lint-config validation.
+# Naming gate + lint-config validation (the PRD is docs/prd/*.md; no mirror).
 audit-checks:
 	bash scripts/check-naming.sh
-	bash scripts/sync-prd.sh && git diff --exit-code PRD.md
 	$(GOLANGCI_LINT) config verify -c $(LINT_CONFIG)

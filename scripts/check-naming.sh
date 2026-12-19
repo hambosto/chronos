@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Fail if reference-branded names appear outside the allowed locations:
 #   docs/prd/01-tech-stack-and-glossary.md (glossary), docs/PARITY_AUDIT.md,
-#   docs/parity/**, internal/compat/**. PRD.md is a generated mirror; flagged
-#   lines are allowed only when they also exist in an allowed source file.
+#   docs/parity/**, internal/compat/**. The PRD is docs/prd/*.md; there is
+#   no generated mirror file.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -20,13 +20,6 @@ root = Path('.')
 allowed_prefixes = (Path('docs/parity'), Path('internal/compat'))
 allowed_files = {Path('docs/prd/01-tech-stack-and-glossary.md'), Path('docs/PARITY_AUDIT.md')}
 skip_files = {Path('scripts/check-naming.sh')}
-allowed_lines = set()
-for f in list(allowed_files) + list(Path('docs/parity').rglob('*')) if Path('docs/parity').exists() else list(allowed_files):
-    if f.is_file():
-        try:
-            allowed_lines.update(f.read_text(errors='ignore').splitlines())
-        except Exception:
-            pass
 bad = []
 for dirpath, dirnames, filenames in os.walk('.'):
     dirnames[:] = [d for d in dirnames if d not in ('.git', 'node_modules', 'vendor')]
@@ -46,8 +39,6 @@ for dirpath, dirnames, filenames in os.walk('.'):
             continue
         for n, line in enumerate(text.splitlines(), 1):
             for m in pat.finditer(line):
-                if rel == Path('PRD.md') and line in allowed_lines:
-                    continue
                 bad.append((str(rel), n, m.group(0), line.strip()[:160]))
                 break
 if bad:

@@ -14,7 +14,6 @@ chronos/
 ├── go.work                       # local dev only: root, ./sdk, nested sdk modules, ./examples, ./deploy/controller
 ├── go.mod  go.sum                # module github.com/<owner>/chronos (server, CLI, embedded UI)
 ├── sqlc.yaml                     # sqlc configuration for typed queries under internal/store/postgres/queries
-├── PRD.md                        # generated verbatim mirror of docs/prd/*.md
 ├── cmd/
 │   └── chronos/                  # tiny main.go: parse process args, call internal/app.Run, return exit code
 ├── api/
@@ -93,7 +92,7 @@ chronos/
 ├── testdata/histories/           # recorded replay corpus
 ├── scripts/
 │   ├── check-naming.sh           # enforces allowed reference-name locations
-│   ├── sync-prd.sh               # regenerates PRD.md from docs/prd/*.md
+│   ├── (no sync script — the PRD is docs/prd/*.md, no generated mirror)
 │   └── parity/                   # inventory, reference-table and verification entry points
 ├── deploy/
 │   ├── Dockerfile  docker-compose.yml  grafana/  fly.toml or render.yaml
@@ -158,4 +157,4 @@ Additional rules: no import cycles; no generic dumping-ground packages such as `
 - Make time and identity deterministic at the edges: inject `clock.Clock` and ID generators into engine/domain code, use UTC timestamps in persistence, and keep replay paths free of wall-clock, network and randomness dependencies.
 - Generated code is isolated: protobuf output under `gen/chronos/v1/` is produced by `buf generate` from `api/` and sqlc output lives under `internal/store/postgres/queries/`; generated files are committed, marked as generated, never hand-edited and checked by CI (`make generate` produces no diff). Protobuf changes pass `buf lint` and `buf breaking` against the previous released tag.
 - Tests live next to the code in `_test.go` files; package tests use the external `_test` package where they exercise public behavior, with table-driven tests and subtests. Cross-package conformance scenarios live under `test/conformance/` named by parity row ID, chaos harnesses under `test/torture/`, browser flows under `test/e2e/`, and dependency rules under `test/architecture/`. Race/fuzz/property tests run in `make test`/CI as required by section 15, and the architecture test enforces module boundaries including the nested-module rules above.
-- Build, lint and generation are reproducible through `Makefile` and the Nix flake: `make generate`, `make test`, `make lint`, `make conformance`, `make torture`, `make bench`; the canonical lint configuration is `docs/design/golangci.yml` (section 18.1), validated with `golangci-lint config verify`. `scripts/check-naming.sh` and `scripts/sync-prd.sh` run in CI and before commits; `PRD.md` is always regenerated from `docs/prd/*.md` and never edited directly.
+- Build, lint and generation are reproducible through `Makefile` and the Nix flake: `make generate`, `make test`, `make lint`, `make conformance`, `make torture`, `make bench`; the canonical lint configuration is `docs/design/golangci.yml` (section 18.1), validated with `golangci-lint config verify`. `scripts/check-naming.sh` runs in CI and before commits. The PRD is `docs/prd/*.md` (source of truth); there is no generated mirror file.
