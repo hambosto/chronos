@@ -1,10 +1,10 @@
 ## 17. Repository Structure
 
-The repository is organized as a small multi-module Go workspace. The two core Go modules are the private root module (`github.com/<owner>/chronos`, containing the server, CLI, API generation and embedded UI) and the public SDK module (`github.com/<owner>/chronos/sdk`), which has minimal dependencies and never imports server packages. Small satellite modules share the repository for runnable examples, the Kubernetes release controller, the framework adapter, the in-process server and optional SDK integrations; `go.work` ties all local modules together for development only and is never part of a published dependency graph.
+The repository is organized as a small multi-module Go workspace. The two core Go modules are the private root module (`github.com/hambosto/chronos`, containing the server, CLI, API generation and embedded UI) and the public SDK module (`github.com/hambosto/chronos/sdk`), which has minimal dependencies and never imports server packages. Small satellite modules share the repository for runnable examples, the Kubernetes release controller, the framework adapter, the in-process server and optional SDK integrations; `go.work` ties all local modules together for development only and is never part of a published dependency graph.
 
 Go workspace and module rules:
 
-- The root module and the core SDK module are the only modules required to build the server and the standard Go SDK. Every optional integration under `sdk/integrations/**`, the in-process server at `sdk/local`, and the framework adapter at `sdk/integrations/adk` is a nested Go module with its own `go.mod` and `go.sum`, so optional third-party dependencies never enter the core SDK module graph. Their module paths mirror their directory paths (`github.com/<owner>/chronos/sdk/integrations/...`, `github.com/<owner>/chronos/sdk/local`, `github.com/<owner>/chronos/sdk/integrations/adk`), so public import paths stay stable.
+- The root module and the core SDK module are the only modules required to build the server and the standard Go SDK. Every optional integration under `sdk/integrations/**`, the in-process server at `sdk/local`, and the framework adapter at `sdk/integrations/adk` is a nested Go module with its own `go.mod` and `go.sum`, so optional third-party dependencies never enter the core SDK module graph. Their module paths mirror their directory paths (`github.com/hambosto/chronos/sdk/integrations/...`, `github.com/hambosto/chronos/sdk/local`, `github.com/hambosto/chronos/sdk/integrations/adk`), so public import paths stay stable.
 - `sdk/local` composes the root server for the in-process API of section 9.4. It is the only SDK-side module allowed to import root-module packages, and it is never imported by the root module or the core SDK module.
 - `examples` is a separate module with a local replace to `../sdk` for development; it is not published. `deploy/controller` is a separate process and module and never imports server `internal/` packages.
 - Module versions are tagged per module using Go's multi-module convention: root-module tags are `vX.Y.Z`, core SDK tags are `sdk/vX.Y.Z`, and nested-module tags are `<module-directory>/vX.Y.Z` (for example `sdk/integrations/adk/vX.Y.Z` and `deploy/controller/vX.Y.Z`). `go.work` and `replace` directives are for local development only; published modules declare semantic-version requirements.
@@ -12,7 +12,7 @@ Go workspace and module rules:
 ```
 chronos/
 ├── go.work                       # local dev only: root, ./sdk, nested sdk modules, ./examples, ./deploy/controller
-├── go.mod  go.sum                # module github.com/<owner>/chronos (server, CLI, embedded UI)
+├── go.mod  go.sum                # module github.com/hambosto/chronos (server, CLI, embedded UI)
 ├── sqlc.yaml                     # sqlc configuration for typed queries under internal/persistence/postgres/queries
 ├── cmd/
 │   └── chronos/                  # tiny main.go: parse args, call bootstrap.Run, return exit code (no logic)
@@ -62,7 +62,7 @@ chronos/
 │   ├── gateway/                    # transport ONLY: files authentication.go, ratelimiting.go, webinterface.go, health.go
 │   ├── command/                # transport ONLY: command tree, flags, formatting, completion (consumer interfaces)
 │   └── wire/          # T10-only wire translation (reference names allowed only here; no state machines)
-├── sdk/                          # module github.com/<owner>/chronos/sdk; public API only
+├── sdk/                          # module github.com/hambosto/chronos/sdk; public API only
 │   ├── go.mod  go.sum
 │   ├── client/                   # lazy New(Options) (*Client,error); handle types; wire->Go error mapping boundary
 │   ├── worker/                   # New(client,queue,Options) (*Worker,error); poll loops owned; Run(ctx)/Stop()

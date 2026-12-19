@@ -108,7 +108,7 @@ linters:
       rules:
         sdk-must-not-import-server:
           deny:
-            - { pkg: 'github.com/<owner>/chronos/internal/**', desc: "core SDK never imports server internals" }
+            - { pkg: 'github.com/hambosto/chronos/internal/**', desc: "core SDK never imports server internals" }
 formatters:
   enable: [gofumpt, goimports]
 ```

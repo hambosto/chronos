@@ -68,13 +68,13 @@ linters:
       rules:
         server-must-not-import-sdk:
           deny:
-            - pkg: 'github.com/<owner>/chronos/sdk/**'
+            - pkg: 'github.com/hambosto/chronos/sdk/**'
               desc: "server code must not import the SDK (section 17.2)"
         sdk-must-not-import-server:
           deny:
-            - pkg: 'github.com/<owner>/chronos/internal/**'
+            - pkg: 'github.com/hambosto/chronos/internal/**'
               desc: "core SDK must not import server internals (section 17.2)"
-            - pkg: 'github.com/<owner>/chronos/gen/**'
+            - pkg: 'github.com/hambosto/chronos/gen/**'
               desc: "gen types are confined to sdk/proxy and internal/wire (section 9.7)"
         no-dumping-grounds:
           deny:
