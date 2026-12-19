@@ -1,13 +1,15 @@
 // Package engine sketches the pure workflow state machine core (section 4/18.2).
 //
 // The core is deterministic functions on values: no I/O, no database
-// drivers, no wall-clock, no goroutines. Persistence sits behind the
-// consumer-declared ExecutionStore port below.
+// drivers, no wall-clock reads, no goroutines, no system-clock
+// abstraction (time enters only as the database timestamp on inputs;
+// see TransitionFunc). Persistence sits behind the consumer-declared
+// ExecutionStore port below.
 package engine
 
 import (
-	"chronos/design/sketches/internal/clock"
 	"context"
+	"time"
 )
 
 // ExecutionKey identifies one execution row.
@@ -47,5 +49,9 @@ type Command struct {
 }
 
 // TransitionFunc is a pure state transition: commands in, state and
-// events out. It performs no I/O and reads time only from the Clock.
-type TransitionFunc func(clk clock.Clock, s State, cmds []Command) (State, []Event, error)
+// events out. It performs no I/O and reads no wall-clock: the only
+// time it may use is the server timestamp carried on the input batch
+// (database now() at transaction start, section 18.6). There is no
+// system-clock abstraction in Chronos; IDs are UUIDv7 values carried
+// on inputs, never generated from a clock here.
+type TransitionFunc func(now time.Time, s State, cmds []Command) (State, []Event, error)

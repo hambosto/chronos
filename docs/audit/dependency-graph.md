@@ -10,14 +10,14 @@ internal/diag ──> internal/admin, schema-lifecycle helpers        │
                                                                │
 internal/gateway ──> internal/auth, internal/telemetry, gen, web.FS
 internal/streams ──> domain ports, internal/telemetry        │
-internal/engine ──> internal/clock, consumer port interfaces      │
+internal/engine ──> consumer port interfaces (no clock pkg)       │
 feature domains (catalog, rules, virtual, releases, bridge,      │
   alerts, offload, provision, registry, sessions, completion,    │
   heartbeat, control, restore, queue, principal,                 │
   jobs, groups, approvals, declarative, archival, quotas)        │
-  └─> internal/clock, consumer-declared port interfaces,          │
+  └─> consumer-declared port interfaces (DB timestamps as values),│
       other feature domains (acyclic order)                       │
-internal/backgrounds ──> domain packages, consumer ports, clock, telemetry
+internal/backgrounds ──> domain packages, consumer ports, telemetry
 internal/store/postgres ──> pgx, sqlc queries, migrations,
   consumer-declared port interfaces (never a shared ports pkg)
 internal/compat (T10 only) ──> gen, gateway/domain contracts
@@ -47,10 +47,10 @@ examples ──> public SDK only
 | `internal/cli` | its own service interfaces, `admin`, `diag`; `sdk/lint`/`integrations/check` for `chronos check` only | `store/postgres`, engine internals, SQL drivers, other `sdk` |
 | `internal/diag` | `admin` interfaces, schema helpers, `store/postgres` for schema lifecycle only | `gateway`, `backgrounds`, `sdk` |
 | `internal/gateway`, `internal/streams` | domain interfaces, `auth`, `telemetry`, `gen`, `web.FS` | `store/postgres`, `backgrounds`, `sdk`, concrete engine state |
-| `internal/engine` | `clock`, consumer ports, pure helpers, `gen` value types | `gateway`, `cli`, `backgrounds`, `store/postgres`, `web`, `sdk`, pgx/SQL |
-| feature domains | `clock`, consumer-declared ports, other domains (acyclic) | transport, CLI, driver, `sdk`, globals |
+| `internal/engine` | consumer ports, pure helpers, `gen` value types (no clock package) | | `gateway`, `cli`, `backgrounds`, `store/postgres`, `web`, `sdk`, pgx/SQL |
+| feature domains | consumer-declared ports, other domains (acyclic) | | transport, CLI, driver, `sdk`, globals |
 | `internal/store/postgres` | pgx, sqlc, migrations, consumer port types | `gateway`, `cli`, `backgrounds`, `web`, `sdk` |
-| `internal/backgrounds` | domains, consumer ports, `clock`, `telemetry` | `gateway`, `cli`, `store/postgres` |
+| `internal/backgrounds` | domains, consumer ports, `telemetry` | | `gateway`, `cli`, `store/postgres` |
 | `internal/compat` | `gen`, gateway/domain contracts | engine mutation, stores, backgrounds, product APIs |
 | core `sdk/**` | stdlib, minimal wire deps, `sdk/internal` | root module, `internal/**`, `gen/**` (except `sdk/proxy`) |
 | `sdk/local` | core SDK + root server packages | being imported by root/core SDK |

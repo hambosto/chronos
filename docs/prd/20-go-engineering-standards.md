@@ -33,7 +33,7 @@ These rules are normative for all Go code (server, SDK, controller, examples, sk
 
 ### 18.6 Time
 
-- One standard: the injected `clock.Clock` (`Now() time.Time; NewTimer(d) Timer`) is the time source for engine, dispatcher, backgrounds and store lease logic (18a). `testing/synctest` is restricted to pure in-process unit tests with no DB/network/`t.Parallel`. No `time.Sleep` in tests; no `time.Now` in engine/domain packages (enforced by `forbidigo` in 18.1). Lease/timer comparisons in SQL use database time (section 6). Workflow `Now(ctx)` is deterministic replay time, never wall-clock.
+- **No system-clock abstraction.** Chronos has no `clock` package and no injected `Clock` interface: server time is database time (`now()`/`clock_timestamp()` inside SQL — section 6 already mandates this for every lease/timer comparison), workflow time is event-carried replay time (`workflow.Now(ctx)` reads the current event's timestamp), and background loops that must wait use `time.Timer`/`time.AfterFunc` in the loop-owning package only (with `Stop` on every exit path). Timers, leases and retries therefore need no fake clock and no `Clock` interface anywhere. IDs are UUIDv7 values (section 6) generated at the edges and carried on inputs — never derived from a clock in engine/domain code. Tests: pure in-process scheduler/backoff tests use `testing/synctest` bubbles (no DB/network/`t.Parallel` inside a bubble); everything involving timers/leases runs against real Postgres in conformance. No `time.Sleep` in tests; `time.Now` is forbidden in engine/domain packages (enforced by `forbidigo` in 18.13).
 
 ### 18.7 Database access
 
@@ -57,7 +57,7 @@ These rules are normative for all Go code (server, SDK, controller, examples, sk
 
 ### 18.11 Testing
 
-Table-driven tests with subtests, `t.Parallel()` where the section 15 rules allow, `t.Helper()` in helpers, `t.Cleanup`, `t.Context(t)` in Go 1.27 tests, golden files in `testdata/`, external `_test` packages for public behavior. Fuzz targets and property tests per section 15 item 14; deterministic time via injected `clock.Clock` (fake in tests) with `synctest` only where section 18.6 allows. Testcontainers: one container per package, one schema per test, `CHRONOS_TEST_DATABASE_URL` shortcut (section 15). `make test` = `-race -count=1` unit tests; `goleak` in `TestMain` with the pgx/http ignore list; coverage gate per section 15 item 11. Public SDK packages ship runnable `Example` functions compiled in CI.
+Table-driven tests with subtests, `t.Parallel()` where the section 15 rules allow, `t.Helper()` in helpers, `t.Cleanup`, `t.Context(t)` in Go 1.27 tests, golden files in `testdata/`, external `_test` packages for public behavior. Fuzz targets and property tests per section 15 item 14; deterministic time per section 18.6 (`synctest` bubbles for pure unit tests; real DB timers in conformance; no fake clock). Testcontainers: one container per package, one schema per test, `CHRONOS_TEST_DATABASE_URL` shortcut (section 15). `make test` = `-race -count=1` unit tests; `goleak` in `TestMain` with the pgx/http ignore list; coverage gate per section 15 item 11. Public SDK packages ship runnable `Example` functions compiled in CI.
 
 ### 18.12 Build, release, security
 
@@ -79,7 +79,7 @@ The enforced configuration is normative text in this chapter: the implementation
 | `gocritic` | Diagnostic/style bug patterns beyond staticcheck | default |
 | `gosec` | Security audit (crypto, SQL, perms, weak rand) | exclude `G401` (SHA-256 API-key hashing is safe only because keys are high-entropy — stated at the hashing site, §18.9) and `G101` (DSN field names); generated code excluded |
 | `depguard` | Encodes the §17.2 dependency graph | deny rules: server → `sdk/**`; core SDK → root `internal/**` and `gen/**` (except `sdk/proxy`); any package named `utils`/`common`/`helpers`/`types` |
-| `forbidigo` | Banned calls at review time | forbid `fmt.Print*` (use injected `*slog.Logger`), `time.Now`/`time.Sleep` outside `internal/clock` and tests, `panic` outside `main`/tests/`MustX` files |
+| `forbidigo` | Banned calls at review time | forbid `fmt.Print*` (use injected `*slog.Logger`), `time.Now`/`time.Sleep` in engine/domain packages and tests (use DB `now()`, DB timers, or `synctest` bubbles), `panic` outside `main`/tests/`MustX` files |
 | `contextcheck`, `noctx` | Context propagated, never dropped; HTTP requests carry ctx | default |
 | `bodyclose`, `sqlclosecheck`, `rowserrcheck` | Response bodies and rows always closed; `rows.Err()` checked | default |
 | `exhaustive` | Switches over enums are total | check `switch` and `mapliteral`; `gen/` excluded |
@@ -102,8 +102,8 @@ linters:
     forbidigo:
       forbid:
         - { pattern: 'fmt\.Print.*', msg: "use the injected *slog.Logger" }
-        - { pattern: '\btime\.Now\b', msg: "use the injected clock.Clock" }
-        - { pattern: '\btime\.Sleep\b', msg: "use clock timers or context" }
+        - { pattern: '\btime\.Now\b', msg: "use database now() or event-carried time" }
+        - { pattern: '\btime\.Sleep\b', msg: "use DB timers, context, or synctest bubbles" }
     depguard:
       rules:
         sdk-must-not-import-server:
@@ -122,7 +122,7 @@ formatters:
 5. Interfaces consumer-defined and narrow; constructor returns `(T, error)` on validation failure?
 6. SQL parameterized, context-timed, lock order canonical, retry only via `RunInTx`?
 7. Names: initialisms, no `Get` accessors, no stutter, receivers short and consistent?
-8. Tests: table-driven, `t.Helper`, deterministic clock fake, `goleak`-clean, conformance row named?
+8. Tests: table-driven, `t.Helper`, deterministic time per section 18.6, `goleak`-clean, conformance row named?
 9. No payloads/secrets logged; outbound URLs through the SSRF transport; no new unbounded cache/queue?
 10. `make generate` produces no diff; `go mod tidy` clean; naming check passes?
 

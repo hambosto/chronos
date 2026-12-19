@@ -344,26 +344,18 @@ func sleepBackoff(ctx context.Context, attempt int) error {
 }
 ```
 
-### 18a.7 Clock, config, logging
+### 18a.7 Config and logging (no clock abstraction — section 18.6)
+
+There is no `Clock` type in Chronos: engine transitions take the database timestamp as a plain `time.Time` input (`now` parameter of `TransitionFunc`), background loops use `time.Timer` in the owning package, and tests use `synctest` bubbles or real DB timers. The config/logging shapes follow.
 
 ```go
-package clock
+package engine
 
 import "time"
 
-// Clock is the single time standard (section 18.6). Implementations:
-// realClock (production) and fakeClock (tests, section 15).
-type Clock interface {
-	Now() time.Time
-	NewTimer(d time.Duration) Timer
-}
-
-// Timer mirrors time.Timer's surface.
-type Timer interface {
-	Chan() <-chan time.Time
-	Stop() bool
-	Reset(d time.Duration) bool
-}
+// TransitionFunc is the pure-core shape (section 18.6): database now()
+// arrives as a plain value, there is no Clock parameter.
+type TransitionFunc func(now time.Time, s State, cmds []Command) (State, []Event, error)
 ```
 
 ```go
@@ -508,7 +500,7 @@ func TestBackoff(t *testing.T) {
 }
 ```
 
-Helpers call `t.Helper()` first; tests use the injected fake `clock.Clock`, never `time.Sleep`; timing-sensitive suites run without `-race` (section 15).
+Helpers call `t.Helper()` first; tests use `synctest` bubbles (pure unit tests) or real DB timers (conformance), never `time.Sleep` and never a fake clock; timing-sensitive suites run without `-race` (section 15).
 
 ### 18a.10 Consumer-defined interface with a small test fake
 
