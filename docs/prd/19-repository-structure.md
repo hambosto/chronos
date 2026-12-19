@@ -29,39 +29,39 @@ chronos/
 │   ├── authentication/             # credentials: API keys, JWT/OIDC, mTLS (ports declared by consumers)
 │   ├── authorization/              # roles, permissions, claim mapping, namespace access
 │   ├── attribution/                # principal attribution values (pure shaping, no I/O)
-│   ├── workflowexecution/          # pure TransitionFunc(now,state,cmds); files: transition.go, rebuild.go, verify.go (tests)
-│   ├── taskdispatch/               # actor-owned queues (waiter registry), SKIP LOCKED claims, affinity, priority/fairness, queue config
+│   ├── execution/          # pure TransitionFunc(now,state,cmds); files: transition.go, rebuild.go, verify.go (tests)
+│   ├── dispatch/               # actor-owned queues (waiter registry), SKIP LOCKED claims, affinity, priority/fairness, queue config
 │   ├── scheduling/                 # schedules: spec/action/policies values + per-row claim-fire actor (no leader election)
 │   ├── deadline/                   # durable timers/timeouts/retries: per-row claim-apply-delete actor (version-guarded, DB time only)
 │   ├── delivery/                   # outbox delivery loops: lease + delete-after-commit (children/signals/callbacks/webhooks)
 │   ├── catalog/                    # catalog rows + filter lexer/parser/AST -> parameterized SQL; strongly consistent
-│   ├── dynamicconfiguration/       # dynamic-config keys/scopes/defaults, reload actor, most-specific resolution
-│   ├── workerregistry/             # worker presence, versioned heartbeat state machine, session options
-│   ├── workercommand/              # per-worker control queue commands/results + worker settings delivery
+│   ├── settings/       # dynamic-config keys/scopes/defaults, reload actor, most-specific resolution
+│   ├── registry/             # worker presence, versioned heartbeat state machine, session options
+│   ├── control/              # per-worker control queue commands/results + worker settings delivery
 │   ├── release/                    # current/ramping routing values, drainage refresh actor, owner rules
 │   ├── bridge/                     # endpoint registry, call state machines, circuit-breaker owner (mutex-guarded probe claim)
-│   ├── sessionworker/              # admission modes (sealed), binding state, dead-worker drain actor
-│   ├── completionpagination/       # pagination buffers (bounded maps, admission ratios), typed buffer-lost errors
-│   ├── activityrule/               # filter/predicate matching (pure) + force-scan actor
+│   ├── session/              # admission modes (sealed), binding state, dead-worker drain actor
+│   ├── completion/       # pagination buffers (bounded maps, admission ratios), typed buffer-lost errors
+│   ├── rules/               # filter/predicate matching (pure) + force-scan actor
 │   ├── virtualtime/                # product virtual-time (W29): skew values + transition-event emission (not a clock)
-│   ├── jobqueue/                   # fast-path state machine (SKIP LOCKED, lease, dead-letter)
-│   ├── concurrencygroup/           # keyed caps/buckets over dispatch order
+│   ├── jobs/                   # fast-path state machine (SKIP LOCKED, lease, dead-letter)
+│   ├── concurrency/           # keyed caps/buckets over dispatch order
 │   ├── approval/                   # decision state machine (signal-recorded)
-│   ├── declarativeworkflow/        # definition values + interpreter step loop (pure per step)
+│   ├── declarative/        # definition values + interpreter step loop (pure per step)
 │   ├── archiving/                  # per-namespace archive actor + retention sweeps
 │   ├── quota/                      # transactional counters + window resets
 │   ├── alerting/                   # evaluator actor (30s DB-time tick) + outbox delivery
-│   ├── payloadoffload/             # driver ports (consumer-declared), claim GC actor, codec pipeline
+│   ├── offload/             # driver ports (consumer-declared), claim GC actor, codec pipeline
 │   ├── provisioning/               # scaler/provider actors (bounded, permit-before-spawn)
-│   ├── namespacerestore/           # restore record + refresh job actor (page-checkpointed)
-│   ├── livestream/                 # workflow-state log values + SSE encoder actor
+│   ├── restore/           # restore record + refresh job actor (page-checkpointed)
+│   ├── stream/                 # workflow-state log values + SSE encoder actor
 │   ├── administration/             # cluster/namespace operations (consumer ports; wired by bootstrap)
 │   ├── diagnostics/                # T37: read-mostly operator tooling, schema lifecycle (PostgreSQL only)
 │   ├── persistence/
 │   │   └── postgres/               # pg adapter: pool, RunInTx (Read Committed, 40001/40P01 bounded retry), sqlc, migrations
 │   ├── gateway/                    # transport ONLY: files authentication.go, ratelimiting.go, webinterface.go, health.go
-│   ├── commandline/                # transport ONLY: command tree, flags, formatting, completion (consumer interfaces)
-│   └── wirecompatibility/          # T10-only wire translation (reference names allowed only here; no state machines)
+│   ├── command/                # transport ONLY: command tree, flags, formatting, completion (consumer interfaces)
+│   └── wire/          # T10-only wire translation (reference names allowed only here; no state machines)
 ├── sdk/                          # module github.com/<owner>/chronos/sdk; public API only
 │   ├── go.mod  go.sum
 │   ├── client/                   # lazy New(Options) (*Client,error); handle types; wire->Go error mapping boundary
@@ -96,9 +96,9 @@ chronos/
 - **Composition root (`internal/bootstrap`)** is the only package that constructs concrete infrastructure: pgx pool, PostgreSQL adapter, gateway servers, background workers, embedded UI and CLI wiring. It owns startup ordering, readiness, signal handling, `errgroup` supervision and graceful shutdown; no other package keeps process-wide mutable state or constructs network listeners.
 - **CLI (`cmd/chronos`, `internal/command`)** is a thin process entry point and a transport-style adapter. `cmd/chronos` imports only `internal/bootstrap`; `internal/command` contains command declarations, flag validation, human/JSON formatting and shell completion and calls application packages. It does not contain workflow state transitions or SQL. `chronos check` is the only CLI feature allowed to depend on the analyzer packages `sdk/lint` and `sdk/integrations/check`.
 - **Diagnostic administration (`internal/diagnostics`, T37)** implements the operator-only `chronos admin db` command behavior: history import/show/describe/rebuild/replicate/delete, refresh-tasks, bridge-state scan, shard/history-host/membership/task-queue diagnostics, dead-letter queue operations, schedule migration/audit/status, delegated batch, release state describe, catalog list/count, payload/task decoding and PostgreSQL schema setup/update/create/drop. It requires system/admin authorization, confirms destructive actions unless `--yes`, redacts secrets from logs, and supports only PostgreSQL. `internal/administration` holds ordinary admin/operator application operations used by the API and CLI.
-- **Transport adapters (`internal/gateway`, `internal/stream`, `internal/wire`)** decode and validate transport input, authenticate/authorize, translate to domain calls and encode responses/streams. They depend on domain interfaces, never on concrete persistence or workflowexecution internals. `internal/wire` is the only product package allowed to contain reference-platform wire names and is used only by T10 compatibility adapters.
+- **Transport adapters (`internal/gateway`, `internal/stream`, `internal/wire`)** decode and validate transport input, authenticate/authorize, translate to domain calls and encode responses/streams. They depend on domain interfaces, never on concrete persistence or execution internals. `internal/wire` is the only product package allowed to contain reference-platform wire names and is used only by T10 compatibility adapters.
 - **Code flow (every request/task follows the same pipeline):** gateway validates + authenticates → engine pure transition (`TransitionFunc(now, state, cmds)` — `now` is the database timestamp, there is no clock parameter) decides events/commands → `RunInTx` applies them in one Read Committed transaction (canonical lock order §4.2, `pg_notify` inside) → dispatcher claims via `SKIP LOCKED` (LISTEN wakeup + sweep fallback) → worker SDK scheduler (single dispatcher goroutine, §18a.5) replays and collects commands → loop. No step reads application wall-clock; IDs are UUIDv7 values generated at the edges and carried on inputs.
-- **Slices (`internal/execution`, `internal/dispatch`, `internal/scheduling`, `internal/deadline`, `internal/delivery`, `internal/catalog`, `internal/settings`, `internal/registry`, `internal/release`, `internal/bridge`, `internal/session`, `internal/completion`, `internal/control`, `internal/control`, `internal/dispatch`, `internal/rules`, `internal/virtualtime`, `internal/jobs`, `internal/concurrency`, `internal/approval`, `internal/declarative`, `internal/archiving`, `internal/quota`, `internal/alerting`, `internal/offload`, `internal/provision`, `internal/restore`, `internal/stream`)** each own one state machine end to end: pure transition values in, events/commands out, persistence behind consumer-declared ports. Time enters only as database timestamps on inputs (no clock package, §18.6); IDs are UUIDv7 values minted by `internal/uuid` at the edges. Every slice accepts `context.Context` first, spawns no goroutine it does not own, and is testable without HTTP or a database (fake ports in tests, §18a.10).
+- **Slices (`internal/execution`, `internal/dispatch`, `internal/scheduling`, `internal/deadline`, `internal/delivery`, `internal/catalog`, `internal/settings`, `internal/registry`, `internal/control`, `internal/release`, `internal/bridge`, `internal/session`, `internal/completion`, `internal/rules`, `internal/virtualtime`, `internal/jobs`, `internal/concurrency`, `internal/approval`, `internal/declarative`, `internal/archiving`, `internal/quota`, `internal/alerting`, `internal/offload`, `internal/provisioning`, `internal/restore`, `internal/stream`)** each own one state machine end to end: pure transition values in, events/commands out, persistence behind consumer-declared ports. Time enters only as database timestamps on inputs (no clock package, §18.6); IDs are UUIDv7 values minted by `internal/uuid` at the edges. Every slice accepts `context.Context` first, spawns no goroutine it does not own, and is testable without HTTP or a database (fake ports in tests, §18a.10).
 - **Persistence adapter (`internal/persistence/postgres`)** owns pgx, sqlc queries from `sqlc.yaml`, embedded migrations, catalog SQL binding and the `RunInTx` contract (§18.7, §18a.6). Consumer slices declare the narrow ports they need (declared in the consuming package, §18.2); `internal/persistence/postgres` implements them and is imported concretely only by `internal/bootstrap` and the schema-lifecycle path in `internal/diagnostics`. Migrations are embedded from `internal/persistence/postgres/migrations`.
 - **Actor loops (inside their owning slice, wired by `internal/bootstrap`)** — timers, outbox, schedules, retention/archival, scanners, webhooks, replication, jobs reaper, registry eviction, restore refresh, on-demand scaler, alert evaluator, offload GC — each loop is a single-owner actor: claim-and-apply per row in one `RunInTx` transaction, bounded concurrency (permits before spawning, results by index), context-cancellable waits (`time.Timer` stopped on every exit path; DB timers for durable waits), and telemetry through the injected logger/registry. There is no shared background>framework package; loops never import transport packages.
 - **Public SDK (`sdk/`)** exports only documented packages; `sdk/internal` holds replay, deterministic scheduling and wire-conversion code that is not part of the public contract. SDK packages use idiomatic Go (`context.Context` first, `Options` structs — functional options only for `local.Start` — typed errors with `errors.Is`/`errors.As`, no panics in public API except the documented `MustX` family, runnable doc examples) and never import `internal/` or the root module. Optional integration packages under `integrations/**` are nested modules that depend only on the core public SDK and their optional third-party dependencies; `sdk/internal` is not part of their contract. `sdk/integrations/adk` is a nested module with its own version line. `sdk/local` is a nested module that composes the root server for T16; it may import root-module packages but is never imported by the root module or core SDK module. `typescript/` and later Tier 3 SDKs (`python/`, `java/` and others) are independent packages with their own toolchains and must speak only the public API protocol.
@@ -114,16 +114,16 @@ The rules below are enforced by `depguard` in `.golangci.yml` (§18.13) and impo
 | --- | --- | --- |
 | `cmd/chronos` | `internal/bootstrap` only | other `internal/*`, `sdk`, generated or database packages |
 | `internal/bootstrap` | all `internal/*` application/adapter packages, `gen`, `web` | `sdk` (including nested modules), package-level global state |
-| `internal/command` | service interfaces it declares itself and that `internal/bootstrap` implements/adapts, `internal/administration`, `internal/diagnostics`, output/format helpers; `sdk/lint` and `sdk/integrations/check` for `chronos check` only | `internal/persistence/postgres` directly, workflowexecution internals, SQL drivers, other `sdk` packages |
-| `internal/diagnostics` | `internal/administration` interfaces, schema-lifecycle helpers, `internal/persistence/postgres` only for PostgreSQL schema setup/update/create/drop | `internal/gateway`, `actor loops, `sdk` |
-| `internal/gateway`, `internal/stream` | domain interfaces, `internal/authentication`, `telemetry`, `gen`, `web.FS` | `internal/persistence/postgres`, `backgrounds`, `sdk`, concrete engine state |
-| `internal/execution` (+`transition`/`state`) | consumer-owned store ports, pure helpers, `gen` event/command values (no clock package) | `gateway`, `commandline`, actor loops, `internal/persistence/postgres`, `web`, `sdk`, pgx/sqlc/SQL, `sync`/goroutines |
+| `internal/command` | service interfaces it declares itself and that `internal/bootstrap` implements/adapts, `internal/administration`, `internal/diagnostics`, output/format helpers; `sdk/lint` and `sdk/integrations/check` for `chronos check` only | `internal/persistence/postgres` directly, execution internals, SQL drivers, other `sdk` packages |
+| `internal/diagnostics` | `internal/administration` interfaces, schema-lifecycle helpers, `internal/persistence/postgres` only for PostgreSQL schema setup/update/create/drop | `internal/gateway`, actor loops, `sdk` |
+| `internal/gateway`, `internal/stream` | domain interfaces, `internal/authentication`, `observability`, `gen`, `web.FS` | `internal/persistence/postgres`, actor loops, `sdk`, concrete execution state |
+| `internal/execution` (+`transition`/`state`) | consumer-owned store ports, pure helpers, `gen` event/command values (no clock package) | `gateway`, `command`, actor loops, `internal/persistence/postgres`, `web`, `sdk`, pgx/sqlc/SQL, `sync`/goroutines |
 | feature slices | consumer-declared ports (in the consuming package), other slices in acyclic order (DB timestamps as values; no clock package) | transport, CLI, driver, `sdk`, globals, goroutines they do not own |
-| `internal/persistence/postgres` | pgx, sqlc queries, embedded migrations, consumer-declared port types | `gateway`, `commandline`, actor loops, `web`, `sdk`, presentation logic |
-| actor loops (in owning slice) | slice ports, `telemetry` (waits via DB timers/`time.Timer` in the owning loop only) | `gateway`, `commandline`, `internal/persistence/postgres` |
+| `internal/persistence/postgres` | pgx, sqlc queries, embedded migrations, consumer-declared port types | `gateway`, `command`, actor loops, `web`, `sdk`, presentation logic |
+| actor loops (in owning slice) | slice ports, `observability` (waits via DB timers/`time.Timer` in the owning loop only) | `gateway`, `command`, `internal/persistence/postgres` |
 | `internal/wire` | `gen`, gateway/domain contracts | engine mutation, stores, backgrounds, product-facing APIs |
 | core `sdk/**` module | standard library, minimal protobuf/wire dependencies, `sdk/internal`, optional extension deps only in nested integration modules | root module, `internal/**`, server, database or gateway packages |
-| `sdk/local` nested module | core public SDK packages and root-module server/config/telemetry packages needed for in-process composition | being imported by the root module or core SDK module; presentation logic |
+| `sdk/local` nested module | core public SDK packages and root-module server/configuration/observability packages needed for in-process composition | being imported by the root module or core SDK module; presentation logic |
 | `sdk/integrations/**` nested modules | core public SDK packages, their own optional third-party dependencies | root module, `internal/**`, other optional integration modules |
 | `sdk/integrations/adk` nested module | core public SDK packages, agent framework dependencies | root module, `internal/**` |
 | `deploy/controller` | generated/public API clients, Kubernetes libraries | root module `internal/**` |
@@ -135,7 +135,7 @@ Additional rules: no import cycles; no generic dumping-ground packages such as `
 ### 17.3 Idiomatic Go and lifecycle conventions
 
 - Use standard Go project layout: commands under `cmd/`, private code under `internal/`, public reusable code only in the SDK modules, and `testdata/` for fixtures. Do not add a root `pkg/` directory unless a package is deliberately supported as a public Go library.
-- Keep packages cohesive by full concern name (`workflowexecution`, `release`, `sessionworker`, `bridge`) rather than by technical layer (`handlers`, `services`, `models`); package names are short, lower-case and describe what the package provides. Every package has a package comment in `doc.go`; every exported identifier has a Go doc comment; non-obvious behavior has examples or tests.
+- Keep packages cohesive by full concern name (`execution`, `release`, `session`, `bridge`) rather than by technical layer (`handlers`, `services`, `models`); package names are short, lower-case and describe what the package provides. Every package has a package comment in `doc.go`; every exported identifier has a Go doc comment; non-obvious behavior has examples or tests.
 - Accept `context.Context` as the first parameter and propagate cancellation through every store call, queue poll, long-poll, background loop and provider invocation. Never store a context in a struct; use `errgroup` with bounded concurrency and ensure every goroutine has an owner and termination condition.
 - Return errors with context using `fmt.Errorf("...: %w", err)`; define typed/sentinel errors where callers classify failures; never use panic for control flow. Logging is structured with `slog` and never logs payload bodies, credentials or raw secrets.
 - Make time and identity deterministic at the edges: server time is database `now()` only, workflow time is event-carried replay time, and IDs are UUIDv7 values generated at the edges — there is no system-clock package or injected Clock interface (section 18.6). Use UTC timestamps in persistence and keep replay paths free of wall-clock, network and randomness dependencies.
