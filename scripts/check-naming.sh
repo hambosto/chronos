@@ -6,8 +6,9 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
-python3 - <<'PY'
-import os, re, subprocess, sys
+PY="$(command -v python3 || command -v python)"
+"$PY" - <<'PY'
+import os, re, sys
 from pathlib import Path
 pat = re.compile(
     r'(\btemporal\b|temporalio|temporal_|temporal\.io|\bnexus\b|nexus[a-z0-9_]*|'
@@ -18,7 +19,7 @@ pat = re.compile(
 root = Path('.')
 allowed_prefixes = (Path('docs/parity'), Path('internal/compat'))
 allowed_files = {Path('docs/prd/01-tech-stack-and-glossary.md'), Path('docs/PARITY_AUDIT.md')}
-skip_files = {Path('scripts/check-naming.sh'), Path('PRD.md')}
+skip_files = {Path('scripts/check-naming.sh')}
 allowed_lines = set()
 for f in list(allowed_files) + list(Path('docs/parity').rglob('*')) if Path('docs/parity').exists() else list(allowed_files):
     if f.is_file():

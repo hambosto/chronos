@@ -1,20 +1,84 @@
 ## 18. Go Engineering Standards
 
-- **Packages:** short, lowercase, singular names with no underscores and no stutter (`engine.Engine` is fine, `engine.EngineService` is not). One responsibility per package. Package comment in `doc.go`.
-- **Interfaces:** define them where they are consumed, keep them small, accept interfaces and return concrete types. No interface for a type with a single implementation unless a test or boundary needs it.
-- **Construction:** `New(deps, opts...)` constructors with required dependencies as parameters and functional options for the rest. No package-level mutable state, no `init()` with side effects, no global loggers or clients. Wire dependencies by hand in `internal/app`, with no DI framework.
-- **Context:** first parameter, never stored in structs, propagated to every blocking call. Use timeouts at boundaries and `context.WithoutCancel` for cleanup work.
-- **Errors:** wrap with `%w` and context, use sentinel and typed errors for API behavior (`errors.Is`, `errors.As`), never log and return the same error, no panics outside `main` and tests except recovered workflow code.
-- **Concurrency:** every goroutine is owned by an `errgroup` or an explicit lifecycle with a stop path. Channels are closed by senders. `-race` and `goleak` in CI.
-- **Database:** all SQL goes through `sqlc` or isolated transaction functions in `store/postgres`. A single `RunInTx(ctx, fn)` helper retries serialization failures and deadlocks. Parameterized queries only.
-- **Time:** inject `clock.Clock` so timers, leases and retries are testable without sleeping. No `time.Sleep` in tests.
-- **Tests:** table-driven, `t.Parallel()` where safe, `t.Helper()` in helpers, golden files in `testdata/`, `integration` and `chaos` build tags for slow suites, black-box `_test` packages by default.
-- **Style and linting:** `gofumpt` and `goimports`; `golangci-lint` with `errcheck`, `govet`, `staticcheck`, `revive`, `gosec`, `errorlint`, `contextcheck`, `noctx`, `bodyclose`, `sqlclosecheck`, `rowserrcheck`, `exhaustive`, `gocritic`, `depguard`, `unparam`, `paralleltest`, `misspell`. Keep files under about 500 lines.
-- **Public API (SDK):** semantic versioning, `v0` until v1.0.0, `// Deprecated:` notices, and an API-diff check in CI (`gorelease` or `apidiff`). Every exported identifier has a doc comment, and the main flows have runnable `Example` tests.
-- **Generated code:** committed under `gen/` with the standard generated-code header. CI runs `make generate` and fails on any diff.
-- **Dependencies and toolchain:** never edit `go.mod` or `go.sum` manually. Add, upgrade or remove modules only with `go get` commands (`go get module@version`, `go get -u ./...`), pin tools with `go get -tool package@version`, manage workspace files with `go work use|sync|edit`, then run `go mod tidy` and `go mod verify` and commit the generated changes. Do not rely on global unversioned tool installs; invoke tools through `go tool`. Record new dependencies and major upgrades in `docs/DECISIONS.md`.
-- **Builds:** `CGO_ENABLED=0`, `-trimpath`, version info from `runtime/debug.ReadBuildInfo`, reproducible release builds. `govulncheck` and `go mod tidy` checks in CI, with Dependabot or Renovate enabled.
-- **Naming policy:** enforced by `scripts/check-naming.sh` (section 15).
+These rules are normative for all Go code (server, SDK, controller, examples, sketches). They change no product behavior; where a rule touches behavior-adjacent ground (timeouts, pool sizes) the numbers remain the existing config/Appendix A values. Full compilable patterns are in section 18a (`20a-go-reference-patterns.md`); the compiled proof is `docs/design/sketches/`. Lint enforcement is `docs/design/golangci.yml` (section 18.1).
+
+### 18.1 Packages, modules and naming
+
+- **Layout** (section 17): commands thin under `cmd/`, private code under `internal/`, public code only in the SDK modules. No `pkg/`, and no dumping-ground packages named `utils`, `common`, `helpers`, `types`, `models`, `interfaces` or `base` (CodeReview). One composition root (`internal/app`); feature packages named by responsibility, not by layer. Every package has a `doc.go` package comment; every exported identifier has a doc comment that is a full sentence starting with the identifier name (CodeReview).
+- **Package names:** short, lowercase, singular, no underscores, no stutter (`package.Type` reads well: `engine.Engine` ok, `engine.EngineService` not). Rename on import only to avoid a collision, preferring to rename the local package.
+- **Initialisms** are always all-upper or all-lower, never mixed: `ID`, `URL`, `HTTP`, `HTTPS`, `SQL`, `JSON`, `XML`, `API`, `SDK`, `RPC`, `TLS`, `UUID` (CodeReview). So `SDKName`, `userID`, `CompleteActivityByID`, `ReplayWorkflowHistoryFromJSONFile`. Generated protobuf code is exempt; the SDK mapping `ById`→`ByID`, `ApiKey`→`APIKey` is stated in section 9.7. Simple accessors have no `Get` prefix (`Info(ctx)`, `ID()`, `RunID()`); RPC names keep their wire spelling (`GetWorkflowSettings` is a proto method, not a Go accessor).
+- **Receivers:** one or two letters, consistent per type (`c` Client, `w` Worker, `f` Future); never `self`/`this`/`me`. Pointer receivers for types with mutexes or mutation, consistently for all methods (CodeReview).
+- **Errors:** sentinels are `ErrX`; error types are `XError` or a noun type implementing `error` (`ApplicationError`, `QueryError`). Error strings are lowercase, no trailing punctuation.
+- **Generated code** under `gen/` and sqlc output is committed, header-marked, never hand-edited; CI fails on any `make generate` diff.
+
+### 18.2 Interfaces and construction
+
+- **Interfaces are defined by the consumer**, in the consumer's package, only when a second implementation, a boundary, or a test seam needs one (CodeReview). Accept interfaces, return concrete types. No giant `Store` interface: each consumer declares the narrow port it calls (e.g. engine's `ExecutionStore`, dispatcher's `TaskSource`); `internal/store` holds no shared ports package. The engine core is pure: deterministic functions on values, no I/O, no `time.Now`, no goroutines; I/O lives at the edges (gateway, store adapter, backgrounds).
+- **Constructors:** `New(deps, opts)` with required dependencies as parameters and an `Options` struct for optional configuration (canonical example in 18a). Constructors that validate return `(T, error)`; the only panicking public API is the documented `MustX` family. Zero values are useful where reasonable; no package-level mutable state, no `init()` side effects, no global loggers/clients, no DI framework — hand wiring in `internal/app`. Functional options (`type Option func(*options)`) are used only where options are composable overlays on a constructor with no required arguments (only `local.Start` in the SDK).
+- **Generics** only at the SDK boundary where they remove real duplication (typed facades over the dynamic core, section 9.7); never in engine/store internals. Public APIs avoid `any`/`interface{}` except the documented dynamic registry core.
+
+### 18.3 Context
+
+- `context.Context` is the first parameter of every blocking or fallible exported function, is propagated to every blocking call, and is **never stored in a struct** (CodeReview, ContextPkg). The one distinction: workflow-internal code takes `workflow.Context`, which is not a `context.Context` (section 9.7).
+- Deadlines are set at boundaries (RPC handlers, store calls, outbound HTTP); `context.WithoutCancel` is for bounded cleanup only (e.g. releasing a lease during shutdown), never for new work. Long polls and SSE streams select on `ctx.Done()`. Cancellation causes use `context.WithCancelCause`/`context.Cause`; sentinel causes (`activity.ErrPaused`) are wrapped, never string-matched.
+
+### 18.4 Errors
+
+- Wrap with context and `%w` (`fmt.Errorf("claim task: %w", err)`); never log-and-return the same error; never discard errors with `_`. Classify with `errors.Is`/`errors.As`, never string matching. Sentinel vs typed: sentinels (`ErrStaleTaskToken`) when callers branch on identity; typed structs (`*QueryError`) when they need fields. Multi-error joins use `errors.Join` (shutdown paths). Public errors map to wire codes/details only at the gateway (section 9.7 table); internal errors never leak payloads or secrets. Retryable vs permanent is decided at the boundary that owns the retry (store helper, dispatcher, SDK client) and encoded once. Panics are for programmer errors in `main`/tests and recovered workflow code only — the `MustX` exception aside, public APIs return errors (CodeReview).
+
+### 18.5 Concurrency and lifecycle
+
+- Every goroutine has an owner (`errgroup` or an explicit lifecycle type with `Close`/`Stop`), a stop condition and an error path (canonical example in 18a). Channels: owner/sender closes, direction is typed in signatures, buffer sizes are justified at the declaration. Concurrency is bounded everywhere: worker pools, semaphore acquired **before** spawning, `errgroup.SetLimit`; backpressure instead of unbounded queues; parallel results are collected by index, never by completion order (determinism). Shared state prefers confinement/message passing; mutexes guard small critical sections with the invariant documented at the type; atomics only for counters/flags/snapshots. Lock ordering is canonical (section 4.2). Timers use `time.Timer`/`AfterFunc` with `Stop` on every exit path — no leaked tickers. The deterministic workflow scheduler contract is section 18a.4 (single dispatcher goroutine, per-coroutine resume channels).
+- Shutdown order (section 4.2): stop accepting → drain (existing 30s bound) → close pools/listeners. `-race` and `goleak` are CI gates (section 15).
+
+### 18.6 Time
+
+- One standard: the injected `clock.Clock` (`Now() time.Time; NewTimer(d) Timer`) is the time source for engine, dispatcher, backgrounds and store lease logic (18a). `testing/synctest` is restricted to pure in-process unit tests with no DB/network/`t.Parallel`. No `time.Sleep` in tests; no `time.Now` in engine/domain packages (enforced by `forbidigo` in 18.1). Lease/timer comparisons in SQL use database time (section 6). Workflow `Now(ctx)` is deterministic replay time, never wall-clock.
+
+### 18.7 Database access
+
+- Native pgx only, no ORM; sqlc for static queries, hand-written transaction functions in `internal/store/postgres`. Parameterized queries only. Every query carries a context with a timeout.
+- **Transaction helper contract** (`RunInTx`, canonical form in 18a): runs `fn` at Read Committed; retries only SQLSTATE `40001` (serialization) and `40P01` (deadlock) — plus `55P03` when a `lock_timeout` is set — with a bounded attempt count and context-aware exponential backoff with jitter; `fn` is **transaction-pure**: it may write only through the supplied `pgx.Tx` and must not perform external effects (NOTIFY is in-transaction SQL, which is safe; handoffs, metrics and RPCs happen once, after commit). Composite work reuses the one `pgx.Tx` — never acquire a second pooled connection inside a transaction. `LIMIT`/batch claims use `pgx.Batch`; bulk loads use `COPY`.
+- **Pool:** `pgxpool` sized from config with a documented per-replica budget against PostgreSQL `max_connections` (replicas × pool ≤ budget, recorded in `docs/DECISIONS.md` when changed); acquire timeouts set; connection lifetime/idle limits set. One dedicated non-pooled connection per `LISTEN` subscriber and per session-advisory-lock holder. Advisory locks: session-level only on those dedicated connections, `pg_try_advisory_lock`, fail-closed on loss; correctness for task/timer/outbox claims comes from `FOR UPDATE SKIP LOCKED` inside the claim transaction (G-001). Migrations run under a session advisory lock on a dedicated connection; zero-downtime rules (additive-first, `lock_timeout` on DDL) live with the migration files.
+
+### 18.8 HTTP, RPC and API
+
+- Every `http.Server` timeout field is set explicitly from config and validated at startup (`ReadHeaderTimeout`, `IdleTimeout` non-zero; `WriteTimeout` unset for long-poll/SSE, whose handlers own deadlines via request context); bodies capped by Appendix A limits; middleware order auth → rate limit → logging/tracing → handler; panic recovery at the gateway boundary; request IDs and trace context propagated to every outbound call. Protobuf: `buf lint` standard categories, opaque cursor pagination, `request_id` idempotency on mutations, reserved field numbers forever, `buf breaking` against the last release tag in CI (section 8).
+
+### 18.9 Configuration, logging, observability
+
+- **Config:** one struct tree (`internal/config`) with defaults applied in one `Validate()`-able constructor; precedence flag > env > file (sections 9.4/12); no global config access — the tree is passed to constructors. Secrets come from env/file only, never logged, never in `cmdline` examples; API keys are generated with `crypto/rand` (≥256-bit), stored SHA-256-hashed (safe only because input entropy is high — stated at the hashing site), compared in constant time.
+- **Logging:** `log/slog` with an injected `*slog.Logger` (nil → `slog.Default()` at the composition root only); structured keys from the fixed vocabulary (`namespace`, `workflow_id`, `run_id`, `task_queue`, `event_id`, plus component keys in `internal/telemetry`); levels per section 11; payloads, credentials and raw secrets are never logged.
+- **Metrics/traces:** names/labels per Appendix I with bounded cardinality (no workflow/run IDs as labels); instrumentation at boundaries via middleware/interceptors, not scattered through engine logic. `pprof` per section 13 (loopback, admin-authenticated, off by default).
+
+### 18.10 Performance and resources
+
+- Hot paths (claim, poll, completion apply, replay, filter parse) carry benchmarks with `-benchmem` per section 16; allocation discipline (no reflection or `fmt` in hot loops, preallocation where sizes are known) is enforced by benchmark evidence, not taste. Caches (workflow cache, completion buffers) are memory-bounded with eviction and counted in process limits. `debug.SetMemoryLimit` from the container limit and container-aware `GOMAXPROCS` are set in `internal/app` (section 14). PGO is evaluated from captured profiles at release time, never guessed.
+
+### 18.11 Testing
+
+Table-driven tests with subtests, `t.Parallel()` where the section 15 rules allow, `t.Helper()` in helpers, `t.Cleanup`, `t.Context(t)` in Go 1.27 tests, golden files in `testdata/`, external `_test` packages for public behavior. Fuzz targets and property tests per section 15 item 14; deterministic time via injected `clock.Clock` (fake in tests) with `synctest` only where section 18.6 allows. Testcontainers: one container per package, one schema per test, `CHRONOS_TEST_DATABASE_URL` shortcut (section 15). `make test` = `-race -count=1` unit tests; `goleak` in `TestMain` with the pgx/http ignore list; coverage gate per section 15 item 11. Public SDK packages ship runnable `Example` functions compiled in CI.
+
+### 18.12 Build, release, security
+
+- Modules: never hand-edit `go.mod`/`go.sum`/`go.work` — `go get`, `go get -tool`, `go work use|sync|edit`, `go mod tidy` (sections 2/17). CI builds every module standalone with `GOWORK=off`. `CGO_ENABLED=0`, `-trimpath`, version from `runtime/debug.ReadBuildInfo`, reproducible GoReleaser builds with SBOM; `govulncheck` + license check in CI. API-diff gate: `apidiff` per module against the last release tag (sdk tags `sdk/vX.Y.Z`); deprecations carry `// Deprecated:` for one minor release before removal (v0.x: remove only in a minor bump with changelog note).
+- **Security:** `crypto/rand` for secrets, constant-time comparisons, no custom crypto; all SQL parameterized; Markdown/HTML sanitized at render; outbound HTTP through the shared SSRF-validating transport (section 14); expression/filter evaluation bounded in time, memory and steps; secrets referenced, never embedded in payloads, logs or errors.
+
+### 18.13 Lint configuration (section 18.1 artifact)
+
+The enforceable configuration is `docs/design/golangci.yml` (golangci-lint v2), validated with `golangci-lint config verify`, with a justification per enabled and disabled linter. It enables, among others: `gofumpt`, `goimports`, `govet`, `staticcheck`, `errcheck`, `errorlint`, `revive`, `gocritic`, `gosec`, `depguard` (encoding the section 17.2 dependency graph), `forbidigo` (`fmt.Print*`, `panic` outside allow-listed files, `time.Now`/`time.Sleep` outside `internal/clock` and tests), `contextcheck`, `noctx`, `bodyclose`, `sqlclosecheck`, `rowserrcheck`, `exhaustive`, `paralleltest`, `tparallel`, `misspell`, `unparam`, `ineffassign`. Per-path exclusions: `gen/**`, `internal/compat/**`, migrations, and generated sqlc output. Makefile fragments (`make lint`, `make lint-sketches`) run the same config over every module.
+
+### 18.14 Review checklist
+
+1. Does the change keep history/catalog/tasks/timers/outbox in one transaction with expected `db_version`?
+2. Does every new goroutine have an owner, stop path, bound and error return? Channel closed by sender?
+3. Context first, never stored; deadlines at boundaries; `WithoutCancel` only for bounded cleanup?
+4. Errors wrapped with `%w` and classified by `Is`/`As`? No panic outside tests/`main`/`MustX`?
+5. Interfaces consumer-defined and narrow; constructor returns `(T, error)` on validation failure?
+6. SQL parameterized, context-timed, lock order canonical, retry only via `RunInTx`?
+7. Names: initialisms, no `Get` accessors, no stutter, receivers short and consistent?
+8. Tests: table-driven, `t.Helper`, deterministic clock fake, `goleak`-clean, conformance row named?
+9. No payloads/secrets logged; outbound URLs through the SSRF transport; no new unbounded cache/queue?
+10. `make generate` produces no diff; `go mod tidy` clean; naming check passes?
 
 ---
-

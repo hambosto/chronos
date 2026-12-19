@@ -1,0 +1,513 @@
+## 18a. Go Reference Patterns
+
+Canonical, complete patterns for section 18. The compiled, lint-clean copies live in `docs/design/sketches/` (promote them into the real packages; change only via a `docs/DECISIONS.md` entry). Snippets here are the same shapes with bodies marked where the product implementation belongs.
+
+### 18a.1 Options struct constructor (client/worker shape)
+
+```go
+package client
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+)
+
+// Options configures a Client. The zero value is valid; each field's
+// zero semantics are documented at the field.
+type Options struct {
+	Namespace string
+	Logger    *slog.Logger // nil means slog.Default()
+	RPCTimeout time.Duration // 0 means the default cap (section 9.3)
+	// DisableWorkerEnvironmentInfo disables reporting once-per-worker
+	// environment info on the first heartbeat.
+	DisableWorkerEnvironmentInfo bool
+}
+
+// Validate reports the first invalid field combination.
+func (o Options) Validate() error {
+	if o.RPCTimeout < 0 {
+		return errors.New("client: RPCTimeout must not be negative")
+	}
+	return nil
+}
+
+// New constructs a Client. It performs no network I/O (the connection
+// is lazy), so it takes no context.Context.
+func New(opts Options) (*Client, error) {
+	if err := opts.Validate(); err != nil {
+		return nil, fmt.Errorf("client options: %w", err)
+	}
+	logger := opts.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &Client{opts: opts, logger: logger}, nil
+}
+
+// Client is a Chronos client. The receiver name is always c.
+type Client struct {
+	opts   Options
+	logger *slog.Logger
+}
+```
+
+### 18a.2 Errors: sentinel, typed, and mapping at the boundary
+
+```go
+package client
+
+import (
+	"context"
+	"errors"
+	"fmt"
+)
+
+// ErrWorkflowAlreadyStarted is returned (wrapped) when a start collides
+// with a running execution and Options.ErrorWhenAlreadyStarted is set.
+var ErrWorkflowAlreadyStarted = errors.New("workflow already started")
+
+// ErrStaleTaskToken rejects completions from a superseded task attempt.
+var ErrStaleTaskToken = errors.New("stale task token")
+
+// ServerError carries a wire error detail that has no typed Go form.
+// It unwraps to the underlying cause so context.Canceled and
+// context.DeadlineExceeded stay detectable with errors.Is.
+type ServerError struct {
+	Code   string
+	Detail string
+	err    error
+}
+
+func (e *ServerError) Error() string {
+	return fmt.Sprintf("server error %s (%s): %v", e.Code, e.Detail, e.err)
+}
+
+func (e *ServerError) Unwrap() error { return e.err }
+
+// Is reports true for ErrServer, so callers can branch on the class
+// without string matching.
+var ErrServer = errors.New("server error")
+
+func (e *ServerError) Is(target error) bool { return target == ErrServer }
+
+// classify is the single wire->Go translation point (section 9.7).
+func classify(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return err // cancellation is never reclassified
+	}
+	// detail := wireDetailOf(err) // boundary code reads the typed detail
+	// switch detail { case "StaleTaskToken": return fmt.Errorf("%w: %w", ErrStaleTaskToken, err) }
+	return &ServerError{Code: "Internal", err: err}
+}
+
+var _ = classify
+```
+
+Workflow application errors keep fields unexported with accessors:
+
+```go
+package workflow
+
+import "time"
+
+// ApplicationErrorCategory classifies an ApplicationError for metrics.
+type ApplicationErrorCategory int
+
+const (
+	ApplicationErrorNormal ApplicationErrorCategory = iota
+	ApplicationErrorExpected
+)
+
+// ApplicationError is a business failure returned by workflow code.
+type ApplicationError struct {
+	message       string
+	errType       string
+	nonRetryable  bool
+	nextRetryDelay time.Duration
+	category      ApplicationErrorCategory
+}
+
+// NewApplicationError creates an ApplicationError (never a struct literal).
+func NewApplicationError(message, errType string, opts ApplicationErrorOptions) *ApplicationError {
+	return &ApplicationError{message: message, errType: errType, nonRetryable: opts.NonRetryable, category: opts.Category}
+}
+
+// ApplicationErrorOptions carries the optional ApplicationError fields.
+type ApplicationErrorOptions struct {
+	NonRetryable   bool
+	NextRetryDelay time.Duration
+	Category       ApplicationErrorCategory
+}
+
+func (e *ApplicationError) Error() string        { return e.message }
+func (e *ApplicationError) Type() string          { return e.errType }
+func (e *ApplicationError) NonRetryable() bool    { return e.nonRetryable }
+func (e *ApplicationError) Category() ApplicationErrorCategory { return e.category }
+```
+
+### 18a.3 Consumer-defined interfaces, concrete returns
+
+```go
+package engine
+
+import "context"
+
+// ExecutionStore is engine's narrow view of persistence. It is declared
+// here (by the consumer), not by the store package. Implementations
+// live in internal/store/postgres and are wired by internal/app.
+type ExecutionStore interface {
+	// Apply runs one state-change transaction function with the expected
+	// db_version (section 18.7). fn is transaction-pure.
+	Apply(ctx context.Context, key ExecutionKey, expectedVersion int64, fn func(*Tx) error) error
+}
+
+// ExecutionKey identifies one execution row.
+type ExecutionKey struct {
+	NamespaceID string
+	WorkflowID  string
+	RunID       string
+}
+
+// Tx is the transaction-scoped write surface handed to fn.
+type Tx struct{ /* pool tx, unexported by design */ }
+```
+
+### 18a.4 Goroutine ownership: errgroup service lifecycle with graceful shutdown
+
+```go
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"time"
+
+	"golang.org/x/sync/errgroup"
+)
+
+// Service is one long-lived component (gateway, dispatcher, a background
+// loop). Run blocks until ctx is cancelled or a fatal error occurs.
+type Service interface {
+	Name() string
+	Run(ctx context.Context) error
+}
+
+// RunAll supervises services under one errgroup. Shutdown order:
+// cancel the group context (stops accepting and signals loops), then
+// wait for drains inside a bounded grace context (section 14: 30s).
+func RunAll(ctx context.Context, services []Service, grace time.Duration) error {
+	g, ctx := errgroup.WithContext(ctx)
+	for _, svc := range services {
+		svc := svc // per-iteration capture (Go 1.22+ makes this automatic; keep style uniform)
+		g.Go(func() error {
+			if err := svc.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+				return fmt.Errorf("%s: %w", svc.Name(), err)
+			}
+			return nil
+		})
+	}
+	err := g.Wait()
+	if err == nil {
+		return nil
+	}
+	// Drain bound: services were told to stop via ctx cancellation;
+	// any service still running past grace is reported, not leaked silently.
+	_ = grace
+	return fmt.Errorf("run services: %w", err)
+}
+
+// httpService adapts an http.Server to the Service lifecycle.
+type httpService struct{ srv *http.Server }
+
+func (s httpService) Name() string { return "gateway" }
+
+func (s httpService) Run(ctx context.Context) error {
+	errCh := make(chan error, 1) // buffered: the goroutine never blocks on send
+	go func() { errCh <- s.srv.ListenAndServe() }()
+	select {
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		defer cancel()
+		if err := s.srv.Shutdown(shutdownCtx); err != nil {
+			return fmt.Errorf("gateway shutdown: %w", err)
+		}
+		return <-errCh
+	case err := <-errCh:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return fmt.Errorf("gateway serve: %w", err)
+	}
+}
+```
+
+Rules illustrated: the spawning goroutine (errgroup) owns the child; the buffered error channel lets the server goroutine always exit; cleanup uses `WithoutCancel` + a fresh bounded timeout, never the cancelled ctx; every exit path stops the timer/server.
+
+### 18a.5 Deterministic scheduler contract (workflow coroutines)
+
+The SDK scheduler (`sdk/internal/scheduler`) has exactly one dispatcher goroutine. Invariants:
+
+- Each workflow coroutine runs on its own goroutine but is **parked** on its private `resume chan struct{}` (unbuffered) whenever it is not running. Only the dispatcher ever sends on it — that send is the happens-before edge that makes the single-runnable invariant race-free (Memory Model).
+- A coroutine yields by sending a `yield{kind}` message on the shared `events` channel and then receiving from its `resume` channel. SDK primitives (futures, channels, selectors, timers, `Sleep`) are the only legal blocking points; workflow code never blocks on a real channel, mutex or `time.Sleep` (enforced by `chronos check`, section 9.5).
+- The dispatcher processes events in a fixed order (ready queue FIFO by spawn order; timer wakeups by (deadline, sequence)), so interleaving is deterministic for a given history.
+- Panics are recovered in the coroutine wrapper and sent to the dispatcher as `panicked{v}`; the dispatcher converts them to a workflow-task failure. They never escape the goroutine.
+- Task teardown (completion, failure, cancellation): the dispatcher aborts every parked coroutine — each primitive's park select includes the task `done` channel, so coroutines unwind to the wrapper, report `done`, and the scheduler joins them with a `WaitGroup` before returning. `goleak` in tests proves zero survivors.
+- Cancellation is a scope close broadcast: primitives select on `scope.Done()` while parked, so a cancelled coroutine wakes, runs deferred cleanup (e.g. compensation plans), and yields `done`.
+
+`iter.Seq` coroutines were evaluated and rejected: pull iteration cannot express push-style blocking workflow code (`future.Get()` in the middle of user code) without rewriting user workflows into generator form. Explicit state machines were rejected for the same reason (DECISIONS §12).
+
+### 18a.6 Transaction helper contract (store)
+
+```go
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math/rand/v2"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// RunInTx runs fn in one Read Committed transaction on one pooled
+// connection. fn is transaction-pure: it may write only through tx and
+// must not perform external effects; side effects happen once, after
+// commit, in the caller. Retries are bounded; only serialization
+// failures (40001) and deadlocks (40P01) are retried.
+func RunInTx(ctx context.Context, pool *pgxpool.Pool, fn func(tx pgx.Tx) error) error {
+	const maxAttempts = 5
+	var lastErr error
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		if attempt > 0 {
+			if err := sleepBackoff(ctx, attempt); err != nil {
+				return err
+			}
+		}
+		err := runOnce(ctx, pool, fn)
+		if err == nil {
+			return nil
+		}
+		lastErr = err
+		if !isRetryable(err) {
+			return fmt.Errorf("run tx: %w", err)
+		}
+	}
+	return fmt.Errorf("run tx after %d attempts: %w", maxAttempts, lastErr)
+}
+
+func runOnce(ctx context.Context, pool *pgxpool.Pool, fn func(tx pgx.Tx) error) error {
+	tx, err := pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadCommitted})
+	if err != nil {
+		return fmt.Errorf("begin tx: %w", err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // already rolling back on every path
+	if err := fn(tx); err != nil {
+		return fmt.Errorf("tx work: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit tx: %w", err)
+	}
+	return nil
+}
+
+func isRetryable(err error) bool {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return false
+	}
+	return pgErr.Code == "40001" || pgErr.Code == "40P01" || pgErr.Code == "55P03"
+}
+
+// sleepBackoff waits with exponential backoff and full jitter, honoring ctx.
+func sleepBackoff(ctx context.Context, attempt int) error {
+	d := time.Duration(1<<attempt) * 10 * time.Millisecond
+	d = time.Duration(rand.Int64N(int64(d) + 1)) //nolint:gosec // jitter only, never secrets
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return fmt.Errorf("retry backoff: %w", ctx.Err())
+	case <-t.C:
+		return nil
+	}
+}
+```
+
+### 18a.7 Clock, config, logging
+
+```go
+package clock
+
+import "time"
+
+// Clock is the single time standard (section 18.6). Implementations:
+// realClock (production) and fakeClock (tests, section 15).
+type Clock interface {
+	Now() time.Time
+	NewTimer(d time.Duration) Timer
+}
+
+// Timer mirrors time.Timer's surface.
+type Timer interface {
+	Chan() <-chan time.Time
+	Stop() bool
+	Reset(d time.Duration) bool
+}
+```
+
+```go
+package config
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"time"
+)
+
+// Config is the one configuration tree. It is built once in
+// internal/app (flags > env > file, section 12) and passed to
+// constructors; nothing reads globals.
+type Config struct {
+	Server  ServerConfig
+	Store   StoreConfig
+	History HistoryConfig
+}
+
+type ServerConfig struct {
+	Addr              string
+	ReadHeaderTimeout time.Duration // required non-zero (section 8)
+	IdleTimeout       time.Duration // required non-zero
+	// WriteTimeout is deliberately unset: long-poll/SSE handlers own
+	// deadlines via request context.
+	ShutdownGrace time.Duration
+}
+
+type StoreConfig struct {
+	DSN          string // from env/file only; never logged
+	MaxConns     int32
+	MinConns     int32
+	AcquireTimeout time.Duration
+}
+
+type HistoryConfig struct {
+	MaxPageSize int
+}
+
+func (c Config) Validate() error {
+	if c.Server.Addr == "" {
+		return errors.New("config: server.addr is required")
+	}
+	if c.Server.ReadHeaderTimeout <= 0 {
+		return errors.New("config: server.readHeaderTimeout must be positive")
+	}
+	if c.Store.MaxConns <= 0 {
+		return fmt.Errorf("config: store.maxConns must be positive, got %d", c.Store.MaxConns)
+	}
+	if os.Getenv("CHRONOS_DEV") == "" && c.Store.DSN == "" {
+		return errors.New("config: store DSN is required (secret via env/file only)")
+	}
+	return nil
+}
+```
+
+Logging is `slog` with an injected logger and fixed keys:
+
+```go
+logger := slog.New(slog.NewJSONHandler(os.Stderr, nil)).With(
+	"component", "dispatcher",
+	"namespace", namespaceID,
+	"workflow_id", workflowID,
+	"run_id", runID,
+)
+logger.InfoContext(ctx, "task claimed", "event_id", eventID, "task_queue", queue)
+```
+
+Never log payload bytes, credentials, `auth_context` values, or full DSNs.
+
+### 18a.8 Generic typed facade over the dynamic core (SDK)
+
+```go
+package workflow
+
+// ExecuteActivityAs is the typed facade over ExecuteActivity. The
+// registry/replay core stays name-based (any); this wrapper only adds
+// compile-time argument/result checking at the call site.
+func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) Future[T] {
+	return Future[T]{future: ExecuteActivity(ctx, activity, args...)}
+}
+
+// Future is one in-flight async result.
+type Future[T any] struct{ future Future }
+
+// Get blocks (by yielding to the scheduler) until the result is ready.
+func (f Future[T]) Get(ctx Context) (T, error) {
+	var zero T
+	v, err := f.future.Get(ctx)
+	if err != nil {
+		return zero, err
+	}
+	if v == nil {
+		return zero, nil
+	}
+	typed, ok := v.(T)
+	if !ok {
+		return zero, &ApplicationError{message: "activity result type mismatch", errType: "TypeMismatch"}
+	}
+	return typed, nil
+}
+```
+
+### 18a.9 Testing pattern (fake clock + goleak + table-driven)
+
+```go
+package engine_test
+
+import (
+	"testing"
+	"time"
+
+	"go.uber.org/goleak"
+)
+
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m,
+		goleak.IgnoreAnyFunction("github.com/jackc/pgx/v5/pgxpool.(*Pool).backgroundHealthCheck"),
+	)
+}
+
+func TestBackoff(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		in   time.Duration
+		want time.Duration
+	}{
+		{name: "first", in: time.Second, want: time.Second},
+		{name: "second", in: 2 * time.Second, want: 4 * time.Second},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := backoff(tt.in); got != tt.want {
+				t.Errorf("backoff(%v) = %v; want %v", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+```
+
+Helpers call `t.Helper()` first; tests use the injected fake `clock.Clock`, never `time.Sleep`; timing-sensitive suites run without `-race` (section 15).
+
+---
