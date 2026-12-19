@@ -313,9 +313,28 @@ sql:
               import: "uuid"
               type: "UUID"
               pointer: true
+          # Integers: pinned widths, no pgtype.Int*, no sql.NullInt*.
+          - db_type: "int2"
+            go_type: "int16"
+          - db_type: "int4"
+            go_type: "int32"
+          - db_type: "int8"
+            go_type: "int64"
+          # Time: every date/time column is time.Time (nullable -> *time.Time).
+          - db_type: "pg_catalog.timestamptz"
+            go_type: "time.Time"
+          - db_type: "pg_catalog.timestamp"
+            go_type: "time.Time"
+          - db_type: "pg_catalog.date"
+            go_type: "time.Time"
+          # Floats. numeric/decimal/money are forbidden unless overridden here.
+          - db_type: "float4"
+            go_type: "float32"
+          - db_type: "float8"
+            go_type: "float64"
 ```
 
-One `db_type` override covers only nullable *or* non-nullable columns, hence the pair for `uuid` (stdlib `uuid` has no `NullUUID`, so nullable maps to `*uuid.UUID`) — per the sqlc datatypes reference. The surface below is exactly what sqlc emits with that config. There is no `Store` wrapper, no `ExecTx`, and no retry helper — transactions are inline at the call site:
+One `db_type` override covers only nullable *or* non-nullable columns, hence the pair for `uuid` (stdlib `uuid` has no `NullUUID`, so nullable maps to `*uuid.UUID`) — per the sqlc datatypes reference. Numeric and time overrides need no nullable pair: `emit_pointers_for_null_types: true` already maps nullable numeric/time columns to `*int16`/`*int32`/`*int64`/`*float32`/`*float64`/`*time.Time`. The surface below is exactly what sqlc emits with that config. There is no `Store` wrapper, no `ExecTx`, and no retry helper — transactions are inline at the call site:
 
 ```go
 package queries
