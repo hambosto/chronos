@@ -115,7 +115,7 @@ Use the Chronos name everywhere in code, APIs, UI and docs. The Temporal name is
 | Reference WorkerResourceTemplate CRD | **Build resource template** (Kubernetes `BuildResourceTemplate`) |
 | Reference Connection and ClusterConnection CRDs (and deprecated TemporalConnection CRD) | **Connection** and **ClusterConnection**; deprecated connection alias only through T10 |
 | Reference web UI example `catalog` page | **Local example workbench** (development-only example browser/runner) |
-| SDK workflow service proxy server helper | **Service proxy server** (`client.NewWorkflowServiceProxyServer`, `WorkflowServiceProxyOptions`) |
+| SDK workflow service proxy server helper | **Service proxy server** (`client.proxy.NewHandler`, `proxy.Options`) |
 | HTTP CONNECT proxy support in SDK clients | **HTTP CONNECT proxy** (`HTTPS_PROXY`/`HTTP_PROXY`, `grpc_proxy` or explicit connection proxy option) |
 
 ---
