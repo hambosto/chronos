@@ -1,4 +1,4 @@
-// Package scheduler sketches the deterministic coroutine scheduler
+// Package coroutine sketches the deterministic coroutine scheduler
 // contract (section 18a.5). It declares the public contract only.
 //
 // Invariants the product implementation must keep:
@@ -11,7 +11,7 @@
 //     the dispatcher, never escaping the goroutine;
 //   - teardown aborts and joins every parked coroutine, so -race and
 //     goleak prove zero survivors.
-package scheduler
+package coroutine
 
 import "context"
 

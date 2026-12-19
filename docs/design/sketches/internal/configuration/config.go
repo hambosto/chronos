@@ -1,5 +1,5 @@
-// Package config sketches the one configuration struct tree (section 18.9).
-package config
+// Package configuration sketches the one configuration struct tree (section 18.9).
+package configuration
 
 import (
 	"errors"
@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Config is the whole server configuration, built once in internal/app
+// Config is the whole server configuration, built once in internal/bootstrap
 // with precedence flag > env > file and passed to constructors.
 type Config struct {
 	Server  ServerConfig

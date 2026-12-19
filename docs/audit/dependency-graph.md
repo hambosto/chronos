@@ -4,25 +4,25 @@ Arrows mean "imports". Acyclic; the composition root is the only concrete-wiring
 
 ```
 cmd/chronos
-  └─> internal/app ─────────────────────────────────────────────┐
-internal/cli ──(its own service interfaces)──> implemented by     │
-internal/diag ──> internal/admin, schema-lifecycle helpers        │
+  └─> internal/bootstrap ─────────────────────────────────────────────┐
+internal/commandline ──(its own service interfaces)──> implemented by     │
+internal/diagnosticsnostics ──> internal/administrationistration, schema-lifecycle helpers        │
                                                                │
-internal/gateway ──> internal/auth, internal/telemetry, gen, web.FS
-internal/streams ──> domain ports, internal/telemetry        │
-internal/engine ──> consumer port interfaces (no clock pkg)       │
+internal/gateway ──> internal/auth, internal/observability, gen, web.FS
+internal/stream ──> domain ports, internal/observability        │
+internal/workflowexecution ──> consumer port interfaces (no clock pkg)       │
 feature domains (catalog, rules, virtual, releases, bridge,      │
   alerts, offload, provision, registry, sessions, completion,    │
   heartbeat, control, restore, queue, principal,                 │
   jobs, groups, approvals, declarative, archival, quotas)        │
   └─> consumer-declared port interfaces (DB timestamps as values),│
       other feature domains (acyclic order)                       │
-internal/backgrounds ──> domain packages, consumer ports, telemetry
-internal/store/postgres ──> pgx, sqlc queries, migrations,
+actor loops in their owning slices ──> domain packages, consumer ports, telemetry
+internal/persistence/postgres ──> pgx, sqlc queries, migrations,
   consumer-declared port interfaces (never a shared ports pkg)
-internal/compat (T10 only) ──> gen, gateway/domain contracts
+internal/wirecompatibility (T10 only) ──> gen, gateway/domain contracts
                                                                │
-internal/app wires the shapes:                                   │
+internal/bootstrap wires the shapes:                                   │
   - engine ports implemented by store/postgres                   │
   - app.RunAll supervises gateway/dispatcher/backgrounds ◀───────┘
 
@@ -42,19 +42,19 @@ examples ──> public SDK only
 
 | Package | May depend on | Must not depend on |
 | --- | --- | --- |
-| `cmd/chronos` | `internal/app` only | other `internal/*`, `sdk`, `gen`, database |
-| `internal/app` | all internal app/adapter packages, `gen`, `web` | `sdk/**`, global state |
-| `internal/cli` | its own service interfaces, `admin`, `diag`; `sdk/lint`/`integrations/check` for `chronos check` only | `store/postgres`, engine internals, SQL drivers, other `sdk` |
-| `internal/diag` | `admin` interfaces, schema helpers, `store/postgres` for schema lifecycle only | `gateway`, `backgrounds`, `sdk` |
-| `internal/gateway`, `internal/streams` | domain interfaces, `auth`, `telemetry`, `gen`, `web.FS` | `store/postgres`, `backgrounds`, `sdk`, concrete engine state |
-| `internal/engine` | consumer ports, pure helpers, `gen` value types (no clock package) | | `gateway`, `cli`, `backgrounds`, `store/postgres`, `web`, `sdk`, pgx/SQL |
+| `cmd/chronos` | `internal/bootstrap` only | other `internal/*`, `sdk`, `gen`, database |
+| `internal/bootstrap` | all internal app/adapter packages, `gen`, `web` | `sdk/**`, global state |
+| `internal/commandline` | its own service interfaces, `admin`, `diag`; `sdk/lint`/`integrations/check` for `chronos check` only | `store/postgres`, engine internals, SQL drivers, other `sdk` |
+| `internal/diagnosticsnostics` | `admin` interfaces, schema helpers, `store/postgres` for schema lifecycle only | `gateway`, `backgrounds`, `sdk` |
+| `internal/gateway`, `internal/stream` | domain interfaces, `auth`, `telemetry`, `gen`, `web.FS` | `store/postgres`, `backgrounds`, `sdk`, concrete engine state |
+| `internal/workflowexecution` | consumer ports, pure helpers, `gen` value types (no clock package) | | `gateway`, `cli`, `backgrounds`, `store/postgres`, `web`, `sdk`, pgx/SQL |
 | feature domains | consumer-declared ports, other domains (acyclic) | | transport, CLI, driver, `sdk`, globals |
-| `internal/store/postgres` | pgx, sqlc, migrations, consumer port types | `gateway`, `cli`, `backgrounds`, `web`, `sdk` |
-| `internal/backgrounds` | domains, consumer ports, `telemetry` | | `gateway`, `cli`, `store/postgres` |
-| `internal/compat` | `gen`, gateway/domain contracts | engine mutation, stores, backgrounds, product APIs |
+| `internal/persistence/postgres` | pgx, sqlc, migrations, consumer port types | `gateway`, `cli`, `backgrounds`, `web`, `sdk` |
+| `actor loops in their owning slices` | domains, consumer ports, `telemetry` | | `gateway`, `cli`, `store/postgres` |
+| `internal/wirecompatibility` | `gen`, gateway/domain contracts | engine mutation, stores, backgrounds, product APIs |
 | core `sdk/**` | stdlib, minimal wire deps, `sdk/internal` | root module, `internal/**`, `gen/**` (except `sdk/proxy`) |
 | `sdk/local` | core SDK + root server packages | being imported by root/core SDK |
 | `sdk/integrations/**` | core SDK, own optional deps | root module, `internal/**`, other integrations |
 | `deploy/controller`, `examples` | public/gen clients | root `internal/**` |
 
-Verified: no `pkg/`, `utils`, `common`, `helpers`, `types`, `models`, `base` package in the §17 tree; `cmd/` thin with exactly one composition root (`internal/app`); `web/embed.go` owns the single `//go:embed dist`; tests beside code plus `test/{architecture,conformance,torture,e2e}` suites.
+Verified: no `pkg/`, `utils`, `common`, `helpers`, `types`, `models`, `base` package in the §17 tree; `cmd/` thin with exactly one composition root (`internal/bootstrap`); `web/embed.go` owns the single `//go:embed dist`; tests beside code plus `test/{architecture,conformance,torture,e2e}` suites.

@@ -33,5 +33,5 @@ No behavior changed: numeric defaults, limits, timeouts, ordering/concurrency gu
 ## Open items (unchanged from previous passes)
 
 1. Fail-open authorizer default — proposal only in DECISIONS §12, spec text unchanged.
-2. `internal/backgrounds` plural name — cosmetic, deferred to M0.
+2. `actor loops in their owning slices` plural name — cosmetic, deferred to M0.
 3. Inventory regeneration for the stale `sdk-go-api.csv` chronos_name column (P-002) — dedicated change, own verify run.

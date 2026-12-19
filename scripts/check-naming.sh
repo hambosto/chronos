@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fail if reference-branded names appear outside the allowed locations:
 #   docs/prd/01-tech-stack-and-glossary.md (glossary), docs/PARITY_AUDIT.md,
-#   docs/parity/**, internal/compat/**. The PRD is docs/prd/*.md; there is
+#   docs/parity/**, internal/wirecompatibility/**. The PRD is docs/prd/*.md; there is
 #   no generated mirror file.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -17,7 +17,7 @@ pat = re.compile(
     re.I,
 )
 root = Path('.')
-allowed_prefixes = (Path('docs/parity'), Path('internal/compat'))
+allowed_prefixes = (Path('docs/parity'), Path('internal/wirecompatibility'))
 allowed_files = {Path('docs/prd/01-tech-stack-and-glossary.md'), Path('docs/PARITY_AUDIT.md')}
 skip_files = {Path('scripts/check-naming.sh')}
 bad = []

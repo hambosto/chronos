@@ -159,7 +159,7 @@ import "context"
 
 // ExecutionStore is engine's narrow view of persistence. It is declared
 // here (by the consumer), not by the store package. Implementations
-// live in internal/store/postgres and are wired by internal/app.
+// live in internal/persistence/postgres and are wired by internal/bootstrap.
 type ExecutionStore interface {
 	// Apply runs one state-change transaction function with the expected
 	// db_version (section 18.7). fn is transaction-pure.
@@ -252,7 +252,7 @@ Rules illustrated: the spawning goroutine (errgroup) owns the child; the buffere
 
 ### 18a.5 Deterministic scheduler contract (workflow coroutines)
 
-The SDK scheduler (`sdk/internal/scheduler`) has exactly one dispatcher goroutine. Invariants:
+The SDK scheduler (`sdk/internal/taskdispatch`) has exactly one dispatcher goroutine. Invariants:
 
 - Each workflow coroutine runs on its own goroutine but is **parked** on its private `resume chan struct{}` (unbuffered) whenever it is not running. Only the dispatcher ever sends on it — that send is the happens-before edge that makes the single-runnable invariant race-free (Memory Model).
 - A coroutine yields by sending a `yield{kind}` message on the shared `events` channel and then receiving from its `resume` channel. SDK primitives (futures, channels, selectors, timers, `Sleep`) are the only legal blocking points; workflow code never blocks on a real channel, mutex or `time.Sleep` (enforced by `chronos check`, section 9.5).
@@ -369,7 +369,7 @@ import (
 )
 
 // Config is the one configuration tree. It is built once in
-// internal/app (flags > env > file, section 12) and passed to
+// internal/bootstrap (flags > env > file, section 12) and passed to
 // constructors; nothing reads globals.
 type Config struct {
 	Server  ServerConfig
@@ -528,7 +528,7 @@ import (
 	"context"
 	"testing"
 
-	"chronos/internal/engine"
+	"chronos/internal/workflowexecution"
 )
 
 // fakeSource is a hand-written test fake for engine.TaskSource.
@@ -568,7 +568,7 @@ import (
 	"errors"
 	"net/http"
 
-	"chronos/internal/config"
+	"chronos/internal/configurationuration"
 )
 
 // NewServer builds the gateway HTTP server with validated timeouts.

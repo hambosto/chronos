@@ -1,5 +1,5 @@
-// Package store sketches the transaction helper contract (section 18.7).
-package store
+// Package persistence sketches the transaction helper contract (section 18.7).
+package persistence
 
 import (
 	"context"

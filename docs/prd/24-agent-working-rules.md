@@ -5,7 +5,7 @@
 - Follow the naming policy and Go engineering standards. Run `make lint` and the naming check before every commit.
 - Never fabricate benchmark numbers, test results or parity claims. `PARITY.md` is generated from test results.
 - When behavior is ambiguous, consult the reference platform's public documentation, observable behavior and public MIT-licensed source code, choose the safest interpretation, record the decision in `docs/DECISIONS.md`, and keep the resulting requirement self-contained in Chronos names. Reading source and tests is permitted; copying source code, protobuf files, comments, strings, UI assets or branding into this repository is forbidden.
-- Keep handlers thin. State transitions live in `internal/engine` and are testable without HTTP or a database.
+- Keep handlers thin. State transitions live in `internal/workflowexecution` and are testable without HTTP or a database.
 - Every state change goes through one transaction function that takes the expected `db_version`. No code path updates executions, history, tasks and the catalog separately.
 - Handle every error with context. Keep dependencies minimal and justify each in `DECISIONS.md`.
 - If a requirement is infeasible or contradictory, choose the smallest safe interpretation, document it, and continue.

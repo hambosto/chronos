@@ -75,7 +75,7 @@ linters:
             - pkg: 'github.com/<owner>/chronos/internal/**'
               desc: "core SDK must not import server internals (section 17.2)"
             - pkg: 'github.com/<owner>/chronos/gen/**'
-              desc: "gen types are confined to sdk/proxy and internal/compat (section 9.7)"
+              desc: "gen types are confined to sdk/proxy and internal/wirecompatibility (section 9.7)"
         no-dumping-grounds:
           deny:
             - pkg: '**/utils/**'
@@ -104,7 +104,7 @@ linters:
           - paralleltest
           - tparallel
       # T10 wire-compatibility layer legitimately carries wire spellings.
-      - path: 'internal/compat/'
+      - path: 'internal/wirecompatibility/'
         linters:
           - revive
           - gocritic

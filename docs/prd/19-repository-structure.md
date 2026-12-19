@@ -13,95 +13,79 @@ Go workspace and module rules:
 chronos/
 ├── go.work                       # local dev only: root, ./sdk, nested sdk modules, ./examples, ./deploy/controller
 ├── go.mod  go.sum                # module github.com/<owner>/chronos (server, CLI, embedded UI)
-├── sqlc.yaml                     # sqlc configuration for typed queries under internal/store/postgres/queries
+├── sqlc.yaml                     # sqlc configuration for typed queries under internal/persistence/postgres/queries
 ├── cmd/
-│   └── chronos/                  # tiny main.go: parse process args, call internal/app.Run, return exit code
+│   └── chronos/                  # tiny main.go: parse args, call bootstrap.Run, return exit code (no logic)
 ├── api/
 │   ├── buf.yaml  buf.gen.yaml    # protobuf lint/breaking/codegen configuration
 │   └── chronos/v1/               # .proto contracts (public API, internal admin and event types)
 ├── gen/
 │   └── chronos/v1/               # committed generated Go bindings; never edited by hand
-├── internal/                     # private server and CLI implementation; not importable by users
-│   ├── app/                      # composition root: construct adapters, wire dependencies, own lifecycle via errgroup
-│   ├── cli/                      # command tree, flags, output writers, completion; delegates to app services/diag
-│   ├── admin/                    # admin/operator application operations (cluster, restore, refresh tasks)
-│   ├── diag/                     # T37 chronos admin db diagnostics and PostgreSQL schema lifecycle commands
-│   ├── gateway/                  # ConnectRPC/HTTP transport adapters, middleware, request decoding
-│   │   ├── auth/                 # authentication middleware and API key/claims handling
-│   │   ├── limits/               # request and poll rate-limit adapters
-│   │   └── ui/                   # serves the embedded web build through web.FS
-│   ├── engine/                   # deterministic workflow state machine; no transport or database drivers
-│   │   ├── state/                # mutable execution state rebuilt from history
-│   │   ├── transition/           # event/command validation and state transitions
-│   │   └── verify/               # history replay and state-rebuild checkers for tests
-│   ├── dispatcher/               # task queues, pollers, affinity routing, priority and fairness
-│   ├── backgrounds/              # idempotent background loops and built-in system workers
-│   │   ├── timers/  outbox/      # timer firing and transactional outbox delivery
-│   │   ├── retention/  archival/ # retention sweeps and history/catalog archival
-│   │   ├── schedules/  scanners/ # schedule processing and invariant/scanner workers
-│   │   └── webhooks/  replication/ # callback delivery and multi-cluster replication tasks
-│   ├── catalog/                  # filter language: lexer, parser, typed AST and validation
-│   ├── store/
-│   │   └── postgres/             # pgx + sqlc adapter, RunInTx retry helper, queries/, migrations/, catalog SQL
-│   ├── auth/                     # authenticators, authorizers, claim mapping and namespace permissions
-│   ├── config/                   # env/flag/file loading, precedence, defaults and validation
-│   ├── settings/                 # dynamic configuration keys, constraints, reload and validation
-│   ├── telemetry/                # structured logging, metrics, tracing and health/readiness hooks
-│   ├── principal/                # principal extraction and attribution
-│   ├── rules/                    # activity rule storage, validation, matching and force scan
-│   ├── virtual/                  # virtual clock offsets, fast-forward, transition events and propagation
-│   ├── alerts/                   # alert rule evaluation and delivery
-│   ├── jobs/  groups/  approvals/  declarative/  releases/  bridge/  archival/  quotas/
-│   ├── offload/                  # payload offload drivers, references and garbage collection
-│   ├── provision/                # on-demand worker providers, scaler and controller instances
-│   ├── registry/                 # worker registry, worker settings and heartbeat state
-│   ├── streams/                  # live-stream subscriptions, cursors and SSE encoding
-│   ├── restore/                  # namespace restore records, job workflow and refresh activity
-│   ├── sessions/                 # session worker admission, bindings, queue drain and placement
-│   ├── completion/               # workflow task pagination buffers, limits and typed buffer-lost errors
-│   ├── heartbeat/                # early workflow task heartbeat rollout and dispatch policy
-│   ├── control/                  # worker control queue commands and results
-│   ├── queue/                    # task queue configuration and fairness weight overrides
-│   └── compat/                     # T10-only wire compatibility adapter; reference names allowed only here
+├── internal/                       # private server implementation; slices own their state machines end to end
+│   ├── bootstrap/                  # composition root ONLY concrete wiring: pool, adapters, errgroup supervision, shutdown
+│   ├── configuration/              # one struct tree: flag > env > file, Validate(), secrets handling (no globals)
+│   ├── observability/              # slog facade, Prometheus registry, OTel setup, readiness probes (injected everywhere)
+│   ├── uuid/                       # UUIDv7 minting at the edges (run/job/namespace IDs are values, never clock-derived)
+│   ├── authentication/             # credentials: API keys, JWT/OIDC, mTLS (ports declared by consumers)
+│   ├── authorization/              # roles, permissions, claim mapping, namespace access
+│   ├── attribution/                # principal attribution values (pure shaping, no I/O)
+│   ├── workflowexecution/          # pure TransitionFunc(now,state,cmds); files: transition.go, rebuild.go, verify.go (tests)
+│   ├── taskdispatch/               # actor-owned queues (waiter registry), SKIP LOCKED claims, affinity, priority/fairness, queue config
+│   ├── scheduling/                 # schedules: spec/action/policies values + per-row claim-fire actor (no leader election)
+│   ├── deadline/                   # durable timers/timeouts/retries: per-row claim-apply-delete actor (version-guarded, DB time only)
+│   ├── delivery/                   # outbox delivery loops: lease + delete-after-commit (children/signals/callbacks/webhooks)
+│   ├── catalog/                    # catalog rows + filter lexer/parser/AST -> parameterized SQL; strongly consistent
+│   ├── dynamicconfiguration/       # dynamic-config keys/scopes/defaults, reload actor, most-specific resolution
+│   ├── workerregistry/             # worker presence, versioned heartbeat state machine, session options
+│   ├── workercommand/              # per-worker control queue commands/results + worker settings delivery
+│   ├── release/                    # current/ramping routing values, drainage refresh actor, owner rules
+│   ├── bridge/                     # endpoint registry, call state machines, circuit-breaker owner (mutex-guarded probe claim)
+│   ├── sessionworker/              # admission modes (sealed), binding state, dead-worker drain actor
+│   ├── completionpagination/       # pagination buffers (bounded maps, admission ratios), typed buffer-lost errors
+│   ├── activityrule/               # filter/predicate matching (pure) + force-scan actor
+│   ├── virtualtime/                # product virtual-time (W29): skew values + transition-event emission (not a clock)
+│   ├── jobqueue/                   # fast-path state machine (SKIP LOCKED, lease, dead-letter)
+│   ├── concurrencygroup/           # keyed caps/buckets over dispatch order
+│   ├── approval/                   # decision state machine (signal-recorded)
+│   ├── declarativeworkflow/        # definition values + interpreter step loop (pure per step)
+│   ├── archiving/                  # per-namespace archive actor + retention sweeps
+│   ├── quota/                      # transactional counters + window resets
+│   ├── alerting/                   # evaluator actor (30s DB-time tick) + outbox delivery
+│   ├── payloadoffload/             # driver ports (consumer-declared), claim GC actor, codec pipeline
+│   ├── provisioning/               # scaler/provider actors (bounded, permit-before-spawn)
+│   ├── namespacerestore/           # restore record + refresh job actor (page-checkpointed)
+│   ├── livestream/                 # workflow-state log values + SSE encoder actor
+│   ├── administration/             # cluster/namespace operations (consumer ports; wired by bootstrap)
+│   ├── diagnostics/                # T37: read-mostly operator tooling, schema lifecycle (PostgreSQL only)
+│   ├── persistence/
+│   │   └── postgres/               # pg adapter: pool, RunInTx (Read Committed, 40001/40P01 bounded retry), sqlc, migrations
+│   ├── gateway/                    # transport ONLY: files authentication.go, ratelimiting.go, webinterface.go, health.go
+│   ├── commandline/                # transport ONLY: command tree, flags, formatting, completion (consumer interfaces)
+│   └── wirecompatibility/          # T10-only wire translation (reference names allowed only here; no state machines)
 ├── sdk/                          # module github.com/<owner>/chronos/sdk; public API only
 │   ├── go.mod  go.sum
-│   ├── client/  worker/  workflow/  activity/  testsuite/  interceptor/  converter/
-│   ├── approval/  jobs/  connectors/  lint/
-│   ├── bridge/  session/  streams/  offload/  virtualtime/  agent/
-│   ├── local/                    # nested module: in-process server API (T16); may compose the root module
-│   ├── integrations/
-│   │   ├── otel/  agents/        # nested modules
-│   │   ├── secrets/aws/  observability/datadog/  # nested modules
-│   │   ├── config/env/  system/  metrics/tally/  tracing/open/  # nested modules
-│   │   ├── check/                # nested module: checker adapter behind chronos check
-│   │   ├── offload/s3/  offload/gcs/  # nested modules
-│   │   ├── lambda/  cloud/       # nested modules: serverless worker adapters
-│   │   └── adk/                  # nested module: framework adapter (T34, own version line)
-│   └── internal/                 # replay engine, deterministic scheduler and wire bindings/conversion
-├── typescript/                   # TypeScript SDK (Tier 2); python/, java/ and other SDKs follow in Tier 3
-├── web/                          # Vite React app; embed.go owns //go:embed dist and exposes an embed.FS
-├── config/                       # local development server configuration files (default ./config/development.yaml)
-├── test/
-│   ├── architecture/             # import-boundary and dependency-direction tests
-│   ├── conformance/              # scenarios named by parity row ID
-│   ├── torture/                  # chaos and torture harness
-│   └── e2e/                      # Playwright browser tests
-├── bench/
-├── examples/                     # separate module with a replace directive to ../sdk
-├── testdata/histories/           # recorded replay corpus
-├── scripts/
-│   ├── check-naming.sh           # enforces allowed reference-name locations
-│   ├── (no sync script — the PRD is docs/prd/*.md, no generated mirror)
-│   └── parity/                   # inventory, reference-table and verification entry points
-├── deploy/
-│   ├── Dockerfile  docker-compose.yml  grafana/  fly.toml or render.yaml
-│   └── controller/               # separate Go module: Kubernetes release controller
-│                                 # reconciles Release, BuildResourceTemplate, Connection and ClusterConnection
-├── docs/
-│   ├── prd/                      # numbered PRD chapters; source of truth for specifications
-│   ├── parity/                   # pinned source manifest, 19 inventory CSVs and tooling
-│   ├── ARCHITECTURE  DECISIONS  GUARANTEES  PARITY  PARITY_AUDIT  BENCHMARKS
-│   └── api/  img/
+│   ├── client/                   # lazy New(Options) (*Client,error); handle types; wire->Go error mapping boundary
+│   ├── worker/                   # New(client,queue,Options) (*Worker,error); poll loops owned; Run(ctx)/Stop()
+│   ├── workflow/                 # workflow.Context primitives; dynamic core + generic facades (ExecuteActivityAs[T])
+│   ├── activity/                 # heartbeat/info/ErrCompletionPending surface
+│   ├── testsuite/                # in-process test environments (synctest bubbles / DB timers per §18.6)
+│   ├── interceptor/  converter/  # chain/payload ports (consumer-declared shapes)
+│   ├── approval/  jobs/  connectors/  lint/   # X01/X04/X13/X09 public surfaces
+│   ├── bridge/  session/  streams/  offload/  virtualtime/  agent/  # T13-T36/A14/W26/D02/W29/X16 surfaces
+│   ├── proxy/                    # leaf package: http.Handler over Connect (only SDK pkg importing gen/)
+│   ├── local/                    # nested module: in-process server (functional options allowed here only)
+│   ├── integrations/             # nested modules (otel, agents, secrets/aws, observability/datadog, config/env, system, metrics/tally, tracing/open, check, offload/s3|gcs, lambda, cloud, adk)
+│   └── internal/                 # replay engine, single-dispatcher scheduler, wire conversion (never public)
+├── typescript/                   # TypeScript SDK (Tier 2); python/, java/ follow in Tier 3
+├── web/                          # Vite React app; embed.go owns //go:embed dist next to the assets it serves
+├── config/                       # local dev config files (default ./config/development.yaml)
+├── test/                         # architecture/ (import-boundary tests), conformance/ (by row ID), torture/, e2e/
+├── bench/                        # scenario runners invoked by `chronos bench` (CLI only; no HTTP load endpoint)
+├── examples/                     # separate module (replace to ../sdk for dev only; never published)
+├── testdata/histories/           # recorded replay corpus (+ testdata/fuzz corpora)
+├── scripts/                      # check-naming.sh; parity/ (README only — implementations in docs/parity/tools/)
+├── deploy/                       # Dockerfile, docker-compose.yml, grafana/, fly.toml/render.yaml; controller/ (own module)
+├── docs/                         # prd/ (spec source of truth), parity/, api/, img/, ARCHITECTURE DECISIONS GUARANTEES PARITY PARITY_AUDIT BENCHMARKS
 ├── .github/workflows/            # ci.yml, release.yml, nightly.yml
 ├── flake.nix  Makefile  .golangci.yml  .editorconfig  .gitignore
 └── LICENSE (MIT)  README.md  CONTRIBUTING.md  SECURITY.md  CHANGELOG.md
@@ -109,34 +93,35 @@ chronos/
 
 ### 17.1 Module and package responsibilities
 
-- **Composition root (`internal/app`)** is the only package that constructs concrete infrastructure: pgx pool, PostgreSQL adapter, gateway servers, background workers, embedded UI and CLI wiring. It owns startup ordering, readiness, signal handling, `errgroup` supervision and graceful shutdown; no other package keeps process-wide mutable state or constructs network listeners.
-- **CLI (`cmd/chronos`, `internal/cli`)** is a thin process entry point and a transport-style adapter. `cmd/chronos` imports only `internal/app`; `internal/cli` contains command declarations, flag validation, human/JSON formatting and shell completion and calls application packages. It does not contain workflow state transitions or SQL. `chronos check` is the only CLI feature allowed to depend on the analyzer packages `sdk/lint` and `sdk/integrations/check`.
-- **Diagnostic administration (`internal/diag`, T37)** implements the operator-only `chronos admin db` command behavior: history import/show/describe/rebuild/replicate/delete, refresh-tasks, bridge-state scan, shard/history-host/membership/task-queue diagnostics, dead-letter queue operations, schedule migration/audit/status, delegated batch, release state describe, catalog list/count, payload/task decoding and PostgreSQL schema setup/update/create/drop. It requires system/admin authorization, confirms destructive actions unless `--yes`, redacts secrets from logs, and supports only PostgreSQL. `internal/admin` holds ordinary admin/operator application operations used by the API and CLI.
-- **Transport adapters (`internal/gateway`, `internal/streams`, `internal/compat`)** decode and validate transport input, authenticate/authorize, translate to domain calls and encode responses/streams. They depend on domain interfaces, never on concrete persistence or engine internals. `internal/compat` is the only product package allowed to contain reference-platform wire names and is used only by T10 compatibility adapters.
-- **Domain packages (`internal/engine` and feature packages such as `catalog`, `rules`, `virtual`, `releases`, `bridge`, `alerts`, `offload`, `provision`, `registry`, `sessions`, `completion`, `heartbeat`, `control`, `restore`, `queue`, `principal`, `jobs`, `groups`, `approvals`, `declarative`, `archival`, `quotas`)** contain deterministic business rules and state-machine logic. They use injected ID/queue ports (time enters only as database timestamps on inputs — there is no clock package, section 18.6), accept `context.Context` first, and remain testable without HTTP, a database or a running server. Every state change is applied by one transaction function with expected `db_version`; the decision logic lives in the engine, while SQL execution lives in the persistence adapter.
-- **Persistence adapter (`internal/store`, `internal/store/postgres`)** owns pgx, sqlc-generated queries generated from `sqlc.yaml`, embedded migrations, catalog SQL binding and `RunInTx` retry behavior. Consumer packages declare the narrow store ports they need; `store/postgres` implements them (there is no shared `store` ports package; each consumer declares the narrow interface it uses — G-010) and is imported concretely only by `internal/app` and the schema-lifecycle path in `internal/diag`. Migrations are embedded from `internal/store/postgres/migrations`.
-- **Background workers (`internal/backgrounds`)** compose domain operations with task queues and store ports using leases and context cancellation. They are idempotent, bounded, observable through the telemetry package and never import transport packages. Feature-specific loops (such as the jobs reaper, worker registry eviction, restore refresh, on-demand scaler, alert evaluator and offload garbage collection) stay with their owning domain package and are wired by `internal/backgrounds` or `internal/app`.
+- **Composition root (`internal/bootstrap`)** is the only package that constructs concrete infrastructure: pgx pool, PostgreSQL adapter, gateway servers, background workers, embedded UI and CLI wiring. It owns startup ordering, readiness, signal handling, `errgroup` supervision and graceful shutdown; no other package keeps process-wide mutable state or constructs network listeners.
+- **CLI (`cmd/chronos`, `internal/commandline`)** is a thin process entry point and a transport-style adapter. `cmd/chronos` imports only `internal/bootstrap`; `internal/commandline` contains command declarations, flag validation, human/JSON formatting and shell completion and calls application packages. It does not contain workflow state transitions or SQL. `chronos check` is the only CLI feature allowed to depend on the analyzer packages `sdk/lint` and `sdk/integrations/check`.
+- **Diagnostic administration (`internal/diagnostics`, T37)** implements the operator-only `chronos admin db` command behavior: history import/show/describe/rebuild/replicate/delete, refresh-tasks, bridge-state scan, shard/history-host/membership/task-queue diagnostics, dead-letter queue operations, schedule migration/audit/status, delegated batch, release state describe, catalog list/count, payload/task decoding and PostgreSQL schema setup/update/create/drop. It requires system/admin authorization, confirms destructive actions unless `--yes`, redacts secrets from logs, and supports only PostgreSQL. `internal/administration` holds ordinary admin/operator application operations used by the API and CLI.
+- **Transport adapters (`internal/gateway`, `internal/livestream`, `internal/wirecompatibility`)** decode and validate transport input, authenticate/authorize, translate to domain calls and encode responses/streams. They depend on domain interfaces, never on concrete persistence or workflowexecution internals. `internal/wirecompatibility` is the only product package allowed to contain reference-platform wire names and is used only by T10 compatibility adapters.
+- **Code flow (every request/task follows the same pipeline):** gateway validates + authenticates → engine pure transition (`TransitionFunc(now, state, cmds)` — `now` is the database timestamp, there is no clock parameter) decides events/commands → `RunInTx` applies them in one Read Committed transaction (canonical lock order §4.2, `pg_notify` inside) → dispatcher claims via `SKIP LOCKED` (LISTEN wakeup + sweep fallback) → worker SDK scheduler (single dispatcher goroutine, §18a.5) replays and collects commands → loop. No step reads application wall-clock; IDs are UUIDv7 values generated at the edges and carried on inputs.
+- **Slices (`internal/workflowexecution`, `internal/taskdispatch`, `internal/scheduling`, `internal/deadline`, `internal/delivery`, `internal/catalog`, `internal/dynamicconfiguration`, `internal/workerregistry`, `internal/release`, `internal/bridge`, `internal/sessionworker`, `internal/completion`, `internal/workercommand`, `internal/workercommand`, `internal/taskdispatch`, `internal/activityrule`, `internal/virtualtime`, `internal/jobqueue`, `internal/concurrencygroup`, `internal/approval`, `internal/declarative`, `internal/archiving`, `internal/quota`, `internal/alerting`, `internal/payloadoffload`, `internal/provision`, `internal/namespacerestore`, `internal/livestream`)** each own one state machine end to end: pure transition values in, events/commands out, persistence behind consumer-declared ports. Time enters only as database timestamps on inputs (no clock package, §18.6); IDs are UUIDv7 values minted by `internal/uuid` at the edges. Every slice accepts `context.Context` first, spawns no goroutine it does not own, and is testable without HTTP or a database (fake ports in tests, §18a.10).
+- **Persistence adapter (`internal/persistence/postgres`)** owns pgx, sqlc queries from `sqlc.yaml`, embedded migrations, catalog SQL binding and the `RunInTx` contract (§18.7, §18a.6). Consumer slices declare the narrow ports they need (declared in the consuming package, §18.2); `internal/persistence/postgres` implements them and is imported concretely only by `internal/bootstrap` and the schema-lifecycle path in `internal/diagnostics`. Migrations are embedded from `internal/persistence/postgres/migrations`.
+- **Actor loops (inside their owning slice, wired by `internal/bootstrap`)** — timers, outbox, schedules, retention/archival, scanners, webhooks, replication, jobs reaper, registry eviction, restore refresh, on-demand scaler, alert evaluator, offload GC — each loop is a single-owner actor: claim-and-apply per row in one `RunInTx` transaction, bounded concurrency (permits before spawning, results by index), context-cancellable waits (`time.Timer` stopped on every exit path; DB timers for durable waits), and telemetry through the injected logger/registry. There is no shared background>framework package; loops never import transport packages.
 - **Public SDK (`sdk/`)** exports only documented packages; `sdk/internal` holds replay, deterministic scheduling and wire-conversion code that is not part of the public contract. SDK packages use idiomatic Go (`context.Context` first, `Options` structs — functional options only for `local.Start` — typed errors with `errors.Is`/`errors.As`, no panics in public API except the documented `MustX` family, runnable doc examples) and never import `internal/` or the root module. Optional integration packages under `integrations/**` are nested modules that depend only on the core public SDK and their optional third-party dependencies; `sdk/internal` is not part of their contract. `sdk/integrations/adk` is a nested module with its own version line. `sdk/local` is a nested module that composes the root server for T16; it may import root-module packages but is never imported by the root module or core SDK module. `typescript/` and later Tier 3 SDKs (`python/`, `java/` and others) are independent packages with their own toolchains and must speak only the public API protocol.
-- **Web UI (`web/`, `internal/gateway/ui`)** builds static assets with Vite into `web/dist`; `web/embed.go` is the sole owner of `//go:embed dist` and exports an `embed.FS`. The gateway UI adapter serves that filesystem; it owns no assets and keeps the local example workbench development-only.
+- **Web UI (`web/`, `internal/gateway` (webinterface.go))** builds static assets with Vite into `web/dist`; `web/embed.go` is the sole owner of `//go:embed dist` and exports an `embed.FS`. The gateway UI adapter serves that filesystem; it owns no assets and keeps the local example workbench development-only.
 - **Release controller (`deploy/controller`)** is a separate Go module and process. It consumes the public release/build API and Kubernetes APIs; it never imports server `internal/` packages. Its resources, worker-group reconciliation, rollout strategies, rollback/sunset policy, status conditions and ownership behavior follow section 7.25.
-- **Parity tooling (`docs/parity/`, `scripts/parity/`)** is documentation and developer tooling only. Source pins and generated inventories live in `docs/parity/`; wrappers under `scripts/parity/` reproduce and verify them without becoming runtime dependencies of the server or SDK.
+- **Parity tooling (`docs/parity/`, `scripts/parity/`)** is documentation and developer tooling only. Source pins and generated inventories live in `docs/parity/`; the canonical tools are `docs/parity/tools/*` (called directly) and reproduce/verify them without becoming runtime dependencies of the server or SDK.
 
 ### 17.2 Dependency rules
 
-The rules below are enforced by `depguard` in `.golangci.yml` and import tests under `test/architecture/`. Dependencies point inward: transport/adapters depend on domain ports, domain depends on abstractions, and only the composition root depends on concrete implementations. Cross-module edges are explicit and acyclic.
+The rules below are enforced by `depguard` in `.golangci.yml` (§18.13) and import tests under `test/architecture/`. Dependencies point inward: transport depends on slice ports, slices depend on ports/values only, and only the composition root depends on concrete implementations. Cross-module edges are explicit and acyclic; the machine-checkable graph is `docs/audit/dependency-graph.md`.
 
 | Package | May depend on | Must not depend on |
 | --- | --- | --- |
-| `cmd/chronos` | `internal/app` only | other `internal/*`, `sdk`, generated or database packages |
-| `internal/app` | all `internal/*` application/adapter packages, `gen`, `web` | `sdk` (including nested modules), package-level global state |
-| `internal/cli` | service interfaces it declares itself and that `internal/app` implements/adapts, `internal/admin`, `internal/diag`, output/format helpers; `sdk/lint` and `sdk/integrations/check` for `chronos check` only | `internal/store/postgres` directly, engine internals, SQL drivers, other `sdk` packages |
-| `internal/diag` | `internal/admin` interfaces, schema-lifecycle helpers, `internal/store/postgres` only for PostgreSQL schema setup/update/create/drop | `internal/gateway`, `internal/backgrounds`, `sdk` |
-| `internal/gateway`, `internal/streams` | domain interfaces, `internal/auth`, `telemetry`, `gen`, `web.FS` | `store/postgres`, `backgrounds`, `sdk`, concrete engine state |
-| `internal/engine` | `clock`, consumer-owned store ports, pure helpers, `gen` event/command value types | `gateway`, `cli`, `backgrounds`, `store/postgres`, `web`, `sdk`, pgx/sqlc/SQL |
-| feature domain packages | `clock`, consumer-declared store port interfaces (declared in the consuming package), other domain packages in an acyclic order | transport, CLI, database driver, `sdk`, global singletons |
-| `internal/store/postgres` | pgx, sqlc queries, embedded migrations, `store` types and consumer-declared port types | `gateway`, `cli`, `backgrounds`, `web`, `sdk`, presentation logic |
-| `internal/backgrounds` | domain packages, store ports, `clock`, `telemetry` | `gateway`, `cli`, `store/postgres` |
-| `internal/compat` | `gen`, gateway/domain contracts | engine mutation, stores, backgrounds, product-facing APIs |
+| `cmd/chronos` | `internal/bootstrap` only | other `internal/*`, `sdk`, generated or database packages |
+| `internal/bootstrap` | all `internal/*` application/adapter packages, `gen`, `web` | `sdk` (including nested modules), package-level global state |
+| `internal/commandline` | service interfaces it declares itself and that `internal/bootstrap` implements/adapts, `internal/administration`, `internal/diagnostics`, output/format helpers; `sdk/lint` and `sdk/integrations/check` for `chronos check` only | `internal/persistence/postgres` directly, workflowexecution internals, SQL drivers, other `sdk` packages |
+| `internal/diagnostics` | `internal/administration` interfaces, schema-lifecycle helpers, `internal/persistence/postgres` only for PostgreSQL schema setup/update/create/drop | `internal/gateway`, `actor loops, `sdk` |
+| `internal/gateway`, `internal/livestream` | domain interfaces, `internal/authentication`, `telemetry`, `gen`, `web.FS` | `internal/persistence/postgres`, `backgrounds`, `sdk`, concrete engine state |
+| `internal/workflowexecution` (+`transition`/`state`) | consumer-owned store ports, pure helpers, `gen` event/command values (no clock package) | `gateway`, `commandline`, actor loops, `internal/persistence/postgres`, `web`, `sdk`, pgx/sqlc/SQL, `sync`/goroutines |
+| feature slices | consumer-declared ports (in the consuming package), other slices in acyclic order (DB timestamps as values; no clock package) | transport, CLI, driver, `sdk`, globals, goroutines they do not own |
+| `internal/persistence/postgres` | pgx, sqlc queries, embedded migrations, consumer-declared port types | `gateway`, `commandline`, actor loops, `web`, `sdk`, presentation logic |
+| actor loops (in owning slice) | slice ports, `telemetry` (waits via DB timers/`time.Timer` in the owning loop only) | `gateway`, `commandline`, `internal/persistence/postgres` |
+| `internal/wirecompatibility` | `gen`, gateway/domain contracts | engine mutation, stores, backgrounds, product-facing APIs |
 | core `sdk/**` module | standard library, minimal protobuf/wire dependencies, `sdk/internal`, optional extension deps only in nested integration modules | root module, `internal/**`, server, database or gateway packages |
 | `sdk/local` nested module | core public SDK packages and root-module server/config/telemetry packages needed for in-process composition | being imported by the root module or core SDK module; presentation logic |
 | `sdk/integrations/**` nested modules | core public SDK packages, their own optional third-party dependencies | root module, `internal/**`, other optional integration modules |
@@ -150,10 +135,10 @@ Additional rules: no import cycles; no generic dumping-ground packages such as `
 ### 17.3 Idiomatic Go and lifecycle conventions
 
 - Use standard Go project layout: commands under `cmd/`, private code under `internal/`, public reusable code only in the SDK modules, and `testdata/` for fixtures. Do not add a root `pkg/` directory unless a package is deliberately supported as a public Go library.
-- Keep packages cohesive by feature (`engine`, `releases`, `sessions`, `bridge`) rather than by technical layer (`handlers`, `services`, `models`); package names are short, lower-case and describe what the package provides. Every package has a package comment in `doc.go`; every exported identifier has a Go doc comment; non-obvious behavior has examples or tests.
+- Keep packages cohesive by full concern name (`workflowexecution`, `release`, `sessionworker`, `bridge`) rather than by technical layer (`handlers`, `services`, `models`); package names are short, lower-case and describe what the package provides. Every package has a package comment in `doc.go`; every exported identifier has a Go doc comment; non-obvious behavior has examples or tests.
 - Accept `context.Context` as the first parameter and propagate cancellation through every store call, queue poll, long-poll, background loop and provider invocation. Never store a context in a struct; use `errgroup` with bounded concurrency and ensure every goroutine has an owner and termination condition.
 - Return errors with context using `fmt.Errorf("...: %w", err)`; define typed/sentinel errors where callers classify failures; never use panic for control flow. Logging is structured with `slog` and never logs payload bodies, credentials or raw secrets.
 - Make time and identity deterministic at the edges: server time is database `now()` only, workflow time is event-carried replay time, and IDs are UUIDv7 values generated at the edges — there is no system-clock package or injected Clock interface (section 18.6). Use UTC timestamps in persistence and keep replay paths free of wall-clock, network and randomness dependencies.
-- Generated code is isolated: protobuf output under `gen/chronos/v1/` is produced by `buf generate` from `api/` and sqlc output lives under `internal/store/postgres/queries/`; generated files are committed, marked as generated, never hand-edited and checked by CI (`make generate` produces no diff). Protobuf changes pass `buf lint` and `buf breaking` against the previous released tag.
+- Generated code is isolated: protobuf output under `gen/chronos/v1/` is produced by `buf generate` from `api/` and sqlc output lives under `internal/persistence/postgres/queries/`; generated files are committed, marked as generated, never hand-edited and checked by CI (`make generate` produces no diff). Protobuf changes pass `buf lint` and `buf breaking` against the previous released tag.
 - Tests live next to the code in `_test.go` files; package tests use the external `_test` package where they exercise public behavior, with table-driven tests and subtests. Cross-package conformance scenarios live under `test/conformance/` named by parity row ID, chaos harnesses under `test/torture/`, browser flows under `test/e2e/`, and dependency rules under `test/architecture/`. Race/fuzz/property tests run in `make test`/CI as required by section 15, and the architecture test enforces module boundaries including the nested-module rules above.
 - Build, lint and generation are reproducible through `Makefile` and the Nix flake: `make generate`, `make test`, `make lint`, `make conformance`, `make torture`, `make bench`; the canonical lint configuration is `docs/design/golangci.yml` (section 18.1), validated with `golangci-lint config verify`. `scripts/check-naming.sh` runs in CI and before commits. The PRD is `docs/prd/*.md` (source of truth); there is no generated mirror file.

@@ -13,7 +13,7 @@
 - L13 [package ]: "- [ ] **M0.1 Repository and module skeleton** (`00`, `19`, `21`): create the two Go modules plus `go.work`, `examples`, `cmd/chronos`, `internal/` package layout, `api/`,"
 - L16 [init()]: "- [ ] **M0.4 Database migrations, health and bootstrap** (`02`, `05`, `08`, `18`): embedded `golang-migrate` migrations runner (`chronos migrate`), initial schema migrati"
 - L23 [timer]: "- [ ] **M1.1 Core schema and migrations** (`05`, `26`): implement all PRD 6 core tables (`namespaces`, `current_executions`, `executions`, `history_events`, `queue_tasks`"
-- L24 [context]: "- [ ] **M1.2 Transaction layer, IDs and optimistic concurrency** (`03`, `05`, `18`, `20`): `internal/store` ports/types, `internal/store/postgres` pgx/sqlc queries, singl"
+- L24 [context]: "- [ ] **M1.2 Transaction layer, IDs and optimistic concurrency** (`03`, `05`, `18`, `20`): `internal/persistence` ports/types, `internal/persistence/postgres` pgx/sqlc queries, singl"
 - L25 [global]: "- [ ] **M1.3 Namespaces and isolation (N01)** (`02`, `05`, `06`): namespace register/describe/list/update/deprecate/delete, retention default 72h with minimum 1h local/24"
 - L28 [timer]: "- [ ] **M1.6 Workflow start and ID policies (W01, W02)** (`02`, `05`, `06`, `27`, `28`): one transaction applying reuse/conflict policies against `current_executions`, in"
 - L29 [Get[A-Z]]: "- [ ] **M1.7 History append, mutable state and verify (I1, I2, I7)** (`03`, `04`, `05`, `15`, `23`): engine mutable-state model, append-only dense `history_events` with C"
@@ -80,7 +80,7 @@
 - L24 [singleton]: "4. **Background:** timer processor, outbox processor (child starts, external signals, parent notifications, bridge calls), schedule engine, retention pruner, archiver, jo"
 - L26 [SKIP LOCKED]: "Tier 1 uses no shard ownership: any replica may process any task because every task claim is a single `SKIP LOCKED` statement and every state change is a single transacti"
 - L33 [atomic]: "- **I4:** the commands from one workflow task are applied atomically and in order."
-- L40 [goroutine]: "One composition root (`internal/app`) constructs everything and owns process lifecycle via `errgroup`: every goroutine has an owner, a stop condition and an error path; c"
+- L40 [goroutine]: "One composition root (`internal/bootstrap`) constructs everything and owns process lifecycle via `errgroup`: every goroutine has an owner, a stop condition and an error path; c"
 - Verdicts: statements enumerate Go design decisions; defects are numbered in GO_AUDIT.md (G-101+ this pass), fixes applied in Phase 5. Statements without a G-ID are idiomatic as written.
 
 ## docs/prd/04-event-and-command-model.md (29 lines)
@@ -294,15 +294,15 @@
 - L40 [timer]: "│   │   ├── timers/  outbox/      # timer firing and transactional outbox delivery"
 - L96 [sync.]: "│   ├── sync-prd.sh               # regenerates PRD.md from docs/prd/*.md"
 - L112 [package ]: "### 17.1 Module and package responsibilities"
-- L114 [pool]: "- **Composition root (`internal/app`)** is the only package that constructs concrete infrastructure: pgx pool, PostgreSQL adapter, gateway servers, background workers, em"
-- L117 [interface]: "- **Transport adapters (`internal/gateway`, `internal/streams`, `internal/compat`)** decode and validate transport input, authenticate/authorize, translate to domain call"
-- L118 [context]: "- **Domain packages (`internal/engine` and feature packages such as `catalog`, `rules`, `virtual`, `releases`, `bridge`, `alerts`, `offload`, `provision`, `registry`, `se"
-- L119 [interface]: "- **Persistence adapter (`internal/store`, `internal/store/postgres`)** owns pgx, sqlc-generated queries generated from `sqlc.yaml`, embedded migrations, catalog SQL bind"
-- L120 [context]: "- **Background workers (`internal/backgrounds`)** compose domain operations with task queues and store ports using leases and context cancellation. They are idempotent, b"
+- L114 [pool]: "- **Composition root (`internal/bootstrap`)** is the only package that constructs concrete infrastructure: pgx pool, PostgreSQL adapter, gateway servers, background workers, em"
+- L117 [interface]: "- **Transport adapters (`internal/gateway`, `internal/stream`, `internal/wirecompatibility`)** decode and validate transport input, authenticate/authorize, translate to domain call"
+- L118 [context]: "- **Domain packages (`internal/workflowexecution` and feature packages such as `catalog`, `rules`, `virtual`, `releases`, `bridge`, `alerts`, `offload`, `provision`, `registry`, `se"
+- L119 [interface]: "- **Persistence adapter (`internal/persistence`, `internal/persistence/postgres`)** owns pgx, sqlc-generated queries generated from `sqlc.yaml`, embedded migrations, catalog SQL bind"
+- L120 [context]: "- **Background workers (`actor loops in their owning slices`)** compose domain operations with task queues and store ports using leases and context cancellation. They are idempotent, b"
 - L121 [panic]: "- **Public SDK (`sdk/`)** exports only documented packages; `sdk/internal` holds replay, deterministic scheduling and wire-conversion code that is not part of the public "
-- L133 [global]: "| `internal/app` | all `internal/*` application/adapter packages, `gen`, `web` | `sdk` (including nested modules), package-level global state |"
-- L134 [interface]: "| `internal/cli` | service interfaces it declares itself and that `internal/app` implements/adapts, `internal/admin`, `internal/diag`, output/format helpers; `sdk/lint` a"
-- L135 [interface]: "| `internal/diag` | `internal/admin` interfaces, schema-lifecycle helpers, `internal/store/postgres` only for PostgreSQL schema setup/update/create/drop | `internal/gatew"
+- L133 [global]: "| `internal/bootstrap` | all `internal/*` application/adapter packages, `gen`, `web` | `sdk` (including nested modules), package-level global state |"
+- L134 [interface]: "| `internal/commandline` | service interfaces it declares itself and that `internal/bootstrap` implements/adapts, `internal/administrationistration`, `internal/diagnosticsnostics`, output/format helpers; `sdk/lint` a"
+- L135 [interface]: "| `internal/diagnosticsnostics` | `internal/administrationistration` interfaces, schema-lifecycle helpers, `internal/persistence/postgres` only for PostgreSQL schema setup/update/create/drop | `internal/gatew"
 - ... and 10 more matching lines (see GO_AUDIT grep log).
 - Verdicts: statements enumerate Go design decisions; defects are numbered in GO_AUDIT.md (G-101+ this pass), fixes applied in Phase 5. Statements without a G-ID are idiomatic as written.
 
@@ -321,7 +321,7 @@
 - L31 [goroutine]: "- Every goroutine has an owner (`errgroup` or an explicit lifecycle type with `Close`/`Stop`), a stop condition and an error path (canonical example in 18a). Channels: ow"
 - L32 [pool]: "- Shutdown order (section 4.2): stop accepting → drain (existing 30s bound) → close pools/listeners. `-race` and `goleak` are CI gates (section 15)."
 - L36 [timer]: "- One standard: the injected `clock.Clock` (`Now() time.Time; NewTimer(d) Timer`) is the time source for engine, dispatcher, backgrounds and store lease logic (18a). `tes"
-- L40 [context]: "- Native pgx only, no ORM; sqlc for static queries, hand-written transaction functions in `internal/store/postgres`. Parameterized queries only. Every query carries a con"
+- L40 [context]: "- Native pgx only, no ORM; sqlc for static queries, hand-written transaction functions in `internal/persistence/postgres`. Parameterized queries only. Every query carries a con"
 - ... and 12 more matching lines (see GO_AUDIT grep log).
 - Verdicts: statements enumerate Go design decisions; defects are numbered in GO_AUDIT.md (G-101+ this pass), fixes applied in Phase 5. Statements without a G-ID are idiomatic as written.
 
