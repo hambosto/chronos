@@ -290,7 +290,32 @@ FOR UPDATE SKIP LOCKED
 LIMIT $3;
 ```
 
-The surface below is exactly what sqlc emits (`sql_package: pgx/v5` selects pgx types for generated params/results; the `DBTX` interface is the `database/sql` one from the sqlc transactions tutorial). There is no `Store` wrapper, no `ExecTx`, and no retry helper — transactions are inline at the call site:
+`sqlc.yaml` (normative excerpt — builtin types only, no `pgtype.*` in generated code):
+
+```yaml
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "internal/persistence/postgres/migrations"
+    queries: "internal/persistence/postgres/sql"
+    gen:
+      go:
+        package: "queries"
+        out: "internal/persistence/postgres/queries"
+        sql_package: "pgx/v5"
+        emit_pointers_for_null_types: true
+        overrides:
+          - db_type: "uuid"
+            go_type: "uuid.UUID"
+          - db_type: "uuid"
+            nullable: true
+            go_type:
+              import: "uuid"
+              type: "UUID"
+              pointer: true
+```
+
+One `db_type` override covers only nullable *or* non-nullable columns, hence the pair for `uuid` (stdlib `uuid` has no `NullUUID`, so nullable maps to `*uuid.UUID`) — per the sqlc datatypes reference. The surface below is exactly what sqlc emits with that config. There is no `Store` wrapper, no `ExecTx`, and no retry helper — transactions are inline at the call site:
 
 ```go
 package queries
