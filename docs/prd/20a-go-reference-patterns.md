@@ -263,7 +263,33 @@ The SDK scheduler (`sdk/internal/coroutine`) has exactly one dispatcher goroutin
 
 `iter.Seq` coroutines were evaluated and rejected: pull iteration cannot express push-style blocking workflow code (`future.Get()` in the middle of user code) without rewriting user workflows into generator form. Explicit state machines were rejected for the same reason (DECISIONS §12).
 
-### 18a.6 Transaction helper contract (store)
+### 18a.6 Store, ExecTx, and sqlc layout
+
+Layout (normative — authored SQL and generated Go never mix):
+
+```text
+internal/persistence/postgres/
+  store.go        hand-written: Store, NewStore, ExecTx (below)
+  sql/            authored statements (this is where SQL is written)
+    executions.sql        -- name: ClaimWorkflowTask :one  (FOR UPDATE SKIP LOCKED ...)
+    queue_tasks.sql
+    timer_tasks.sql
+    catalog.sql
+  queries/        sqlc-generated Go (package queries) — never hand-edited
+  migrations/     golang-migrate SQL (DDL + schema versions)
+```
+
+Example authored statement (`sql/queue_tasks.sql`):
+
+```sql
+-- name: ClaimWorkflowTask :many
+SELECT * FROM queue_tasks
+WHERE namespace_id = $1 AND queue = $2 AND kind = 'workflow'
+  AND visible_at <= now()
+ORDER BY priority DESC, vtime, visible_at, id
+FOR UPDATE SKIP LOCKED
+LIMIT $3;
+```
 
 ```go
 package postgres
@@ -280,12 +306,22 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// RunInTx runs fn in one Read Committed transaction on one pooled
-// connection. fn is transaction-pure: it may write only through tx and
-// must not perform external effects; side effects happen once, after
-// commit, in the caller. Retries are bounded; only serialization
-// failures (40001) and deadlocks (40P01) are retried.
-func RunInTx(ctx context.Context, pool *pgxpool.Pool, fn func(tx pgx.Tx) error) error {
+// Store embeds the generated Queries and owns the pool.
+type Store struct {
+	*Queries
+	connPool *pgxpool.Pool
+}
+
+// NewStore constructs a Store over a pool.
+func NewStore(connPool *pgxpool.Pool) *Store {
+	return &Store{connPool: connPool, Queries: New(connPool)}
+}
+
+// ExecTx runs fn with transaction-scoped *Queries at Read Committed.
+// fn is transaction-pure: generated methods only, no external effects.
+// Retries are bounded; only 40001/40P01 (and 55P03 with lock_timeout)
+// are retried, with context-aware backoff and jitter.
+func (s *Store) ExecTx(ctx context.Context, fn func(*Queries) error) error {
 	const maxAttempts = 5
 	var lastErr error
 	for attempt := 0; attempt < maxAttempts; attempt++ {
@@ -294,25 +330,26 @@ func RunInTx(ctx context.Context, pool *pgxpool.Pool, fn func(tx pgx.Tx) error) 
 				return err
 			}
 		}
-		err := runOnce(ctx, pool, fn)
+		err := s.execOnce(ctx, fn)
 		if err == nil {
 			return nil
 		}
 		lastErr = err
 		if !isRetryable(err) {
-			return fmt.Errorf("run tx: %w", err)
+			return fmt.Errorf("exec tx: %w", err)
 		}
 	}
-	return fmt.Errorf("run tx after %d attempts: %w", maxAttempts, lastErr)
+	return fmt.Errorf("exec tx after %d attempts: %w", maxAttempts, lastErr)
 }
 
-func runOnce(ctx context.Context, pool *pgxpool.Pool, fn func(tx pgx.Tx) error) error {
-	tx, err := pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadCommitted})
+func (s *Store) execOnce(ctx context.Context, fn func(*Queries) error) error {
+	tx, err := s.connPool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadCommitted})
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck // already rolling back on every path
-	if err := fn(tx); err != nil {
+	q := New(tx)
+	if err := fn(q); err != nil {
 		return fmt.Errorf("tx work: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {

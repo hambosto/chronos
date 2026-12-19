@@ -1,5 +1,7 @@
 ## 12. CLI (`chronos`)
 
+Built with Cobra (`github.com/spf13/cobra`): one root `*cobra.Command` tree in `internal/command`, `RunE` handlers only (no `Run`), `SilenceUsage`/`SilenceErrors` set so `main` owns error/kind printing, persistent flags on the root command, shell completion via Cobra, and exit codes from `main` only. Command behavior, flags, and outputs below are unchanged — Cobra is the transport mechanism, not new surface.
+
 Command groups are named after the capability (not the reference CLI's branding). Appendix H is the complete command and flag catalog for T26; no capability in the reference command surface is omitted, and every command below maps to a service method in Appendix G.
 
 - **Server and dev:** `chronos server`, `chronos dev [--demo] [--skip-time]` (starts Postgres through Docker or uses `CHRONOS_DATABASE_URL`, runs migrations, serves server and UI on one port), `chronos migrate`, `chronos new`, `chronos apply -f`, `chronos bench`, `chronos check ./...`, `chronos offload gc`.
