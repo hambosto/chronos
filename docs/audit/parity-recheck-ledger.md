@@ -8,7 +8,7 @@ This ledger was committed before any PRD edit in Phase 2. Phase 3 results are ap
 
 `scripts/parity/fetch_sources.sh` executed 2026-12-19 (user-requested source fetch):
 
-- All 20 pinned repositories cloned to the cache outside the repo and verified `cached <name> <sha>` at the exact SHAs in `docs/parity/SOURCES.md` (e.g. api `4a4b6b7…` v1.64.6, temporal `27a8c6b…` v1.33.0, sdk-go `5c881a4…` v1.53.0, cli `956fa89…` v1.11.0 — re-verified with `git rev-parse HEAD` for api/temporal/sdk-go/cli).
+- All 20 pinned repositories cloned to the cache outside the repo and verified `cached <name> <sha>` at the exact SHAs in `docs/parity/SOURCES.md` (e.g. api `4a4b6b7…` v1.64.6, server `27a8c6b…` v1.33.0, sdk-go `5c881a4…` v1.53.0, cli `956fa89…` v1.11.0 — re-verified with `git rev-parse HEAD` for api/server/sdk-go/cli).
 - Documentation snapshot: the script's GitHub-Releases API step returned HTTP 403 (unauthenticated rate limit); the external cache only was seeded with `[]` placeholders for `gh_releases_*.json` (rebuildable cache outside the repo; committed `docs/parity/releases.csv` untouched). The docs step then fetched **835 pages, 0 errors** on re-run (first run 832/835 with 3 transient TLS/timeout errors, all filled on re-run). SOURCES.md documents 834 pages — see P-003.
 
 ## Method and bulk verification
@@ -22,8 +22,8 @@ This ledger was committed before any PRD edit in Phase 2. Phase 3 results are ap
   - TASKS.md: `internal/wire` 0 hits, `internal/compat` 2 hits. VERIFIED.
 - Pinned-source spot checks (grep on fetched cache):
   - `workflowservice/v1/service.proto` contains exactly **123** `rpc` declarations and `operatorservice/v1/service.proto` exactly **15** at api v1.64.6 — the claimed 138 mapping is arithmetically real. VERIFIED.
-  - `common/metrics/metric_defs.go:1319-1323` (temporal v1.33.0) defines `dynamic_worker_pool_scheduler_*` with no `bridge_` segment; counters get `_total` via the Chronos translation rule. See P-001.
-  - No `ApiKey` RPC exists anywhere under `temporal/api` at v1.64.6 (`grep -rln ApiKey` empty); API keys are the documented Chronos local-credential convenience (row N02). See P-004.
+  - `common/metrics/metric_defs.go:1319-1323` in the pinned server repo (v1.33.0) defines `dynamic_worker_pool_scheduler_*` with no `bridge_` segment; counters get `_total` via the Chronos translation rule. See P-001.
+  - No `ApiKey` RPC exists anywhere under the pinned api repo (v1.64.6) (`grep -rln ApiKey` empty); API keys are the documented Chronos local-credential convenience (row N02). See P-004.
 
 ## Discrepancies
 
@@ -42,7 +42,13 @@ This ledger was committed before any PRD edit in Phase 2. Phase 3 results are ap
 - Fail-open authorizer default (DECISIONS §12 proposal) — unresolved, spec text unchanged, per instructions.
 - `internal/backgrounds` plural rename and staticcheck tool pinning (SUMMARY.md open items) — out of scope here.
 
-## Phase 3 verification results
+## Phase 3 verification results (2026-12-19, after Phase 2)
 
-*(appended after Phase 2 edits; see commits following this one)*
+Phase 2 edits (commit `13a283b` plus this ledger update): P-001 bridge metric names corrected in Appendix I.1 (hand text only; generated I.5 untouched), P-004 extension-only marking added to §8 and Appendix G, P-005 I.5 scope note added. Restructure: 127 mega-bullets in files 06–09 (18/42/37/30 per file) converted to `####` subsections by stripping the `- **` bullet/`**` markers only — machine-asserted word-for-word identical (7,031 / 7,568 / 6,834 / 4,773 word tokens before = after, per file). Chapter/section numbering: unchanged, so **no section map** (this satisfies the "only if numbering changes" deliverable). TASKS.md: unchanged (no ledger row proved a task edit). DECISIONS.md: unchanged — no behavior-affecting fix was needed (P-001 names were already correct in the generated catalog; P-004/P-005 are clarifying sentences; the 06–09 conversion preserved every word). Inventories/appendices regeneration: not needed (no generator input changed); the GitHub-Releases placeholder seeding affected only the external cache, never committed CSVs.
+
+1. Naming + PRD sync: `scripts/sync-prd.sh` → 37 chapters; `scripts/check-naming.sh` → **naming check passed** (after rewording this ledger's own repo-name mentions, which the gate correctly flagged); second `sync-prd.sh` run is diff-stable.
+2. Parity verification: `scripts/parity/verify.py` → **EXIT 0** — "verify passed: 19 inventories, 27640 rows, 140 parity rows, 10 appendices, evidence/rescan clean, generated tables and PRD checks clean" (identical totals before and after Phase 2).
+3. Baseline recount (BASELINE.md method): parity rows **140 = 140**; TASKS **37 IDs / 187 checkboxes = unchanged**; API mappings (Appendix G) **138 = 138** (text sentence added, no method added/removed); Appendix A **753 = 753**; Appendix I **751 = 751** (two scope sentences added, zero table rows changed); PRD chapters **37 = 37**; concatenated PRD lines 4,166 → 4,551 (+385: blank lines from the subsection conversion + 6 clarifying sentences; word tokens in 06–09 identical). Every delta explained above.
+4. Dangling-reference greps: every `section 7.N` cited in the PRD still resolves (7.1–7.38 all present in 06–09); `internal/wire` 0 hits, `GetInfo` 0, `SdkName` 0, `client.Dial` 0, `NewWorkflowServiceProxyServer` 0 in `docs/prd/**`. Appendix G's 15 method-ish tokens absent from `api-rpcs.csv` are exactly the extension families now marked by P-004 (ApiKey ×3, Alert ×5, Direct Activity `ExecuteActivity`, `GetArchivedHistory`, `ListBuilds`, `FailoverNamespace`, `CancelBridgeCall`, internal `RefreshWorkflowTasks`/`CloseNamespaceRestore`).
+5. Sketches: `golangci-lint config verify` OK; `golangci-lint run -c ../golangci.yml` → **0 issues**; `go vet`, `go build`, `go test ./...` all pass (`GOWORK=off` semantics; module is self-contained). Sketches untouched this pass.
 
