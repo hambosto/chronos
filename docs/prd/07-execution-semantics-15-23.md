@@ -203,6 +203,6 @@ end of stream is an application concern. Publish a sentinel event, then either s
 
 #### Chronos extension
 
-the gateway serves `GET /v1/streams/{workflow_id}?topic=&from_offset=` as Server-Sent Events, so browsers can subscribe without an SDK. It stores no state: the offset is the cursor, and `Last-Event-ID` resumes.
+the gateway serves `GET /streams/{workflow_id}?topic=&from_offset=` (unversioned route, section 19) as Server-Sent Events, so browsers can subscribe without an SDK. It stores no state: the offset is the cursor, and `Last-Event-ID` resumes.
 
 

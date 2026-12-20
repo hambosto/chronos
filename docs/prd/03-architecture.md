@@ -2,7 +2,7 @@
 
 ```
  Clients / CLI / Web UI              Workers (Go SDK, TS SDK, declarative runner)
-        |  Connect: gRPC or JSON               ^  long-poll workflow tasks and activity tasks
+        |  gRPC or JSON (via Fiber)               ^  long-poll workflow tasks and activity tasks
         v                                      |
 +--------------------------------------------------------------------+
 |                           chronos server                            |

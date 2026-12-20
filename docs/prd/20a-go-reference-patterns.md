@@ -446,12 +446,16 @@ type Config struct {
 }
 
 type ServerConfig struct {
-	Addr              string
-	ReadHeaderTimeout time.Duration // required non-zero (section 8)
-	IdleTimeout       time.Duration // required non-zero
-	// WriteTimeout is deliberately unset: long-poll/SSE handlers own
-	// deadlines via request context.
-	ShutdownGrace time.Duration
+	GRPCAddr          string // gRPC listener (section 18.8)
+	HTTPAddr          string // Fiber listener (UI/SSE/admin/JSON)
+	MaxRecvMsgSize    int    // required positive; Appendix A caps, never library defaults
+	MaxSendMsgSize    int    // required positive; Appendix A caps
+	ConnectionTimeout time.Duration // required positive
+	ReadTimeout       time.Duration // Fiber; required positive (section 8)
+	WriteTimeout      time.Duration // Fiber; required positive
+	IdleTimeout       time.Duration // Fiber; required positive
+	BodyLimit         int           // Fiber BodyLimit; required positive (Appendix A caps)
+	ShutdownGrace     time.Duration
 }
 
 type StoreConfig struct {
@@ -466,11 +470,14 @@ type HistoryConfig struct {
 }
 
 func (c Config) Validate() error {
-	if c.Server.Addr == "" {
-		return errors.New("config: server.addr is required")
+	if c.Server.GRPCAddr == "" {
+		return errors.New("config: server.grpcAddr is required")
 	}
-	if c.Server.ReadHeaderTimeout <= 0 {
-		return errors.New("config: server.readHeaderTimeout must be positive")
+	if c.Server.MaxRecvMsgSize <= 0 || c.Server.MaxSendMsgSize <= 0 {
+		return errors.New("config: server message sizes must be positive")
+	}
+	if c.Server.ReadTimeout <= 0 || c.Server.WriteTimeout <= 0 || c.Server.IdleTimeout <= 0 || c.Server.BodyLimit <= 0 {
+		return errors.New("config: server fiber timeouts/bodyLimit must be positive (section 8)")
 	}
 	if c.Store.MaxConns <= 0 {
 		return fmt.Errorf("config: store.maxConns must be positive, got %d", c.Store.MaxConns)
@@ -529,7 +536,7 @@ func (f Future[T]) Get(ctx Context) (T, error) {
 }
 ```
 
-### 18a.9 Testing pattern (fake clock + goleak + table-driven)
+### 18a.9 Testing pattern (synctest/DB timers + goleak + table-driven)
 
 ```go
 package engine_test

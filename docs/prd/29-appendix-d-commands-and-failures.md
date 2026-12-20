@@ -158,7 +158,7 @@ Every workflow-task, activity-task, child-workflow-start, cancel-external and si
 
 ### D.6 Typed API error details catalog
 
-The 20 typed error-detail messages returned alongside Connect/gRPC status errors are listed below. Each detail carries the structured fields of its message; `WorkflowTaskCompletionBufferLostFailure` is the transient pagination detail from Q16 and `MultiOperationExecutionFailure` carries per-operation failures for update-or-start.
+The 20 typed error-detail messages returned alongside gRPC status errors are listed below. Each detail carries the structured fields of its message; `WorkflowTaskCompletionBufferLostFailure` is the transient pagination detail from Q16 and `MultiOperationExecutionFailure` carries per-operation failures for update-or-start.
 
 | Error detail | Purpose |
 | --- | --- |

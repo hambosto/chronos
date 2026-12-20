@@ -4,7 +4,7 @@ Versions below are the current latest stable releases verified on 2026-12-18. Ke
 
 | Area | Choice |
 | --- | --- |
-| Language | Go 1.27.4 (Go 1.27+; toolchain and `tool` directives are managed in `go.mod` only through Go commands) |
+| Language | Go 1.27.5 (Go 1.27+; toolchain and `tool` directives are managed in `go.mod` only through Go commands) |
 | API definition | Protobuf (`google.golang.org/protobuf` v1.36.12) compiled with standard `protoc` only (provided by `flake.nix`/CI image; generator plugins pinned as tools below) — no Buf |
 | API transport | gRPC-Go (`google.golang.org/grpc` v1.86.0) for RPCs; Fiber v3 (`github.com/gofiber/fiber/v3` v3.8.0, fasthttp) for HTTP (UI, SSE, admin, health); JSON transcoding via grpc-gateway (`github.com/grpc-ecosystem/grpc-gateway/v2` v2.35.0) — see §18.8 |
 | Logging | `go.uber.org/zap` v1.28.0 (injected `*zap.Logger`, never globals) |
