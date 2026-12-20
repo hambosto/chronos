@@ -1,6 +1,6 @@
 ## 2. Tech Stack (fixed)
 
-Versions below are the current latest stable releases verified on 2026-12-18. Keep them current with `go get` and the package manager commands for each toolchain; the exact resolved Go versions are recorded in `go.mod` and `go.sum`, not in this table.
+Versions below are the current latest stable releases verified on 2026-12-20. Keep them current with `go get` and the package manager commands for each toolchain; the exact resolved Go versions are recorded in `go.mod` and `go.sum`, not in this table.
 
 | Area | Choice |
 | --- | --- |

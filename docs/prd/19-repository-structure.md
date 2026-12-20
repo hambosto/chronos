@@ -83,7 +83,7 @@ chronos/
 ├── bench/                        # scenario runners invoked by `chronos bench` (CLI only; no HTTP load endpoint)
 ├── examples/                     # separate module (replace to ../sdk for dev only; never published)
 ├── testdata/histories/           # recorded replay corpus (+ testdata/fuzz corpora)
-├── scripts/                      # check-naming.sh; parity/ (README only — implementations in docs/parity/tools/)
+├── scripts/                      # check-naming.sh; setup.ps1/setup.sh (@latest tool installs, no Nix); parity/ (README only — implementations in docs/parity/tools/)
 ├── deploy/                       # Dockerfile, docker-compose.yml, grafana/, fly.toml/render.yaml; controller/ (own module)
 ├── docs/                         # prd/ (spec source of truth), parity/, api/, img/, ARCHITECTURE DECISIONS GUARANTEES PARITY PARITY_AUDIT BENCHMARKS
 ├── .github/workflows/            # ci.yml, release.yml, nightly.yml
