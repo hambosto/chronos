@@ -28,16 +28,20 @@ type ServerConfig struct {
 	RPCReadHeaderTimeout time.Duration
 	RPCIdleTimeout       time.Duration
 	MaxMessageBytes      int
+	MaxStreamBytes       int64
 	ShutdownGrace        time.Duration
 }
 
 // PersistenceConfig holds pool settings. DSN is a secret supplied via env or
 // file only and is never logged.
 type PersistenceConfig struct {
-	DSN            string
-	MaxConns       int32
-	MinConns       int32
-	AcquireTimeout time.Duration
+	DSN             string
+	MaxConns        int32
+	MinConns        int32
+	MinIdleConns    int32
+	MaxConnLifetime time.Duration
+	MaxConnIdleTime time.Duration
+	PingTimeout     time.Duration
 }
 
 // HistoryConfig holds history paging settings.
@@ -53,8 +57,11 @@ func (c Config) Validate() error {
 	if c.Server.RPCReadHeaderTimeout <= 0 || c.Server.RPCIdleTimeout <= 0 || c.Server.MaxMessageBytes <= 0 {
 		return errors.New("config: server RPC timeouts/message limit must be positive (section 8)")
 	}
-	if c.Persistence.MaxConns <= 0 {
-		return fmt.Errorf("config: persistence.maxConns must be positive, got %d", c.Persistence.MaxConns)
+	if c.Persistence.MaxConns <= 0 || c.Persistence.MinConns < 0 || c.Persistence.MinIdleConns < 0 || c.Persistence.MinIdleConns > c.Persistence.MinConns || c.Persistence.MinConns > c.Persistence.MaxConns {
+		return fmt.Errorf("config: persistence pool sizes invalid (minIdle <= min <= max, max > 0)")
+	}
+	if c.Server.ShutdownGrace <= 0 {
+		return errors.New("config: server.shutdownGrace must be positive (section 14)")
 	}
 	if c.Persistence.DSN == "" && os.Getenv("CHRONOS_DEV") == "" {
 		return errors.New("config: persistence DSN is required (secret via env/file only)")

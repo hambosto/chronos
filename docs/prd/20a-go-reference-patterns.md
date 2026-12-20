@@ -201,7 +201,7 @@ type Service interface {
 
 // RunAll supervises services under one errgroup. Shutdown order:
 // cancel the group context (stops accepting and signals loops), then
-// wait for drains inside a bounded grace context (section 14: 30s).
+// wait for drains inside the grace bound (section 14: 30s default).
 func RunAll(ctx context.Context, services []Service, grace time.Duration) error {
 	g, ctx := errgroup.WithContext(ctx)
 	for _, svc := range services {
@@ -212,20 +212,28 @@ func RunAll(ctx context.Context, services []Service, grace time.Duration) error 
 			return nil
 		})
 	}
-	err := g.Wait()
-	if err == nil {
+	done := make(chan error, 1)
+	go func() { done <- g.Wait() }()
+	timer := time.NewTimer(grace)
+	defer timer.Stop()
+	select {
+	case err := <-done:
+		if err != nil {
+			return fmt.Errorf("run services: %w", err)
+		}
 		return nil
+	case <-timer.C:
+		return fmt.Errorf("run services: drain exceeded %s grace: %w", grace, context.DeadlineExceeded)
 	}
-	// Drain bound: services were told to stop via ctx cancellation;
-	// any service still running past grace is reported, not leaked silently.
-	_ = grace
-	return fmt.Errorf("run services: %w", err)
 }
 
 // connectService adapts the Connect http.Server to the Service lifecycle.
 // Cancelling ctx drains via Shutdown under a bounded context, falling
 // back to Close after the bound.
-type connectService struct{ srv *http.Server }
+type connectService struct {
+	srv   *http.Server
+	grace time.Duration
+}
 
 func (s connectService) Name() string { return "gateway" }
 
@@ -234,7 +242,7 @@ func (s connectService) Run(ctx context.Context) error {
 	go func() { errCh <- s.srv.ListenAndServe() }()
 	select {
 	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.grace)
 		defer cancel()
 		if err := s.srv.Shutdown(shutdownCtx); err != nil {
 			return fmt.Errorf("gateway shutdown: %w", errors.Join(err, s.srv.Close()))
@@ -248,7 +256,7 @@ func (s connectService) Run(ctx context.Context) error {
 	}
 }
 
-Rules illustrated: the spawning goroutine (errgroup) owns the child; the buffered error channel lets the server goroutine always exit; Connect drains with `http.Server.Shutdown` under a bounded context (`Close` on timeout); cleanup uses `WithoutCancel` + a fresh bounded timeout, never the cancelled ctx; every exit path stops the timer/server.
+Rules illustrated: the spawning goroutine (errgroup) owns the child; the buffered error channel lets the server goroutine always exit; Connect drains with `http.Server.Shutdown` under the configured grace bound (`Close` on timeout — the same duration `RunAll` enforces, never a second hard-coded one); cleanup uses `WithoutCancel` + a fresh bounded timeout, never the cancelled ctx; every exit path stops the timer/server.
 
 ### 18a.5 Deterministic scheduler contract (workflow coroutines)
 
@@ -303,6 +311,8 @@ sql:
         package: "queries"
         out: "internal/persistence/postgres/queries"
         sql_package: "pgx/v5"
+        emit_interface: false
+        emit_prepared_queries: false
         emit_pointers_for_null_types: true
         overrides:
           - db_type: "uuid"
@@ -341,15 +351,18 @@ package queries
 
 import (
 	"context"
-	"database/sql"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// DBTX is the database surface sqlc generates against.
+// DBTX is the pgx surface sqlc generates against (sql_package: pgx/v5):
+// conditional members appear only when used — CopyFrom with :copyfrom,
+// SendBatch with :batch* annotations.
 type DBTX interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-	PrepareContext(ctx context.Context, query string) (*sql.Stmt, error)
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
 // Queries is the sqlc-generated query set.
@@ -358,8 +371,9 @@ type Queries struct{ db DBTX }
 // New constructs the generated query set over a pool or transaction.
 func New(db DBTX) *Queries { return &Queries{db: db} }
 
-// WithTx returns a copy bound to tx.
-func (q *Queries) WithTx(tx *sql.Tx) *Queries { return &Queries{db: tx} }
+// WithTx returns a copy bound to tx (pgx implicit statement cache:
+// emit_prepared_queries stays false — never Prepare by hand).
+func (q *Queries) WithTx(tx pgx.Tx) *Queries { return &Queries{db: tx} }
 ```
 
 Call-site transaction (the whole flow — begin, bind, run, commit/rollback):
@@ -370,7 +384,7 @@ if err != nil {
 	return fmt.Errorf("begin tx: %w", err)
 }
 defer tx.Rollback(ctx) //nolint:errcheck // no-op error after Commit; also covers panic unwinding
-qtx := queries.WithTx(tx)
+qtx := q.WithTx(tx)
 if err := fn(qtx); err != nil {
 	return fmt.Errorf("tx work: %w", err)
 }
@@ -422,10 +436,13 @@ type ServerConfig struct {
 }
 
 type PersistenceConfig struct {
-	DSN          string // from env/file only; never logged
-	MaxConns     int32
-	MinConns     int32
-	AcquireTimeout time.Duration
+	DSN               string // from env/file only; never logged
+	MaxConns          int32
+	MinConns          int32
+	MinIdleConns      int32
+	MaxConnLifetime   time.Duration
+	MaxConnIdleTime   time.Duration
+	PingTimeout       time.Duration
 }
 
 type HistoryConfig struct {
@@ -439,8 +456,11 @@ func (c Config) Validate() error {
 	if c.Server.RPCReadHeaderTimeout <= 0 || c.Server.RPCIdleTimeout <= 0 || c.Server.MaxMessageBytes <= 0 {
 		return errors.New("config: server RPC timeouts/message limit must be positive (section 8)")
 	}
-	if c.Persistence.MaxConns <= 0 {
-		return fmt.Errorf("config: persistence.maxConns must be positive, got %d", c.Persistence.MaxConns)
+	if c.Persistence.MaxConns <= 0 || c.Persistence.MinConns < 0 || c.Persistence.MinIdleConns < 0 || c.Persistence.MinIdleConns > c.Persistence.MinConns || c.Persistence.MinConns > c.Persistence.MaxConns {
+		return fmt.Errorf("config: persistence pool sizes invalid (minIdle <= min <= max, max > 0)")
+	}
+	if c.Server.ShutdownGrace <= 0 {
+		return errors.New("config: server.shutdownGrace must be positive (section 14)")
 	}
 	if os.Getenv("CHRONOS_DEV") == "" && c.Persistence.DSN == "" {
 		return errors.New("config: persistence DSN is required (secret via env/file only)")
@@ -449,10 +469,10 @@ func (c Config) Validate() error {
 }
 ```
 
-Logging is `zap` with an injected logger and fixed keys:
+Logging is `zap` with an injected logger (built once in bootstrap via `zap.Config.Build()` — `NewProductionOrDie` only in `main`) and fixed keys:
 
 ```go
-logger := zap.NewProductionOrDie().With(
+logger := baseLogger.With(
 	zap.String("component", "dispatcher"),
 	zap.String("namespace", namespaceID),
 	zap.String("workflow_id", workflowID),
@@ -510,7 +530,7 @@ import (
 
 func TestMain(m *testing.M) {
 	goleak.VerifyTestMain(m,
-		goleak.IgnoreAnyFunction("github.com/jackc/pgx/v5/pgxpool.(*Pool).backgroundHealthCheck"),
+		goleak.IgnoreAnyFunction("github.com/jackc/pgx/v5/pgxpool.(*Pool).backgroundHealthCheck"), // exact-function only; VerifyNone is forbidden under t.Parallel
 	)
 }
 
@@ -608,18 +628,20 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
 // NewConnectServer builds the single HTTP server: Connect RPCs, UI, SSE,
 // admin and health share one mux on one listener. Interceptors passed to
 // connect.NewServer fire in argument order (recovery -> logging/metrics ->
 // authn -> authz -> ratelimit), first outermost; generated
-// RegisterXxxHandler calls register on the server (grpchealth and, in dev,
-// grpcreflect register the same way). http.Protocols enables HTTP/1 +
+// RegisterXxxHandler calls register on the server; grpchealth/v2 registers
+// via grpchealth.Register(server, checker) and grpcreflect/v2 (dev only)
+// via grpcreflect.Register(server). http.Protocols enables HTTP/1 +
 // unencrypted HTTP/2 (h2c) for cleartext gRPC clients; TLS is configured
 // by the caller. The loopback pprof listener is a separate small
 // http.Server built the same way (section 13).
-func NewConnectServer(cfg config.ServerConfig, interceptors []connect.ServerInterceptor, register func(*connect.Server), rest http.Handler) (*http.Server, error) {
+func NewConnectServer(cfg config.ServerConfig, interceptors []connect.ServerInterceptor, register func(*connect.Server), readyHandler, rest http.Handler) (*http.Server, error) {
 	if cfg.RPCReadHeaderTimeout <= 0 || cfg.RPCIdleTimeout <= 0 {
 		return nil, errors.New("gateway: RPC server timeouts must be positive")
 	}
@@ -631,23 +653,25 @@ func NewConnectServer(cfg config.ServerConfig, interceptors []connect.ServerInte
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, server, connecthttp.WithReadMaxBytes(cfg.MaxMessageBytes))
 	mux.Handle("GET /health", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
-	mux.Handle("GET /ready", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
-	mux.Handle("/", rest) // Gin engine: embedded UI FS (SPA fallback), SSE, admin/hooks JSON
+	mux.Handle("GET /ready", readyHandler) // readiness probe (DB ping), 503 until ready
+	mux.Handle("/", otelhttp.NewMiddleware("chronos.http")(rest)) // Gin engine behind otelhttp; Connect mounts outside it
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
 	protocols.SetUnencryptedHTTP2(true)
 	return &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           mux,
+		Handler:           http.MaxBytesHandler(mux, cfg.MaxStreamBytes),
 		Protocols:         protocols,
 		ReadHeaderTimeout: cfg.RPCReadHeaderTimeout,
 		IdleTimeout:       cfg.RPCIdleTimeout,
 	}, nil
 }
 
-// ShutdownConnect drains the server under a bounded context.
-func ShutdownConnect(srv *http.Server, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+// ShutdownConnect marks health unserving, then drains under a bounded
+// context derived from the service context (never the cancelled ctx).
+func ShutdownConnect(ctx context.Context, srv *http.Server, checker grpchealth.Checker, grace time.Duration) error {
+	checker.SetStatus("", grpchealth.StatusNotServing)
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), grace)
 	defer cancel()
 	if err := srv.Shutdown(ctx); err != nil {
 		return fmt.Errorf("connect shutdown: %w", errors.Join(err, srv.Close()))

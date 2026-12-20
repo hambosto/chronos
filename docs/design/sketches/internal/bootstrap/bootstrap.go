@@ -18,8 +18,8 @@ type Service interface {
 
 // RunAll supervises services under one errgroup. Cancelling ctx tells
 // every service to stop accepting work; services then drain inside the
-// grace bound and RunAll returns only after every goroutine has exited,
-// joining errors with errors.Join semantics via the errgroup.
+// grace bound; on expiry it returns an error for main to exit on (never
+// close pools under still-running services).
 func RunAll(ctx context.Context, services []Service, grace time.Duration) error {
 	g, ctx := errgroup.WithContext(ctx)
 	for _, svc := range services {
