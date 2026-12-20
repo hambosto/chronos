@@ -4,7 +4,7 @@
 // drivers, no wall-clock reads, no goroutines, no system-clock
 // abstraction (time enters only as the database timestamp on inputs;
 // see TransitionFunc). Persistence sits behind the consumer-declared
-// ExecutionStore port below.
+// ExecutionPersistence port below.
 package execution
 
 import (
@@ -25,9 +25,9 @@ type Tx struct {
 	_ [0]func()
 }
 
-// ExecutionStore is engine's narrow view of persistence, declared by
-// the consumer (engine), never by the store package (G-010).
-type ExecutionStore interface {
+// ExecutionPersistence is engine's narrow view of persistence, declared by
+// the consumer (engine), never by the persistence package (G-010).
+type ExecutionPersistence interface {
 	Apply(ctx context.Context, key ExecutionKey, expectedVersion int64, fn func(*Tx) error) error
 }
 

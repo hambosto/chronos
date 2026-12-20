@@ -10,7 +10,7 @@
 // This file declares exactly what sqlc emits (sql_package: pgx/v5 is
 // used only for type mapping; the generated DBTX surface is the
 // database/sql one below, per the sqlc transactions tutorial). There
-// is no Store wrapper, no transaction helper, and no retry logic:
+// is no persistence store wrapper, no transaction helper, and no retry logic:
 // queries are constructed once over the pool, and transactions are
 // bound at the call site with WithTx(tx).
 package persistence
