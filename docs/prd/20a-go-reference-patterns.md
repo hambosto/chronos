@@ -686,9 +686,10 @@ func GracefulStop(srv *grpc.Server, timeout time.Duration) {
 	}
 }
 
-// NewFiberApp builds the HTTP app. The grpc-gateway mux is mounted as a
-// leaf http.Handler; gRPC interceptors remain the single auth boundary.
-func NewFiberApp(cfg config.ServerConfig, gatewayHTTP http.Handler) (*fiber.App, error) {
+// NewFiberApp builds the HTTP app. gatewayHTTP is the grpc-gateway mux
+// adapted to a fiber.Handler (adaptor.HTTPHandler(mux) by the caller);
+// gRPC interceptors remain the single auth boundary.
+func NewFiberApp(cfg config.ServerConfig, gatewayHTTP fiber.Handler) (*fiber.App, error) {
 	if cfg.ReadTimeout <= 0 || cfg.WriteTimeout <= 0 || cfg.IdleTimeout <= 0 {
 		return nil, errors.New("gateway: fiber timeouts must be positive")
 	}
@@ -700,7 +701,7 @@ func NewFiberApp(cfg config.ServerConfig, gatewayHTTP http.Handler) (*fiber.App,
 		BodyLimit:        cfg.BodyLimit,
 		DisableStartupMessage: true,
 	})
-	app.All("/chronos.*", gatewayHTTP) // adapted leaf handler (adaptor)
+	app.All("/chronos.*", gatewayHTTP) // adapted gateway mux (adaptor)
 	app.Get("/health", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
 	return app, nil
 }

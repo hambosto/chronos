@@ -72,7 +72,7 @@ chronos/
 │   ├── interceptor/  converter/  # chain/payload ports (consumer-declared shapes)
 │   ├── approval/  jobs/  connectors/  lint/   # X01/X04/X13/X09 public surfaces
 │   ├── bridge/  session/  streams/  offload/  virtualtime/  agent/  # T13-T36/A14/W26/D02/W29/X16 surfaces
-│   ├── proxy/                    # leaf package: http.Handler over the gRPC workflow-service proxy (only SDK pkg importing api/)
+│   ├── proxy/                    # leaf package: fiber.Handler over the gRPC workflow-service proxy (only SDK pkg importing api/; only SDK pkg depending on Fiber)
 │   ├── local/                    # nested module: in-process server (functional options allowed here only)
 │   ├── integrations/             # nested modules (otel, agents, secrets/aws, observability/datadog, config/env, system, metrics/tally, tracing/open, check, offload/s3|gcs, lambda, cloud, adk)
 │   └── internal/                 # replay engine, single-dispatcher scheduler, wire conversion (never public)
@@ -122,7 +122,7 @@ The rules below are enforced by `depguard` in `.golangci.yml` (§18.13) and impo
 | `internal/persistence/postgres` | pgx, sqlc queries, embedded migrations, consumer-declared port types | `gateway`, `command`, actor loops, `web`, `sdk`, presentation logic |
 | actor loops (in owning slice) | slice ports, `observability` (waits via DB timers/`time.Timer` in the owning loop only) | `gateway`, `command`, `internal/persistence/postgres` |
 | `internal/wire` | `api`, gateway/domain contracts | engine mutation, stores, backgrounds, product-facing APIs |
-| core `sdk/**` module | standard library, the `api` module (only `sdk/proxy` and `sdk/internal` import it; never in public signatures), `sdk/internal`, optional extension deps only in nested integration modules | root module, `internal/**`, server, database or gateway packages |
+| core `sdk/**` module | standard library, the `api` module (only `sdk/proxy` and `sdk/internal` import it; never in public signatures), Fiber v3 (only in the `sdk/proxy` leaf), `sdk/internal`, optional extension deps only in nested integration modules | root module, `internal/**`, server, database or gateway packages |
 | `sdk/local` nested module | core public SDK packages and root-module server/configuration/observability packages needed for in-process composition | being imported by the root module or core SDK module; presentation logic |
 | `sdk/integrations/**` nested modules | core public SDK packages, their own optional third-party dependencies | root module, `internal/**`, other optional integration modules |
 | `sdk/integrations/adk` nested module | core public SDK packages, agent framework dependencies | root module, `internal/**` |
