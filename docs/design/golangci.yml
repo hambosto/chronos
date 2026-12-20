@@ -95,7 +95,7 @@ linters:
   exclusions:
     rules:
       # Generated protobuf (api module): exhaustive/errcheck/style cannot be hand-fixed.
-      - path: 'chronos/v1/'
+      - path: 'chronos/'
         linters:
           - exhaustruct
           - exhaustive

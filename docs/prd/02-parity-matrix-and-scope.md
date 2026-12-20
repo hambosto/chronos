@@ -1,6 +1,6 @@
 ## 3. Parity Matrix and Feature Scope
 
-Every row has an ID and is in scope. The tier only sets build order: Tier 1 ships as v0.1.0, Tier 2 as v0.2.0, Tier 3 as v1.0.0. Each row needs at least one conformance test named after its ID (`TestConformance_W06_UpdateValidators`) and a status line in `docs/PARITY.md`, generated from test results and never hand-edited.
+Every row has an ID and is in scope. The tier only sets build order: Tier 1 gates first, then Tier 2, then Tier 3 (rolling release — tiers are gates on `main`, not versioned releases, section 19). Each row needs at least one conformance test named after its ID (`TestConformance_W06_UpdateValidators`) and a status line in `docs/PARITY.md`, generated from test results and never hand-edited.
 
 ### 3.1 Parity rows
 
@@ -158,7 +158,7 @@ Rows T23 to T25 are satisfied either by native Chronos SDKs or by T10 passing a 
 
 **Definition.** 100% parity means every row in sections 3.1 passes its conformance test and the latest parity audit has no unmapped feature.
 
-**Audit procedure (run in M0, again before M14, and again before tagging v1.0.0).** Fetch the current reference documentation index and the pages it links for: SDK feature guides, the CLI command reference, the server API reference and protobuf definitions, the events reference, the self-hosted guide, the platform defaults and limits page, the cross-namespace (bridge) documentation, and the release notes. List every feature, CLI command, API method, event type, command type, setting and limit. Map each one to a matrix row. For anything unmapped, add a row with a conformance stub and record the item, its source URL and the date in `docs/PARITY_AUDIT.md`. An unmapped item blocks the release.
+**Audit procedure (run in M0, again before M14, and again before the Tier 3 gate (M14)).** Fetch the current reference documentation index and the pages it links for: SDK feature guides, the CLI command reference, the server API reference and protobuf definitions, the events reference, the self-hosted guide, the platform defaults and limits page, the cross-namespace (bridge) documentation, and the release notes. List every feature, CLI command, API method, event type, command type, setting and limit. Map each one to a matrix row. For anything unmapped, add a row with a conformance stub and record the item, its source URL and the date in `docs/PARITY_AUDIT.md`. An unmapped item blocks the Tier 3 parity claim.
 
 **Baseline audit.** This PRD was reconciled on 2026-12-16 against the reference platform's public documentation for why the platform exists, its job queue and Direct Activities, CLI command reference, events reference, self-hosted guide and self-hosted cross-namespace calls. Source URLs and page mappings are recorded in `docs/PARITY_AUDIT.md` and `docs/parity/`. The agent's first audit supersedes this baseline. Anything the reference platform ships after the audit date is not covered until the next audit, and the README states the date of the last audit.
 

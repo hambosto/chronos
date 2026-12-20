@@ -16,7 +16,7 @@ A group is a key expression (for example `customer_id` from an indexed attribute
 
 ### 10.3 Declarative workflows (X03)
 
-A YAML or JSON document registers a workflow type. A built-in interpreter worker (`chronos worker --declarative`) executes it using the same engine and history. Schema (versioned `apiVersion: chronos/v1`):
+A YAML or JSON document registers a workflow type. A built-in interpreter worker (`chronos worker --declarative`) executes it using the same engine and history. Schema (`apiVersion: chronos` — unversioned under rolling release; schema evolution is additive-only, section 19):
 
 ```yaml
 name: onboard-customer

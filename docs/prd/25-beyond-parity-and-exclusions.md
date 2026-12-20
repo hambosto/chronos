@@ -1,6 +1,6 @@
 ## 23. Beyond Parity and Exclusions
 
-All Tier 3 parity rows ship in M14, so none is a stretch goal. Beyond parity, after v1.0.0: table partitioning for `history_events` and `queue_tasks`, an embedded-Postgres zero-dependency dev mode, and further SDKs. Out of scope: the exclusions listed in section 3.3.
+All Tier 3 parity rows ship in M14, so none is a stretch goal. Beyond parity, after the Tier 3 gate: table partitioning for `history_events` and `queue_tasks`, an embedded-Postgres zero-dependency dev mode, and further SDKs. Out of scope: the exclusions listed in section 3.3.
 
 ---
 
