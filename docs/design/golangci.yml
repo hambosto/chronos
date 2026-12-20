@@ -123,7 +123,7 @@ linters:
           - unused
           - paralleltest
           - tparallel
-      # Parity-mandated names (order.OrderWorkflow, virtualtime.*
+      # Parity-mandated names (order.OrderWorkflow, virtual.*
       # types) stutter by design; the spec names win over the rule.
       - path: 'sketches/'
         text: 'stutters'

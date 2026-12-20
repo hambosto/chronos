@@ -105,7 +105,7 @@ Use the Chronos name everywhere in code, APIs, UI and docs. The Temporal name is
 | Slot suppliers, tuners | Capacity governors |
 | Dual Visibility | Dual catalog |
 | Query consistency (server-side buffered or direct dispatch) | Query buffering (server-managed) |
-| Time skipping v2 (per-execution/schedule virtual clock and fast-forward) | **Virtual time** (`VirtualTimeConfig`, `FastForwardConfig`, SDK package `virtualtime`) |
+| Time skipping v2 (per-execution/schedule virtual clock and fast-forward) | **Virtual time** (`VirtualTimeConfig`, `FastForwardConfig`, SDK package `virtual`) |
 | WorkflowExecutionTimeSkippingTransitioned event | `ExecutionVirtualTimeTransitioned` |
 | Worker build ID compatibility (legacy versioning) | **Build compatibility** (legacy) |
 | Task Failures view | Failure watchlist |
