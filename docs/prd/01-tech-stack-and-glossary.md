@@ -10,7 +10,7 @@ Versions below are the current latest stable releases verified on 2026-12-18. Ke
 | Logging | `go.uber.org/zap` v1.28.0 (injected `*zap.Logger`, never globals) |
 | Database | PostgreSQL 15, 16, 17 via `github.com/jackc/pgx/v5` v5.13.0 and `pgxpool` |
 | Queries | `sqlc` v1.31.1 generates **all** SQL access: authored statements in `internal/persistence/postgres/sql/*.sql`, generated Go in `internal/persistence/postgres/queries/` (package `queries`). No SQL text in hand-written Go (§18.7) |
-| CLI framework | `github.com/spf13/cobra` for the `chronos` command tree (§12, §18) |
+| CLI framework + configuration | `github.com/spf13/cobra` for the `chronos` command tree; `github.com/spf13/viper` v1.21.0 for configuration loading (per-instance `viper.New()`, never the Viper global — §12, §18.9) |
 | Migrations | `github.com/golang-migrate/migrate/v4` v4.20.1, embedded SQL, run with `chronos migrate` |
 | Event storage | JSONB produced with `protojson` (debuggable, queryable); payload bodies are opaque bytes |
 | Payload converter | JSON payloads with a metadata map (encoding, type), pluggable codec |

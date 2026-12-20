@@ -24,7 +24,7 @@ chronos/
 │   └── chronos/                  # protoc output (protoc-gen-go/-grpc/-gateway); never hand-edited
 ├── internal/                       # private server implementation; slices own their state machines end to end
 │   ├── bootstrap/                  # composition root ONLY concrete wiring: pool, adapters, errgroup supervision, shutdown
-│   ├── configuration/              # one struct tree: flag > env > file, Validate(), secrets handling (no globals)
+│   ├── configuration/              # Viper (per-instance) loading into one struct tree: flag > env > file, Validate(), secrets handling (no globals)
 │   ├── observability/              # zap logger construction, Prometheus registry, OTel setup, readiness probes (injected everywhere)
 │   ├── authentication/             # credentials: API keys, JWT/OIDC, mTLS (ports declared by consumers)
 │   ├── authorization/              # roles, permissions, claim mapping, namespace access
