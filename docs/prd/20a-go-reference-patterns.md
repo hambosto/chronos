@@ -186,12 +186,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
+	"net/http"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"golang.org/x/sync/errgroup"
-	"google.golang.org/grpc"
 )
 
 // Service is one long-lived component (gateway, dispatcher, a background
@@ -224,31 +223,28 @@ func RunAll(ctx context.Context, services []Service, grace time.Duration) error 
 	return fmt.Errorf("run services: %w", err)
 }
 
-// grpcService adapts a grpc.Server to the Service lifecycle. Cancelling
-// ctx drains via GracefulStop, falling back to Stop after the bound.
-type grpcService struct {
-	srv *grpc.Server
-	lis net.Listener
-}
+// connectService adapts the Connect http.Server to the Service lifecycle.
+// Cancelling ctx drains via Shutdown under a bounded context, falling
+// back to Close after the bound.
+type connectService struct{ srv *http.Server }
 
-func (s grpcService) Name() string { return "gateway" }
+func (s connectService) Name() string { return "gateway" }
 
-func (s grpcService) Run(ctx context.Context) error {
-	errCh := make(chan error, 1) // buffered: the goroutine never blocks on send
-	go func() { errCh <- s.srv.Serve(s.lis) }()
+func (s connectService) Run(ctx context.Context) error {
+	errCh := make(chan error, 1) // buffered: the goroutine always exits
+	go func() { errCh <- s.srv.ListenAndServe() }()
 	select {
 	case <-ctx.Done():
-		stopped := make(chan struct{})
-		go func() { s.srv.GracefulStop(); close(stopped) }()
-		timer := time.NewTimer(30 * time.Second)
-		defer timer.Stop()
-		select {
-		case <-stopped:
-		case <-timer.C:
-			s.srv.Stop()
+		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		defer cancel()
+		if err := s.srv.Shutdown(shutdownCtx); err != nil {
+			return fmt.Errorf("gateway shutdown: %w", errors.Join(err, s.srv.Close()))
 		}
 		return <-errCh
 	case err := <-errCh:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
 		return fmt.Errorf("gateway serve: %w", err)
 	}
 }
@@ -281,7 +277,7 @@ func (s fiberService) Run(ctx context.Context) error {
 }
 ```
 
-Rules illustrated: the spawning goroutine (errgroup) owns the child; the buffered error channel lets the server goroutine always exit; gRPC drains with `GracefulStop` falling back to `Stop` on a timer, Fiber drains with `ShutdownWithContext`; both use `WithoutCancel` + a fresh bounded timeout, never the cancelled ctx; every exit path stops the timer/server.
+Rules illustrated: the spawning goroutine (errgroup) owns the child; the buffered error channel lets the server goroutine always exit; Connect drains with `http.Server.Shutdown` under a bounded context (`Close` on timeout), Fiber drains with `ShutdownWithContext`; both use `WithoutCancel` + a fresh bounded timeout, never the cancelled ctx; every exit path stops the timer/server.
 
 ### 18a.5 Deterministic scheduler contract (workflow coroutines)
 
@@ -446,17 +442,16 @@ type Config struct {
 }
 
 type ServerConfig struct {
-	GRPCAddr          string // gRPC listener (section 18.8)
-	HTTPAddr          string // Fiber listener (UI/SSE/admin/JSON)
-	MaxRecvMsgSize    int    // required positive; Appendix A caps, never library defaults
-	MaxSendMsgSize    int    // required positive; Appendix A caps
-	MaxConcurrentStreams int // required positive; server stream bound (section 18.8)
-	ConnectionTimeout time.Duration // required positive
-	ReadTimeout       time.Duration // Fiber; required positive (section 8)
-	WriteTimeout      time.Duration // Fiber; required positive
-	IdleTimeout       time.Duration // Fiber; required positive
-	BodyLimit         int           // Fiber BodyLimit; required positive (Appendix A caps)
-	ShutdownGrace     time.Duration
+	RPCAddr              string // Connect listener (section 18.8)
+	HTTPAddr             string // Fiber listener (UI/SSE/admin/JSON)
+	RPCReadHeaderTimeout time.Duration // required positive (section 8)
+	RPCIdleTimeout       time.Duration // required positive
+	MaxMessageBytes      int           // required positive; Appendix A caps (connecthttp.WithReadMaxBytes)
+	ReadTimeout          time.Duration // Fiber; required positive (section 8)
+	WriteTimeout         time.Duration // Fiber; required positive
+	IdleTimeout          time.Duration // Fiber; required positive
+	BodyLimit            int           // Fiber BodyLimit; required positive (Appendix A caps)
+	ShutdownGrace        time.Duration
 }
 
 type PersistenceConfig struct {
@@ -471,11 +466,11 @@ type HistoryConfig struct {
 }
 
 func (c Config) Validate() error {
-	if c.Server.GRPCAddr == "" {
-		return errors.New("config: server.grpcAddr is required")
+	if c.Server.RPCAddr == "" {
+		return errors.New("config: server.rpcAddr is required")
 	}
-	if c.Server.MaxRecvMsgSize <= 0 || c.Server.MaxSendMsgSize <= 0 || c.Server.MaxConcurrentStreams <= 0 {
-		return errors.New("config: server message sizes/streams must be positive")
+	if c.Server.RPCReadHeaderTimeout <= 0 || c.Server.RPCIdleTimeout <= 0 || c.Server.MaxMessageBytes <= 0 {
+		return errors.New("config: server connect timeouts/message limit must be positive (section 8)")
 	}
 	if c.Server.ReadTimeout <= 0 || c.Server.WriteTimeout <= 0 || c.Server.IdleTimeout <= 0 || c.Server.BodyLimit <= 0 {
 		return errors.New("config: server fiber timeouts/bodyLimit must be positive (section 8)")
@@ -633,9 +628,9 @@ func TestClaim(t *testing.T) {
 }
 ```
 
-### 18a.11 HTTP server timeout setup
+### 18a.11 Connect + Fiber server setup
 
-gRPC and Fiber run on separate listeners (Fiber/fasthttp cannot serve HTTP/2). The gRPC server owns RPCs with chained interceptors; Fiber owns HTTP (UI/SSE/admin/JSON transcoding) with explicit timeouts. Long-poll and SSE handlers derive deadlines from `c.Context()` — never from `fiber.Ctx` itself, which never cancels.
+Connect and Fiber run on separate listeners (Fiber/fasthttp cannot do HTTP/2 streaming, so the Connect `net/http` handler never mounts in Fiber). Connect owns RPCs on a stdlib `http.Server` (h2c via `http.Protocols` for cleartext gRPC clients); Fiber owns HTTP (UI/SSE/admin) with explicit timeouts. Long-poll and SSE handlers derive deadlines from `c.Context()` — never from `fiber.Ctx` itself, which never cancels.
 
 ```go
 package gateway
@@ -644,72 +639,73 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
+	"net/http"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/keepalive"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 )
 
-// NewGRPCServer builds the gRPC server: recovery -> logging/metrics ->
-// authn -> authz -> ratelimit -> handler, explicit sizes and keepalive.
-func NewGRPCServer(cfg config.ServerConfig, recoverPB, logPB, authPB, limitPB, handlerPB grpc.StreamInterceptor, unaryRecover, unaryLog, unaryAuth, unaryLimit grpc.UnaryInterceptor, register func(*grpc.Server)) (*grpc.Server, net.Listener, error) {
-	if cfg.MaxRecvMsgSize <= 0 || cfg.MaxSendMsgSize <= 0 {
-		return nil, nil, errors.New("gateway: message sizes must be positive")
+// NewConnectServer builds the RPC server: interceptors passed to
+// connect.NewServer fire in argument order (recovery -> logging/metrics ->
+// authn -> authz -> ratelimit), first outermost; generated
+// RegisterXxxHandler calls register on the server (grpchealth and, in dev,
+// grpcreflect register the same way). connecthttp.Mount puts the routes
+// on the mux; http.Protocols enables HTTP/1 + unencrypted HTTP/2 (h2c)
+// for cleartext gRPC clients. TLS is configured by the caller.
+func NewConnectServer(cfg config.ServerConfig, interceptors []connect.ServerInterceptor, register func(*connect.Server)) (*http.Server, error) {
+	if cfg.RPCReadHeaderTimeout <= 0 || cfg.RPCIdleTimeout <= 0 {
+		return nil, errors.New("gateway: connect server timeouts must be positive")
 	}
-	lis, err := net.Listen("tcp", cfg.GRPCAddr)
-	if err != nil {
-		return nil, nil, fmt.Errorf("listen grpc: %w", err)
+	if cfg.MaxMessageBytes <= 0 {
+		return nil, errors.New("gateway: message size limit must be positive")
 	}
-	srv := grpc.NewServer(
-		grpc.MaxRecvMsgSize(cfg.MaxRecvMsgSize),
-		grpc.MaxSendMsgSize(cfg.MaxSendMsgSize),
-		grpc.MaxConcurrentStreams(cfg.MaxConcurrentStreams),
-		grpc.ConnectionTimeout(cfg.ConnectionTimeout),
-		grpc.KeepaliveParams(keepalive.ServerParameters{Time: time.Minute, Timeout: 20 * time.Second}),
-		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: 5 * time.Minute, PermitWithoutStream: false}), // grpc.io keepalive guide default
-		grpc.ChainUnaryInterceptor(unaryRecover, unaryLog, unaryAuth, unaryLimit),
-		grpc.ChainStreamInterceptor(recoverPB, logPB, authPB, limitPB),
-	)
-	register(srv) // generated RegisterXxxServer calls; reflection dev-only.
-	return srv, lis, nil
+	server := connect.NewServer(interceptors...)
+	register(server)
+	mux := http.NewServeMux()
+	connecthttp.Mount(mux, server, connecthttp.WithReadMaxBytes(cfg.MaxMessageBytes))
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
+	protocols.SetUnencryptedHTTP2(true)
+	return &http.Server{
+		Addr:              cfg.RPCAddr,
+		Handler:           mux,
+		Protocols:         protocols,
+		ReadHeaderTimeout: cfg.RPCReadHeaderTimeout,
+		IdleTimeout:       cfg.RPCIdleTimeout,
+	}, nil
 }
 
-// GracefulStop drains in-flight RPCs, falling back to Stop on timeout.
-func GracefulStop(srv *grpc.Server, timeout time.Duration) {
-	stopped := make(chan struct{})
-	go func() { srv.GracefulStop(); close(stopped) }()
-	select {
-	case <-stopped:
-	case <-time.After(timeout):
-		srv.Stop()
+// ShutdownConnect drains the RPC server under a bounded context.
+func ShutdownConnect(srv *http.Server, timeout time.Duration) error {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		return fmt.Errorf("connect shutdown: %w", errors.Join(err, srv.Close()))
 	}
+	return nil
 }
 
-// NewFiberApp builds the HTTP app. gatewayHTTP is the grpc-gateway mux
-// adapted to a fiber.Handler (adaptor.HTTPHandler(mux) by the caller);
-// gRPC interceptors remain the single auth boundary.
-func NewFiberApp(cfg config.ServerConfig, gatewayHTTP fiber.Handler) (*fiber.App, error) {
+// NewFiberApp builds the HTTP app (UI/SSE/admin/health only — the Connect
+// handler never mounts here; it needs real net/http HTTP/2 streaming).
+func NewFiberApp(cfg config.ServerConfig) (*fiber.App, error) {
 	if cfg.ReadTimeout <= 0 || cfg.WriteTimeout <= 0 || cfg.IdleTimeout <= 0 {
 		return nil, errors.New("gateway: fiber timeouts must be positive")
 	}
 	app := fiber.New(fiber.Config{
-		Immutable:        true,
-		ReadTimeout:      cfg.ReadTimeout,
-		WriteTimeout:     cfg.WriteTimeout,
-		IdleTimeout:      cfg.IdleTimeout,
-		BodyLimit:        cfg.BodyLimit,
+		Immutable:             true,
+		ReadTimeout:           cfg.ReadTimeout,
+		WriteTimeout:          cfg.WriteTimeout,
+		IdleTimeout:           cfg.IdleTimeout,
+		BodyLimit:             cfg.BodyLimit,
 		DisableStartupMessage: true,
 	})
-	app.All("/chronos.*", gatewayHTTP) // adapted gateway mux (adaptor)
 	app.Get("/health", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+	app.Get("/ready", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
 	return app, nil
 }
-
-var _ = insecure.NewCredentials // client side: grpc.NewClient(addr, grpc.WithTransportCredentials(...))
-var _ = context.Background
 ```
 
 ---

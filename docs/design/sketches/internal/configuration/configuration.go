@@ -23,12 +23,11 @@ type Config struct {
 // ServerConfig holds listener, message-size and timeout settings
 // (section 8, section 18.8).
 type ServerConfig struct {
-	GRPCAddr             string
+	RPCAddr              string
 	HTTPAddr             string
-	MaxRecvMsgSize       int
-	MaxSendMsgSize       int
-	MaxConcurrentStreams int
-	ConnectionTimeout    time.Duration
+	RPCReadHeaderTimeout time.Duration
+	RPCIdleTimeout       time.Duration
+	MaxMessageBytes      int
 	ReadTimeout          time.Duration
 	WriteTimeout         time.Duration
 	IdleTimeout          time.Duration
@@ -52,11 +51,11 @@ type HistoryConfig struct {
 
 // Validate reports the first invalid configuration value.
 func (c Config) Validate() error {
-	if c.Server.GRPCAddr == "" {
-		return errors.New("config: server.grpcAddr is required")
+	if c.Server.RPCAddr == "" {
+		return errors.New("config: server.rpcAddr is required")
 	}
-	if c.Server.MaxRecvMsgSize <= 0 || c.Server.MaxSendMsgSize <= 0 || c.Server.MaxConcurrentStreams <= 0 {
-		return errors.New("config: server message sizes/streams must be positive")
+	if c.Server.RPCReadHeaderTimeout <= 0 || c.Server.RPCIdleTimeout <= 0 || c.Server.MaxMessageBytes <= 0 {
+		return errors.New("config: server connect timeouts/message limit must be positive (section 8)")
 	}
 	if c.Server.ReadTimeout <= 0 || c.Server.WriteTimeout <= 0 || c.Server.IdleTimeout <= 0 || c.Server.BodyLimit <= 0 {
 		return errors.New("config: server fiber timeouts/bodyLimit must be positive (section 8)")
