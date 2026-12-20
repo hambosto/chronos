@@ -594,7 +594,7 @@ func TestClaim(t *testing.T) {
 
 ### 18a.11 Connect server + mux setup
 
-One stdlib `http.Server` serves everything: Connect RPCs (h2c via `http.Protocols` for cleartext gRPC clients), the embedded UI, SSE and admin handlers on one `http.ServeMux` — the Connect-native shape (connectrpc.com/docs/go/deployment). Long-poll and SSE handlers own deadlines via `r.Context()`. The only second listener is loopback `pprof` (§13).
+One stdlib `http.Server` serves everything: Connect RPCs (h2c via `http.Protocols` for cleartext gRPC clients) mounted on the mux, plus a Gin engine at `/` for the embedded UI, SSE and admin handlers — the Connect-native shape (connectrpc.com/docs/go/deployment) with Gin deleting hand-written JSON boilerplate on the non-RPC surface only. Long-poll and SSE handlers own deadlines via request context. The only second listener is loopback `pprof` (§13).
 
 ```go
 package gateway
@@ -619,7 +619,7 @@ import (
 // unencrypted HTTP/2 (h2c) for cleartext gRPC clients; TLS is configured
 // by the caller. The loopback pprof listener is a separate small
 // http.Server built the same way (section 13).
-func NewConnectServer(cfg config.ServerConfig, interceptors []connect.ServerInterceptor, register func(*connect.Server), ui http.Handler) (*http.Server, error) {
+func NewConnectServer(cfg config.ServerConfig, interceptors []connect.ServerInterceptor, register func(*connect.Server), rest http.Handler) (*http.Server, error) {
 	if cfg.RPCReadHeaderTimeout <= 0 || cfg.RPCIdleTimeout <= 0 {
 		return nil, errors.New("gateway: RPC server timeouts must be positive")
 	}
@@ -632,7 +632,7 @@ func NewConnectServer(cfg config.ServerConfig, interceptors []connect.ServerInte
 	connecthttp.Mount(mux, server, connecthttp.WithReadMaxBytes(cfg.MaxMessageBytes))
 	mux.Handle("GET /health", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
 	mux.Handle("GET /ready", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
-	mux.Handle("/", ui) // embedded UI FS with SPA fallback; SSE/admin mount alongside in bootstrap
+	mux.Handle("/", rest) // Gin engine: embedded UI FS (SPA fallback), SSE, admin/hooks JSON
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
 	protocols.SetUnencryptedHTTP2(true)
