@@ -5,7 +5,7 @@ Versions below are the current latest stable releases verified on 2026-12-18. Ke
 | Area | Choice |
 | --- | --- |
 | Language | Go 1.27.5 (Go 1.27+; toolchain and `tool` directives are managed in `go.mod` only through Go commands) |
-| API definition | Protobuf (`google.golang.org/protobuf` v1.36.12) compiled with standard `protoc` only (required on `PATH` via the OS package manager — `winget install protobuf` on Windows, `apt`/`brew` elsewhere; setup scripts only verify it, never download it, section 19; generator plugins installed with `go install @latest` below) — no Buf, no Nix |
+| API definition | Protobuf (`google.golang.org/protobuf` v1.36.12) with `buf` v2 for lint, breaking-change checks and codegen (root `buf.yaml`/`buf.gen.yaml`/`buf.lock`; `buf` + plugins installed with `go install @latest` below) — no vendored protos, no Nix |
 | API transport | gRPC-Go (`google.golang.org/grpc` v1.86.0) for RPCs; Fiber v3 (`github.com/gofiber/fiber/v3` v3.8.0, fasthttp) for HTTP (UI, SSE, admin, health); JSON transcoding via grpc-gateway (`github.com/grpc-ecosystem/grpc-gateway/v2` v2.35.0) — see §18.8 |
 | Logging | `go.uber.org/zap` v1.28.0 (injected `*zap.Logger`, never globals) |
 | Database | PostgreSQL 15, 16, 17 via `github.com/jackc/pgx/v5` v5.13.0 and `pgxpool` |
@@ -16,7 +16,7 @@ Versions below are the current latest stable releases verified on 2026-12-18. Ke
 | Payload converter | JSON payloads with a metadata map (encoding, type), pluggable codec |
 | Metrics, tracing | `github.com/prometheus/client_golang` v1.25.0, OpenTelemetry Go `go.opentelemetry.io/otel` v1.48.0 (including `otel/sdk`) |
 | Concurrency helpers | `golang.org/x/sync` v0.25.0 (`errgroup`), `golang.org/x/time` v0.16.0 (`rate`), `context` everywhere |
-| Tooling | `sqlc`, `golangci-lint` (`github.com/golangci/golangci-lint/v2`), `goreleaser` (`github.com/goreleaser/goreleaser/v2`), `gofumpt`, `goimports`, `govulncheck`, `protoc-gen-go` / `protoc-gen-go-grpc` / `protoc-gen-grpc-gateway`, installed only via `go install <pkg>@latest` (never `go get -tool` — no tool directives in any `go.mod`; tool versions are unpinned by design, `@latest` only) |
+| Tooling | `buf` (`github.com/bufbuild/buf`), `sqlc`, `golangci-lint` (`github.com/golangci/golangci-lint/v2`), `goreleaser` (`github.com/goreleaser/goreleaser/v2`), `gofumpt`, `goimports`, `govulncheck`, `protoc-gen-go` / `protoc-gen-go-grpc` / `protoc-gen-grpc-gateway`, installed only via `go install <pkg>@latest` (never `go get -tool` — no tool directives in any `go.mod`; tool versions are unpinned by design, `@latest` only) |
 | Web UI | React 19.3.1, TypeScript 7.0.2, Vite 8.4.4, TanStack Query 5.108.8, Tailwind CSS 4.3.5, `@xyflow/react` 13.1.0 |
 | Web tooling | Vitest 5.1.2, Playwright 1.66.0, ESLint 10.17.0 |
 | Realtime UI updates | Server-Sent Events |
