@@ -38,7 +38,7 @@ Define everything in protobuf under `proto/chronos/` (package `chronos`, directo
 
 The complete method catalog is Appendix G.
 
-Provide `/healthz`, `/readyz` and `/metrics`, and generate API reference docs from the protobuf files into `docs/api/`.
+Provide `/health`, `/ready` and `/metrics`, and generate API reference docs from the protobuf files into `docs/api/`.
 
 ---
 

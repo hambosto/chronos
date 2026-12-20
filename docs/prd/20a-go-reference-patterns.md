@@ -694,7 +694,7 @@ func NewFiberApp(cfg config.ServerConfig, gatewayHTTP http.Handler) (*fiber.App,
 		DisableStartupMessage: true,
 	})
 	app.All("/chronos.*", gatewayHTTP) // adapted leaf handler (adaptor)
-	app.Get("/healthz", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+	app.Get("/health", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
 	return app, nil
 }
 
