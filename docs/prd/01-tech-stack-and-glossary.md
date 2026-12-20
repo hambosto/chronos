@@ -5,7 +5,7 @@ Versions below are the current latest stable releases verified on 2026-12-18. Ke
 | Area | Choice |
 | --- | --- |
 | Language | Go 1.27.4 (Go 1.27+; toolchain and `tool` directives are managed in `go.mod` only through Go commands) |
-| API definition | Protobuf (`google.golang.org/protobuf` v1.36.12) with `buf` v1.76.0 for lint, breaking-change checks and codegen |
+| API definition | Protobuf (`google.golang.org/protobuf` v1.36.12) compiled with standard `protoc` only (provided by `flake.nix`/CI image; generator plugins pinned as tools below) — no Buf |
 | API transport | gRPC-Go (`google.golang.org/grpc` v1.86.0) for RPCs; Fiber v3 (`github.com/gofiber/fiber/v3` v3.8.0, fasthttp) for HTTP (UI, SSE, admin, health); JSON transcoding via grpc-gateway (`github.com/grpc-ecosystem/grpc-gateway/v2` v2.35.0) — see §18.8 |
 | Logging | `go.uber.org/zap` v1.28.0 (injected `*zap.Logger`, never globals) |
 | Database | PostgreSQL 15, 16, 17 via `github.com/jackc/pgx/v5` v5.13.0 and `pgxpool` |
@@ -16,7 +16,7 @@ Versions below are the current latest stable releases verified on 2026-12-18. Ke
 | Payload converter | JSON payloads with a metadata map (encoding, type), pluggable codec |
 | Metrics, tracing | `github.com/prometheus/client_golang` v1.25.0, OpenTelemetry Go `go.opentelemetry.io/otel` v1.48.0 (including `otel/sdk`) |
 | Concurrency helpers | `golang.org/x/sync` v0.25.0 (`errgroup`), `golang.org/x/time` v0.16.0 (`rate`), `context` everywhere |
-| Tooling | `buf` v1.76.0, `sqlc` v1.31.1, `golangci-lint` v2.16.0 (`github.com/golangci/golangci-lint/v2`), `goreleaser` v2.20.6 (`github.com/goreleaser/goreleaser/v2`), `gofumpt` v0.12.0, `goimports` (`golang.org/x/tools` v0.54.0), `govulncheck` (`golang.org/x/vuln` v1.11.0), `protoc-gen-go` / `protoc-gen-go-grpc` / `protoc-gen-grpc-gateway` (versions matching protobuf/gRPC/grpc-gateway above), pinned with `tool` directives |
+| Tooling | `sqlc` v1.31.1, `golangci-lint` v2.16.0 (`github.com/golangci/golangci-lint/v2`), `goreleaser` v2.20.6 (`github.com/goreleaser/goreleaser/v2`), `gofumpt` v0.12.0, `goimports` (`golang.org/x/tools` v0.54.0), `govulncheck` (`golang.org/x/vuln` v1.11.0), `protoc-gen-go` / `protoc-gen-go-grpc` / `protoc-gen-grpc-gateway` (versions matching protobuf/gRPC/grpc-gateway above), pinned with `tool` directives |
 | Web UI | React 19.3.1, TypeScript 7.0.2, Vite 8.4.4, TanStack Query 5.108.8, Tailwind CSS 4.3.5, `@xyflow/react` 13.1.0 |
 | Web tooling | Vitest 5.1.2, Playwright 1.66.0, ESLint 10.17.0 |
 | Realtime UI updates | Server-Sent Events |
@@ -31,7 +31,7 @@ The web UI is built with Vite and embedded in the Go binary with `embed`, so a r
 **Dependency and toolchain rules.** These rules apply to the root module, the `sdk/` module and every satellite module:
 
 - **Never edit `go.mod` or `go.sum` manually.** Add, upgrade, downgrade or remove dependencies only with Go commands from the repository root (for example `go get github.com/jackc/pgx/v5@v5.13.0`, `go get -u ./...`, `go mod tidy`, `go mod verify`). Review the generated changes and commit them with the code that needs them. Use `go work use`, `go work sync` and `go work edit` for `go.work` instead of hand-editing workspace directives.
-- **Pin every tool through the module graph.** Add or update tools with `go get -tool <package>@<version>` (for example `go get -tool github.com/bufbuild/buf/cmd/buf@v1.76.0`) and run them with `go tool <name>`. Do not depend on globally installed or unversioned binaries.
+- **Pin every tool through the module graph.** Add or update tools with `go get -tool <package>@<version>` (for example `go get -tool google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12`) and run them with `go tool <name>`. Do not depend on globally installed or unversioned binaries.
 - **Keep versions current.** Use Renovate or Dependabot (configured to run `go get` and open a PR after tests pass) to track latest stable releases. Record every new dependency and major upgrade in `docs/DECISIONS.md`, including rationale and affected PRD sections.
 - **CI guards.** CI fails on a dirty tree after `go mod tidy`, runs `go mod verify` and `govulncheck`, and verifies that `make generate` produces no diff. Generated module files are never edited by hand.
 

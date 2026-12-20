@@ -6,8 +6,8 @@ Chronos is a Postgres-native durable execution platform: Go workflows run on dev
 
 ## Tech stack, build and run
 
-- Go 1.27.4 per `go.mod` (PRD requires Go 1.27+; use the `tool` directive to pin `buf`, `sqlc`, `golangci-lint`, `goreleaser`, `gofumpt`, `goimports`, `govulncheck`); server module and separate `sdk/` module joined by `go.work`; examples module; TypeScript SDK on Node 26 LTS+.
-- PostgreSQL 15, 16 and 17 only via `pgx/v5` v5.13.0/`pgxpool`/`sqlc` v1.31.1/`golang-migrate` v4.20.1; gRPC-Go `google.golang.org/grpc` v1.86.0 + Fiber v3 `github.com/gofiber/fiber/v3` v3.8.0 + grpc-gateway v2.35.0 + protobuf v1.36.12 + `buf` v1.76.0; `go.uber.org/zap` v1.28.0, Prometheus `client_golang` v1.25.0, OpenTelemetry Go v1.48.0; React 19.3.1 + TypeScript 7.0.2 + Vite 8.4.4 + TanStack Query 5.108.8 + Tailwind CSS 4.3.5 + `@xyflow/react` 13.1.0, SSE, embedded web assets.
+- Go 1.27.4 per `go.mod` (PRD requires Go 1.27+; use the `tool` directive to pin `sqlc`, `golangci-lint`, `goreleaser`, `gofumpt`, `goimports`, `govulncheck`, `protoc-gen-go`, `protoc-gen-go-grpc`, `protoc-gen-grpc-gateway`); server module and separate `sdk/` module joined by `go.work`; examples module; TypeScript SDK on Node 26 LTS+.
+- PostgreSQL 15, 16 and 17 only via `pgx/v5` v5.13.0/`pgxpool`/`sqlc` v1.31.1/`golang-migrate` v4.20.1; gRPC-Go `google.golang.org/grpc` v1.86.0 + Fiber v3 `github.com/gofiber/fiber/v3` v3.8.0 + grpc-gateway v2.35.0 + protobuf v1.36.12 + standard `protoc` (flake.nix, no Buf); `go.uber.org/zap` v1.28.0, Prometheus `client_golang` v1.25.0, OpenTelemetry Go v1.48.0; React 19.3.1 + TypeScript 7.0.2 + Vite 8.4.4 + TanStack Query 5.108.8 + Tailwind CSS 4.3.5 + `@xyflow/react` 13.1.0, SSE, embedded web assets.
 - Commands: `docker compose up`, `make dev`, `make generate`, `make test`, `make conformance`, `make torture`, `make bench`, `make lint`, `nix develop`, `nix build`, `chronos migrate`, `chronos server`, `chronos dev [--demo] [--skip-time]`, `chronos check ./...`, `go test ./...`.
 
 ## Hard rules (never violate)
