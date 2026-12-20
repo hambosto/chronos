@@ -6,7 +6,7 @@ Versions below are the current latest stable releases verified on 2026-12-18. Ke
 | --- | --- |
 | Language | Go 1.27.5 (Go 1.27+; toolchain and `tool` directives are managed in `go.mod` only through Go commands) |
 | API definition | Protobuf (`google.golang.org/protobuf` v1.36.12) with `buf` v2 for lint, breaking-change checks and codegen (root `buf.yaml`/`buf.gen.yaml`/`buf.lock`; `buf` + plugins installed with `go install @latest` below) — no vendored protos, no Nix |
-| API transport | ConnectRPC (`connectrpc.com/connect/v2` v2.2.0; health `connectrpc.com/grpchealth` v1.5.0): one handler serves gRPC, gRPC-Web, Connect protocol and plain JSON; Fiber v3 (`github.com/gofiber/fiber/v3` v3.8.0, fasthttp) for HTTP (UI, SSE, admin, health) — see §18.8 |
+| API transport | ConnectRPC (`connectrpc.com/connect/v2` v2.2.0; health `connectrpc.com/grpchealth` v1.5.0): one handler serves gRPC, gRPC-Web, Connect protocol and plain JSON; stdlib `net/http` for HTTP (one mux: RPCs + UI/SSE/admin/health; separate loopback listener for pprof) — see §18.8 |
 | Logging | `go.uber.org/zap` v1.28.0 (injected `*zap.Logger`, never globals) |
 | Database | PostgreSQL 15, 16, 17 via `github.com/jackc/pgx/v5` v5.13.0 and `pgxpool` |
 | Queries | `sqlc` v1.31.1 generates **all** SQL access: authored statements in `internal/persistence/postgres/sql/*.sql`, generated Go in `internal/persistence/postgres/queries/` (package `queries`). No SQL text in hand-written Go (§18.7) |

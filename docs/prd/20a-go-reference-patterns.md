@@ -189,7 +189,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gofiber/fiber/v3"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -249,35 +248,7 @@ func (s connectService) Run(ctx context.Context) error {
 	}
 }
 
-// fiberService adapts a Fiber app (UI/SSE/admin/JSON) the same way.
-type fiberService struct {
-	app  *fiber.App
-	addr string
-}
-
-func (s fiberService) Name() string { return "web" }
-
-func (s fiberService) Run(ctx context.Context) error {
-	errCh := make(chan error, 1)
-	go func() { errCh <- s.app.Listen(s.addr) }()
-	select {
-	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-		defer cancel()
-		if err := s.app.ShutdownWithContext(shutdownCtx); err != nil {
-			return fmt.Errorf("web shutdown: %w", err)
-		}
-		return <-errCh
-	case err := <-errCh:
-		if err != nil {
-			return fmt.Errorf("web serve: %w", err)
-		}
-		return nil
-	}
-}
-```
-
-Rules illustrated: the spawning goroutine (errgroup) owns the child; the buffered error channel lets the server goroutine always exit; Connect drains with `http.Server.Shutdown` under a bounded context (`Close` on timeout), Fiber drains with `ShutdownWithContext`; both use `WithoutCancel` + a fresh bounded timeout, never the cancelled ctx; every exit path stops the timer/server.
+Rules illustrated: the spawning goroutine (errgroup) owns the child; the buffered error channel lets the server goroutine always exit; Connect drains with `http.Server.Shutdown` under a bounded context (`Close` on timeout); cleanup uses `WithoutCancel` + a fresh bounded timeout, never the cancelled ctx; every exit path stops the timer/server.
 
 ### 18a.5 Deterministic scheduler contract (workflow coroutines)
 
@@ -442,15 +413,11 @@ type Config struct {
 }
 
 type ServerConfig struct {
-	RPCAddr              string // Connect listener (section 18.8)
-	HTTPAddr             string // Fiber listener (UI/SSE/admin/JSON)
+	Addr                 string // main listener: Connect RPCs + UI/SSE/admin on one mux (section 18.8)
+	AdminAddr            string // loopback listener for pprof only; empty disables it (section 13)
 	RPCReadHeaderTimeout time.Duration // required positive (section 8)
 	RPCIdleTimeout       time.Duration // required positive
 	MaxMessageBytes      int           // required positive; Appendix A caps (connecthttp.WithReadMaxBytes)
-	ReadTimeout          time.Duration // Fiber; required positive (section 8)
-	WriteTimeout         time.Duration // Fiber; required positive
-	IdleTimeout          time.Duration // Fiber; required positive
-	BodyLimit            int           // Fiber BodyLimit; required positive (Appendix A caps)
 	ShutdownGrace        time.Duration
 }
 
@@ -466,14 +433,11 @@ type HistoryConfig struct {
 }
 
 func (c Config) Validate() error {
-	if c.Server.RPCAddr == "" {
-		return errors.New("config: server.rpcAddr is required")
+	if c.Server.Addr == "" {
+		return errors.New("config: server.addr is required")
 	}
 	if c.Server.RPCReadHeaderTimeout <= 0 || c.Server.RPCIdleTimeout <= 0 || c.Server.MaxMessageBytes <= 0 {
-		return errors.New("config: server connect timeouts/message limit must be positive (section 8)")
-	}
-	if c.Server.ReadTimeout <= 0 || c.Server.WriteTimeout <= 0 || c.Server.IdleTimeout <= 0 || c.Server.BodyLimit <= 0 {
-		return errors.New("config: server fiber timeouts/bodyLimit must be positive (section 8)")
+		return errors.New("config: server RPC timeouts/message limit must be positive (section 8)")
 	}
 	if c.Persistence.MaxConns <= 0 {
 		return fmt.Errorf("config: persistence.maxConns must be positive, got %d", c.Persistence.MaxConns)
@@ -628,9 +592,9 @@ func TestClaim(t *testing.T) {
 }
 ```
 
-### 18a.11 Connect + Fiber server setup
+### 18a.11 Connect server + mux setup
 
-Connect and Fiber run on separate listeners (Fiber/fasthttp cannot do HTTP/2 streaming, so the Connect `net/http` handler never mounts in Fiber). Connect owns RPCs on a stdlib `http.Server` (h2c via `http.Protocols` for cleartext gRPC clients); Fiber owns HTTP (UI/SSE/admin) with explicit timeouts. Long-poll and SSE handlers derive deadlines from `c.Context()` — never from `fiber.Ctx` itself, which never cancels.
+One stdlib `http.Server` serves everything: Connect RPCs (h2c via `http.Protocols` for cleartext gRPC clients), the embedded UI, SSE and admin handlers on one `http.ServeMux` — the Connect-native shape (connectrpc.com/docs/go/deployment). Long-poll and SSE handlers own deadlines via `r.Context()`. The only second listener is loopback `pprof` (§13).
 
 ```go
 package gateway
@@ -642,21 +606,22 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gofiber/fiber/v3"
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 )
 
-// NewConnectServer builds the RPC server: interceptors passed to
+// NewConnectServer builds the single HTTP server: Connect RPCs, UI, SSE,
+// admin and health share one mux on one listener. Interceptors passed to
 // connect.NewServer fire in argument order (recovery -> logging/metrics ->
 // authn -> authz -> ratelimit), first outermost; generated
 // RegisterXxxHandler calls register on the server (grpchealth and, in dev,
-// grpcreflect register the same way). connecthttp.Mount puts the routes
-// on the mux; http.Protocols enables HTTP/1 + unencrypted HTTP/2 (h2c)
-// for cleartext gRPC clients. TLS is configured by the caller.
-func NewConnectServer(cfg config.ServerConfig, interceptors []connect.ServerInterceptor, register func(*connect.Server)) (*http.Server, error) {
+// grpcreflect register the same way). http.Protocols enables HTTP/1 +
+// unencrypted HTTP/2 (h2c) for cleartext gRPC clients; TLS is configured
+// by the caller. The loopback pprof listener is a separate small
+// http.Server built the same way (section 13).
+func NewConnectServer(cfg config.ServerConfig, interceptors []connect.ServerInterceptor, register func(*connect.Server), ui http.Handler) (*http.Server, error) {
 	if cfg.RPCReadHeaderTimeout <= 0 || cfg.RPCIdleTimeout <= 0 {
-		return nil, errors.New("gateway: connect server timeouts must be positive")
+		return nil, errors.New("gateway: RPC server timeouts must be positive")
 	}
 	if cfg.MaxMessageBytes <= 0 {
 		return nil, errors.New("gateway: message size limit must be positive")
@@ -665,12 +630,14 @@ func NewConnectServer(cfg config.ServerConfig, interceptors []connect.ServerInte
 	register(server)
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, server, connecthttp.WithReadMaxBytes(cfg.MaxMessageBytes))
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	mux.Handle("GET /health", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	mux.Handle("GET /ready", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	mux.Handle("/", ui) // embedded UI FS with SPA fallback; SSE/admin mount alongside in bootstrap
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
 	protocols.SetUnencryptedHTTP2(true)
 	return &http.Server{
-		Addr:              cfg.RPCAddr,
+		Addr:              cfg.Addr,
 		Handler:           mux,
 		Protocols:         protocols,
 		ReadHeaderTimeout: cfg.RPCReadHeaderTimeout,
@@ -678,7 +645,7 @@ func NewConnectServer(cfg config.ServerConfig, interceptors []connect.ServerInte
 	}, nil
 }
 
-// ShutdownConnect drains the RPC server under a bounded context.
+// ShutdownConnect drains the server under a bounded context.
 func ShutdownConnect(srv *http.Server, timeout time.Duration) error {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
@@ -686,25 +653,6 @@ func ShutdownConnect(srv *http.Server, timeout time.Duration) error {
 		return fmt.Errorf("connect shutdown: %w", errors.Join(err, srv.Close()))
 	}
 	return nil
-}
-
-// NewFiberApp builds the HTTP app (UI/SSE/admin/health only — the Connect
-// handler never mounts here; it needs real net/http HTTP/2 streaming).
-func NewFiberApp(cfg config.ServerConfig) (*fiber.App, error) {
-	if cfg.ReadTimeout <= 0 || cfg.WriteTimeout <= 0 || cfg.IdleTimeout <= 0 {
-		return nil, errors.New("gateway: fiber timeouts must be positive")
-	}
-	app := fiber.New(fiber.Config{
-		Immutable:             true,
-		ReadTimeout:           cfg.ReadTimeout,
-		WriteTimeout:          cfg.WriteTimeout,
-		IdleTimeout:           cfg.IdleTimeout,
-		BodyLimit:             cfg.BodyLimit,
-		DisableStartupMessage: true,
-	})
-	app.Get("/health", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
-	app.Get("/ready", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
-	return app, nil
 }
 ```
 
