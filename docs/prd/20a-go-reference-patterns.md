@@ -450,6 +450,7 @@ type ServerConfig struct {
 	HTTPAddr          string // Fiber listener (UI/SSE/admin/JSON)
 	MaxRecvMsgSize    int    // required positive; Appendix A caps, never library defaults
 	MaxSendMsgSize    int    // required positive; Appendix A caps
+	MaxConcurrentStreams int // required positive; server stream bound (section 18.8)
 	ConnectionTimeout time.Duration // required positive
 	ReadTimeout       time.Duration // Fiber; required positive (section 8)
 	WriteTimeout      time.Duration // Fiber; required positive
@@ -473,8 +474,8 @@ func (c Config) Validate() error {
 	if c.Server.GRPCAddr == "" {
 		return errors.New("config: server.grpcAddr is required")
 	}
-	if c.Server.MaxRecvMsgSize <= 0 || c.Server.MaxSendMsgSize <= 0 {
-		return errors.New("config: server message sizes must be positive")
+	if c.Server.MaxRecvMsgSize <= 0 || c.Server.MaxSendMsgSize <= 0 || c.Server.MaxConcurrentStreams <= 0 {
+		return errors.New("config: server message sizes/streams must be positive")
 	}
 	if c.Server.ReadTimeout <= 0 || c.Server.WriteTimeout <= 0 || c.Server.IdleTimeout <= 0 || c.Server.BodyLimit <= 0 {
 		return errors.New("config: server fiber timeouts/bodyLimit must be positive (section 8)")
@@ -665,9 +666,10 @@ func NewGRPCServer(cfg config.ServerConfig, recoverPB, logPB, authPB, limitPB, h
 	srv := grpc.NewServer(
 		grpc.MaxRecvMsgSize(cfg.MaxRecvMsgSize),
 		grpc.MaxSendMsgSize(cfg.MaxSendMsgSize),
+		grpc.MaxConcurrentStreams(cfg.MaxConcurrentStreams),
 		grpc.ConnectionTimeout(cfg.ConnectionTimeout),
 		grpc.KeepaliveParams(keepalive.ServerParameters{Time: time.Minute, Timeout: 20 * time.Second}),
-		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: time.Minute, PermitWithoutStream: false}),
+		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: 5 * time.Minute, PermitWithoutStream: false}), // grpc.io keepalive guide default
 		grpc.ChainUnaryInterceptor(unaryRecover, unaryLog, unaryAuth, unaryLimit),
 		grpc.ChainStreamInterceptor(recoverPB, logPB, authPB, limitPB),
 	)
