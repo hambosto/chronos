@@ -1,4 +1,3 @@
-// Package bootstrap sketches the composition-root lifecycle (sections 4.2/18a.4).
 package bootstrap
 
 import (
@@ -21,10 +20,15 @@ type Service interface {
 // grace bound; on expiry it returns an error for main to exit on (never
 // close pools under still-running services).
 func RunAll(ctx context.Context, services []Service, grace time.Duration) error {
-	g, ctx := errgroup.WithContext(ctx)
+	if grace <= 0 {
+		return errors.New("bootstrap: grace must be positive")
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	g, gctx := errgroup.WithContext(runCtx)
 	for _, svc := range services {
 		g.Go(func() error {
-			if err := svc.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			if err := svc.Run(gctx); err != nil && !errors.Is(err, context.Canceled) {
 				return fmt.Errorf("%s: %w", svc.Name(), err)
 			}
 			return nil
@@ -41,6 +45,9 @@ func RunAll(ctx context.Context, services []Service, grace time.Duration) error 
 		}
 		return nil
 	case <-timer.C:
-		return fmt.Errorf("run services: drain exceeded %s grace", grace)
+		cancel() // tell every service to stop; the done goroutine still owns the join
+		return fmt.Errorf("run services: drain exceeded %s grace: %w", grace, context.DeadlineExceeded)
+	case <-ctx.Done():
+		return fmt.Errorf("run services: %w", ctx.Err())
 	}
 }

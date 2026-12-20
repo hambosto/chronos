@@ -1,7 +1,7 @@
-// Package testsuite is the unit-test environment API sketch (section 9.3).
 package testsuite
 
 import (
+	"context"
 	"errors"
 	"time"
 )
@@ -29,8 +29,11 @@ func (e *WorkflowTestEnvironment) RegisterMockActivity(fn any) error {
 	return nil
 }
 
-// ExecuteWorkflow runs one workflow function and returns its result.
-func (e *WorkflowTestEnvironment) ExecuteWorkflow(fn any, args ...any) any { return nil }
+// ExecuteWorkflow runs one workflow function and returns its result
+// or the workflow's error.
+func (e *WorkflowTestEnvironment) ExecuteWorkflow(ctx context.Context, fn any, args ...any) (any, error) {
+	return nil, nil
+}
 
 // SetTestTimeout bounds one test environment execution.
 func (e *WorkflowTestEnvironment) SetTestTimeout(d time.Duration) {}
@@ -47,7 +50,15 @@ func NewTestActivityEnvironment() *TestActivityEnvironment {
 }
 
 // RegisterDynamicActivity registers an activity by name at runtime.
-func (e *TestActivityEnvironment) RegisterDynamicActivity(fn any) error { return nil }
+func (e *TestActivityEnvironment) RegisterDynamicActivity(fn any) error {
+	if fn == nil {
+		return errors.New("testsuite: activity function is required")
+	}
+	return nil
+}
 
-// ExecuteActivity runs one activity function directly.
-func (e *TestActivityEnvironment) ExecuteActivity(fn any, args ...any) error { return nil }
+// ExecuteActivity runs one activity function directly and returns its
+// result or error.
+func (e *TestActivityEnvironment) ExecuteActivity(ctx context.Context, fn any, args ...any) (any, error) {
+	return nil, nil
+}

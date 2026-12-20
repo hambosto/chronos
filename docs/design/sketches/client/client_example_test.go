@@ -3,7 +3,15 @@ package client_test
 import (
 	"chronos/design/sketches/client"
 	"context"
+	"fmt"
+	"testing"
+
+	"go.uber.org/goleak"
 )
+
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m)
+}
 
 // ExampleNew constructs a lazy client.
 func ExampleNew() {
@@ -11,7 +19,8 @@ func ExampleNew() {
 	if err != nil {
 		panic(err)
 	}
-	_ = c
+	fmt.Println(c != nil)
+	// Output: true
 }
 
 // ExampleClient_ExecuteWorkflow starts a workflow and waits for it.
@@ -25,4 +34,6 @@ func ExampleClient_ExecuteWorkflow() {
 	if _, err := handle.Get(ctx); err != nil {
 		panic(err)
 	}
+	fmt.Println(handle.ID())
+	// Output: order-1
 }

@@ -1,4 +1,3 @@
-// Package workflow is the deterministic workflow API sketch (section 9.2/9.7).
 package workflow
 
 import (
@@ -6,6 +5,15 @@ import (
 	"time"
 
 	"go.uber.org/zap"
+)
+
+// ErrCanceled is matched by CanceledError unwrapping in workflow code.
+var ErrCanceled = errors.New("workflow: canceled")
+
+var (
+	_ error = (*ApplicationError)(nil)
+	_ error = (*CanceledError)(nil)
+	_ error = (*TimeoutError)(nil)
 )
 
 // Context is the workflow-internal trusted context. It is not a
@@ -21,8 +29,12 @@ type Context interface {
 type ApplicationErrorCategory int
 
 const (
+	// ApplicationErrorUnknown is the zero value; constructors treat it
+	// as ApplicationErrorNormal, an explicit setting is required to
+	// choose any other category (section 18.1 enum rule).
+	ApplicationErrorUnknown ApplicationErrorCategory = iota
 	// ApplicationErrorNormal is the default error category.
-	ApplicationErrorNormal ApplicationErrorCategory = iota
+	ApplicationErrorNormal
 	// ApplicationErrorExpected marks expected business failures,
 	// excluded from error metrics and error logs.
 	ApplicationErrorExpected
@@ -39,14 +51,26 @@ type ApplicationErrorOptions struct {
 type ApplicationError struct {
 	message        string
 	errType        string
-	nonRetryable   bool
+	isNonRetryable bool
 	nextRetryDelay time.Duration
 	category       ApplicationErrorCategory
 }
 
-// NewApplicationError creates an ApplicationError.
+// NewApplicationError creates an ApplicationError. An
+// ApplicationErrorUnknown category (the Options zero value) means
+// ApplicationErrorNormal.
 func NewApplicationError(message, errType string, opts ApplicationErrorOptions) *ApplicationError {
-	return &ApplicationError{message: message, errType: errType, nonRetryable: opts.NonRetryable, nextRetryDelay: opts.NextRetryDelay, category: opts.Category}
+	category := opts.Category
+	if category == ApplicationErrorUnknown {
+		category = ApplicationErrorNormal
+	}
+	return &ApplicationError{
+		message:        message,
+		errType:        errType,
+		isNonRetryable: opts.NonRetryable,
+		nextRetryDelay: opts.NextRetryDelay,
+		category:       category,
+	}
 }
 
 // Error returns the application error message.
@@ -55,14 +79,18 @@ func (e *ApplicationError) Error() string { return e.message }
 // Type returns the application error type.
 func (e *ApplicationError) Type() string { return e.errType }
 
-// NonRetryable reports whether retries are disabled for this error.
-func (e *ApplicationError) NonRetryable() bool { return e.nonRetryable }
+// IsNonRetryable reports whether retries are disabled for this error.
+func (e *ApplicationError) IsNonRetryable() bool { return e.isNonRetryable }
 
 // Category returns the application error category.
 func (e *ApplicationError) Category() ApplicationErrorCategory { return e.category }
 
-// CanceledError reports workflow cancellation.
+// CanceledError reports workflow cancellation. It matches ErrCanceled
+// with errors.Is (section 9.7 unwrap rule).
 type CanceledError struct{ Reason string }
+
+// Is reports whether target is ErrCanceled.
+func (e *CanceledError) Is(target error) bool { return target == ErrCanceled }
 
 // Error returns the cancellation message.
 func (e *CanceledError) Error() string { return "workflow canceled: " + e.Reason }
@@ -73,11 +101,15 @@ type TimeoutError struct{ Kind string }
 // Error returns the timeout message.
 func (e *TimeoutError) Error() string { return "timeout: " + e.Kind }
 
-// RetryPolicy configures activity retries.
+// RetryPolicy configures activity retries (Appendix B). Zero fields
+// take the documented defaults; MaximumAttempts 0 means unlimited
+// retries (explicit parity semantics, Appendix B).
 type RetryPolicy struct {
-	InitialInterval    time.Duration
-	BackoffCoefficient float64
-	MaximumAttempts    int
+	InitialInterval        time.Duration
+	BackoffCoefficient     float64
+	MaximumInterval        time.Duration
+	MaximumAttempts        int
+	NonRetryableErrorTypes []string
 }
 
 // ActivityOptions carries per-activity execution options.
@@ -185,6 +217,3 @@ func SetQueryHandler(ctx Context, name string, handler any) error { return nil }
 func SetUpdateHandler(ctx Context, name string, handler any, opts UpdateHandlerOptions) error {
 	return nil
 }
-
-// ErrCanceled is matched by CanceledError unwrapping in workflow code.
-var ErrCanceled = errors.New("workflow canceled")

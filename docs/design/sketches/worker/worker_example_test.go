@@ -4,7 +4,15 @@ import (
 	"chronos/design/sketches/client"
 	"chronos/design/sketches/order"
 	"chronos/design/sketches/worker"
+	"fmt"
+	"testing"
+
+	"go.uber.org/goleak"
 )
+
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m)
+}
 
 // ExampleNew wires a worker for the hero workflow.
 func ExampleNew() {
@@ -22,4 +30,6 @@ func ExampleNew() {
 	if err := w.RegisterActivity(order.ChargeCard); err != nil {
 		panic(err)
 	}
+	fmt.Println(w != nil)
+	// Output: true
 }

@@ -1,22 +1,16 @@
-// Package execution sketches the pure workflow state machine core (section 4/18.2).
-//
-// The core is deterministic functions on values: no I/O, no database
-// drivers, no wall-clock reads, no goroutines, no system-clock
-// abstraction (time enters only as the database timestamp on inputs;
-// see TransitionFunc). Persistence sits behind the consumer-declared
-// ExecutionPersistence port below.
 package execution
 
 import (
 	"context"
 	"time"
+	"uuid"
 )
 
 // ExecutionKey identifies one execution row.
 type ExecutionKey struct {
-	NamespaceID string
+	NamespaceID uuid.UUID
 	WorkflowID  string
-	RunID       string
+	RunID       uuid.UUID
 }
 
 // Tx is the transaction-scoped write surface handed to Apply's function.
@@ -25,8 +19,11 @@ type Tx struct {
 	_ [0]func()
 }
 
-// ExecutionPersistence is engine's narrow view of persistence, declared by
-// the consumer (engine), never by the persistence package (G-010).
+// ExecutionPersistence is the execution slice's narrow view of
+// persistence, declared by the consumer (this package), never by the
+// persistence package (G-010). The product adapter in
+// internal/persistence/postgres translates *Tx onto the pgx transaction
+// it opened (WithTx binding, section 18a.6).
 type ExecutionPersistence interface {
 	Apply(ctx context.Context, key ExecutionKey, expectedVersion int64, fn func(*Tx) error) error
 }

@@ -1,4 +1,3 @@
-// Package activity is the activity API sketch (section 9.3).
 package activity
 
 import (
@@ -9,13 +8,13 @@ import (
 )
 
 // ErrCompletionPending is returned to complete an activity asynchronously.
-var ErrCompletionPending = errors.New("activity completion pending")
+var ErrCompletionPending = errors.New("activity: completion pending")
 
 // ErrPaused is reported via context.Cause after an operator pause.
-var ErrPaused = errors.New("activity paused")
+var ErrPaused = errors.New("activity: paused")
 
 // ErrReset is reported via context.Cause after an operator reset.
-var ErrReset = errors.New("activity reset")
+var ErrReset = errors.New("activity: reset")
 
 // AttemptInfo describes the running activity attempt. It is named
 // differently from the Info accessor function in this package.
@@ -32,7 +31,7 @@ func RecordHeartbeat(ctx context.Context, details ...any) error { return nil }
 func HasHeartbeatDetails(ctx context.Context) bool { return false }
 
 // HeartbeatDetails returns the last recorded heartbeat details.
-func HeartbeatDetails(ctx context.Context) []any { return nil }
+func HeartbeatDetails(ctx context.Context) []any { return []any{} }
 
 // Info returns the current activity info.
 func Info(ctx context.Context) AttemptInfo { return AttemptInfo{} }

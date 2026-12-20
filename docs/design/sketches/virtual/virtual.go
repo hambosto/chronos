@@ -1,4 +1,3 @@
-// Package virtual is the product virtual-time API sketch (W29, section 9.3).
 package virtual
 
 import (
@@ -9,7 +8,7 @@ import (
 
 // VirtualTimeConfig enables or disables per-execution virtual time.
 type VirtualTimeConfig struct {
-	Enabled bool
+	IsEnabled bool
 }
 
 // FastForwardConfig requests one bounded fast-forward.
@@ -46,10 +45,18 @@ type SetScheduleVirtualTimeOptions struct {
 	Config VirtualTimeConfig
 }
 
+// FastForwardInfo describes one fast-forward operation.
+type FastForwardInfo struct {
+	ID        string
+	Duration  time.Duration
+	Completed bool
+}
+
 // FastForwardPollResult is one poll outcome.
 type FastForwardPollResult struct {
-	Completed    bool
-	FailedReason string
+	IsCompleted     bool
+	FailedReason    string
+	FastForwardInfo FastForwardInfo
 }
 
 // FastForwardInterruptedError reports an interrupted fast-forward.
@@ -60,14 +67,16 @@ type FastForwardInterruptedError struct {
 }
 
 // Error returns the interruption message.
-func (e *FastForwardInterruptedError) Error() string {
+func (e FastForwardInterruptedError) Error() string {
 	return fmt.Sprintf("fast-forward %s interrupted for %s: %s", e.FastForwardID, e.TargetID, e.Reason)
 }
+
+var _ error = FastForwardInterruptedError{}
 
 // VirtualTimeInfo describes one execution's virtual clock.
 type VirtualTimeInfo struct {
 	CurrentTime time.Time
-	Enabled     bool
+	IsEnabled   bool
 }
 
 // FastForwardWorkflow advances one workflow's virtual clock.
@@ -81,13 +90,40 @@ func FastForwardSchedule(ctx context.Context, scheduleID string, opts FastForwar
 }
 
 // PollWorkflowFastForward polls one workflow fast-forward.
-func PollWorkflowFastForward(ctx context.Context, workflowID string, opts PollWorkflowFastForwardOptions) (FastForwardPollResult, error) {
+func PollWorkflowFastForward(
+	ctx context.Context,
+	workflowID string,
+	opts PollWorkflowFastForwardOptions,
+) (FastForwardPollResult, error) {
 	return FastForwardPollResult{}, nil
 }
 
 // PollScheduleFastForward polls one schedule fast-forward.
-func PollScheduleFastForward(ctx context.Context, scheduleID string, opts PollScheduleFastForwardOptions) (FastForwardPollResult, error) {
+func PollScheduleFastForward(
+	ctx context.Context,
+	scheduleID string,
+	opts PollScheduleFastForwardOptions,
+) (FastForwardPollResult, error) {
 	return FastForwardPollResult{}, nil
+}
+
+// SetScheduleVirtualTime sets one schedule's virtual-time config.
+func SetScheduleVirtualTime(
+	ctx context.Context,
+	scheduleID string,
+	opts SetScheduleVirtualTimeOptions,
+) error {
+	return nil
+}
+
+// WorkflowVirtualTimeInfo returns one workflow's virtual-time info.
+func WorkflowVirtualTimeInfo(ctx context.Context, workflowID string) (VirtualTimeInfo, error) {
+	return VirtualTimeInfo{}, nil
+}
+
+// ScheduleVirtualTimeInfo returns one schedule's virtual-time info.
+func ScheduleVirtualTimeInfo(ctx context.Context, scheduleID string) (VirtualTimeInfo, error) {
+	return VirtualTimeInfo{}, nil
 }
 
 // WorkflowCurrentTime returns one workflow's virtual current time.

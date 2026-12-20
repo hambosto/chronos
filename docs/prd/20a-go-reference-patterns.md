@@ -4,6 +4,8 @@ Canonical, complete patterns for section 18. The compiled, lint-clean copies liv
 
 ### 18a.1 Options struct constructor (client/worker shape)
 
+The snippet shows the load-bearing subset; the canonical client.Options field list is section 9.3 and the compiled shape is the sketch.
+
 ```go
 package client
 
@@ -119,7 +121,8 @@ import "time"
 type ApplicationErrorCategory int
 
 const (
-	ApplicationErrorNormal ApplicationErrorCategory = iota
+	ApplicationErrorUnknown ApplicationErrorCategory = iota // zero; constructors map it to Normal
+	ApplicationErrorNormal
 	ApplicationErrorExpected
 )
 
@@ -127,14 +130,14 @@ const (
 type ApplicationError struct {
 	message       string
 	errType       string
-	nonRetryable  bool
+	isNonRetryable  bool
 	nextRetryDelay time.Duration
 	category      ApplicationErrorCategory
 }
 
 // NewApplicationError creates an ApplicationError (never a struct literal).
 func NewApplicationError(message, errType string, opts ApplicationErrorOptions) *ApplicationError {
-	return &ApplicationError{message: message, errType: errType, nonRetryable: opts.NonRetryable, category: opts.Category}
+	return &ApplicationError{message: message, errType: errType, isNonRetryable: opts.NonRetryable, nextRetryDelay: opts.NextRetryDelay, category: category}
 }
 
 // ApplicationErrorOptions carries the optional ApplicationError fields.
@@ -146,18 +149,21 @@ type ApplicationErrorOptions struct {
 
 func (e *ApplicationError) Error() string        { return e.message }
 func (e *ApplicationError) Type() string          { return e.errType }
-func (e *ApplicationError) NonRetryable() bool    { return e.nonRetryable }
+func (e *ApplicationError) IsNonRetryable() bool    { return e.isNonRetryable }
 func (e *ApplicationError) Category() ApplicationErrorCategory { return e.category }
 ```
 
 ### 18a.3 Consumer-defined interfaces, concrete returns
 
 ```go
-package engine
+package execution
 
-import "context"
+import (
+	"context"
+	"uuid"
+)
 
-// ExecutionPersistence is engine's narrow view of persistence. It is declared
+// ExecutionPersistence is the execution slice's narrow view of persistence. It is declared
 // here (by the consumer), not by the store package. Implementations
 // live in internal/persistence/postgres and are wired by internal/bootstrap.
 type ExecutionPersistence interface {
@@ -168,9 +174,9 @@ type ExecutionPersistence interface {
 
 // ExecutionKey identifies one execution row.
 type ExecutionKey struct {
-	NamespaceID string
+	NamespaceID uuid.UUID
 	WorkflowID  string
-	RunID       string
+	RunID       uuid.UUID
 }
 
 // Tx is the transaction-scoped write surface handed to fn.
@@ -180,7 +186,7 @@ type Tx struct{ /* pool tx, unexported by design */ }
 ### 18a.4 Goroutine ownership: errgroup service lifecycle with graceful shutdown
 
 ```go
-package app
+package bootstrap
 
 import (
 	"context"
@@ -266,7 +272,7 @@ The SDK scheduler (`sdk/internal/coroutine`) has exactly one dispatcher goroutin
 - A coroutine yields by sending a `yield{kind}` message on the shared `events` channel and then receiving from its `resume` channel. SDK primitives (futures, channels, selectors, timers, `Sleep`) are the only legal blocking points; workflow code never blocks on a real channel, mutex or `time.Sleep` (enforced by `chronos check`, section 9.5).
 - The dispatcher processes events in a fixed order (ready queue FIFO by spawn order; timer wakeups by (deadline, sequence)), so interleaving is deterministic for a given history.
 - Panics are recovered in the coroutine wrapper and sent to the dispatcher as `panicked{v}`; the dispatcher converts them to a workflow-task failure. They never escape the goroutine.
-- Task teardown (completion, failure, cancellation): the dispatcher aborts every parked coroutine — each primitive's park select includes the task `done` channel, so coroutines unwind to the wrapper, report `done`, and the scheduler joins them with a `WaitGroup` before returning. `goleak` in tests proves zero survivors.
+- Task teardown (completion, failure, cancellation): the dispatcher aborts every parked coroutine — each primitive's park select includes the task `done` channel, so coroutines unwind to the wrapper, report `done`, and the scheduler joins them with a `WaitGroup` before returning. `WaitGroup.Add(1)` happens before each spawn (never inside the coroutine), with `Done` deferred in the wrapper. The dispatcher's ready slice is owned by the dispatcher goroutine alone: pre-`Run` spawns are confined to setup, and spawns during a task arrive only via the shared `events` channel — never by concurrent direct `Spawn` calls. `goleak` in tests proves zero survivors.
 - Cancellation is a scope close broadcast: primitives select on `scope.Done()` while parked, so a cancelled coroutine wakes, runs deferred cleanup (e.g. compensation plans), and yields `done`.
 
 `iter.Seq` coroutines were evaluated and rejected: pull iteration cannot express push-style blocking workflow code (`future.Get()` in the middle of user code) without rewriting user workflows into generator form. Explicit state machines were rejected for the same reason (DECISIONS §12).
@@ -358,7 +364,7 @@ import (
 
 // DBTX is the pgx surface sqlc generates against (sql_package: pgx/v5):
 // conditional members appear only when used — CopyFrom with :copyfrom,
-// SendBatch with :batch* annotations.
+// SendBatch with :batch* annotations. DBTX stays confined to this generated package and is never a consumer port (section 18.2).
 type DBTX interface {
 	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
@@ -383,7 +389,7 @@ tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 if err != nil {
 	return fmt.Errorf("begin tx: %w", err)
 }
-defer tx.Rollback(ctx) //nolint:errcheck // no-op error after Commit; also covers panic unwinding
+defer tx.Rollback(context.WithoutCancel(ctx)) //nolint:errcheck // bounded cleanup under the request ctx's values (section 18.3); no-op error after Commit; also covers panic unwinding
 qtx := q.WithTx(tx)
 if err := fn(qtx); err != nil {
 	return fmt.Errorf("tx work: %w", err)
@@ -398,7 +404,7 @@ if err := tx.Commit(ctx); err != nil {
 There is no `Clock` type in Chronos: engine transitions take the database timestamp as a plain `time.Time` input (`now` parameter of `TransitionFunc`), background loops use `time.Timer` in the owning package, and tests use `synctest` bubbles or real DB timers. The config/logging shapes follow.
 
 ```go
-package engine
+package execution
 
 import "time"
 
@@ -408,18 +414,17 @@ type TransitionFunc func(now time.Time, s State, cmds []Command) (State, []Event
 ```
 
 ```go
-package config
+package configuration
 
 import (
 	"errors"
-	"fmt"
-	"os"
 	"time"
 )
 
-// Config is the one configuration tree. It is built once in
-// internal/bootstrap (flags > env > file, section 12) and passed to
-// constructors; nothing reads globals.
+// Config is the one configuration tree. It is loaded once in
+// internal/configuration (viper.New(); flags > env > file, section 12),
+// wired by internal/bootstrap, and passed to constructors; nothing
+// reads globals.
 type Config struct {
 	Server  ServerConfig
 	Persistence PersistenceConfig
@@ -432,6 +437,7 @@ type ServerConfig struct {
 	RPCReadHeaderTimeout time.Duration // required positive (section 8)
 	RPCIdleTimeout       time.Duration // required positive
 	MaxMessageBytes      int           // required positive; Appendix A caps (connecthttp.WithReadMaxBytes)
+	MaxStreamBytes       int64         // required positive; outer http.MaxBytesHandler cap
 	ShutdownGrace        time.Duration
 }
 
@@ -449,21 +455,34 @@ type HistoryConfig struct {
 	MaxPageSize int
 }
 
+// Validate is pure: the loader substitutes environment-specific
+// values (the dev DSN) before calling it, never the other way round.
 func (c Config) Validate() error {
 	if c.Server.Addr == "" {
-		return errors.New("config: server.addr is required")
+		return errors.New("config: server addr is required")
 	}
 	if c.Server.RPCReadHeaderTimeout <= 0 || c.Server.RPCIdleTimeout <= 0 || c.Server.MaxMessageBytes <= 0 {
-		return errors.New("config: server RPC timeouts/message limit must be positive (section 8)")
+		return errors.New("config: server rpc timeouts/message limit must be positive (section 8)")
 	}
-	if c.Persistence.MaxConns <= 0 || c.Persistence.MinConns < 0 || c.Persistence.MinIdleConns < 0 || c.Persistence.MinIdleConns > c.Persistence.MinConns || c.Persistence.MinConns > c.Persistence.MaxConns {
-		return fmt.Errorf("config: persistence pool sizes invalid (minIdle <= min <= max, max > 0)")
+	if c.Server.MaxStreamBytes <= 0 {
+		return errors.New("config: server max stream bytes must be positive (section 8)")
+	}
+	poolInvalid := c.Persistence.MaxConns <= 0 ||
+		c.Persistence.MinConns < 0 ||
+		c.Persistence.MinIdleConns < 0 ||
+		c.Persistence.MinIdleConns > c.Persistence.MinConns ||
+		c.Persistence.MinConns > c.Persistence.MaxConns
+	if poolInvalid {
+		return errors.New("config: persistence pool sizes invalid (min idle <= min <= max, max > 0)")
+	}
+	if c.Persistence.MaxConnLifetime <= 0 || c.Persistence.MaxConnIdleTime <= 0 || c.Persistence.PingTimeout <= 0 {
+		return errors.New("config: persistence connection lifetime/idle/ping timeout must be positive (section 18.7)")
 	}
 	if c.Server.ShutdownGrace <= 0 {
-		return errors.New("config: server.shutdownGrace must be positive (section 14)")
+		return errors.New("config: server shutdown grace must be positive (section 14)")
 	}
-	if os.Getenv("CHRONOS_DEV") == "" && c.Persistence.DSN == "" {
-		return errors.New("config: persistence DSN is required (secret via env/file only)")
+	if c.Persistence.DSN == "" {
+		return errors.New("config: persistence dsn is required (secret via env/file only)")
 	}
 	return nil
 }
@@ -492,23 +511,26 @@ package workflow
 // registry/replay core stays name-based (any); this wrapper only adds
 // compile-time argument/result checking at the call site.
 func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) Future[T] {
-	return Future[T]{future: ExecuteActivity(ctx, activity, args...)}
+	return ExecuteActivity(ctx, activity, args...).(Future[T])
 }
 
-// Future is one in-flight async result.
-type Future[T any] struct{ future Future }
+// Future is one in-flight async result, erased in storage and typed
+// at Get (the sketch in docs/design/sketches/workflow is canonical).
+type Future[T any] struct {
+	value any
+	err   error
+}
 
 // Get blocks (by yielding to the scheduler) until the result is ready.
 func (f Future[T]) Get(ctx Context) (T, error) {
 	var zero T
-	v, err := f.future.Get(ctx)
-	if err != nil {
-		return zero, err
+	if f.err != nil {
+		return zero, f.err
 	}
-	if v == nil {
+	if f.value == nil {
 		return zero, nil
 	}
-	typed, ok := v.(T)
+	typed, ok := f.value.(T)
 	if !ok {
 		return zero, &ApplicationError{message: "activity result type mismatch", errType: "TypeMismatch"}
 	}
@@ -519,7 +541,7 @@ func (f Future[T]) Get(ctx Context) (T, error) {
 ### 18a.9 Testing pattern (synctest/DB timers + goleak + table-driven)
 
 ```go
-package engine_test
+package execution // internal unit test: backoff is unexported; black-box conformance tests stay external (section 15)
 
 import (
 	"testing"
@@ -537,18 +559,18 @@ func TestMain(m *testing.M) {
 func TestBackoff(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name string
-		in   time.Duration
-		want time.Duration
+		name     string
+		input    time.Duration
+		expected time.Duration
 	}{
-		{name: "first", in: time.Second, want: time.Second},
-		{name: "second", in: 2 * time.Second, want: 4 * time.Second},
+		{name: "one second", input: time.Second, expected: time.Second},
+		{name: "two seconds", input: 2 * time.Second, expected: 4 * time.Second},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			if got := backoff(tt.in); got != tt.want {
-				t.Errorf("backoff(%v) = %v; want %v", tt.in, got, tt.want)
+			if got := backoff(tt.input); got != tt.expected {
+				t.Errorf("backoff(%v) = %v; want %v", tt.input, got, tt.expected)
 			}
 		})
 	}
@@ -562,7 +584,7 @@ Helpers call `t.Helper()` first; tests use `synctest` bubbles (pure unit tests) 
 The consumer declares the narrow port; the test supplies a struct fake — never a generated mock of a giant interface (section 18.2).
 
 ```go
-package engine
+package execution
 
 import "context"
 
@@ -577,31 +599,32 @@ type Task struct {
 	Payload []byte
 }
 
-package engine_test
+package execution_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"chronos/internal/execution"
 )
 
-// fakeSource is a hand-written test fake for engine.TaskSource.
+// fakeSource is a hand-written test fake for execution.TaskSource.
 type fakeSource struct {
-	tasks []engine.Task
+	tasks []execution.Task
 	err   error
 }
 
-func (f *fakeSource) Claim(ctx context.Context, queue string, limit int) ([]engine.Task, error) {
+func (f *fakeSource) Claim(ctx context.Context, queue string, limit int) ([]execution.Task, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
-	return f.tasks, nil
+	return slices.Clone(f.tasks), nil // never hand out internal storage (section 18.2)
 }
 
 func TestClaim(t *testing.T) {
 	t.Parallel()
-	src := &fakeSource{tasks: []engine.Task{{ID: "t1"}}}
+	src := &fakeSource{tasks: []execution.Task{{ID: "t1"}}}
 	got, err := src.Claim(t.Context(), "orders", 1)
 	if err != nil {
 		t.Fatalf("Claim: %v", err)
@@ -641,7 +664,13 @@ import (
 // unencrypted HTTP/2 (h2c) for cleartext gRPC clients; TLS is configured
 // by the caller. The loopback pprof listener is a separate small
 // http.Server built the same way (section 13).
-func NewConnectServer(cfg config.ServerConfig, interceptors []connect.ServerInterceptor, register func(*connect.Server), readyHandler, rest http.Handler) (*http.Server, error) {
+func NewConnectServer(
+	cfg config.ServerConfig,
+	interceptors []connect.ServerInterceptor,
+	register func(*connect.Server),
+	readyHandler,
+	rest http.Handler,
+) (*http.Server, error) {
 	if cfg.RPCReadHeaderTimeout <= 0 || cfg.RPCIdleTimeout <= 0 {
 		return nil, errors.New("gateway: RPC server timeouts must be positive")
 	}
@@ -673,7 +702,7 @@ func ShutdownConnect(ctx context.Context, srv *http.Server, checker grpchealth.C
 	checker.SetStatus("", grpchealth.StatusNotServing)
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), grace)
 	defer cancel()
-	if err := srv.Shutdown(ctx); err != nil {
+	if err := srv.Shutdown(shutdownCtx); err != nil {
 		return fmt.Errorf("connect shutdown: %w", errors.Join(err, srv.Close()))
 	}
 	return nil

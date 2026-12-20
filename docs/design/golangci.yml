@@ -32,13 +32,29 @@ linters:
     - gosec           # security audit (crypto, SQL, file perms, rand)
     - depguard        # encodes the section 17.2 dependency graph
     - forbidigo       # banned calls: fmt.Print*, time.Now/Sleep in engine/domain (use DB now()/event time)
+    - nilerr          # a nil error must never be returned as a failure
+    - forcetypeassert # type assertions must use comma-ok (section 18.2)
+    - errname         # error types follow XError/ErrX naming (section 18.1)
+    - godot           # doc comments end with a period
+    - thelper         # test helpers call t.Helper() first (section 18.11)
+    - usetesting      # t.Context()/modern testing APIs (section 18.11)
+    - testifylint     # testify assertion correctness + section 18.11 allow-list
+    - nolintlint      # every //nolint names its linter and justifies itself (section 18.13)
+    - copyloopvar     # no loop-variable shadow copies (Go 1.22+ semantics)
+    - durationcheck   # durations compared/multiplied correctly
+    - reassign        # pointer fields are never reassigned behind a caller's back
+    - modernize       # Go-version idioms backstop; `go fix` (18.7) is primary
   settings:
     errcheck:
       # pgx Tx.Rollback deferred after Commit is a deliberate no-op
       # error; sites carry //nolint:errcheck with that reason.
       check-blank: true
+      check-type-assertions: true # comma-ok assertions only (section 18.2)
       exclude-functions:
         - tx.Rollback
+    nolintlint:
+      require-explanation: true # //nolint:<linter> // reason, always (section 18.13)
+      require-specific: true
     revive:
       rules:
         - name: exported
@@ -78,6 +94,10 @@ linters:
               desc: "core SDK must not import server internals (section 17.2)"
             - pkg: 'github.com/hambosto/chronos/api/**'
               desc: "api types are confined to sdk/proxy in the SDK (section 9.7)"
+            - pkg: 'github.com/stretchr/testify/mock/**'
+              desc: "no testify/mock — hand-written fakes only (sections 17/18.11)"
+            - pkg: 'github.com/stretchr/testify/suite/**'
+              desc: "no testify/suite — table-driven tests + TestMain only (section 18.11)"
         no-dumping-grounds:
           deny:
             - pkg: '**/utils/**'

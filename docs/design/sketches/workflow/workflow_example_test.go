@@ -2,6 +2,7 @@ package workflow_test
 
 import (
 	"chronos/design/sketches/workflow"
+	"fmt"
 	"testing"
 
 	"go.uber.org/goleak"
@@ -18,4 +19,6 @@ func ExampleExecuteActivityAs() {
 	if _, err := workflow.ExecuteActivityAs[result](ctx, "charge", "order-1").Get(ctx); err != nil {
 		panic(err)
 	}
+	fmt.Println("ok")
+	// Output: ok
 }

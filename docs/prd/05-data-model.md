@@ -1,6 +1,6 @@
 ## 6. Data Model
 
-All timestamps are `timestamptz`. Run IDs and job IDs are UUIDv7 generated in Go. The SQL below is the required shape; add the indexes your query plans need and record them in `docs/DECISIONS.md`.
+All timestamps are `timestamptz`. Run IDs and job IDs are UUIDv7 generated in Go. The SQL below is the required shape; add the indexes your query plans need and record them in `docs/DECISIONS.md`. The schema is human-authored and normative (recorded deviation from the database skill's no-schema-authorship rule): implementers must not improvise beyond it — a needed shape change amends this section and `DECISIONS.md` first, with benchmark evidence for hot-table tuning. No triggers, views, materialized views, stored procedures or row-level security anywhere in this schema (section 18.7).
 
 ```sql
 CREATE TABLE namespaces (

@@ -1,10 +1,9 @@
-// Package order is the hero example from section 9.1, compiled
-// against the sketch APIs. Bodies are stubs; signatures are the proof.
 package order
 
 import (
 	"chronos/design/sketches/approval"
 	"chronos/design/sketches/workflow"
+	"context"
 	"time"
 )
 
@@ -25,12 +24,12 @@ type Receipt struct {
 }
 
 // ChargeCard is the payment activity (stub).
-func ChargeCard(ctx workflow.Context, o Order) (PaymentResult, error) {
+func ChargeCard(ctx context.Context, o Order) (PaymentResult, error) {
 	return PaymentResult{}, nil
 }
 
 // RefundCard is the compensation activity (stub).
-func RefundCard(ctx workflow.Context, p PaymentResult) error { return nil }
+func RefundCard(ctx context.Context, p PaymentResult) error { return nil }
 
 // FulfillItem is one child workflow (stub).
 func FulfillItem(ctx workflow.Context, item string) error { return nil }
@@ -53,7 +52,7 @@ func OrderWorkflow(ctx workflow.Context, order Order) (receipt Receipt, err erro
 	plan.Add(RefundCard, payment)
 
 	decision := approval.Request(ctx, approval.Options{Title: "Approve high-value order", Timeout: 24 * time.Hour})
-	if order.Total > 10000 && !decision.Approved() {
+	if order.Total > 10000 && !decision.IsApproved() {
 		return Receipt{}, workflow.NewApplicationError("rejected", "OrderRejected", workflow.ApplicationErrorOptions{})
 	}
 
@@ -67,7 +66,9 @@ func OrderWorkflow(ctx workflow.Context, order Order) (receipt Receipt, err erro
 		}
 	}
 
-	if err = workflow.SetQueryHandler(ctx, "status", func() (string, error) { return "fulfilled", nil }); err != nil {
+	if err = workflow.SetQueryHandler(ctx, "status", func(_ string) (string, error) {
+		return "fulfilled", nil
+	}); err != nil {
 		return Receipt{}, err
 	}
 	return Receipt{PaymentID: payment.ID}, nil

@@ -1,18 +1,3 @@
-// Package persistence sketches the sqlc-generated query surface (section 18.7).
-//
-// Product layout (normative):
-//
-//	internal/persistence/postgres/
-//	  sql/           authored SQL statements consumed by sqlc (never Go strings)
-//	  queries/       sqlc-generated Go (package queries) — never hand-edited
-//	  migrations/    golang-migrate SQL (DDL + schema versions)
-//
-// This file declares exactly what sqlc emits with sql_package: pgx/v5
-// (pgx types throughout — never database/sql). There is no persistence
-// store wrapper, no transaction helper, and no retry logic: queries are
-// constructed once over the pool, and transactions are bound at the
-// call site with WithTx(tx). pgx caches statements implicitly
-// (emit_prepared_queries stays false).
 package persistence
 
 import (
@@ -20,6 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // DBTX is the pgx surface sqlc generates against. Conditional members
@@ -37,8 +23,13 @@ type Queries struct {
 	db DBTX
 }
 
+// The pool satisfies the generated surface by construction.
+var _ DBTX = (*pgxpool.Pool)(nil)
+
 // New constructs the generated query set over a pool or transaction
-// (sqlc emits this constructor).
+// (sqlc emits this constructor). db must be non-nil; a nil db panics
+// on first use (generated-code shape, section 18a.6). DBTX stays
+// confined to this generated package and is never a consumer port.
 func New(db DBTX) *Queries { return &Queries{db: db} }
 
 // WithTx returns a copy of the query set bound to tx (sqlc emits this

@@ -1,4 +1,3 @@
-// Package approval is the human-approval primitive sketch (section 9.3, X04).
 package approval
 
 import (
@@ -17,8 +16,8 @@ type Decision struct {
 	approved bool
 }
 
-// Approved reports whether the approval was granted.
-func (d Decision) Approved() bool { return d.approved }
+// IsApproved reports whether the approval was granted.
+func (d Decision) IsApproved() bool { return d.approved }
 
 // Request creates an approval and waits for a verdict or timeout.
 // It runs inside workflow code, so it takes workflow.Context.
