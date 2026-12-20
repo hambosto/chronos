@@ -16,7 +16,7 @@ Versions below are the current latest stable releases verified on 2026-12-18. Ke
 | Payload converter | JSON payloads with a metadata map (encoding, type), pluggable codec |
 | Metrics, tracing | `github.com/prometheus/client_golang` v1.25.0, OpenTelemetry Go `go.opentelemetry.io/otel` v1.48.0 (including `otel/sdk`) |
 | Concurrency helpers | `golang.org/x/sync` v0.25.0 (`errgroup`), `golang.org/x/time` v0.16.0 (`rate`), `context` everywhere |
-| Tooling | `buf` v1.76.0, `sqlc` v1.31.1, `golangci-lint` v2.16.0 (`github.com/golangci/golangci-lint/v2`), `goreleaser` v2.20.6 (`github.com/goreleaser/goreleaser/v2`), `gofumpt` v0.12.0, `goimports` (`golang.org/x/tools` v0.54.0), `govulncheck` (`golang.org/x/vuln` v1.11.0), pinned with `tool` directives |
+| Tooling | `buf` v1.76.0, `sqlc` v1.31.1, `golangci-lint` v2.16.0 (`github.com/golangci/golangci-lint/v2`), `goreleaser` v2.20.6 (`github.com/goreleaser/goreleaser/v2`), `gofumpt` v0.12.0, `goimports` (`golang.org/x/tools` v0.54.0), `govulncheck` (`golang.org/x/vuln` v1.11.0), `protoc-gen-go` / `protoc-gen-go-grpc` / `protoc-gen-grpc-gateway` (versions matching protobuf/gRPC/grpc-gateway above), pinned with `tool` directives |
 | Web UI | React 19.3.1, TypeScript 7.0.2, Vite 8.4.4, TanStack Query 5.108.8, Tailwind CSS 4.3.5, `@xyflow/react` 13.1.0 |
 | Web tooling | Vitest 5.1.2, Playwright 1.66.0, ESLint 10.17.0 |
 | Realtime UI updates | Server-Sent Events |

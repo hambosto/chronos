@@ -6,9 +6,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 	"time"
+
+	"go.uber.org/zap"
 )
 
 // PollerBehavior selects how pollers are sized.
@@ -54,7 +55,7 @@ type ReleaseOptions struct {
 // Options configures a Worker. Zero semantics are per field.
 type Options struct {
 	Identity                               string
-	Logger                                 *slog.Logger
+	Logger                                 *zap.Logger
 	WorkerStopTimeout                      time.Duration
 	MaxConcurrentWorkflowTaskExecutionSize int
 	MaxConcurrentActivityExecutionSize     int

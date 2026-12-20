@@ -4,13 +4,14 @@ package local
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"os"
+
+	"go.uber.org/zap"
 )
 
 // options accumulates functional options for Start.
 type options struct {
-	logger    *slog.Logger
+	logger    *zap.Logger
 	config    string
 	interrupt <-chan os.Signal
 }
@@ -21,7 +22,7 @@ type options struct {
 type Option func(*options)
 
 // WithLogger sets the server logger.
-func WithLogger(logger *slog.Logger) Option {
+func WithLogger(logger *zap.Logger) Option {
 	return func(o *options) { o.logger = logger }
 }
 

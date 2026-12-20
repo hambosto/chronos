@@ -3,8 +3,9 @@ package workflow
 
 import (
 	"errors"
-	"log/slog"
 	"time"
+
+	"go.uber.org/zap"
 )
 
 // Context is the workflow-internal trusted context. It is not a
@@ -146,7 +147,7 @@ func Go(ctx Context, fn func(Context)) {}
 func Now(ctx Context) time.Time { return time.Time{} }
 
 // Logger returns the workflow logger.
-func Logger(ctx Context) *slog.Logger { return slog.Default() }
+func Logger(ctx Context) *zap.Logger { return zap.NewNop() }
 
 // ExecutionInfo describes the running workflow execution. It is
 // named differently from the Info accessor function in this package.

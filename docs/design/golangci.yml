@@ -59,7 +59,9 @@ linters:
     forbidigo:
       forbid:
         - pattern: 'fmt\.Print.*'
-          msg: "use the injected *slog.Logger (section 18.9)"
+          msg: "use the injected *zap.Logger (section 18.9)"
+        - pattern: 'zap\.(L|S)\('
+          msg: "use the injected *zap.Logger, never zap globals (section 18.9)"
         - pattern: '\btime\.Now\b'
           msg: "use database now() or event-carried time, never the app wall-clock (section 18.6)"
         - pattern: '\btime\.Sleep\b'
@@ -74,8 +76,8 @@ linters:
           deny:
             - pkg: 'github.com/hambosto/chronos/internal/**'
               desc: "core SDK must not import server internals (section 17.2)"
-            - pkg: 'github.com/hambosto/chronos/gen/**'
-              desc: "gen types are confined to sdk/proxy and internal/wire (section 9.7)"
+            - pkg: 'github.com/hambosto/chronos/api/**'
+              desc: "api types are confined to sdk/proxy in the SDK (section 9.7)"
         no-dumping-grounds:
           deny:
             - pkg: '**/utils/**'
@@ -92,8 +94,8 @@ linters:
         - mapliteral
   exclusions:
     rules:
-      # Generated protobuf: exhaustive/errcheck/style cannot be hand-fixed.
-      - path: '^gen/'
+      # Generated protobuf (api module): exhaustive/errcheck/style cannot be hand-fixed.
+      - path: 'chronos/v1/'
         linters:
           - exhaustruct
           - exhaustive

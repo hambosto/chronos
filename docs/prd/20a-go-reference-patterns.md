@@ -10,7 +10,7 @@ package client
 import (
 	"errors"
 	"fmt"
-	"log/slog"
+	"go.uber.org/zap"
 	"time"
 )
 
@@ -18,7 +18,7 @@ import (
 // zero semantics are documented at the field.
 type Options struct {
 	Namespace string
-	Logger    *slog.Logger // nil means slog.Default()
+	Logger    *zap.Logger // nil means zap.NewNop()
 	RPCTimeout time.Duration // 0 means the default cap (section 9.3)
 	// DisableWorkerEnvironmentInfo disables reporting once-per-worker
 	// environment info on the first heartbeat.
@@ -41,7 +41,7 @@ func New(opts Options) (*Client, error) {
 	}
 	logger := opts.Logger
 	if logger == nil {
-		logger = slog.Default()
+		logger = zap.NewNop()
 	}
 	return &Client{opts: opts, logger: logger}, nil
 }
@@ -49,7 +49,7 @@ func New(opts Options) (*Client, error) {
 // Client is a Chronos client. The receiver name is always c.
 type Client struct {
 	opts   Options
-	logger *slog.Logger
+	logger *zap.Logger
 }
 ```
 
@@ -186,10 +186,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
+	"net"
 	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"golang.org/x/sync/errgroup"
+	"google.golang.org/grpc"
 )
 
 // Service is one long-lived component (gateway, dispatcher, a background
@@ -205,7 +207,6 @@ type Service interface {
 func RunAll(ctx context.Context, services []Service, grace time.Duration) error {
 	g, ctx := errgroup.WithContext(ctx)
 	for _, svc := range services {
-		svc := svc // per-iteration capture (Go 1.22+ makes this automatic; keep style uniform)
 		g.Go(func() error {
 			if err := svc.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
 				return fmt.Errorf("%s: %w", svc.Name(), err)
@@ -223,32 +224,64 @@ func RunAll(ctx context.Context, services []Service, grace time.Duration) error 
 	return fmt.Errorf("run services: %w", err)
 }
 
-// httpService adapts an http.Server to the Service lifecycle.
-type httpService struct{ srv *http.Server }
+// grpcService adapts a grpc.Server to the Service lifecycle. Cancelling
+// ctx drains via GracefulStop, falling back to Stop after the bound.
+type grpcService struct {
+	srv *grpc.Server
+	lis net.Listener
+}
 
-func (s httpService) Name() string { return "gateway" }
+func (s grpcService) Name() string { return "gateway" }
 
-func (s httpService) Run(ctx context.Context) error {
+func (s grpcService) Run(ctx context.Context) error {
 	errCh := make(chan error, 1) // buffered: the goroutine never blocks on send
-	go func() { errCh <- s.srv.ListenAndServe() }()
+	go func() { errCh <- s.srv.Serve(s.lis) }()
+	select {
+	case <-ctx.Done():
+		stopped := make(chan struct{})
+		go func() { s.srv.GracefulStop(); close(stopped) }()
+		timer := time.NewTimer(30 * time.Second)
+		defer timer.Stop()
+		select {
+		case <-stopped:
+		case <-timer.C:
+			s.srv.Stop()
+		}
+		return <-errCh
+	case err := <-errCh:
+		return fmt.Errorf("gateway serve: %w", err)
+	}
+}
+
+// fiberService adapts a Fiber app (UI/SSE/admin/JSON) the same way.
+type fiberService struct {
+	app  *fiber.App
+	addr string
+}
+
+func (s fiberService) Name() string { return "web" }
+
+func (s fiberService) Run(ctx context.Context) error {
+	errCh := make(chan error, 1)
+	go func() { errCh <- s.app.Listen(s.addr) }()
 	select {
 	case <-ctx.Done():
 		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 		defer cancel()
-		if err := s.srv.Shutdown(shutdownCtx); err != nil {
-			return fmt.Errorf("gateway shutdown: %w", err)
+		if err := s.app.ShutdownWithContext(shutdownCtx); err != nil {
+			return fmt.Errorf("web shutdown: %w", err)
 		}
 		return <-errCh
 	case err := <-errCh:
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
+		if err != nil {
+			return fmt.Errorf("web serve: %w", err)
 		}
-		return fmt.Errorf("gateway serve: %w", err)
+		return nil
 	}
 }
 ```
 
-Rules illustrated: the spawning goroutine (errgroup) owns the child; the buffered error channel lets the server goroutine always exit; cleanup uses `WithoutCancel` + a fresh bounded timeout, never the cancelled ctx; every exit path stops the timer/server.
+Rules illustrated: the spawning goroutine (errgroup) owns the child; the buffered error channel lets the server goroutine always exit; gRPC drains with `GracefulStop` falling back to `Stop` on a timer, Fiber drains with `ShutdownWithContext`; both use `WithoutCancel` + a fresh bounded timeout, never the cancelled ctx; every exit path stops the timer/server.
 
 ### 18a.5 Deterministic scheduler contract (workflow coroutines)
 

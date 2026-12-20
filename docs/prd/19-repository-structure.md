@@ -1,26 +1,27 @@
 ## 17. Repository Structure
 
-The repository is organized as a small multi-module Go workspace. The two core Go modules are the private root module (`github.com/hambosto/chronos`, containing the server, CLI, API generation and embedded UI) and the public SDK module (`github.com/hambosto/chronos/sdk`), which has minimal dependencies and never imports server packages. Small satellite modules share the repository for runnable examples, the Kubernetes release controller, the framework adapter, the in-process server and optional SDK integrations; `go.work` ties all local modules together for development only and is never part of a published dependency graph.
+The repository is organized as a small multi-module Go workspace. The core Go modules are the private root module (`github.com/hambosto/chronos`, containing the server, CLI and embedded UI), the generated-bindings module `api/` (`github.com/hambosto/chronos/api`, committed `buf generate` output depending only on protobuf/gRPC/grpc-gateway runtimes — imported by both server and SDK so neither imports the other's module), and the public SDK module (`github.com/hambosto/chronos/sdk`), which has minimal dependencies and never imports server packages. Small satellite modules share the repository for runnable examples, the Kubernetes release controller, the framework adapter, the in-process server and optional SDK integrations; `go.work` ties all local modules together for development only and is never part of a published dependency graph.
 
 Go workspace and module rules:
 
-- The root module and the core SDK module are the only modules required to build the server and the standard Go SDK. Every optional integration under `sdk/integrations/**`, the in-process server at `sdk/local`, and the framework adapter at `sdk/integrations/adk` is a nested Go module with its own `go.mod` and `go.sum`, so optional third-party dependencies never enter the core SDK module graph. Their module paths mirror their directory paths (`github.com/hambosto/chronos/sdk/integrations/...`, `github.com/hambosto/chronos/sdk/local`, `github.com/hambosto/chronos/sdk/integrations/adk`), so public import paths stay stable.
+- The root, `api` and core SDK modules are the only modules required to build the server and the standard Go SDK. `api/` contains generated Go only (plus its `go.mod`/`go.sum`), never hand-written code or server/SDK imports; root and SDK depend on it by published version, with `go.work` replacing it locally. Every optional integration under `sdk/integrations/**`, the in-process server at `sdk/local`, and the framework adapter at `sdk/integrations/adk` is a nested Go module with its own `go.mod` and `go.sum`, so optional third-party dependencies never enter the core SDK module graph. Their module paths mirror their directory paths (`github.com/hambosto/chronos/sdk/integrations/...`, `github.com/hambosto/chronos/sdk/local`, `github.com/hambosto/chronos/sdk/integrations/adk`), so public import paths stay stable.
 - `sdk/local` composes the root server for the in-process API of section 9.4. It is the only SDK-side module allowed to import root-module packages, and it is never imported by the root module or the core SDK module.
 - `examples` is a separate module with a local replace to `../sdk` for development; it is not published. `deploy/controller` is a separate process and module and never imports server `internal/` packages.
-- Module versions are tagged per module using Go's multi-module convention: root-module tags are `vX.Y.Z`, core SDK tags are `sdk/vX.Y.Z`, and nested-module tags are `<module-directory>/vX.Y.Z` (for example `sdk/integrations/adk/vX.Y.Z` and `deploy/controller/vX.Y.Z`). `go.work` and `replace` directives are for local development only; published modules declare semantic-version requirements.
+- Module versions are tagged per module using Go's multi-module convention: root-module tags are `vX.Y.Z`, `api` tags are `api/vX.Y.Z` cut with the root release, core SDK tags are `sdk/vX.Y.Z`, and nested-module tags are `<module-directory>/vX.Y.Z` (for example `sdk/integrations/adk/vX.Y.Z` and `deploy/controller/vX.Y.Z`). `go.work` and `replace` directives are for local development only; published modules declare semantic-version requirements.
 
 ```
 chronos/
-├── go.work                       # local dev only: root, ./sdk, nested sdk modules, ./examples, ./deploy/controller
+├── go.work                       # local dev only (gitignored): root, ./api, ./sdk, nested sdk modules, ./examples, ./deploy/controller
 ├── go.mod  go.sum                # module github.com/hambosto/chronos (server, CLI, embedded UI)
-├── sqlc.yaml                     # sqlc config: authored SQL in internal/persistence/postgres/sql/, generated Go in .../queries/
+├── buf.yaml  buf.gen.yaml  buf.lock  # buf v2 workspace at root: module proto/, googleapis dep pinned in buf.lock, lint STANDARD / breaking FILE
+├── sqlc.yaml                     # sqlc v2 config (run from root): authored SQL in internal/persistence/postgres/sql/, generated Go in .../queries/
 ├── cmd/
 │   └── chronos/                  # tiny main.go: parse args, call bootstrap.Run, return exit code (no logic)
-├── api/
-│   ├── buf.yaml  buf.gen.yaml    # protobuf lint/breaking/codegen configuration
-│   └── chronos/v1/               # .proto contracts (public API, internal admin and event types)
-├── gen/
-│   └── chronos/v1/               # committed generated Go bindings; never edited by hand
+├── proto/
+│   └── chronos/v1/               # authored .proto only (package chronos.v1; directory matches package; public API, admin and event types)
+├── api/                          # own Go module github.com/hambosto/chronos/api: generated Go only, committed
+│   ├── go.mod  go.sum
+│   └── chronos/v1/               # buf generate output (protoc-gen-go/-grpc/-gateway, managed mode); never hand-edited
 ├── internal/                       # private server implementation; slices own their state machines end to end
 │   ├── bootstrap/                  # composition root ONLY concrete wiring: pool, adapters, errgroup supervision, shutdown
 │   ├── configuration/              # one struct tree: flag > env > file, Validate(), secrets handling (no globals)
@@ -72,13 +73,13 @@ chronos/
 │   ├── interceptor/  converter/  # chain/payload ports (consumer-declared shapes)
 │   ├── approval/  jobs/  connectors/  lint/   # X01/X04/X13/X09 public surfaces
 │   ├── bridge/  session/  streams/  offload/  virtualtime/  agent/  # T13-T36/A14/W26/D02/W29/X16 surfaces
-│   ├── proxy/                    # leaf package: http.Handler over the gRPC workflow-service proxy (only SDK pkg importing gen/)
+│   ├── proxy/                    # leaf package: http.Handler over the gRPC workflow-service proxy (only SDK pkg importing api/)
 │   ├── local/                    # nested module: in-process server (functional options allowed here only)
 │   ├── integrations/             # nested modules (otel, agents, secrets/aws, observability/datadog, config/env, system, metrics/tally, tracing/open, check, offload/s3|gcs, lambda, cloud, adk)
 │   └── internal/                 # replay engine, single-dispatcher scheduler, wire conversion (never public)
 ├── typescript/                   # TypeScript SDK (Tier 2); python/, java/ follow in Tier 3
 ├── web/                          # Vite React app; embed.go owns //go:embed dist next to the assets it serves
-├── config/                       # local dev config files (default ./config/development.yaml)
+├── config/                       # local dev config examples only (not embedded or a runtime default; runtime config is internal/configuration)
 ├── test/                         # architecture/ (import-boundary tests), conformance/ (by row ID), torture/, e2e/
 ├── bench/                        # scenario runners invoked by `chronos bench` (CLI only; no HTTP load endpoint)
 ├── examples/                     # separate module (replace to ../sdk for dev only; never published)
@@ -87,7 +88,7 @@ chronos/
 ├── deploy/                       # Dockerfile, docker-compose.yml, grafana/, fly.toml/render.yaml; controller/ (own module)
 ├── docs/                         # prd/ (spec source of truth), parity/, api/, img/, ARCHITECTURE DECISIONS GUARANTEES PARITY PARITY_AUDIT BENCHMARKS
 ├── .github/workflows/            # ci.yml, release.yml, nightly.yml
-├── flake.nix  Makefile  .golangci.yml  .editorconfig  .gitignore
+├── flake.nix  Makefile  .golangci.yml  .goreleaser.yaml  renovate.json  .editorconfig  .gitignore
 └── LICENSE (MIT)  README.md  CONTRIBUTING.md  SECURITY.md  CHANGELOG.md
 ```
 
@@ -113,20 +114,20 @@ The rules below are enforced by `depguard` in `.golangci.yml` (§18.13) and impo
 | Package | May depend on | Must not depend on |
 | --- | --- | --- |
 | `cmd/chronos` | `internal/bootstrap` only | other `internal/*`, `sdk`, generated or database packages |
-| `internal/bootstrap` | all `internal/*` application/adapter packages, `gen`, `web` | `sdk` (including nested modules), package-level global state |
+| `internal/bootstrap` | all `internal/*` application/adapter packages, `api`, `web` | `sdk` (including nested modules), package-level global state |
 | `internal/command` | service interfaces it declares itself and that `internal/bootstrap` implements/adapts, `internal/administration`, `internal/diagnostics`, output/format helpers; `sdk/lint` and `sdk/integrations/check` for `chronos check` only | `internal/persistence/postgres` directly, execution internals, SQL drivers, other `sdk` packages |
 | `internal/diagnostics` | `internal/administration` interfaces, schema-lifecycle helpers, `internal/persistence/postgres` only for PostgreSQL schema setup/update/create/drop | `internal/gateway`, actor loops, `sdk` |
-| `internal/gateway`, `internal/stream` | domain interfaces, `internal/authentication`, `observability`, `gen`, `web.FS` | `internal/persistence/postgres`, actor loops, `sdk`, concrete execution state |
-| `internal/execution` (+`transition`/`state`) | consumer-owned store ports, pure helpers, `gen` event/command values (no clock package) | `gateway`, `command`, actor loops, `internal/persistence/postgres`, `web`, `sdk`, pgx/sqlc/SQL, `sync`/goroutines |
+| `internal/gateway`, `internal/stream` | domain interfaces, `internal/authentication`, `observability`, `api`, `web.FS` | `internal/persistence/postgres`, actor loops, `sdk`, concrete execution state |
+| `internal/execution` (+`transition`/`state`) | consumer-owned store ports, pure helpers, `api` event/command values (no clock package) | `gateway`, `command`, actor loops, `internal/persistence/postgres`, `web`, `sdk`, pgx/sqlc/SQL, `sync`/goroutines |
 | feature slices | consumer-declared ports (in the consuming package), other slices in acyclic order (DB timestamps as values; no clock package) | transport, CLI, driver, `sdk`, globals, goroutines they do not own |
 | `internal/persistence/postgres` | pgx, sqlc queries, embedded migrations, consumer-declared port types | `gateway`, `command`, actor loops, `web`, `sdk`, presentation logic |
 | actor loops (in owning slice) | slice ports, `observability` (waits via DB timers/`time.Timer` in the owning loop only) | `gateway`, `command`, `internal/persistence/postgres` |
-| `internal/wire` | `gen`, gateway/domain contracts | engine mutation, stores, backgrounds, product-facing APIs |
-| core `sdk/**` module | standard library, minimal protobuf/wire dependencies, `sdk/internal`, optional extension deps only in nested integration modules | root module, `internal/**`, server, database or gateway packages |
+| `internal/wire` | `api`, gateway/domain contracts | engine mutation, stores, backgrounds, product-facing APIs |
+| core `sdk/**` module | standard library, the `api` module (only `sdk/proxy` and `sdk/internal` import it; never in public signatures), `sdk/internal`, optional extension deps only in nested integration modules | root module, `internal/**`, server, database or gateway packages |
 | `sdk/local` nested module | core public SDK packages and root-module server/configuration/observability packages needed for in-process composition | being imported by the root module or core SDK module; presentation logic |
 | `sdk/integrations/**` nested modules | core public SDK packages, their own optional third-party dependencies | root module, `internal/**`, other optional integration modules |
 | `sdk/integrations/adk` nested module | core public SDK packages, agent framework dependencies | root module, `internal/**` |
-| `deploy/controller` | generated/public API clients, Kubernetes libraries | root module `internal/**` |
+| `deploy/controller` | `api`/public API clients, Kubernetes libraries | root module `internal/**` |
 | `examples` | public SDK packages | root module `internal/**` |
 | `test/**` | any package under test as appropriate | production behavior changes or hidden global state |
 
@@ -139,6 +140,6 @@ Additional rules: no import cycles; no generic dumping-ground packages such as `
 - Accept `context.Context` as the first parameter and propagate cancellation through every store call, queue poll, long-poll, background loop and provider invocation. Never store a context in a struct; use `errgroup` with bounded concurrency and ensure every goroutine has an owner and termination condition.
 - Return errors with context using `fmt.Errorf("...: %w", err)`; define typed/sentinel errors where callers classify failures; never use panic for control flow. Logging is structured with `zap` (injected `*zap.Logger`, never globals) and never logs payload bodies, credentials or raw secrets.
 - Make time and identity deterministic at the edges: server time is database `now()` only, workflow time is event-carried replay time, and IDs are UUIDv7 values generated at the edges — there is no system-clock package or injected Clock interface (section 18.6). Use UTC timestamps in persistence and keep replay paths free of wall-clock, network and randomness dependencies.
-- Generated code is isolated: protobuf output under `gen/chronos/v1/` is produced by `buf generate` from `api/`; authored SQL lives in `internal/persistence/postgres/sql/*.sql` and its generated Go in `internal/persistence/postgres/queries/` (package `queries`) — hand-written Go contains no SQL text (§18.7). Generated files are committed, marked as generated, never hand-edited and checked by CI (`make generate` produces no diff). Protobuf changes pass `buf lint` and `buf breaking` against the previous released tag.
+- Generated code is isolated and committed. Protobuf: authored `.proto` files live in `proto/chronos/v1/` under the single buf v2 workspace at the repository root (`buf.yaml` declares the `proto` module, the `buf.build/googleapis/googleapis` dependency and the lint/breaking policy; `buf.lock` pins it — never hand-edited, never vendored; `buf.gen.yaml` managed mode sets `go_package_prefix` for the `api` module and disables the rewrite for googleapis so its imports stay on `genproto`); `buf generate` (local plugins pinned as root `go.mod` tools at the section 2 versions, `paths=source_relative`) writes Go into the `api` module at `api/chronos/v1/`. `make generate` removes `api/chronos/` before regenerating (buf `clean` stays false — `api/` also holds `go.mod`); CI fails on any diff or untracked generated file. Additional language plugins (TypeScript in Tier 2, Python/Java in Tier 3) append to the same `buf.gen.yaml` with their own `out:` roots — the `.proto` sources stay language-neutral. Authored SQL lives in `internal/persistence/postgres/sql/*.sql` and its generated Go in `internal/persistence/postgres/queries/` (package `queries`) under the root `sqlc.yaml` (v2) — hand-written Go contains no SQL text (§18.7). Protobuf changes pass `buf lint` (STANDARD) and `buf breaking` (FILE) against the previous released tag.
 - Tests live next to the code in `_test.go` files; package tests use the external `_test` package where they exercise public behavior, with table-driven tests and subtests. Cross-package conformance scenarios live under `test/conformance/` named by parity row ID, chaos harnesses under `test/torture/`, browser flows under `test/e2e/`, and dependency rules under `test/architecture/`. Race/fuzz/property tests run in `make test`/CI as required by section 15, and the architecture test enforces module boundaries including the nested-module rules above.
-- Build, lint and generation are reproducible through `Makefile` and the Nix flake: `make generate`, `make test`, `make lint`, `make conformance`, `make torture`, `make bench`; the canonical lint configuration is `docs/design/golangci.yml` (section 18.13), validated with `golangci-lint config verify`. CI additionally runs `go fix -diff ./...` per module and fails on any pending modernization diff (§18.7) — run `go fix ./...` after every Go version bump and commit the result. `scripts/check-naming.sh` runs in CI and before commits. The PRD is `docs/prd/*.md` (source of truth); there is no generated mirror file.
+- Build, lint and generation are reproducible through `Makefile` and the Nix flake: `make generate`, `make test`, `make lint`, `make conformance`, `make torture`, `make bench`; the canonical lint configuration is the root `.golangci.yml` materialized once from section 18.13 (the `docs/design/golangci.yml` sketch is pre-implementation only and is superseded, never a second CI input), validated with `golangci-lint config verify`. CI additionally runs `go fix -diff ./...` per module and fails on any pending modernization diff (§18.7) — run `go fix ./...` after every Go version bump and commit the result. `scripts/check-naming.sh` runs in CI and before commits. The PRD is `docs/prd/*.md` (source of truth); there is no generated mirror file.

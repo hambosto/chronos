@@ -4,7 +4,8 @@ package activity
 import (
 	"context"
 	"errors"
-	"log/slog"
+
+	"go.uber.org/zap"
 )
 
 // ErrCompletionPending is returned to complete an activity asynchronously.
@@ -40,4 +41,4 @@ func Info(ctx context.Context) AttemptInfo { return AttemptInfo{} }
 func ShutdownChannel(ctx context.Context) <-chan struct{} { return nil }
 
 // Logger returns the activity logger.
-func Logger(ctx context.Context) *slog.Logger { return slog.Default() }
+func Logger(ctx context.Context) *zap.Logger { return zap.NewNop() }

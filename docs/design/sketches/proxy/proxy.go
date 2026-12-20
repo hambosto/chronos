@@ -1,8 +1,8 @@
 // Package proxy exposes the workflow-service proxy sketch (section 9.7).
 //
 // It is the only SDK package permitted to reference generated wire
-// types; in the product module it returns the Connect handler for the
-// WorkflowService. Here the forwarding boundary is a narrow interface
+// types; in the product module it returns the grpc-gateway handler for
+// the WorkflowService (generated in the api module, section 17.3). Here the forwarding boundary is a narrow interface
 // so the sketch needs no generated code.
 package proxy
 

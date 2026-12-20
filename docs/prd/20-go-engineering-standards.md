@@ -9,7 +9,7 @@ These rules are normative for all Go code (server, SDK, controller, examples, sk
 - **Initialisms** are always all-upper or all-lower, never mixed: `ID`, `URL`, `HTTP`, `HTTPS`, `SQL`, `JSON`, `XML`, `API`, `SDK`, `RPC`, `TLS`, `UUID` (CodeReview). So `SDKName`, `userID`, `CompleteActivityByID`, `ReplayWorkflowHistoryFromJSONFile`. Generated protobuf code is exempt; the SDK mapping `ById`→`ByID`, `ApiKey`→`APIKey` is stated in section 9.7. Simple accessors have no `Get` prefix (`Info(ctx)`, `ID()`, `RunID()`); RPC names keep their wire spelling (`GetWorkflowSettings` is a proto method, not a Go accessor).
 - **Receivers:** one or two letters, consistent per type (`c` Client, `w` Worker, `f` Future); never `self`/`this`/`me`. Pointer receivers for types with mutexes or mutation, consistently for all methods (CodeReview).
 - **Errors:** sentinels are `ErrX`; error types are `XError` or a noun type implementing `error` (`ApplicationError`, `QueryError`). Error strings are lowercase, no trailing punctuation.
-- **Generated code** under `gen/` and sqlc output is committed, header-marked, never hand-edited; CI fails on any `make generate` diff.
+- **Generated code** in the `api` module (`api/chronos/v1/`) and sqlc output (`queries/`) is committed, header-marked, never hand-edited; CI fails on any `make generate` diff or untracked generated file (section 17.3).
 
 ### 18.2 Interfaces and construction
 
@@ -51,7 +51,7 @@ These rules are normative for all Go code (server, SDK, controller, examples, sk
 
 - **gRPC owns RPCs** (`google.golang.org/grpc`): `grpc.NewServer` with chained unary+stream interceptors in this order — recovery → logging/metrics/tracing (zap + OTel) → authentication → authorization → rate limiting → handler (grpc.io interceptors guide: order is significant; recovery/logging closest to the network, auth closest to the handler). Register `grpc_health_v1` (liveness/readiness via `Check`/`Watch`, `NOT_SERVING` on shutdown) and reflection in dev only. Server options from config, validated at startup: `MaxRecvMsgSize`/`MaxSendMsgSize` (from Appendix A caps, never library defaults), `ConnectionTimeout`, keepalive `ServerParameters` + enforcement policy (coordinate with clients: no keepalive-without-calls pinging below ~1 minute — grpc.io keepalive guide). Clients use `grpc.NewClient` (never deprecated `Dial`) with chained interceptors, `WithTransportCredentials`, keepalive client params, and explicit per-call deadlines — always; deadline propagation is automatic in Go (grpc.io deadlines guide). Reuse channels/stubs; pool channels only when stream limits queue RPCs (grpc.io performance guide). Shutdown: `GracefulStop()` with a timer falling back to `Stop()` (grpc.io graceful-shutdown guide). Errors: canonical `codes.*` only, details via `status.WithDetails`; never invent codes (grpc.io status-codes guide). Generated generic streaming code (`protoc-gen-go-grpc`, generics on by default) — register via `RegisterXxxServer`.
 - **Fiber owns HTTP** (UI, SSE, admin, JSON transcoding): Fiber v3 on fasthttp is HTTP/1.1-only and **cannot serve gRPC** — gRPC gets its own listener; no `ServeHTTP` sharing, no cmux/gmux multiplexing (§17.3). Mount the grpc-gateway `runtime.ServeMux` as a *leaf* `http.Handler` via Fiber's adaptor (adapted handlers terminate the chain and get no `fiber.Ctx` — so gRPC interceptors are the single auth/logic boundary for both entries; never duplicate auth in Fiber middleware expecting it to cover JSON). Fiber config explicit from config: `ReadTimeout`/`WriteTimeout`/`IdleTimeout`, `BodyLimit` (Appendix A caps; adaptor enforces it → 413), `Immutable: true` unless a handler copies retained strings/body values (fasthttp recycles buffers — values valid only inside the handler; async work takes `c.Context()` inside the handler and copies what it retains), deadlines derived from `c.Context()` (never from `fiber.Ctx`, which never cancels), panic recovery via Fiber `recover` middleware at the gateway boundary, request IDs/trace context propagated to every outbound call. Shutdown via `ShutdownWithContext` within the §4.2 order.
-- Protobuf: `buf lint` standard categories, opaque cursor pagination, `request_id` idempotency on mutations, reserved field numbers forever, `buf breaking` against the last released tag in CI (section 8).
+- Protobuf (placement per section 17.3): authored `.proto` in `proto/` under the root buf v2 workspace — `buf.yaml` at the repo root declares the module, the pinned `googleapis` dependency (`buf.lock`, never vendored) and lint/breaking policy; `buf.gen.yaml` managed mode derives `go_package_prefix` for the `api` module (disabled for googleapis) so `.proto` files carry no language file options and add a language by adding a plugin. `buf lint` STANDARD; opaque cursor pagination; `request_id` idempotency on mutations; reserved field numbers forever; `buf breaking` FILE against the last released tag in CI (section 8).
 
 ### 18.9 Configuration, logging, observability
 
@@ -74,7 +74,7 @@ Table-driven tests with subtests, `t.Parallel()` where the section 15 rules allo
 
 ### 18.13 Lint configuration (specification artifact)
 
-The enforced configuration is normative text in this chapter: the implementation agent materializes it as the root `.golangci.yml` (golangci-lint v2, validated with `golangci-lint config verify`) and keeps the two in sync through `docs/DECISIONS.md`. No config file ships with this specification.
+The enforced configuration is normative text in this chapter: the implementation agent materializes it once as the root `.golangci.yml` (golangci-lint v2, validated with `golangci-lint config verify`); that root file is canonical from implementation on — the `docs/design/golangci.yml` sketch is pre-implementation only and superseded, never a second source. No config file ships with this specification.
 
 | Linter | Why enabled | Settings that matter |
 | --- | --- | --- |
@@ -86,15 +86,15 @@ The enforced configuration is normative text in this chapter: the implementation
 | `revive` | Exported naming/comments, receivers, package comments | rules: exported, package-comments, var-naming with initialisms `[ID, URL, HTTP, HTTPS, SQL, JSON, XML, API, SDK, RPC, TLS, UUID]`, receiver-naming, indent-error-flow |
 | `gocritic` | Diagnostic/style bug patterns beyond staticcheck | default |
 | `gosec` | Security audit (crypto, SQL, perms, weak rand) | exclude `G401` (SHA-256 API-key hashing is safe only because keys are high-entropy — stated at the hashing site, §18.9) and `G101` (DSN field names); generated code excluded |
-| `depguard` | Encodes the §17.2 dependency graph | deny rules: server → `sdk/**`; core SDK → root `internal/**` and `gen/**` (except `sdk/proxy`); any package named `utils`/`common`/`helpers`/`types` |
+| `depguard` | Encodes the §17.2 dependency graph | deny rules: server → `sdk/**`; core SDK → root `internal/**` and `api/**` (except `sdk/proxy`/`sdk/internal`, never in public signatures); any package named `utils`/`common`/`helpers`/`types` |
 | `forbidigo` | Banned calls at review time | forbid `fmt.Print*` (use injected `*zap.Logger`), `zap.L()`/`zap.S()` globals, `time.Now`/`time.Sleep` in engine/domain packages and tests (use DB `now()`, DB timers, or `synctest` bubbles), `panic` outside `main`/tests/`MustX` files |
 | `contextcheck`, `noctx` | Context propagated, never dropped; HTTP requests carry ctx | default |
 | `bodyclose`, `sqlclosecheck`, `rowserrcheck` | Response bodies and rows always closed; `rows.Err()` checked | default |
-| `exhaustive` | Switches over enums are total | check `switch` and `mapliteral`; `gen/` excluded |
+| `exhaustive` | Switches over enums are total | check `switch` and `mapliteral`; the `api` generated module excluded |
 | `paralleltest`, `tparallel` | Tests declare parallelism correctly | per-path exclusions where §15 rules forbid it (shared containers, synctest bubbles) |
 | `misspell`, `unparam`, `ineffassign`, `unused` | Spelling, dead parameters/values/code | default; sketches/tests excluded per §15 |
 
-Per-path exclusions: `gen/**` (generated protobuf — exhaustive/style cannot be hand-fixed), `internal/wire/**` (wire spellings), migrations (SQL data), generated sqlc output. Makefile targets (`make lint` over every module with the same config) run this table verbatim.
+Per-path exclusions: `api/chronos/**` (generated protobuf — exhaustive/style cannot be hand-fixed), `internal/wire/**` (wire spellings), migrations (SQL data), generated sqlc output. Makefile targets (`make lint` over every module with the same config) run this table verbatim.
 
 ```yaml
 # Excerpt of the normative configuration (materialize as .golangci.yml).
@@ -110,6 +110,7 @@ linters:
     forbidigo:
       forbid:
         - { pattern: 'fmt\.Print.*', msg: "use the injected *zap.Logger" }
+        - { pattern: 'zap\.(L|S)\(', msg: "use the injected *zap.Logger, never globals" }
         - { pattern: '\btime\.Now\b', msg: "use database now() or event-carried time" }
         - { pattern: '\btime\.Sleep\b', msg: "use DB timers, context, or synctest bubbles" }
     depguard:
@@ -117,6 +118,7 @@ linters:
         sdk-must-not-import-server:
           deny:
             - { pkg: 'github.com/hambosto/chronos/internal/**', desc: "core SDK never imports server internals" }
+            - { pkg: 'github.com/hambosto/chronos/api/**', desc: "api types confined to sdk/proxy and sdk/internal (section 9.7)" }
 formatters:
   enable: [gofumpt, goimports]
 ```
