@@ -157,10 +157,10 @@ package engine
 
 import "context"
 
-// ExecutionStore is engine's narrow view of persistence. It is declared
+// ExecutionPersistence is engine's narrow view of persistence. It is declared
 // here (by the consumer), not by the store package. Implementations
 // live in internal/persistence/postgres and are wired by internal/bootstrap.
-type ExecutionStore interface {
+type ExecutionPersistence interface {
 	// Apply runs one state-change transaction function with the expected
 	// db_version (section 18.7). fn is transaction-pure.
 	Apply(ctx context.Context, key ExecutionKey, expectedVersion int64, fn func(*Tx) error) error
@@ -367,7 +367,7 @@ sql:
             go_type: "float64"
 ```
 
-One `db_type` override covers only nullable *or* non-nullable columns, hence the pair for `uuid` (stdlib `uuid` has no `NullUUID`, so nullable maps to `*uuid.UUID`) — per the sqlc datatypes reference. Numeric and time overrides need no nullable pair: `emit_pointers_for_null_types: true` already maps nullable numeric/time columns to `*int16`/`*int32`/`*int64`/`*float32`/`*float64`/`*time.Time`. The surface below is exactly what sqlc emits with that config. There is no `Store` wrapper, no `ExecTx`, and no retry helper — transactions are inline at the call site:
+One `db_type` override covers only nullable *or* non-nullable columns, hence the pair for `uuid` (stdlib `uuid` has no `NullUUID`, so nullable maps to `*uuid.UUID`) — per the sqlc datatypes reference. Numeric and time overrides need no nullable pair: `emit_pointers_for_null_types: true` already maps nullable numeric/time columns to `*int16`/`*int32`/`*int64`/`*float32`/`*float64`/`*time.Time`. The surface below is exactly what sqlc emits with that config. There is no persistence store wrapper, no `ExecTx`, and no retry helper — transactions are inline at the call site:
 
 ```go
 package queries
@@ -441,7 +441,7 @@ import (
 // constructors; nothing reads globals.
 type Config struct {
 	Server  ServerConfig
-	Store   StoreConfig
+	Persistence PersistenceConfig
 	History HistoryConfig
 }
 
@@ -458,7 +458,7 @@ type ServerConfig struct {
 	ShutdownGrace     time.Duration
 }
 
-type StoreConfig struct {
+type PersistenceConfig struct {
 	DSN          string // from env/file only; never logged
 	MaxConns     int32
 	MinConns     int32
@@ -479,11 +479,11 @@ func (c Config) Validate() error {
 	if c.Server.ReadTimeout <= 0 || c.Server.WriteTimeout <= 0 || c.Server.IdleTimeout <= 0 || c.Server.BodyLimit <= 0 {
 		return errors.New("config: server fiber timeouts/bodyLimit must be positive (section 8)")
 	}
-	if c.Store.MaxConns <= 0 {
-		return fmt.Errorf("config: store.maxConns must be positive, got %d", c.Store.MaxConns)
+	if c.Persistence.MaxConns <= 0 {
+		return fmt.Errorf("config: persistence.maxConns must be positive, got %d", c.Persistence.MaxConns)
 	}
-	if os.Getenv("CHRONOS_DEV") == "" && c.Store.DSN == "" {
-		return errors.New("config: store DSN is required (secret via env/file only)")
+	if os.Getenv("CHRONOS_DEV") == "" && c.Persistence.DSN == "" {
+		return errors.New("config: persistence DSN is required (secret via env/file only)")
 	}
 	return nil
 }
