@@ -5,7 +5,7 @@ Versions below are the current latest stable releases verified on 2026-12-18. Ke
 | Area | Choice |
 | --- | --- |
 | Language | Go 1.27.5 (Go 1.27+; toolchain and `tool` directives are managed in `go.mod` only through Go commands) |
-| API definition | Protobuf (`google.golang.org/protobuf` v1.36.12) compiled with standard `protoc` only (provisioned at the latest version by the setup scripts/CI, section 19; generator plugins installed with `go install @latest` below) — no Buf, no Nix |
+| API definition | Protobuf (`google.golang.org/protobuf` v1.36.12) compiled with standard `protoc` only (required on `PATH` via the OS package manager — `winget install protobuf` on Windows, `apt`/`brew` elsewhere; setup scripts only verify it, never download it, section 19; generator plugins installed with `go install @latest` below) — no Buf, no Nix |
 | API transport | gRPC-Go (`google.golang.org/grpc` v1.86.0) for RPCs; Fiber v3 (`github.com/gofiber/fiber/v3` v3.8.0, fasthttp) for HTTP (UI, SSE, admin, health); JSON transcoding via grpc-gateway (`github.com/grpc-ecosystem/grpc-gateway/v2` v2.35.0) — see §18.8 |
 | Logging | `go.uber.org/zap` v1.28.0 (injected `*zap.Logger`, never globals) |
 | Database | PostgreSQL 15, 16, 17 via `github.com/jackc/pgx/v5` v5.13.0 and `pgxpool` |
