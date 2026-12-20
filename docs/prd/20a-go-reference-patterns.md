@@ -449,16 +449,16 @@ func (c Config) Validate() error {
 }
 ```
 
-Logging is `slog` with an injected logger and fixed keys:
+Logging is `zap` with an injected logger and fixed keys:
 
 ```go
-logger := slog.New(slog.NewJSONHandler(os.Stderr, nil)).With(
-	"component", "dispatcher",
-	"namespace", namespaceID,
-	"workflow_id", workflowID,
-	"run_id", runID,
+logger := zap.NewProductionOrDie().With(
+	zap.String("component", "dispatcher"),
+	zap.String("namespace", namespaceID),
+	zap.String("workflow_id", workflowID),
+	zap.String("run_id", runID),
 )
-logger.InfoContext(ctx, "task claimed", "event_id", eventID, "task_queue", queue)
+logger.Info("task claimed", zap.Int64("event_id", eventID), zap.String("task_queue", queue))
 ```
 
 Never log payload bytes, credentials, `auth_context` values, or full DSNs.
@@ -594,34 +594,79 @@ func TestClaim(t *testing.T) {
 
 ### 18a.11 HTTP server timeout setup
 
-Every server timeout is explicit from config and validated (section 18.8); `WriteTimeout` stays unset because long-poll/SSE handlers own deadlines via request context.
+gRPC and Fiber run on separate listeners (Fiber/fasthttp cannot serve HTTP/2). The gRPC server owns RPCs with chained interceptors; Fiber owns HTTP (UI/SSE/admin/JSON transcoding) with explicit timeouts. Long-poll and SSE handlers derive deadlines from `c.Context()` — never from `fiber.Ctx` itself, which never cancels.
 
 ```go
 package gateway
 
 import (
+	"context"
 	"errors"
-	"net/http"
+	"fmt"
+	"net"
+	"time"
 
-	"chronos/internal/configuration"
+	"github.com/gofiber/fiber/v3"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/keepalive"
 )
 
-// NewServer builds the gateway HTTP server with validated timeouts.
-func NewServer(cfg config.ServerConfig, handler http.Handler) (*http.Server, error) {
-	if cfg.ReadHeaderTimeout <= 0 {
-		return nil, errors.New("gateway: ReadHeaderTimeout must be positive")
+// NewGRPCServer builds the gRPC server: recovery -> logging/metrics ->
+// authn -> authz -> ratelimit -> handler, explicit sizes and keepalive.
+func NewGRPCServer(cfg config.ServerConfig, recoverPB, logPB, authPB, limitPB, handlerPB grpc.StreamInterceptor, unaryRecover, unaryLog, unaryAuth, unaryLimit grpc.UnaryInterceptor, register func(*grpc.Server)) (*grpc.Server, net.Listener, error) {
+	if cfg.MaxRecvMsgSize <= 0 || cfg.MaxSendMsgSize <= 0 {
+		return nil, nil, errors.New("gateway: message sizes must be positive")
 	}
-	if cfg.IdleTimeout <= 0 {
-		return nil, errors.New("gateway: IdleTimeout must be positive")
+	lis, err := net.Listen("tcp", cfg.GRPCAddr)
+	if err != nil {
+		return nil, nil, fmt.Errorf("listen grpc: %w", err)
 	}
-	return &http.Server{
-		Addr:              cfg.Addr,
-		Handler:           handler,
-		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
-		IdleTimeout:       cfg.IdleTimeout,
-		MaxHeaderBytes:    1 << 20,
-	}, nil
+	srv := grpc.NewServer(
+		grpc.MaxRecvMsgSize(cfg.MaxRecvMsgSize),
+		grpc.MaxSendMsgSize(cfg.MaxSendMsgSize),
+		grpc.ConnectionTimeout(cfg.ConnectionTimeout),
+		grpc.KeepaliveParams(keepalive.ServerParameters{Time: time.Minute, Timeout: 20 * time.Second}),
+		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: time.Minute, PermitWithoutStream: false}),
+		grpc.ChainUnaryInterceptor(unaryRecover, unaryLog, unaryAuth, unaryLimit),
+		grpc.ChainStreamInterceptor(recoverPB, logPB, authPB, limitPB),
+	)
+	register(srv) // generated RegisterXxxServer calls; reflection dev-only.
+	return srv, lis, nil
 }
+
+// GracefulStop drains in-flight RPCs, falling back to Stop on timeout.
+func GracefulStop(srv *grpc.Server, timeout time.Duration) {
+	stopped := make(chan struct{})
+	go func() { srv.GracefulStop(); close(stopped) }()
+	select {
+	case <-stopped:
+	case <-time.After(timeout):
+		srv.Stop()
+	}
+}
+
+// NewFiberApp builds the HTTP app. The grpc-gateway mux is mounted as a
+// leaf http.Handler; gRPC interceptors remain the single auth boundary.
+func NewFiberApp(cfg config.ServerConfig, gatewayHTTP http.Handler) (*fiber.App, error) {
+	if cfg.ReadTimeout <= 0 || cfg.WriteTimeout <= 0 || cfg.IdleTimeout <= 0 {
+		return nil, errors.New("gateway: fiber timeouts must be positive")
+	}
+	app := fiber.New(fiber.Config{
+		Immutable:        true,
+		ReadTimeout:      cfg.ReadTimeout,
+		WriteTimeout:     cfg.WriteTimeout,
+		IdleTimeout:      cfg.IdleTimeout,
+		BodyLimit:        cfg.BodyLimit,
+		DisableStartupMessage: true,
+	})
+	app.All("/chronos.v1.*", gatewayHTTP) // adapted leaf handler (adaptor)
+	app.Get("/healthz", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+	return app, nil
+}
+
+var _ = insecure.NewCredentials // client side: grpc.NewClient(addr, grpc.WithTransportCredentials(...))
+var _ = context.Background
 ```
 
 ---

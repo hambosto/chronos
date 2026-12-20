@@ -24,7 +24,7 @@ chronos/
 ├── internal/                       # private server implementation; slices own their state machines end to end
 │   ├── bootstrap/                  # composition root ONLY concrete wiring: pool, adapters, errgroup supervision, shutdown
 │   ├── configuration/              # one struct tree: flag > env > file, Validate(), secrets handling (no globals)
-│   ├── observability/              # slog facade, Prometheus registry, OTel setup, readiness probes (injected everywhere)
+│   ├── observability/              # zap logger construction, Prometheus registry, OTel setup, readiness probes (injected everywhere)
 │   ├── uuid/                       # UUIDv7 minting at the edges (run/job/namespace IDs are values, never clock-derived)
 │   ├── authentication/             # credentials: API keys, JWT/OIDC, mTLS (ports declared by consumers)
 │   ├── authorization/              # roles, permissions, claim mapping, namespace access
@@ -72,7 +72,7 @@ chronos/
 │   ├── interceptor/  converter/  # chain/payload ports (consumer-declared shapes)
 │   ├── approval/  jobs/  connectors/  lint/   # X01/X04/X13/X09 public surfaces
 │   ├── bridge/  session/  streams/  offload/  virtualtime/  agent/  # T13-T36/A14/W26/D02/W29/X16 surfaces
-│   ├── proxy/                    # leaf package: http.Handler over Connect (only SDK pkg importing gen/)
+│   ├── proxy/                    # leaf package: http.Handler over the gRPC workflow-service proxy (only SDK pkg importing gen/)
 │   ├── local/                    # nested module: in-process server (functional options allowed here only)
 │   ├── integrations/             # nested modules (otel, agents, secrets/aws, observability/datadog, config/env, system, metrics/tally, tracing/open, check, offload/s3|gcs, lambda, cloud, adk)
 │   └── internal/                 # replay engine, single-dispatcher scheduler, wire conversion (never public)
@@ -137,7 +137,7 @@ Additional rules: no import cycles; no generic dumping-ground packages such as `
 - Use standard Go project layout: commands under `cmd/`, private code under `internal/`, public reusable code only in the SDK modules, and `testdata/` for fixtures. Do not add a root `pkg/` directory unless a package is deliberately supported as a public Go library.
 - Keep packages cohesive by full concern name (`execution`, `release`, `session`, `bridge`) rather than by technical layer (`handlers`, `services`, `models`); package names are short, lower-case and describe what the package provides. Every package has a package comment in `doc.go`; every exported identifier has a Go doc comment; non-obvious behavior has examples or tests.
 - Accept `context.Context` as the first parameter and propagate cancellation through every store call, queue poll, long-poll, background loop and provider invocation. Never store a context in a struct; use `errgroup` with bounded concurrency and ensure every goroutine has an owner and termination condition.
-- Return errors with context using `fmt.Errorf("...: %w", err)`; define typed/sentinel errors where callers classify failures; never use panic for control flow. Logging is structured with `slog` and never logs payload bodies, credentials or raw secrets.
+- Return errors with context using `fmt.Errorf("...: %w", err)`; define typed/sentinel errors where callers classify failures; never use panic for control flow. Logging is structured with `zap` (injected `*zap.Logger`, never globals) and never logs payload bodies, credentials or raw secrets.
 - Make time and identity deterministic at the edges: server time is database `now()` only, workflow time is event-carried replay time, and IDs are UUIDv7 values generated at the edges — there is no system-clock package or injected Clock interface (section 18.6). Use UTC timestamps in persistence and keep replay paths free of wall-clock, network and randomness dependencies.
 - Generated code is isolated: protobuf output under `gen/chronos/v1/` is produced by `buf generate` from `api/`; authored SQL lives in `internal/persistence/postgres/sql/*.sql` and its generated Go in `internal/persistence/postgres/queries/` (package `queries`) — hand-written Go contains no SQL text (§18.7). Generated files are committed, marked as generated, never hand-edited and checked by CI (`make generate` produces no diff). Protobuf changes pass `buf lint` and `buf breaking` against the previous released tag.
 - Tests live next to the code in `_test.go` files; package tests use the external `_test` package where they exercise public behavior, with table-driven tests and subtests. Cross-package conformance scenarios live under `test/conformance/` named by parity row ID, chaos harnesses under `test/torture/`, browser flows under `test/e2e/`, and dependency rules under `test/architecture/`. Race/fuzz/property tests run in `make test`/CI as required by section 15, and the architecture test enforces module boundaries including the nested-module rules above.

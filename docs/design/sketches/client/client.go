@@ -5,8 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
+
+	"go.uber.org/zap"
 )
 
 // ErrWorkflowAlreadyStarted matches a start that collided with a running execution.
@@ -50,7 +51,7 @@ func (e *ServerError) Is(target error) bool { return target == ErrServer }
 type Options struct {
 	Namespace                    string
 	Identity                     string
-	Logger                       *slog.Logger  // nil means slog.Default()
+	Logger                       *zap.Logger   // nil means zap.NewNop()
 	RPCTimeout                   time.Duration // 0 means the default cap
 	SDKName                      string
 	SDKVersion                   string
@@ -73,7 +74,7 @@ func (o Options) Validate() error {
 // Client is a Chronos client. It is safe for concurrent use.
 type Client struct {
 	opts   Options
-	logger *slog.Logger
+	logger *zap.Logger
 }
 
 // New constructs a Client. It performs no network I/O (connections are
@@ -84,7 +85,7 @@ func New(opts Options) (*Client, error) {
 	}
 	logger := opts.Logger
 	if logger == nil {
-		logger = slog.Default()
+		logger = zap.NewNop()
 	}
 	return &Client{opts: opts, logger: logger}, nil
 }
