@@ -8,9 +8,11 @@
 //
 // Product layout (normative):
 //
-//	internal/persistence/        shared ports (history.go), config
-//	                             (config.go), errors (errors.go) — this
-//	                             package holds contracts only
+//	internal/persistence/        shared ports (history.go), claim
+//	                             values (history_claim.go), event values
+//	                             (history_event.go), config (config.go),
+//	                             errors (errors.go) — this package
+//	                             holds contracts only
 //	  sql/                        authored SQL (where SQL is written)
 //	    executions.sql
 //	    queue_tasks.sql
@@ -19,8 +21,9 @@
 //	  query/                      sqlc-generated Go (package query) — never hand-edited
 //	  migrations/                 golang-migrate SQL (DDL + schema versions)
 //	  repository/                 per-domain repositories + the single
-//	    Bundle.Transact site (repository.go); domain packages split
-//	    by concern (task_queue.go, task_queue_claim.go, ...)
+//	    Bundle.Transact site (repository_transact.go); bundle core in
+//	    repository.go, bundleTx adapter in repository_tx.go; domain
+//	    packages split by concern (task_queue.go, task_queue_claim.go, ...)
 //	  pool/                       adapter: pool wiring + LISTEN wakeups only
 //
 // There is no persistence store wrapper, no transaction helper, and

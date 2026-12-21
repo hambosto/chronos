@@ -3,34 +3,6 @@ package bridge
 import (
 	"context"
 	"errors"
-	"fmt"
-)
-
-// HandlerError is returned by bridge handlers. Retryable is the only
-// field the gateway consults when mapping to wire codes (section 9.7).
-type HandlerError struct {
-	Message   string
-	Retryable bool
-}
-
-// Error returns the handler error message.
-func (e HandlerError) Error() string { return e.Message }
-
-// UnsuccessfulOperationError reports a completed operation with a
-// non-success outcome (state plus failure).
-type UnsuccessfulOperationError struct {
-	State   string
-	Message string
-}
-
-// Error returns the unsuccessful operation message.
-func (e UnsuccessfulOperationError) Error() string {
-	return fmt.Sprintf("operation %s: %s", e.State, e.Message)
-}
-
-var (
-	_ error = HandlerError{}
-	_ error = UnsuccessfulOperationError{}
 )
 
 // Operation is one registered bridge operation.
@@ -86,12 +58,3 @@ func MustNewDynamicOperation(name string, handler any) *Operation {
 	}
 	return op
 }
-
-// Result is a synchronous operation result.
-type Result struct {
-	Value any
-	Err   error
-}
-
-// NewSyncResult wraps a synchronous handler outcome.
-func NewSyncResult(v any, err error) Result { return Result{Value: v, Err: err} }

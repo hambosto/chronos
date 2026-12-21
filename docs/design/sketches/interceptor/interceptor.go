@@ -6,6 +6,9 @@ import (
 )
 
 // Handler is the next step in an interceptor chain.
+//
+// interceptor.go is the package's only file: the chain func types
+// are the one interceptor concern (section 18.1(f) tiny-cohesive).
 type Handler func(ctx context.Context, req any) (any, error)
 
 // ClientInterceptor wraps client RPCs.

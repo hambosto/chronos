@@ -27,25 +27,3 @@ type Tx interface {
 	// AppendEvents appends history events inside this transaction.
 	AppendEvents(ctx context.Context, events []Event) error
 }
-
-// ClaimRequest is one workflow-task claim attempt.
-type ClaimRequest struct {
-	NamespaceID string
-	Queue       string
-	Limit       int32
-}
-
-// ClaimedTask is one claimed workflow task.
-type ClaimedTask struct {
-	ID         string
-	WorkflowID string
-	RunID      string
-	Attempt    int
-}
-
-// Event is one history event value.
-type Event struct {
-	ID   int64
-	Type string
-	Data []byte
-}

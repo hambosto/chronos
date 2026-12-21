@@ -6,6 +6,10 @@ import (
 )
 
 // Options configures one approval request.
+//
+// approval.go is the package's only file: Options, Decision and
+// Request change together for the one approval reason, so the tiny-
+// cohesive exception (section 18.1(f)) keeps them in one file.
 type Options struct {
 	Title   string
 	Timeout time.Duration // 0 means the 24h default

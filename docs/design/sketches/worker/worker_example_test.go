@@ -14,7 +14,10 @@ func TestMain(m *testing.M) {
 	goleak.VerifyTestMain(m)
 }
 
-// ExampleNew wires a worker for the hero workflow.
+// ExampleNew wires a worker for the hero workflow. The sketch
+// package is split by concern (worker_options.go, worker_register.go,
+// worker_run.go; section 18.1); examples compile against the unchanged
+// package surface.
 func ExampleNew() {
 	c, err := client.New(client.Options{Namespace: "default"})
 	if err != nil {

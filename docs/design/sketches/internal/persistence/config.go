@@ -1,6 +1,9 @@
 package persistence
 
 // StoreConfig names one configured datastore (section 7.21).
+//
+// config.go owns only the two-store configuration types (one
+// concern, section 18.1); validation lives in internal/configuration.
 type StoreConfig struct {
 	Name         string
 	Plugin       string // postgres (the only implemented plugin)

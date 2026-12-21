@@ -7,6 +7,9 @@ import (
 // Pool is the pgx pool handle the generated queries bind to. The
 // generated surface itself lives in query/ (package query);
 // this type only wires connections.
+//
+// pool.go owns connection wiring only; LISTEN wakeups live in
+// wakeup.go (section 18.1).
 type Pool struct {
 	pool *pgxpool.Pool
 }

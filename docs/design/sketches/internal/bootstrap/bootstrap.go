@@ -10,6 +10,9 @@ import (
 )
 
 // Service is one long-lived component supervised by RunAll.
+//
+// bootstrap.go is the package's only file: Service and RunAll are
+// the one composition-root lifecycle concern (section 18.1(f)).
 type Service interface {
 	Name() string
 	Run(ctx context.Context) error

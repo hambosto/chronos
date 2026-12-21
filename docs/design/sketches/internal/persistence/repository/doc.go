@@ -9,4 +9,6 @@
 // repositories all share that one transaction (section 4: one
 // transaction per state change). Repository packages are created
 // only by the task implementing that domain (no placeholders).
+//
+// Files (section 18.1): repository.go (Bundle, New, Repositories), repository_transact.go (Transact, the only transaction site), repository_tx.go (bundleTx adapter delegating 1:1 to per-domain repositories).
 package repository

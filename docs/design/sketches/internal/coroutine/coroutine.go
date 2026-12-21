@@ -5,6 +5,9 @@ import "context"
 // Scope is the scheduler-scoped cancellation surface handed to
 // coroutines. The SDK adapts workflow.Context onto it; the two are
 // never conflated (section 9.7).
+//
+// coroutine.go is the package's only file: Scope, Coroutine and
+// Scheduler are the one scheduler concern (section 18.1(f)).
 type Scope interface {
 	Done() <-chan struct{}
 	Err() error

@@ -12,7 +12,10 @@ func TestMain(m *testing.M) {
 	goleak.VerifyTestMain(m)
 }
 
-// ExampleExecuteActivityAs shows the generic typed facade.
+// ExampleExecuteActivityAs shows the generic typed facade. The
+// sketch package is split by concern (workflow_activity.go,
+// workflow_future.go, workflow_errors.go; section 18.1); examples
+// compile against the unchanged package surface.
 func ExampleExecuteActivityAs() {
 	var ctx workflow.Context
 	type result struct{ ID string }

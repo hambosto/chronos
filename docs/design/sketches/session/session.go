@@ -3,19 +3,10 @@ package session
 import (
 	"chronos/design/sketches/workflow"
 	"errors"
-	"time"
 )
 
 // ErrFailed reports a failed host session.
 var ErrFailed = errors.New("session: failed")
-
-// Options configures one host session. CreationTimeout and
-// ExecutionTimeout are required and have no defaults.
-type Options struct {
-	CreationTimeout  time.Duration // required; 0 is invalid
-	ExecutionTimeout time.Duration // required; 0 is invalid
-	HeartbeatTimeout time.Duration // 0 means the 20s default
-}
 
 // Session is one live host session on a worker.
 type Session struct{}

@@ -6,8 +6,9 @@ import (
 	"time"
 )
 
-// queriesClaimParams maps the shared claim request onto the
-// generated claim parameters. now is the database timestamp input
+// queryClaimParams maps the shared claim request onto the
+// generated claim parameters; task_queue_params.go owns only this
+// mapping (section 18.1). now is the database timestamp input
 // (section 18.6) — adapters never read the application wall-clock.
 func queryClaimParams(req persistence.ClaimRequest, now time.Time) query.ClaimWorkflowTaskParams {
 	return query.ClaimWorkflowTaskParams{

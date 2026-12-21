@@ -1,297 +1,69 @@
-## 18a. Go Reference Patterns
+## 18a. Go Reference Patterns (index)
 
-Canonical, complete patterns for section 18. The compiled, lint-clean copies live in `docs/design/sketches/` (promote them into the real packages; change only via a `docs/DECISIONS.md` entry). Snippets here are the same shapes with bodies marked where the product implementation belongs.
+**Canonical organization** (go.dev/blog/organizing-go-code, go.dev/blog/package-names, Dave Cheney *SOLID Go Design* / package-oriented design, Uber Go Style Guide): a package is one reason to change, named by what it provides in one word; a file is one concern — primary `<type>.go` (type + constructor), splits `<type>_<concern>.go` grouped by receiver and import set; interfaces are declared by the consumer as narrow domain-language ports, adapters implement and translate errors/types at the boundary, dependencies point inward to core slices, and `internal/bootstrap` (the composition root) is the only place that knows concrete types. A tiny single-reason file/package stays whole — splitting it would be ceremony, not SRP.
+
+The canonical code is the compiled, lint-clean, tested sketches in `docs/design/sketches/` (change them only via a `docs/DECISIONS.md` entry; promote them into the real packages). This chapter is their **index**: the rule each pattern enforces plus the canonical sketch file(s) to copy from. It deliberately carries no Go excerpts of sketched patterns — a second hand-synced copy drifts (this chapter's excerpts previously drifted into a dead `classify`, a stale `RunAll`, and a non-compiling snippet). Artifacts with no sketch home stay here: the sqlc layout/`sqlc.yaml`/example SQL (§18a.6) and §18a.11 until the gateway sketch lands (M2). Section numbers §18a.1–§18a.11 are unchanged.
 
 ### 18a.1 Options struct constructor (client/worker shape)
 
-The snippet shows the load-bearing subset; the canonical client.Options field list is section 9.3 and the compiled shape is the sketch.
+Canonical: `client/client_options.go` (`Options`, `Validate`), `client/client.go` (`Client`, `New`, `Close`). The canonical `client.Options` field list is section 9.3.
 
-```go
-package client
-
-import (
-	"errors"
-	"fmt"
-	"go.uber.org/zap"
-	"time"
-)
-
-// Options configures a Client. The zero value is valid; each field's
-// zero semantics are documented at the field.
-type Options struct {
-	Namespace string
-	Logger    *zap.Logger // nil means zap.NewNop()
-	RPCTimeout time.Duration // 0 means the default cap (section 9.3)
-	// DisableWorkerEnvironmentInfo disables reporting once-per-worker
-	// environment info on the first heartbeat.
-	DisableWorkerEnvironmentInfo bool
-}
-
-// Validate reports the first invalid field combination.
-func (o Options) Validate() error {
-	if o.RPCTimeout < 0 {
-		return errors.New("client: RPCTimeout must not be negative")
-	}
-	return nil
-}
-
-// New constructs a Client. It performs no network I/O (the connection
-// is lazy), so it takes no context.Context.
-func New(opts Options) (*Client, error) {
-	if err := opts.Validate(); err != nil {
-		return nil, fmt.Errorf("client options: %w", err)
-	}
-	logger := opts.Logger
-	if logger == nil {
-		logger = zap.NewNop()
-	}
-	return &Client{opts: opts, logger: logger}, nil
-}
-
-// Client is a Chronos client. The receiver name is always c.
-type Client struct {
-	opts   Options
-	logger *zap.Logger
-}
-```
+- Configuration goes in an `Options` struct with per-field zero semantics documented at the field; `Validate()` is pure and reports the first invalid combination.
+- `New(opts) (*T, error)` wraps validation failure with `%w`, performs no I/O and takes no `context.Context` when construction is lazy (connections establish on first use); a nil injected logger becomes `zap.NewNop()` inside the constructor, never a global.
+- The constructed type is safe for concurrent use where its methods are.
 
 ### 18a.2 Errors: sentinel, typed, and mapping at the boundary
 
-```go
-package client
+Canonical: `client/client_errors.go` (sentinels, `ServerError`); `workflow/workflow_errors.go` (workflow application errors).
 
-import (
-	"context"
-	"errors"
-	"fmt"
-)
-
-// ErrWorkflowAlreadyStarted is returned (wrapped) when a start collides
-// with a running execution and Options.ErrorWhenAlreadyStarted is set.
-var ErrWorkflowAlreadyStarted = errors.New("workflow already started")
-
-// ErrStaleTaskToken rejects completions from a superseded task attempt.
-var ErrStaleTaskToken = errors.New("stale task token")
-
-// ServerError carries a wire error detail that has no typed Go form.
-// It unwraps to the underlying cause so context.Canceled and
-// context.DeadlineExceeded stay detectable with errors.Is.
-type ServerError struct {
-	Code   string
-	Detail string
-	err    error
-}
-
-func (e *ServerError) Error() string {
-	return fmt.Sprintf("server error %s (%s): %v", e.Code, e.Detail, e.err)
-}
-
-func (e *ServerError) Unwrap() error { return e.err }
-
-// Is reports true for ErrServer, so callers can branch on the class
-// without string matching.
-var ErrServer = errors.New("server error")
-
-func (e *ServerError) Is(target error) bool { return target == ErrServer }
-
-// classify is the single wire->Go translation point (section 9.7).
-func classify(err error) error {
-	if err == nil {
-		return nil
-	}
-	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-		return err // cancellation is never reclassified
-	}
-	// detail := wireDetailOf(err) // boundary code reads the typed detail
-	// switch detail { case "StaleTaskToken": return fmt.Errorf("%w: %w", ErrStaleTaskToken, err) }
-	return &ServerError{Code: "Internal", err: err}
-}
-
-var _ = classify
-```
-
-Workflow application errors keep fields unexported with accessors:
-
-```go
-package workflow
-
-import "time"
-
-// ApplicationErrorCategory classifies an ApplicationError for metrics.
-type ApplicationErrorCategory int
-
-const (
-	ApplicationErrorUnknown ApplicationErrorCategory = iota // zero; constructors map it to Normal
-	ApplicationErrorNormal
-	ApplicationErrorExpected
-)
-
-// ApplicationError is a business failure returned by workflow code.
-type ApplicationError struct {
-	message       string
-	errType       string
-	isNonRetryable  bool
-	nextRetryDelay time.Duration
-	category      ApplicationErrorCategory
-}
-
-// NewApplicationError creates an ApplicationError (never a struct literal).
-func NewApplicationError(message, errType string, opts ApplicationErrorOptions) *ApplicationError {
-	return &ApplicationError{message: message, errType: errType, isNonRetryable: opts.NonRetryable, nextRetryDelay: opts.NextRetryDelay, category: category}
-}
-
-// ApplicationErrorOptions carries the optional ApplicationError fields.
-type ApplicationErrorOptions struct {
-	NonRetryable   bool
-	NextRetryDelay time.Duration
-	Category       ApplicationErrorCategory
-}
-
-func (e *ApplicationError) Error() string        { return e.message }
-func (e *ApplicationError) Type() string          { return e.errType }
-func (e *ApplicationError) IsNonRetryable() bool    { return e.isNonRetryable }
-func (e *ApplicationError) Category() ApplicationErrorCategory { return e.category }
-```
+- Sentinels are package-prefixed lowercase (`errors.New("client: workflow already started")`); typed errors that wrap a cause expose `Unwrap` so `context.Canceled`/`context.DeadlineExceeded` stay detectable with `errors.Is`, and `Is` matching their class sentinel (e.g. `ErrServer`).
+- Wire→Go translation is a call-site `switch` on the typed detail where the error is received (section 9.7). There is no `classify` helper: a free function with no production caller is dead code (§22). Cancellation errors are never reclassified; they pass through the unwrap unchanged.
+- Workflow application errors keep fields unexported with accessors (`Type`, `IsNonRetryable`, `Category` — question-form boolean names, section 18.1), are built only through the constructor (never a struct literal outside the package), and the constructor maps the `ApplicationErrorUnknown` zero value to `ApplicationErrorNormal`.
 
 ### 18a.3 Consumer-defined interfaces, concrete returns
 
-```go
-package execution
+Canonical: `internal/execution/execution.go` (`ExecutionKey`, `Tx`, `ExecutionPersistence` port), `execution_state.go` (`State`, `Event`, `Command`), `execution_transition.go` (`TransitionFunc`).
 
-import (
-	"context"
-	"uuid"
-)
-
-// ExecutionPersistence is the execution slice's narrow view of persistence. It is declared
-// here (by the consumer), not by the store package. Implementations
-// live in internal/persistence and are wired by internal/bootstrap.
-type ExecutionPersistence interface {
-	// Apply runs one state-change transaction function with the expected
-	// db_version (section 18.7). fn is transaction-pure.
-	Apply(ctx context.Context, key ExecutionKey, expectedVersion int64, fn func(*Tx) error) error
-}
-
-// ExecutionKey identifies one execution row.
-type ExecutionKey struct {
-	NamespaceID uuid.UUID
-	WorkflowID  string
-	RunID       uuid.UUID
-}
-
-// Tx is the transaction-scoped write surface handed to fn.
-type Tx struct{ /* pool tx, unexported by design */ }
-```
+- The port is declared by the consuming slice, in domain language, with only the methods that slice calls (§18.2); implementations live in the adapter packages and are wired by `internal/bootstrap`.
+- `Tx` is the adapter-supplied, transaction-bound surface: the persistence adapter supplies it bound to the open transaction (§18a.6); the core never imports pgx or any driver type.
+- Constructors return concrete types; interfaces are accepted as parameters, never returned (§18.2).
 
 ### 18a.4 Goroutine ownership: errgroup service lifecycle with graceful shutdown
 
-```go
-package bootstrap
+Canonical: `internal/bootstrap/bootstrap.go` (`Service`, `RunAll`). The `connectService` adapter shape below has no sketch yet (lands with the gateway, M2); its rules are normative pattern text.
 
-import (
-	"context"
-	"errors"
-	"fmt"
-	"net/http"
-	"time"
-
-	"golang.org/x/sync/errgroup"
-)
-
-// Service is one long-lived component (gateway, dispatcher, a background
-// loop). Run blocks until ctx is cancelled or a fatal error occurs.
-type Service interface {
-	Name() string
-	Run(ctx context.Context) error
-}
-
-// RunAll supervises services under one errgroup. Shutdown order:
-// cancel the group context (stops accepting and signals loops), then
-// wait for drains inside the grace bound (section 14: 30s default).
-func RunAll(ctx context.Context, services []Service, grace time.Duration) error {
-	g, ctx := errgroup.WithContext(ctx)
-	for _, svc := range services {
-		g.Go(func() error {
-			if err := svc.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
-				return fmt.Errorf("%s: %w", svc.Name(), err)
-			}
-			return nil
-		})
-	}
-	done := make(chan error, 1)
-	go func() { done <- g.Wait() }()
-	timer := time.NewTimer(grace)
-	defer timer.Stop()
-	select {
-	case err := <-done:
-		if err != nil {
-			return fmt.Errorf("run services: %w", err)
-		}
-		return nil
-	case <-timer.C:
-		return fmt.Errorf("run services: drain exceeded %s grace: %w", grace, context.DeadlineExceeded)
-	}
-}
-
-// connectService adapts the Connect http.Server to the Service lifecycle.
-// Cancelling ctx drains via Shutdown under a bounded context, falling
-// back to Close after the bound.
-type connectService struct {
-	srv   *http.Server
-	grace time.Duration
-}
-
-func (s connectService) Name() string { return "gateway" }
-
-func (s connectService) Run(ctx context.Context) error {
-	errCh := make(chan error, 1) // buffered: the goroutine always exits
-	go func() { errCh <- s.srv.ListenAndServe() }()
-	select {
-	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.grace)
-		defer cancel()
-		if err := s.srv.Shutdown(shutdownCtx); err != nil {
-			return fmt.Errorf("gateway shutdown: %w", errors.Join(err, s.srv.Close()))
-		}
-		return <-errCh
-	case err := <-errCh:
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
-		}
-		return fmt.Errorf("gateway serve: %w", err)
-	}
-}
-
-Rules illustrated: the spawning goroutine (errgroup) owns the child; the buffered error channel lets the server goroutine always exit; Connect drains with `http.Server.Shutdown` under the configured grace bound (`Close` on timeout — the same duration `RunAll` enforces, never a second hard-coded one); cleanup uses `WithoutCancel` + a fresh bounded timeout, never the cancelled ctx; every exit path stops the timer/server.
+- The spawning goroutine owns the child: one `errgroup` under a cancelable run context in `RunAll`; `context.Canceled` from a stopping service is filtered, other errors are name-wrapped.
+- `grace` must be positive (validated); expiry cancels the run context (telling every service to stop) and returns a `context.DeadlineExceeded`-wrapping error for `main` to exit on — pools are never closed under still-running services. The join runs in a goroutine feeding a buffered channel so the owner always reaps it; every timer stops on every exit path.
+- `connectService` adapts `http.Server` to the same lifecycle: the serve goroutine writes to a buffered error channel (it always exits), cancellation drains via `Shutdown` under `context.WithoutCancel` + the same configured grace bound (never a second hard-coded duration) with `Close` as fallback joined via `errors.Join`, and `http.ErrServerClosed` maps to nil. Cleanup never uses the cancelled context.
 
 ### 18a.5 Deterministic scheduler contract (workflow coroutines)
 
-The SDK scheduler (`sdk/internal/coroutine`) has exactly one dispatcher goroutine. Invariants:
+Canonical: `internal/coroutine/coroutine.go` (contract) and `internal/coroutine/doc.go` (invariants). Product home: `sdk/internal/coroutine` (section 9.2/9.5).
 
-- Each workflow coroutine runs on its own goroutine but is **parked** on its private `resume chan struct{}` (unbuffered) whenever it is not running. Only the dispatcher ever sends on it — that send is the happens-before edge that makes the single-runnable invariant race-free (Memory Model).
-- A coroutine yields by sending a `yield{kind}` message on the shared `events` channel and then receiving from its `resume` channel. SDK primitives (futures, channels, selectors, timers, `Sleep`) are the only legal blocking points; workflow code never blocks on a real channel, mutex or `time.Sleep` (enforced by `chronos check`, section 9.5).
-- The dispatcher processes events in a fixed order (ready queue FIFO by spawn order; timer wakeups by (deadline, sequence)), so interleaving is deterministic for a given history.
-- Panics are recovered in the coroutine wrapper and sent to the dispatcher as `panicked{v}`; the dispatcher converts them to a workflow-task failure. They never escape the goroutine.
-- Task teardown (completion, failure, cancellation): the dispatcher aborts every parked coroutine — each primitive's park select includes the task `done` channel, so coroutines unwind to the wrapper, report `done`, and the scheduler joins them with a `WaitGroup` before returning. `WaitGroup.Add(1)` happens before each spawn (never inside the coroutine), with `Done` deferred in the wrapper. The dispatcher's ready slice is owned by the dispatcher goroutine alone: pre-`Run` spawns are confined to setup, and spawns during a task arrive only via the shared `events` channel — never by concurrent direct `Spawn` calls. `goleak` in tests proves zero survivors.
-- Cancellation is a scope close broadcast: primitives select on `scope.Done()` while parked, so a cancelled coroutine wakes, runs deferred cleanup (e.g. compensation plans), and yields `done`.
+- Exactly one dispatcher goroutine; each workflow coroutine parks on its private unbuffered `resume` channel whenever not running, and the dispatcher's send is the happens-before edge that makes the single-runnable invariant race-free.
+- A coroutine yields by sending `yield{kind}` on the shared `events` channel, then receiving from its `resume` channel. SDK primitives (futures, channels, selectors, timers, `Sleep`) are the only legal blocking points; blocking on a real channel, mutex or `time.Sleep` in workflow code is rejected by `chronos check` (§9.5).
+- Fixed processing order (ready queue FIFO by spawn order; timer wakeups by (deadline, sequence)) makes interleaving deterministic for a given history. Panics are recovered in the coroutine wrapper, sent to the dispatcher as `panicked{v}`, and converted to a workflow-task failure — they never escape the goroutine.
+- Teardown aborts every parked coroutine (each primitive's park select includes the task `done` channel), joins them with a `WaitGroup` (`Add(1)` before spawn, `Done` deferred in the wrapper) before returning; the ready slice is owned by the dispatcher alone (pre-`Run` spawns are setup-confined, in-task spawns arrive via `events`). `goleak` in tests proves zero survivors. Cancellation is a scope-close broadcast via `scope.Done()`.
 
-`iter.Seq` coroutines were evaluated and rejected: pull iteration cannot express push-style blocking workflow code (`future.Get()` in the middle of user code) without rewriting user workflows into generator form. Explicit state machines were rejected for the same reason (DECISIONS §12).
+`iter.Seq` coroutines were evaluated and rejected: pull iteration cannot express push-style blocking workflow code (`future.Get()` mid-expression) without rewriting user workflows into generator form. Explicit state machines were rejected for the same reason (DECISIONS §12).
 
 ### 18a.6 sqlc layout and transactions (no helper)
 
 Layout (normative — authored SQL and generated Go never mix):
 
 ```text
-internal/persistence/          contracts only: doc.go (layout), history.go (HistoryStore/Tx ports), config.go, errors.go
+internal/persistence/          contracts only: doc.go (layout), history.go (HistoryStore/Tx ports), history_claim.go, history_event.go, config.go, errors.go
   sql/                        authored statements (this is where SQL is written)
     executions.sql            -- name: ClaimWorkflowTask :one
     queue_tasks.sql
     timer_tasks.sql
     catalog.sql
-  query/                      sqlc-generated Go (package query) — never hand-edited
+  query/                      sqlc-generated Go (package query) — never hand-edited; generated per-query files (query.go surface + query_<query>.go, e.g. query_claim.go)
   migrations/                 golang-migrate SQL (DDL + schema versions)
   repository/                 per-domain repositories + Bundle.Transact (the ONLY tx site)
-    repository.go             Bundle + Repositories bundle + bundleTx adapter
+    repository.go             Bundle + New + Repositories bundle
+    repository_transact.go    Transact (the ONLY tx site)
+    repository_tx.go          bundleTx adapter (1:1 delegation to domain repositories)
     queue/                    task_queue.go + task_queue_claim.go + task_queue_<concern>.go
     history/  execution/  …   one package per domain, created by its implementing task
   pool/                       pool.go + wakeup.go only (no query, no Transact)
@@ -319,7 +91,7 @@ sql:
     queries: "internal/persistence/sql"
     gen:
       go:
-        package: "queries"
+        package: "query"
         out: "internal/persistence/query"
         sql_package: "pgx/v5"
         emit_interface: false
@@ -355,294 +127,47 @@ sql:
             go_type: "float64"
 ```
 
-One `db_type` override covers only nullable *or* non-nullable columns, hence the pair for `uuid` (stdlib `uuid` has no `NullUUID`, so nullable maps to `*uuid.UUID`) — per the sqlc datatypes reference. Numeric and time overrides need no nullable pair: `emit_pointers_for_null_types: true` already maps nullable numeric/time columns to `*int16`/`*int32`/`*int64`/`*float32`/`*float64`/`*time.Time`. The surface below is exactly what sqlc emits with that config. There is no persistence store wrapper, no `ExecTx`, and no retry helper — transactions are inline at the call site:
+One `db_type` override covers only nullable *or* non-nullable columns, hence the pair for `uuid` (stdlib `uuid` has no `NullUUID`, so nullable maps to `*uuid.UUID`) — per the sqlc datatypes reference. Numeric and time overrides need no nullable pair: `emit_pointers_for_null_types: true` already maps nullable numeric/time columns to `*int16`/`*int32`/`*int64`/`*float32`/`*float64`/`*time.Time`.
 
-```go
-package query
+Canonical sketches: `internal/persistence/query/query.go` (the generated surface sqlc emits with this config — `DBTX` stays confined to that generated package and is never a consumer port, §18.2; `New`, `WithTx`), `query/query_claim.go` (per-query generated file shape), `repository/repository.go` (`Bundle`, `New`, `Repositories`), `repository/repository_transact.go` (`Transact`), `repository/repository_tx.go` (`bundleTx`), `repository/queue/` (`task_queue.go`, `task_queue_claim.go`, `task_queue_params.go`).
 
-import (
-	"context"
-
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-)
-
-// DBTX is the pgx surface sqlc generates against (sql_package: pgx/v5):
-// conditional members appear only when used — CopyFrom with :copyfrom,
-// SendBatch with :batch* annotations. DBTX stays confined to this generated package and is never a consumer port (section 18.2).
-type DBTX interface {
-	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
-	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
-}
-
-// Queries is the sqlc-generated query set.
-type Queries struct{ db DBTX }
-
-// New constructs the generated query set over a pool or transaction.
-func New(db DBTX) *Queries { return &Queries{db: db} }
-
-// WithTx returns a copy bound to tx (pgx implicit statement cache:
-// emit_prepared_queries stays false — never Prepare by hand).
-func (q *Queries) WithTx(tx pgx.Tx) *Queries { return &Queries{db: tx} }
-```
-
-Call-site transaction (the whole flow — begin, bind, run, commit/rollback):
-
-```go
-tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
-if err != nil {
-	return fmt.Errorf("begin tx: %w", err)
-}
-defer tx.Rollback(context.WithoutCancel(ctx)) //nolint:errcheck // bounded cleanup under the request ctx's values (section 18.3); no-op error after Commit; also covers panic unwinding
-qtx := q.WithTx(tx)
-if err := fn(qtx); err != nil {
-	return fmt.Errorf("tx work: %w", err)
-}
-if err := tx.Commit(ctx); err != nil {
-	return fmt.Errorf("commit tx: %w", err)
-}
-```
+- `Bundle.Transact` is the **only** transaction site: it opens one PostgreSQL transaction at the given database timestamp (§18.6), binds the generated queries once with `WithTx`, hands `fn` a `bundleTx` delegating 1:1 to per-domain repositories sharing that one transaction, and commits only if `fn` returns nil. There is no standalone BeginTx/WithTx example and no persistence store wrapper, `ExecTx`, or retry helper — domain repositories never open transactions.
+- Rollback is deferred under `context.WithoutCancel` (covers panic unwinding; rollback-after-commit is a deliberate no-op, excluded in §18.13). Adding a domain means one repository package + one `Repositories` field + (where the shared port needs it) one delegating method — never a new transaction site.
 
 ### 18a.7 Config and logging (no clock abstraction — section 18.6)
 
-There is no `Clock` type in Chronos: engine transitions take the database timestamp as a plain `time.Time` input (`now` parameter of `TransitionFunc`), background loops use `time.Timer` in the owning package, and tests use `synctest` bubbles or real DB timers. The config/logging shapes follow.
+Canonical: `internal/configuration/configuration.go` (`Config`, `HistoryConfig`), `configuration_server.go` (`ServerConfig`), `configuration_persistence.go` (`PersistenceConfig`), `configuration_validate.go` (`Validate`); `internal/execution/execution_transition.go` (`TransitionFunc`).
 
-```go
-package execution
-
-import "time"
-
-// TransitionFunc is the pure-core shape (section 18.6): database now()
-// arrives as a plain value, there is no Clock parameter.
-type TransitionFunc func(now time.Time, s State, cmds []Command) (State, []Event, error)
-```
-
-```go
-package configuration
-
-import (
-	"errors"
-	"time"
-)
-
-// Config is the one configuration tree. It is loaded once in
-// internal/configuration (viper.New(); flags > env > file, section 12),
-// wired by internal/bootstrap, and passed to constructors; nothing
-// reads globals.
-type Config struct {
-	Server  ServerConfig
-	Persistence PersistenceConfig
-	History HistoryConfig
-}
-
-type ServerConfig struct {
-	Addr                 string // main listener: Connect RPCs + UI/SSE/admin on one mux (section 18.8)
-	AdminAddr            string // loopback listener for pprof only; empty disables it (section 13)
-	RPCReadHeaderTimeout time.Duration // required positive (section 8)
-	RPCIdleTimeout       time.Duration // required positive
-	MaxMessageBytes      int           // required positive; Appendix A caps (connecthttp.WithReadMaxBytes)
-	MaxStreamBytes       int64         // required positive; outer http.MaxBytesHandler cap
-	ShutdownGrace        time.Duration
-}
-
-type PersistenceConfig struct {
-	DSN               string // from env/file only; never logged
-	MaxConns          int32
-	MinConns          int32
-	MinIdleConns      int32
-	MaxConnLifetime   time.Duration
-	MaxConnIdleTime   time.Duration
-	PingTimeout       time.Duration
-}
-
-type HistoryConfig struct {
-	MaxPageSize int
-}
-
-// Validate is pure: the loader substitutes environment-specific
-// values (the dev DSN) before calling it, never the other way round.
-func (c Config) Validate() error {
-	if c.Server.Addr == "" {
-		return errors.New("config: server addr is required")
-	}
-	if c.Server.RPCReadHeaderTimeout <= 0 || c.Server.RPCIdleTimeout <= 0 || c.Server.MaxMessageBytes <= 0 {
-		return errors.New("config: server rpc timeouts/message limit must be positive (section 8)")
-	}
-	if c.Server.MaxStreamBytes <= 0 {
-		return errors.New("config: server max stream bytes must be positive (section 8)")
-	}
-	poolInvalid := c.Persistence.MaxConns <= 0 ||
-		c.Persistence.MinConns < 0 ||
-		c.Persistence.MinIdleConns < 0 ||
-		c.Persistence.MinIdleConns > c.Persistence.MinConns ||
-		c.Persistence.MinConns > c.Persistence.MaxConns
-	if poolInvalid {
-		return errors.New("config: persistence pool sizes invalid (min idle <= min <= max, max > 0)")
-	}
-	if c.Persistence.MaxConnLifetime <= 0 || c.Persistence.MaxConnIdleTime <= 0 || c.Persistence.PingTimeout <= 0 {
-		return errors.New("config: persistence connection lifetime/idle/ping timeout must be positive (section 18.7)")
-	}
-	if c.Server.ShutdownGrace <= 0 {
-		return errors.New("config: server shutdown grace must be positive (section 14)")
-	}
-	if c.Persistence.DSN == "" {
-		return errors.New("config: persistence dsn is required (secret via env/file only)")
-	}
-	return nil
-}
-```
-
-Logging is `zap` with an injected logger (built once in bootstrap via `zap.Config.Build()` — `NewProductionOrDie` only in `main`) and fixed keys:
-
-```go
-logger := baseLogger.With(
-	zap.String("component", "dispatcher"),
-	zap.String("namespace", namespaceID),
-	zap.String("workflow_id", workflowID),
-	zap.String("run_id", runID),
-)
-logger.Info("task claimed", zap.Int64("event_id", eventID), zap.String("task_queue", queue))
-```
-
-Never log payload bytes, credentials, `auth_context` values, or full DSNs.
+- There is no `Clock` type: engine transitions take the database timestamp as a plain `time.Time` input (the `now` parameter of `TransitionFunc`), background loops use `time.Timer` in the owning package, and tests use `synctest` bubbles or real DB timers.
+- `Config` is the one configuration tree, loaded once in `internal/configuration` (`viper.New()`; flags > env > file, section 12), wired by `internal/bootstrap`, and passed to constructors; nothing reads globals. `Validate` is pure — the loader substitutes environment-specific values (the dev DSN) before calling it, never the other way round. The DSN is a secret supplied via env/file only and never logged.
+- Logging is `zap` with an injected logger (built once in bootstrap via `zap.Config.Build()`; `NewProductionOrDie` only in `main`) and fixed keys: `component`, `namespace`, `workflow_id`, `run_id` on the logger; `event_id`, `task_queue` on the event. Never log payload bytes, credentials, `auth_context` values, or full DSNs.
 
 ### 18a.8 Generic typed facade over the dynamic core (SDK)
 
-```go
-package workflow
+Canonical: `workflow/workflow_activity.go` (`ExecuteActivityAs` over `ExecuteActivity`), `workflow/workflow_future.go` (`Future[T]`, `Get`).
 
-// ExecuteActivityAs is the typed facade over ExecuteActivity. The
-// registry/replay core stays name-based (any); this wrapper only adds
-// compile-time argument/result checking at the call site.
-func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) Future[T] {
-	return ExecuteActivity(ctx, activity, args...).(Future[T])
-}
-
-// Future is one in-flight async result, erased in storage and typed
-// at Get (the sketch in docs/design/sketches/workflow is canonical).
-type Future[T any] struct {
-	value any
-	err   error
-}
-
-// Get blocks (by yielding to the scheduler) until the result is ready.
-func (f Future[T]) Get(ctx Context) (T, error) {
-	var zero T
-	if f.err != nil {
-		return zero, f.err
-	}
-	if f.value == nil {
-		return zero, nil
-	}
-	typed, ok := f.value.(T)
-	if !ok {
-		return zero, &ApplicationError{message: "activity result type mismatch", errType: "TypeMismatch"}
-	}
-	return typed, nil
-}
-```
+- The registry/replay core stays name-based (`any`); `ExecuteActivityAs[T]` is a same-package typed facade that converts the erased result fields — never an assertion cast of `Future[any]`.
+- `Future[T]` is erased in storage and typed at `Get`: a stored error passes through, a nil value yields the zero `T`, and a comma-ok assertion failure yields a `TypeMismatch` `ApplicationError` (never a panic, §18.2). `Get` blocks by yielding to the scheduler, never on a real channel.
 
 ### 18a.9 Testing pattern (synctest/DB timers + goleak + table-driven)
 
-```go
-package execution // internal unit test: backoff is unexported; black-box conformance tests stay external (section 15)
+Canonical proof: `goleak.VerifyTestMain` in `client/client_example_test.go`, `worker/worker_example_test.go`, `workflow/workflow_example_test.go`. The table-driven shape is normative pattern text (first exercised by product tests).
 
-import (
-	"testing"
-	"time"
-
-	"go.uber.org/goleak"
-)
-
-func TestMain(m *testing.M) {
-	goleak.VerifyTestMain(m,
-		goleak.IgnoreAnyFunction("github.com/jackc/pgx/v5/pgxpool.(*Pool).backgroundHealthCheck"), // exact-function only; VerifyNone is forbidden under t.Parallel
-	)
-}
-
-func TestBackoff(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name     string
-		input    time.Duration
-		expected time.Duration
-	}{
-		{name: "one second", input: time.Second, expected: time.Second},
-		{name: "two seconds", input: 2 * time.Second, expected: 4 * time.Second},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			if got := backoff(tt.input); got != tt.expected {
-				t.Errorf("backoff(%v) = %v; want %v", tt.input, got, tt.expected)
-			}
-		})
-	}
-}
-```
-
-Helpers call `t.Helper()` first; tests use `synctest` bubbles (pure unit tests) or real DB timers (conformance), never `time.Sleep` and never a fake clock; timing-sensitive suites run without `-race` (section 15).
+- Every package that starts goroutines verifies leaks in `TestMain` with `goleak.VerifyTestMain`, using exact-function ignores only (pgxpool `backgroundHealthCheck` first; whole-package ignores forbidden, `VerifyNone` forbidden under `t.Parallel` — §15/§18.11).
+- Table-driven tests (`name`/`input`/`expected`), `t.Parallel()` on parent and subtests where §15 allows, helpers call `t.Helper()` first. Tests use `synctest` bubbles (pure unit tests) or real DB timers (conformance) — never `time.Sleep`, never a fake clock. Timing-sensitive suites run without `-race` (§15).
 
 ### 18a.10 Consumer-defined interface with a small test fake
 
-The consumer declares the narrow port; the test supplies a struct fake — never a generated mock of a giant interface (section 18.2).
+Pattern text — no sketch fake yet; the first slice test lands its fake with the implementing task, hand-written to this shape.
 
-```go
-package execution
-
-import "context"
-
-// TaskSource is dispatcher's narrow view of the queue (consumer-defined).
-type TaskSource interface {
-	Claim(ctx context.Context, queue string, limit int) ([]Task, error)
-}
-
-// Task is one claimed unit of work.
-type Task struct {
-	ID      string
-	Payload []byte
-}
-
-package execution_test
-
-import (
-	"context"
-	"slices"
-	"testing"
-
-	"chronos/internal/execution"
-)
-
-// fakeSource is a hand-written test fake for execution.TaskSource.
-type fakeSource struct {
-	tasks []execution.Task
-	err   error
-}
-
-func (f *fakeSource) Claim(ctx context.Context, queue string, limit int) ([]execution.Task, error) {
-	if f.err != nil {
-		return nil, f.err
-	}
-	return slices.Clone(f.tasks), nil // never hand out internal storage (section 18.2)
-}
-
-func TestClaim(t *testing.T) {
-	t.Parallel()
-	src := &fakeSource{tasks: []execution.Task{{ID: "t1"}}}
-	got, err := src.Claim(t.Context(), "orders", 1)
-	if err != nil {
-		t.Fatalf("Claim: %v", err)
-	}
-	if len(got) != 1 || got[0].ID != "t1" {
-		t.Errorf("Claim = %+v; want one task t1", got)
-	}
-}
-```
+- The consumer declares the narrow port (§18a.3); the test supplies a small struct fake implementing it — never a generated mock of a giant interface (§18.2), never testify/mock (§18.11).
+- Failure injection is a field (`err error`) checked first; results are cloned on the way out (`slices.Clone`) — a fake never hands out its internal storage (§18.2).
 
 ### 18a.11 Connect server + mux setup
 
 One stdlib `http.Server` serves everything: Connect RPCs (h2c via `http.Protocols` for cleartext gRPC clients) mounted on the mux, plus a Gin engine at `/` for the embedded UI, SSE and admin handlers — the Connect-native shape (connectrpc.com/docs/go/deployment) with Gin deleting hand-written JSON boilerplate on the non-RPC surface only. Long-poll and SSE handlers own deadlines via request context. The only second listener is loopback `pprof` (§13).
+
+Source: pattern text per §18.8 — no gateway sketch yet (lands with M2), so this snippet is the only copy until then; when the sketch lands it becomes canonical and this section turns into an index entry like the others.
 
 ```go
 package gateway
@@ -659,45 +184,44 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
+// Options configures NewConnectServer. Interceptors are passed to
+// each generated handler in argument order (recovery ->
+// logging/metrics -> authn -> authz -> ratelimit), first outermost;
+// Register mounts the generated handlers on the mux.
+type Options struct {
+	Server       config.ServerConfig
+	Interceptors []connect.Interceptor
+	Register     func(*http.ServeMux)
+	Ready        http.Handler
+	Rest         http.Handler // Gin engine
+}
+
 // NewConnectServer builds the single HTTP server: Connect RPCs, UI, SSE,
-// admin and health share one mux on one listener. Interceptors passed to
-// connect.NewServer fire in argument order (recovery -> logging/metrics ->
-// authn -> authz -> ratelimit), first outermost; generated
-// RegisterXxxHandler calls register on the server; grpchealth/v2 registers
-// via grpchealth.Register(server, checker) and grpcreflect/v2 (dev only)
-// via grpcreflect.Register(server). http.Protocols enables HTTP/1 +
-// unencrypted HTTP/2 (h2c) for cleartext gRPC clients; TLS is configured
-// by the caller. The loopback pprof listener is a separate small
-// http.Server built the same way (section 13).
-func NewConnectServer(
-	cfg config.ServerConfig,
-	interceptors []connect.ServerInterceptor,
-	register func(*connect.Server),
-	readyHandler,
-	rest http.Handler,
-) (*http.Server, error) {
-	if cfg.RPCReadHeaderTimeout <= 0 || cfg.RPCIdleTimeout <= 0 {
-		return nil, errors.New("gateway: RPC server timeouts must be positive")
+// admin and health share one mux on one listener. http.Protocols enables
+// HTTP/1 + unencrypted HTTP/2 (h2c) for cleartext gRPC clients; TLS is
+// configured by the caller. The loopback pprof listener is a separate
+// small http.Server built the same way (section 13).
+func NewConnectServer(opts Options) (*http.Server, error) {
+	if opts.Server.RPCReadHeaderTimeout <= 0 || opts.Server.RPCIdleTimeout <= 0 {
+		return nil, errors.New("gateway: rpc server timeouts must be positive")
 	}
-	if cfg.MaxMessageBytes <= 0 {
+	if opts.Server.MaxMessageBytes <= 0 {
 		return nil, errors.New("gateway: message size limit must be positive")
 	}
-	server := connect.NewServer(interceptors...)
-	register(server)
 	mux := http.NewServeMux()
-	connecthttp.Mount(mux, server, connecthttp.WithReadMaxBytes(cfg.MaxMessageBytes))
+	opts.Register(mux)
 	mux.Handle("GET /health", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
-	mux.Handle("GET /ready", readyHandler) // readiness probe (DB ping), 503 until ready
-	mux.Handle("/", otelhttp.NewMiddleware("chronos.http")(rest)) // Gin engine behind otelhttp; Connect mounts outside it
+	mux.Handle("GET /ready", opts.Ready) // readiness probe (DB ping), 503 until ready
+	mux.Handle("/", otelhttp.NewMiddleware("chronos.http")(opts.Rest)) // Gin engine behind otelhttp; Connect mounts outside it
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
 	protocols.SetUnencryptedHTTP2(true)
 	return &http.Server{
-		Addr:              cfg.Addr,
-		Handler:           http.MaxBytesHandler(mux, cfg.MaxStreamBytes),
+		Addr:              opts.Server.Addr,
+		Handler:           http.MaxBytesHandler(mux, opts.Server.MaxStreamBytes),
 		Protocols:         protocols,
-		ReadHeaderTimeout: cfg.RPCReadHeaderTimeout,
-		IdleTimeout:       cfg.RPCIdleTimeout,
+		ReadHeaderTimeout: opts.Server.RPCReadHeaderTimeout,
+		IdleTimeout:       opts.Server.RPCIdleTimeout,
 	}, nil
 }
 
@@ -713,5 +237,3 @@ func ShutdownConnect(ctx context.Context, srv *http.Server, checker grpchealth.C
 	return nil
 }
 ```
-
----

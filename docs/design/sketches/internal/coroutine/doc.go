@@ -11,4 +11,6 @@
 //     the dispatcher, never escaping the goroutine;
 //   - teardown aborts and joins every parked coroutine, so -race and
 //     goleak prove zero survivors.
+//
+// Files (section 18.1): coroutine.go only — Scope, Coroutine and Scheduler are the one scheduler concern, kept together under the tiny-cohesive exception (section 18.1(f)).
 package coroutine
