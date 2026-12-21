@@ -30,9 +30,9 @@ Canonical: `internal/execution/execution.go` (`ExecutionKey`, `Tx`, `ExecutionPe
 
 ### 18a.4 Goroutine ownership: errgroup service lifecycle with graceful shutdown
 
-Canonical: `internal/bootstrap/bootstrap.go` (`Service`, `RunAll`). The `connectService` adapter shape below has no sketch yet (lands with the gateway, M2); its rules are normative pattern text.
+Canonical: `internal/bootstrap/bootstrap.go` (`Service`, `RunAll` — promoted verbatim as `Run(ctx, services, grace)` per §17.1; `RunAll` is the only supervisor shape, never a second blocking `Run`). The `connectService` adapter shape below has no sketch yet (lands with the gateway, M2); its rules are normative pattern text.
 
-- The spawning goroutine owns the child: one `errgroup` under a cancelable run context in `RunAll`; `context.Canceled` from a stopping service is filtered, other errors are name-wrapped.
+- The spawning goroutine owns the child: one `errgroup` under a cancelable run context in `Run` (sketch `RunAll`); `context.Canceled` from a stopping service is filtered, other errors are name-wrapped.
 - `grace` must be positive (validated); expiry cancels the run context (telling every service to stop) and returns a `context.DeadlineExceeded`-wrapping error for `main` to exit on — pools are never closed under still-running services. The join runs in a goroutine feeding a buffered channel so the owner always reaps it; every timer stops on every exit path.
 - `connectService` adapts `http.Server` to the same lifecycle: the serve goroutine writes to a buffered error channel (it always exits), cancellation drains via `Shutdown` under `context.WithoutCancel` + the same configured grace bound (never a second hard-coded duration) with `Close` as fallback joined via `errors.Join`, and `http.ErrServerClosed` maps to nil. Cleanup never uses the cancelled context.
 
