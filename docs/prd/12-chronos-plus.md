@@ -2,7 +2,7 @@
 
 ### 10.1 Jobs fast path (X01)
 
-For high-volume fire-and-forget work that does not need durable orchestration. Jobs have no event history, just a row and an attempts log, so they reach 10x the throughput of workflows.
+For high-volume fire-and-forget work that does not need durable orchestration. Jobs have no event history, just a row and an attempts log, so they target an order-of-magnitude higher throughput than workflows (measured gate: section 16 absolute targets and M10).
 
 - Table `jobs` with: ID, namespace, queue, kind, payload, state (`scheduled`, `available`, `running`, `completed`, `retryable`, `dead`, `cancelled`), priority, attempt and max attempts, `run_at`, timeout, `unique_key`, `idempotency_key`, tags, lease expiry, last error.
 - Claim with `FOR UPDATE SKIP LOCKED` ordered by priority, then `run_at`. Lease with heartbeats, a reaper requeues expired leases, retries use exponential backoff with full jitter, and exhausted jobs go to the dead state (dead-letter queue) and can be retried from the UI.
@@ -12,7 +12,7 @@ For high-volume fire-and-forget work that does not need durable orchestration. J
 
 ### 10.2 Concurrency groups (X02)
 
-A group is a key expression (for example `customer_id` from an indexed attribute or job tag) with `max_running`, `rate_per_sec` and `burst`. Workflow starts and jobs that exceed the cap wait in a fair queue (round-robin across keys, using the fairness scheduler of section 7.14). Configure per namespace and per task queue through the API, CLI and UI. Add a fairness test: one noisy tenant with 10,000 tasks and 10 quiet tenants with 10 tasks each; the quiet tenants' p99 wait must stay below a documented bound.
+A group is a key expression (for example `customer_id` from an indexed attribute or job tag) with `max_running`, `rate_per_sec` and `burst`. Workflow starts and jobs that exceed the cap wait in a fair queue (round-robin across keys, using the fairness scheduler of section 7.14). Configure per namespace and per task queue through the API, CLI and UI. Add a fairness test: one noisy tenant with 10,000 tasks and 10 quiet tenants with 10 tasks each; the quiet tenants' p99 wait must stay below a documented bound. Bound (Chronos X02 target, section 16): quiet-tenant start p99 under 50ms at the section 14 load profile (4 vCPU, no-race timing job, section 15).
 
 ### 10.3 Declarative workflows (X03)
 

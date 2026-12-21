@@ -1,6 +1,6 @@
 ## Appendix A. Limits and Defaults
 
-Every value is a dynamic configuration key (D01) with this default. Warning thresholds log a warning and set a flag. Error thresholds reject the operation or fail the task.
+Every value is a dynamic configuration key (D01) with this default. Warning thresholds log a warning and set a flag. Error thresholds reject the operation or fail the task. Payload-size caps apply in pipeline order and never stack ambiguously: (1) transport — the 4 MiB single-API-request hard cap bounds the whole RPC message; (2) converter/codec — after decode, each individual payload is measured against the warn 512 KiB / error 2 MiB single-payload limits (an over-limit inline payload is rejected here and never reaches offload); (3) offload — payloads at/over the offload threshold (section 9.4: 256 KiB default) are stored behind claims instead of inline, so the 2 MiB inline error does not fire for offloaded bytes, while the retrieved/offloaded payload ceiling (50 MiB, offload row below) bounds the stored object itself; a payload that is both inline-required (no offload driver configured) and over 2 MiB fails at step 2. Engine-transaction 4 MiB bounds the event+task write set of one transaction, independent of the transport cap.
 
 | Limit | Default |
 | --- | --- |
@@ -9,8 +9,8 @@ Every value is a dynamic configuration key (D01) with this default. Warning thre
 | One engine transaction (all events and tasks written together) | 4 MiB |
 | History size | warn at 10 MiB, error at 50 MiB (the execution is terminated) |
 | History event count | warn at 10,240, error at 51,200 (the execution is terminated) |
-| Total updates recorded in history per execution | 2,000 (terminates above) |
-| Signals received per execution | 10,000 (terminates above) |
+| Total updates recorded in history per execution | 2,000 (new update rejected above; execution continues) |
+| Signals received per execution | 10,000 (new signal rejected above; execution continues) |
 | In-flight updates per execution | 10 |
 | Pending activities per workflow | 2,000 |
 | Pending child workflows per workflow | 2,000 |
@@ -23,19 +23,19 @@ Every value is a dynamic configuration key (D01) with this default. Warning thre
 | Bridge operation handler and completion callbacks (T35, T36) | handler deadline 10 seconds; at most one async backing per invocation; one signal per invocation through the bridge-aware workflow client; query-backed sync operations require reference server 1.33.0; update-backed operations require 1.32.0 and update cancellation returns `NOT_IMPLEMENTED`; handler validation errors return retryable `INTERNAL`; Direct Activity backing requires activity ID plus start-to-close or schedule-to-close timeout; callback target same namespace only with task queue/service/operation; callback notification returns empty acknowledgement; at-least-once delivery |
 | Event groups (W32) | explicit group ID nonempty and stored verbatim (never codec-encoded); label decoded text at most 400 bytes default; explicit/per-command groups additive with first-ID-wins; update handler implicit `inbound-update:<updateID>` group replaces ambient explicit scope; no limit on event type or dedicated capability field |
 | Links | at most 10 links per API request; 4,000 bytes per link; at most 2,000 links and 2 MiB total per Direct Activity or Direct bridge call |
-| Activity rules (W28) | 10 rules per namespace by default (`rule.maxActivityRulesPerNamespace`; reference default 10); feature flag default false |
+| Activity rules (W28) | 10 rules per namespace by default (`frontend.maxWorkflowRulesPerNamespace`=10 reference key; Chronos product spelling `rule.maxActivityRulesPerNamespace`); feature flag default false |
 | Virtual time (W29) | workflow and schedule feature flags both default false; default max skips per session 200; maximum accumulated skipped duration 10 years (3,650 days); fast-forward duration must be positive and below the accumulated cap; schedule enabling requires a bounded fast-forward |
 | Worker settings (Q14) | feature flag default true; workflow cache size and simple (`max_pollers`) or autoscaling (`min_pollers` >= 1, `max_pollers` >= min, `initial_pollers` between min and max) poller behavior |
-| Namespace soft delete and restore (N09) | soft-delete flag `frontend.enableNamespaceSoftDelete` default false; restore convergence wait 5s (`frontend.namespaceRestoreConvergenceWait`), convergence poll 200ms; restore job page size 1,000; refresh rate 100 requests/second (`worker.namespaceRestoreRefreshRPS`); refresh concurrency 20 (`worker.namespaceRestoreRefreshConcurrency`); activity heartbeat timeout 1 minute with heartbeat checkpoint every 15 seconds and after each page; refresh activity retry initial 10s, coefficient 1.7, max 5m; per-cluster refresh retry 1s doubling to max 1m; one restore record per namespace |
+| Namespace soft delete and restore (N09) | soft-delete flag `frontend.enableNamespaceSoftDelete` default false (Chronos-product key: no v1.33.0 server setting exists — the pinned server handler is unimplemented; API fields only); restore convergence wait 5s (`frontend.namespaceRestoreConvergenceWait`), convergence poll 200ms; restore job page size 1,000; refresh rate 100 requests/second (`worker.namespaceRestoreRefreshRPS`); refresh concurrency 20 (`worker.namespaceRestoreRefreshConcurrency`); activity heartbeat timeout 1 minute with heartbeat checkpoint every 15 seconds and after each page; refresh activity retry initial 10s, coefficient 1.7, max 5m; per-cluster refresh retry 1s doubling to max 1m; one restore record per namespace |
 | Session workers (Q15) | single-session flag `frontend.enableSingleSessionWorkers` default false; multi-session flag `frontend.enableMultiSessionWorkers` default false; single-session loaded queues cluster-wide limit 1,000 per namespace (`matching.maxLoadedSingleSessionQueuesGlobal`, divided by node count rounded down per node, non-positive disables); dead multi-session queue drain max 100 requests/second (`matching.sessionWorkerQueueDrainMaxRatePerSecond`); exclusive single-session binding is never replaced and is cleared only for reported bound-worker loss; bound workflows' affinity schedule-to-start timeout equals the workflow run timeout; a failed drain is not retried |
 | Completion pagination (Q16) | flag `history.enableWorkflowTaskCompletionPagination` default false; 0-indexed pages, max 1,024 pages; intermediate page requires at least one command; per-workflow buffer 40 MiB (`history.workflowTaskCompletionBufferSizeLimit`, 0 disables per-workflow limit), process total 1 GiB (`history.workflowTaskCompletionBufferTotalSizeLimit`, 0 disables), namespace share 0.5 (`history.workflowTaskCompletionBufferNamespaceRatio`), new-pagination admission ratio 0.75 (`history.workflowTaskCompletionBufferNewPaginationRatio`, values outside `(0,1]` treated as 1); non-paginated request cap 4 MiB; per-workflow overflow clears buffer, fails task with `RequestTooLarge` and terminates only on attempt 1 (later attempts return `InvalidArgument` and time out); SDK page cap 3.5 MiB, at most 3 concurrent intermediate pages, buffer-lost retry 100ms doubling capped 5s |
 | Speculative workflow tasks (W31) | in-memory schedule-to-start timeout 5s on normal/session queues and affinity queue schedule-to-start timeout on affinity queues; in-memory start-to-close timeout = workflow task timeout (default 10s, extended on retry attempts by workflow task retry backoff); discard allowed only for no commands/force-new/heartbeat and only update rejections; without capability discard only when no interleaved events beyond last completed started event + 2; with capability commit when extra interleaved events exceed `history.discardSpeculativeWorkflowTaskMaximumEventsCount` default 10; `history.sendTransientOrSpeculativeWorkflowTaskEvents` default true |
 | Early workflow task heartbeat (Q17) | experimental best-effort notification; rollout `history.workflowHeartbeatNotificationRolloutPercent` default 0 (stable hash of namespace and workflow ID; 0 none, 100 all); dispatch timeout `history.workflowHeartbeatNotificationDispatchTimeout` default 600ms; at most one attempt for the first eligible buffered input or first admitted update per started workflow task; requires worker capability and control queue |
 | Update completion callbacks (W30) | flag `history.enableUpdateCallbacks` default false; namespace capability true only when callback subsystem enabled and flag true; allowed workflow callback kinds default `[bridge]` (`workflow.enabledCallbackKinds`); callbacks require non-empty request ID and are aggregated across pending/in-flight updates; 32 callbacks per workflow and 2 MiB total; callback URL at most 1,000 bytes; callback headers at most 8 KiB total; existing callbacks still fire when flag disabled |
 | Poller scaling and poller groups (Q18) | `poller_autoscaling` capability always true; automatic enrollment flag `frontend.pollerAutoscalingAutoEnroll` default false; auto-enrolled default autoscaling initial 5, min 1, max 100; scale-down wait `matching.pollerScalingWaitTime` default 5s for tasks not from the database backlog (check precedes rate limit); scale-up decision rate limit `matching.pollerScalingDecisionsPerSecond` default 10 per second per poller per physical queue manager; scale-up delay threshold `matching.pollerScalingMinimumBacklog` default 200ms; add/dispatch ratio `matching.pollerScalingTaskAddToDispatchRatio` default 1.05; decision metrics enabled true; v2 scaling signals enabled true; poller groups weighted snapshots with version monotonic check and at least one pending poll per advertised group (even weight 0) |
-| Worker control channel | dedicated per-worker control queue (`chronos-system/worker-control/<namespace>/<groupingKey>`), poll kind `worker_control`; activity-cancel command flag `system.enableCancelActivityWorkerCommand` default true; ordinary command dispatch timeout `system.workerCommandsDispatchTimeout` default 5s (with debug multiplier); transport retry attempts 30; early heartbeat direct dispatch timeout `history.workflowHeartbeatNotificationDispatchTimeout` default 600ms; Matching uses `matching.latencySensitiveMinDispatchTimeout` default 100ms for worker-command queues |
-| Activity binding changes (Q10) | heartbeat `activity_info` carries cumulative `ADD`/`REMOVE` task-token operations since last acknowledged version; only when capability `automatic_activity_rescheduling` is true and only on `RecordWorkerHeartbeat`; lease expiry while bound may fail the attempt without waiting for activity timeout; `worker.durableHeartbeatsEnabled` default false, minimum heartbeat timeout 2 minutes, group retention 24h |
-| Standalone activity feature flags | `activity.enableStandalone` true; `activity.startDelayEnabled` true; `activity.enableEagerStart` true; `activity.enableCallbacks` false; `activity.enabledCallbackKinds` default `[bridge]` (reference kind mapping in the audit); `engine.standaloneActivityOperatorCommandsEnabled` default false; batch operations for standalone activities and standalone bridge calls default false |
+| Worker control channel | dedicated per-worker control queue (`chronos-system/worker-control/<namespace>/<groupingKey>`), poll kind `worker_control`; activity-cancel command flag `system.enableCancelActivityWorkerCommand` default false; ordinary command dispatch timeout `system.workerCommandsDispatchTimeout` default 5s (with debug multiplier); transport retry attempts 30; early heartbeat direct dispatch timeout `history.workflowHeartbeatNotificationDispatchTimeout` default 600ms; Matching uses `matching.latencySensitiveMinDispatchTimeout` default 100ms for worker-command queues |
+| Activity binding changes (Q10) | heartbeat `activity_info` carries cumulative `ADD`/`REMOVE` task-token operations since last acknowledged version; only when capability `automatic_activity_rescheduling` is true and only on `RecordWorkerHeartbeat`; lease expiry while bound may fail the attempt without waiting for activity timeout; `worker.durableHeartbeatsEnabled` (Chronos-product key, no v1.33.0 setting) default false, minimum heartbeat timeout 2 minutes, group retention 24h |
+| Standalone activity feature flags | `activity.enableStandalone` true; `activity.startDelayEnabled` true; `activity.enableEagerStart` true; `activity.enableCallbacks` false; `activity.enabledCallbackKinds` default `[bridge]` (reference kind mapping in the audit); `history.enableStandaloneActivityOperatorCommands` (default false) default false; batch operations for standalone activities and standalone bridge calls default false |
 | Host sessions (A14) | `CreationTimeout` and `ExecutionTimeout` required (no default); `HeartbeatTimeout` default 20 seconds; heartbeat interval capped at 10 seconds; `MaxConcurrentSessionExecutionSize` default 1,000 |
 | Identifier length (workflow ID, workflow type, activity ID and type, timer ID, signal, query and update names and IDs, task queue name, indexed attribute names, namespace, failure reason, identity, request ID) | 1,000 characters (`limit.maxIDLength`); a deployment may lower it (the reference development sample sets 255) |
 | Failure reason and identity strings | bounded by the identifier limit (1,000 characters) |
@@ -56,29 +56,29 @@ Every value is a dynamic configuration key (D01) with this default. Warning thre
 | Dynamic configuration refresh | poll interval default 10 seconds, configured minimum 5 seconds |
 | Batch operation concurrency | 1 batch job at a time per namespace by default in self-hosted mode |
 | Release builds per release | 100; when creating the 101st, garbage-collect the oldest drained build with no pollers in the last 5 minutes, otherwise fail with `ReleaseLimits` |
-| On-demand worker controller instances | 100 per namespace by default (`workercontroller.maxInstances`, constrainable per namespace); on-demand scaling is disabled by default and enabled by dynamic config |
+| On-demand worker controller instances | 100 per namespace by default (Chronos-product key `workercontroller.maxInstances`; no such v1.33.0 setting found — nearest upstream limits are `matching.maxDeployments`=100 and `matching.maxVersionsInDeployment`=100, which are different limits); on-demand scaling is disabled by default and enabled by dynamic config |
 | Payload offload threshold (D02) | 256 KiB default; a serialized payload at or above the threshold is offloaded (0 is interpreted as the 256 KiB default; a threshold of 1 offloads every payload); maximum payload size 50 MiB |
 | External payload catalog attributes (D02) | `ExternalPayloadCount` (Int) and `ExternalPayloadSizeBytes` (Int) are maintained on the catalog execution in the same transaction as offload reference changes; both are 0 when no payload is externalized |
 | Release controller resources (T15) | release name and build ID at most 63 characters; worker-group name at most 24 characters (`default` reserved); generated Kubernetes Deployment names at most 47 characters (hash-shortened); rollback detection window defaults to 1h (`0s` disables, `Manual` suppresses); sunset scale-down delay defaults to 1h and delete delay to 24h after drained |
 | Priority key (Q07) | 1 to 5, default 3, lower runs first |
-| Fairness key and weight (Q08) | key up to 64 bytes, weight 0.001 to 1000, default 1; fairness-key weight overrides up to 1,000 per task queue (Q12) |
+| Fairness key and weight (Q08) | key up to 64 bytes, weight > 0 (server rejects weight ≤ 0; no 0.001 floor or 1000 ceiling upstream — 1,000 is the overrides-count cap), default 1; fairness-key weight overrides up to 1,000 per task queue (Q12) |
 | Live streams (W26) | batch interval 2s, publisher dedupe TTL 15 minutes, publish retry window 10 minutes (must be below the TTL), poll response cap about 1 MiB, poll cooldown 100ms, one stream per workflow |
 | Schedule catch-up window (S03) | default 1 year, minimum 10 seconds, measured from the jitter-adjusted action time |
 | Schedule description lists | next 10 action times, last 10 actions; jitter random 0 to max bounded by the next action |
 | Bridge call limits (T13, T14) | single request timeout 10 seconds; minimum remaining request timeout 1.5 seconds; minimum remaining dispatch timeout 1 second; 30 concurrent pending operations per workflow (documented default; newer source default 2,000 noted above); service and operation names at most 1,000 bytes; operation token at most 4,096 bytes; total headers at most 8,192 bytes; request headers `request-timeout` and server-disallowed headers rejected; retry initial 1 second, max 1 hour, no expiration; synchronous handler deadline 10s; schedule-to-close maximum default 0 = unlimited (Chronos configurable; managed reference caps it at 60 days); schedule-to-start and start-to-close default none (zero); handler callback deadline 10s; callback retries unlimited until success, non-retryable error or retention; callback source context 1 MiB per callback and 2 MiB total per execution; circuit breaker opens after 5 consecutive retryable errors, stays open 60s, allows 1 probe |
 | Worker registry (Q10) | heartbeat interval default 60 seconds (client option 1s–60s inclusive or negative to disable); entry TTL 5 minutes, eviction scan 1 minute, minimum eviction age 1 minute, maximum 1,000,000 entries across namespaces; durable heartbeat flags off by default with minimum heartbeat timeout 2 minutes and group retention 24 hours |
-| Schedule idle auto-deletion (S01/S04) | default idle wait 7 days (`scheduler.idleTime`); deadline anchored to last event time; paused schedules and pending backfills hold it open; create, update, trigger or action restarts the wait |
+| Schedule idle auto-deletion (S01/S04) | default idle wait 7 days (`scheduler.tweakables.idleTime` (a field of the typed tweakables setting, 7 days upstream)); deadline anchored to last event time; paused schedules and pending backfills hold it open; create, update, trigger or action restarts the wait |
 | Workflow pause flag (W20) | default false |
 | Fairness flag (Q08) | default false |
 | Release build limit (Q05) | default 100 (`matching.maxVersionsInDeployment`) |
-| User metadata (W23) | static summary at most 200 bytes (single line); static details at most 20,000 bytes (multi-line); activity and timer summary at most 200 bytes |
+| User metadata (W23) | static summary at most 400 bytes (single line); static details at most 20,000 bytes (multi-line); activity and timer summary at most 400 bytes |
 
 ---
 
 <!-- BEGIN GENERATED A.1 DYNAMIC CONFIG -->
 ### A.1 Dynamic configuration reference (D01)
 
-Every key is a Chronos dynamic configuration key with its scope and default. Keys may be overridden by file or `dynamic_config` table entries, constrained by `namespace`, `taskQueueName` and `taskType` (`workflow` or `activity`) with most-specific constraint winning. A deployment that lowers an error threshold rejects operations or fails tasks with the corresponding cause in Appendix D; warning thresholds log and set a flag. The one reference key excluded for using a non-PostgreSQL listing backend is recorded in `docs/parity/dynamic-config.csv` with its exclusion reason.
+Every key defined in the reference `common/dynamicconfig/constants.go` (683 covered + 1 excluded Postgres-only key; keys defined by the reference's CHASM/HSM component configs are specified in their owning sections of Appendix A/7.x and are not generated here) is a Chronos dynamic configuration key with its scope and default. Keys may be overridden by file or `dynamic_config` table entries, constrained by `namespace`, `taskQueueName` and `taskType` (`workflow` or `activity`) with most-specific constraint winning. A deployment that lowers an error threshold rejects operations or fails tasks with the corresponding cause in Appendix D; warning thresholds log and set a flag. The one reference key excluded for using a non-PostgreSQL listing backend is recorded in `docs/parity/dynamic-config.csv` with its exclusion reason and is rejected at startup (DECISIONS §21).
 
 | Key | Scope | Default |
 | --- | --- | --- |
@@ -100,7 +100,7 @@ Every key is a Chronos dynamic configuration key with its scope and default. Key
 | `frontend.allowedExperiments` | namespace | `empty list; classification=operational-tuning` |
 | `frontend.blockOldVersioningPollers` | namespace | `false; classification=user-facing` |
 | `frontend.bridgeForwardRequestUseEndpointDispatch` | global | `false; classification=user-facing` |
-| `frontend.bridgeRequestHeadersBlacklist` | global | `ConvertWildcardStringListToRegexp; classification=user-facing` |
+| `frontend.bridgeRequestHeadersBlacklist` | global | `built-in header denylist (matches all host/authority headers by default); classification=user-facing` |
 | `frontend.callbackHeaderMaxLength` | namespace | `8*1024; classification=user-facing` |
 | `frontend.callbackURLMaxLength` | namespace | `1000; classification=user-facing` |
 | `frontend.catalogArchivalQueryMaxPageSize` | global | `10000; classification=user-facing` |
@@ -136,7 +136,7 @@ Every key is a Chronos dynamic configuration key with its scope and default. Key
 | `frontend.globalRPS` | global | `0; classification=user-facing` |
 | `frontend.historyHostErrorPercentage` | global | `0.5; classification=user-facing` |
 | `frontend.historyMaxPageSize` | namespace | `primitives.GetHistoryMaxPageSize; classification=user-facing` |
-| `frontend.httpAllowedHosts` | global | `ConvertWildcardStringListToRegexp; classification=operational-tuning` |
+| `frontend.httpAllowedHosts` | global | `match-anything (MatchAnythingRE); classification=operational-tuning` |
 | `frontend.indexed_attributesNumberOfKeysLimit` | namespace | `100; classification=user-facing` |
 | `frontend.indexed_attributesSizeOfValueLimit` | namespace | `2*1024; classification=user-facing` |
 | `frontend.indexed_attributesTotalSizeLimit` | namespace | `40*1024; classification=user-facing` |
@@ -179,7 +179,7 @@ Every key is a Chronos dynamic configuration key with its scope and default. Key
 | `frontend.workerVersioningWorkflowAPIs` | namespace | `true; classification=user-facing` |
 | `frontend.workflowRulesAPIsEnabled` | namespace | `false; classification=user-facing` |
 | `history.ChasmStandbyTaskDiscardDelay` | engine task type | `24*1h; classification=user-facing` |
-| `history.EnableHistoryReplicationRateLimiter` | namespace | `convertHistoryReplicationRateLimiterSettings; classification=user-facing` |
+| `history.EnableHistoryReplicationRateLimiter` | namespace | `HistoryReplicationRateLimiterSettings{} (enabled=false); classification=user-facing` |
 | `history.EnableReplicationReaderGroup` | global | `false; classification=user-facing` |
 | `history.EnableReplicationReceiverSlowSubmissionFlowControl` | global | `false; classification=user-facing` |
 | `history.EnableReplicationTaskBatching` | global | `false; classification=user-facing` |
@@ -542,7 +542,7 @@ Every key is a Chronos dynamic configuration key with its scope and default. Key
 | `matching.deploymentVersionMonitorInterval` | task queue | `1m; classification=operational-tuning` |
 | `matching.deploymentWorkflowVersion` | namespace | `2; classification=user-facing` |
 | `matching.emitTaskDispatchLatencyAtPoll` | task queue | `true; classification=operational-tuning` |
-| `matching.enableFairness` | task queue | `ConvertGradualChange(false); classification=user-facing` |
+| `matching.enableFairness` | task queue | `StaticGradualChange(false); classification=user-facing` |
 | `matching.enablePollerAutoscalingMetrics` | global | `false; classification=user-facing` |
 | `matching.enablePollerScalingDecisionMetrics` | task queue | `true; classification=user-facing` |
 | `matching.enableTaskQueueUserDataRevisionMerge` | namespace | `true; classification=user-facing` |
@@ -585,7 +585,7 @@ Every key is a Chronos dynamic configuration key with its scope and default. Key
 | `matching.outstandingTaskAppendsThreshold` | task queue | `250; classification=operational-tuning` |
 | `matching.partitionScaleAllowedDrift` | task queue | `PartitionScaleAllowedDrift{ Delta: 1, Ratio: 1.5, }; classification=user-facing` |
 | `matching.partitionScaleManager` | task queue | `PartitionScaleManagerSettings{ Enabled: false, MaxRate: 0.33, ShrinkRatio: 0.1, ShrinkDelta: 8, BatchSize: 100, BackgroundInterval: 23 * 1s, DrainBufferTime: 15 * 1s, ShadowModeLogInterval: 30 * 1s, }; classification=user-facing` |
-| `matching.partitionScaler` | task queue | `ConvertSimplePartitionScalerSettings; classification=user-facing` |
+| `matching.partitionScaler` | task queue | `SimplePartitionScalerSettings{} (empty/default); classification=user-facing` |
 | `matching.persistenceDynamicRateLimitingParams` | global | `DefaultDynamicRateLimitingParams; classification=user-facing` |
 | `matching.persistenceGlobalMaxQPS` | global | `0; classification=user-facing` |
 | `matching.persistenceGlobalNamespaceMaxQPS` | namespace | `0; classification=user-facing` |
@@ -601,7 +601,7 @@ Every key is a Chronos dynamic configuration key with its scope and default. Key
 | `matching.queryWorkflowTaskTimeoutLogRate` | task queue | `0.0; classification=user-facing` |
 | `matching.rps` | global | `1200; classification=user-facing` |
 | `matching.shutdownDrainDuration` | global | `0*1s; classification=user-facing` |
-| `matching.spreadRoutingBatchSize` | global | `ConvertGradualChange[int](0); classification=user-facing` |
+| `matching.spreadRoutingBatchSize` | global | `StaticGradualChange[int](0); classification=user-facing` |
 | `matching.taskDeleteInterval` | task queue | `15*1s; classification=operational-tuning` |
 | `matching.throttledLogRPS` | global | `20; classification=user-facing` |
 | `matching.updateAckInterval` | task queue | `1 * 1m; classification=user-facing` |
@@ -684,7 +684,7 @@ Every key is a Chronos dynamic configuration key with its scope and default. Key
 | `system.namespaceCacheRefreshInterval` | global | `2*1s; classification=user-facing` |
 | `system.namespaceMinRetentionGlobal` | global | `24*1h; classification=user-facing` |
 | `system.namespaceMinRetentionLocal` | global | `1h; classification=user-facing` |
-| `system.namespaceReplicationTransportMode` | global | `convertStringEnum([]string{NamespaceReplicationTransportModeLegacy, NamespaceReplicationTransportModeShadow, NamespaceReplicationTransportModeCHASM}); classification=user-facing` |
+| `system.namespaceReplicationTransportMode` | global | `legacy; classification=user-facing` |
 | `system.numConsecutiveWorkflowTaskProblemsToTriggerIndexedAttribute` | namespace | `5; classification=user-facing` |
 | `system.operatorRPSRatio` | global | `0.2; classification=user-facing` |
 | `system.persistenceHealthSignalAggregationEnabled` | global | `true; classification=user-facing` |
@@ -702,7 +702,7 @@ Every key is a Chronos dynamic configuration key with its scope and default. Key
 | `system.retryUnboundedOnSystemResourceExhausted` | global | `false; classification=operational-tuning` |
 | `system.ringpopApproximateMaxPropagationTime` | global | `3*1s; classification=user-facing` |
 | `system.ringpopReplicaPoints` | global | `100; classification=operational-tuning` |
-| `system.secondaryCatalogWritingMode` | global | `convertStringEnum([]string{"off", "on", "dual"}); classification=user-facing` |
+| `system.secondaryCatalogWritingMode` | global | `"off"; classification=user-facing` |
 | `system.suppressErrorSetSystemIndexedAttribute` | namespace | `false; classification=user-facing` |
 | `system.timeSkippingMaxAccumulatedDuration` | global | `10*365*24*1h; classification=user-facing` |
 | `system.timeSkippingMaxSkipPerSession` | namespace | `200; classification=user-facing` |
@@ -765,4 +765,63 @@ Every key is a Chronos dynamic configuration key with its scope and default. Key
 | `worker.schedulerV1VersionOverride` | namespace | `-1; classification=user-facing` |
 | `worker.taskQueueScannerEnabled` | global | `true; classification=user-facing` |
 | `worker.throttledLogRPS` | global | `20; classification=user-facing` |
+| `frontend.allowDeleteNamespaceIfNexusEndpointTarget` | global | `false; classification=user-facing` |
+| `frontend.disableListVisibilityByFilter` | namespace | `false; classification=user-facing` |
+| `frontend.globalNamespaceRPS.visibility` | namespace | `0; classification=user-facing` |
+| `frontend.namespaceBurstRatio.visibility` | namespace | `1; classification=user-facing` |
+| `frontend.namespaceRPS.visibility` | namespace | `10; classification=user-facing` |
+| `frontend.nexusForwardRequestUseEndpointDispatch` | global | `false; classification=user-facing` |
+| `frontend.nexusRequestHeadersBlacklist` | global | `built-in header denylist (matches all host/authority headers by default); classification=user-facing` |
+| `frontend.searchAttributesNumberOfKeysLimit` | namespace | `100; classification=user-facing` |
+| `frontend.searchAttributesSizeOfValueLimit` | namespace | `2*1024; classification=user-facing` |
+| `frontend.searchAttributesTotalSizeLimit` | namespace | `40*1024; classification=user-facing` |
+| `frontend.visibilityArchivalQueryMaxPageSize` | global | `10000; classification=user-facing` |
+| `frontend.visibilityMaxPageSize` | namespace | `1000; classification=user-facing` |
+| `history.disableFetchRelocatableAttributesFromVisibility` | namespace | `false; classification=user-facing` |
+| `history.enableVisibilityArchivalRecordDeduplication` | namespace | `false; classification=user-facing` |
+| `history.maxTotalUpdates.suggestContinueAsNewThreshold` | namespace | `0.9; classification=user-facing` |
+| `history.visibilityProcessorEnableCloseWorkflowCleanup` | namespace | `false; classification=user-facing` |
+| `history.visibilityProcessorEnsureCloseBeforeDelete` | global | `false; classification=user-facing` |
+| `history.visibilityProcessorMaxPollHostRPS` | global | `0; classification=user-facing` |
+| `history.visibilityProcessorMaxPollInterval` | global | `1*1m; classification=user-facing` |
+| `history.visibilityProcessorMaxPollIntervalJitterCoefficient` | global | `0.15; classification=user-facing` |
+| `history.visibilityProcessorMaxPollRPS` | global | `20; classification=user-facing` |
+| `history.visibilityProcessorPollBackoffInterval` | global | `5*1s; classification=user-facing` |
+| `history.visibilityProcessorRelocateAttributesMinBlobSize` | namespace | `0; classification=user-facing` |
+| `history.visibilityProcessorSchedulerActiveRoundRobinWeights` | namespace | `nil; classification=user-facing` |
+| `history.visibilityProcessorSchedulerStandbyRoundRobinWeights` | namespace | `nil; classification=user-facing` |
+| `history.visibilityProcessorSchedulerWorkerCount` | global | `512; classification=user-facing` |
+| `history.visibilityProcessorUpdateAckInterval` | global | `30*1s; classification=user-facing` |
+| `history.visibilityProcessorUpdateAckIntervalJitterCoefficient` | global | `0.15; classification=user-facing` |
+| `history.visibilityQueueMaxReaderCount` | global | `2; classification=user-facing` |
+| `history.visibilityTaskBatchSize` | global | `100; classification=user-facing` |
+| `internal-frontend.globalNamespaceRPS.visibility` | namespace | `0; classification=user-facing` |
+| `limit.historyCount.suggestContinueAsNew` | namespace | `4*1024; classification=user-facing` |
+| `limit.historySize.suggestContinueAsNew` | namespace | `4*1024*1024; classification=user-facing` |
+| `matching.listNexusEndpointsLongPollTimeout` | global | `5*1m-10*1s; classification=user-facing` |
+| `matching.nexusEndpointsRefreshInterval` | global | `10*1s; classification=user-facing` |
+| `matching.wv.ReachabilityBuildIdVisibilityGracePeriod` | namespace | `3*1m; classification=user-facing` |
+| `matching.wv.VersionDrainageStatusVisibilityGracePeriod` | namespace | `3*1m; classification=user-facing` |
+| `system.enableReadFromSecondaryVisibility` | namespace | `false; classification=user-facing` |
+| `system.enableReadFromVisibilityArchival` | global | `false; classification=user-facing` |
+| `system.enableStickyQuery` | namespace | `true; classification=user-facing` |
+| `system.forceNexusEndpointRefreshOnRead` | global | `false; classification=user-facing` |
+| `system.forceSearchAttributesCacheRefreshOnRead` | global | `false; classification=user-facing` |
+| `system.nexusReadThroughCacheSize` | global | `100; classification=user-facing` |
+| `system.nexusReadThroughCacheTTL` | global | `30*1s; classification=user-facing` |
+| `system.numConsecutiveWorkflowTaskProblemsToTriggerSearchAttribute` | namespace | `5; classification=user-facing` |
+| `system.refreshNexusEndpointsLongPollTimeout` | global | `5*1m; classification=user-facing` |
+| `system.refreshNexusEndpointsMinWait` | global | `1*1s; classification=user-facing` |
+| `system.secondaryVisibilityWritingMode` | global | `"off"; classification=user-facing` |
+| `system.suppressErrorSetSystemSearchAttribute` | namespace | `false; classification=user-facing` |
+| `system.visibilityAllowList` | namespace | `false; classification=user-facing` |
+| `system.visibilityArchivalState` | global | `""; classification=user-facing` |
+| `system.visibilityDisableOrderByClause` | namespace | `true; classification=user-facing` |
+| `system.visibilityEnableManualPagination` | namespace | `true; classification=user-facing` |
+| `system.visibilityEnableShadowReadMode` | global | `false; classification=user-facing` |
+| `system.visibilityPersistenceMaxReadQPS` | global | `9000; classification=user-facing` |
+| `system.visibilityPersistenceMaxWriteQPS` | global | `9000; classification=user-facing` |
+| `system.visibilityPersistenceSlowQueryThreshold` | global | `1s; classification=user-facing` |
+| `worker.buildIdScavengerVisibilityRPS` | global | `1.0; classification=user-facing` |
+| `worker.stickyCacheSize` | global | `0; classification=user-facing` |
 <!-- END GENERATED A.1 DYNAMIC CONFIG -->

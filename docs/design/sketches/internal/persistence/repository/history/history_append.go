@@ -1,0 +1,13 @@
+package history
+
+import (
+	"chronos/design/sketches/internal/persistence"
+	"context"
+)
+
+// AppendEvents appends history events inside the caller's
+// transaction. The generated append statement is product code
+// (sqlc); the sketch keeps the port shape only.
+func (r Repository) AppendEvents(ctx context.Context, events []persistence.Event) error {
+	return nil
+}

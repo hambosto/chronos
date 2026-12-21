@@ -1,16 +1,29 @@
-// Package persistence sketches the sqlc-generated query surface (section 18.7).
+// Package persistence sketches the shared persistence ports
+// (section 18.7). Chronos standardizes on ONE backend — PostgreSQL —
+// for both stores (DECISIONS section 21): the design chose depth over
+// breadth, so every mechanism (LISTEN/NOTIFY wakeups, FOR UPDATE
+// SKIP LOCKED claims, advisory locks, jsonb mutable state) is tuned
+// to PostgreSQL instead of being lowest-common-denominator across
+// five stores.
 //
 // Product layout (normative):
 //
-//	internal/persistence/
-//	  sql/           authored SQL statements consumed by sqlc (never Go strings)
-//	  queries/       sqlc-generated Go (package queries) — never hand-edited
-//	  migrations/    golang-migrate SQL (DDL + schema versions)
+//	internal/persistence/        shared ports (history.go), config
+//	                             (config.go), errors (errors.go) — this
+//	                             package holds contracts only
+//	  sql/                        authored SQL (where SQL is written)
+//	    executions.sql
+//	    queue_tasks.sql
+//	    timer_tasks.sql
+//	    catalog.sql
+//	  query/                      sqlc-generated Go (package query) — never hand-edited
+//	  migrations/                 golang-migrate SQL (DDL + schema versions)
+//	  repository/                 per-domain repositories + the single
+//	    Bundle.Transact site (repository.go); domain packages split
+//	    by concern (task_queue.go, task_queue_claim.go, ...)
+//	  pool/                       adapter: pool wiring + LISTEN wakeups only
 //
-// This file declares exactly what sqlc emits with sql_package: pgx/v5
-// (pgx types throughout — never database/sql). There is no persistence
-// store wrapper, no transaction helper, and no retry logic: queries are
-// constructed once over the pool, and transactions are bound at the
-// call site with WithTx(tx). pgx caches statements implicitly
-// (emit_prepared_queries stays false).
+// There is no persistence store wrapper, no transaction helper, and
+// no retry logic: queries are constructed once over the pool, and
+// transactions are bound at the call site with the generated WithTx.
 package persistence

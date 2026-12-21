@@ -1128,6 +1128,8 @@ Status counts for all 19 inventory CSVs generated from the pinned snapshot. No r
 | `tests.csv` | 5971 | 5907 | 0 | 0 | 64 | 0 | 0 |
 | `ui.csv` | 90 | 86 | 0 | 3 | 1 | 0 | 0 |
 | **Total** | **13038** | **12390** | **52** | **325** | **165** | **106** | **0** |
+
+> Superseded by §9 (2026-12-18 source-complete pass): the CSVs on disk total 27,640 rows (api-messages 3,649; docs-pages 834). Section 7.1 above is retained as the historical first-pass count; §9 is authoritative.
 ## 8. Change log
 
 1. Added third-audit paragraph to section 3.3 and updated exclusions.

@@ -22,7 +22,7 @@ A workflow task completion carries zero or more commands. Every command may carr
 | ModifyAnnotations | upserted annotations (size-limited); an empty payload value deletes the key; merges with existing annotations |
 | UpdateResponse | carries the update protocol messages: acceptance, rejection and response, each with a message ID and sequencing event ID |
 | UpdateProtocol | ordered update protocol message batch; sequencing event ID keeps update messages ordered relative to workflow commands |
-| ScheduleBridgeCall | endpoint (must exist), service, call, input, schedule\_to\_close\_timeout, headers, cancellation type; pending bridge calls limited to 30 |
+| ScheduleBridgeCall | endpoint (must exist), service, call, input, schedule\_to\_close\_timeout, headers; pending bridge calls limited to 30 (there is no cancellation-type field on this command) |
 | RequestCancelBridgeCall | scheduled\_event\_id |
 
 ### D.2 Workflow task failure causes

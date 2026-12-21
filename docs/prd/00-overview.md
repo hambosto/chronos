@@ -12,13 +12,13 @@
 
 ## 1. Product Overview
 
-Chronos lets developers write long-running, reliable business logic as ordinary Go code. The code (a *workflow*) runs on the developer's own workers. Chronos persists every step as an append-only event history in PostgreSQL. After a crash, deploy or timeout, the worker re-executes the code deterministically against that history to rebuild its state and carry on. Side effects such as API calls run as *activities* with retries and timeouts. PostgreSQL is the only infrastructure dependency, and one binary runs the server, the API and the embedded web UI.
+Chronos lets developers write long-running, reliable business logic as ordinary Go code. The code (a *workflow*) runs on the developer's own workers. Chronos persists every step as an append-only event history in PostgreSQL. After a crash, deploy or timeout, the worker re-executes the code deterministically against that history to rebuild its state and carry on. Side effects such as API calls run as *activities* with retries and timeouts. Persistence follows Temporal's two-store model on one backend: PostgreSQL serves both the default history/metadata store and the catalog visibility store (section 18.7; DECISIONS §21 — depth over breadth), and one binary runs the server, the API and the embedded web UI.
 
 **One-line pitch:** *"Durable execution with just Postgres: reliable long-running workflows in a single binary, with a live dashboard and a high-throughput jobs API."*
 
 ### 1.1 Goals
 
-1. Durable execution through event sourcing and deterministic replay, with every feature in section 3, delivered in three releases.
+1. Durable execution through event sourcing and deterministic replay, with every feature in section 3, delivered through three tier gates (rolling builds, section 19).
 2. Chronos+ features that the reference platform does not offer (section 3.2).
 3. Postgres as the only dependency, with strongly consistent listings (the catalog changes in the same transaction as execution state).
 4. Excellent developer experience: single binary, dev mode, test environment with time skipping, determinism linter, scaffolding, clear docs.
@@ -27,7 +27,7 @@ Chronos lets developers write long-running, reliable business logic as ordinary 
 
 ### 1.2 Non-goals
 
-- Cassandra, MySQL and Elasticsearch backends (Postgres provides the same capabilities) and managed-cloud-only features (section 3.3).
+- Any persistence/visibility backend other than PostgreSQL (single PostgreSQL backend for both stores — depth over breadth, recorded divergence DECISIONS §21) and managed-cloud-only features (section 3.3).
 - Exactly-once activity execution. Activities are at-least-once; workflows are effectively exactly-once through replay.
 - Running user code inside the server.
 - SDKs for other languages before the Tier 3 gate (Go is Tier 1, TypeScript Tier 2, the rest Tier 3).

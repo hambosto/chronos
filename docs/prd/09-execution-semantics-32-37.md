@@ -122,7 +122,7 @@ an update handler's implicit group is not part of the explicit ID space, so it c
 
 ### 7.38 Diagnostic administration tool (T37)
 
-`chronos admin db` is the separate low-level diagnostic/repair tool for operators, distinct from the normal Admin API and CLI (`chronos admin cluster|attribute|apikey`). It connects to the server admin/engine endpoints and the PostgreSQL database, requires system/admin authorization, supports text or JSON output, and accepts global connection options `--address`, `--history-address`, `--namespace`, `--namespace-id`, `--context-timeout`, TLS flags (`--tls-cert-path`, `--tls-key-path`, `--tls-ca-path`, `--tls-disable-host-verification`, `--tls-server-name`), `--yes` and `--color`. Every mutating command prompts for confirmation unless `--yes` is supplied; dry-run/read-only forms never mutate state. Destructive operations require explicit identifiers and emit the affected IDs/counts; failures return a non-zero exit code.
+`chronos admin db` is the separate low-level diagnostic/repair tool for operators, distinct from the normal Admin API and CLI (`chronos admin cluster|attribute|apikey`). It connects to the server admin/engine endpoints and whichever persistence/visibility store the deployment configures, requires system/admin authorization, supports text or JSON output, and accepts global connection options `--address`, `--history-address`, `--namespace`, `--namespace-id`, `--context-timeout`, TLS flags (`--tls-cert-path`, `--tls-key-path`, `--tls-ca-path`, `--tls-disable-host-verification`, `--tls-server-name`), `--yes` and `--color`. Every mutating command prompts for confirmation unless `--yes` is supplied; dry-run/read-only forms never mutate state. Destructive operations require explicit identifiers and emit the affected IDs/counts; failures return a non-zero exit code.
 
 #### Execution commands (`chronos admin db execution`)
 
@@ -142,5 +142,5 @@ an update handler's implicit group is not part of the explicit ID space, so it c
 
 #### Decoding and schema tooling
 
-`decode` decodes proto payloads, base64, hex/binary data and encoded task blobs by proto type, encoding and file/data input. The PostgreSQL schema tool commands `setup-schema`, `update-schema`, `create-database` and `drop-database` manage schema version tables and database/schema lifecycle; only PostgreSQL is supported (non-PostgreSQL storage, DLQ or catalog admin tools are excluded by scope). The tool never bypasses authorization, never writes payload secrets to logs, and never substitutes for the normal API audit trail on user-facing commands.
+`decode` decodes proto payloads, base64, hex/binary data and encoded task blobs by proto type, encoding and file/data input. The PostgreSQL schema tool commands `setup-schema`, `update-schema`, `create-database` and `drop-database` manage schema version tables and database/schema lifecycle; only PostgreSQL is supported (other backends' storage/DLQ/catalog admin tools are excluded by scope, DECISIONS §21). The tool never bypasses authorization, never writes payload secrets to logs, and never substitutes for the normal API audit trail on user-facing commands.
 

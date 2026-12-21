@@ -282,14 +282,19 @@ The SDK scheduler (`sdk/internal/coroutine`) has exactly one dispatcher goroutin
 Layout (normative — authored SQL and generated Go never mix):
 
 ```text
-internal/persistence/
-  sql/            authored statements (this is where SQL is written)
-    executions.sql        -- name: ClaimWorkflowTask :one  (FOR UPDATE SKIP LOCKED ...)
+internal/persistence/          contracts only: doc.go (layout), history.go (HistoryStore/Tx ports), config.go, errors.go
+  sql/                        authored statements (this is where SQL is written)
+    executions.sql            -- name: ClaimWorkflowTask :one
     queue_tasks.sql
     timer_tasks.sql
     catalog.sql
-  queries/        sqlc-generated Go (package queries) — never hand-edited
-  migrations/     golang-migrate SQL (DDL + schema versions)
+  query/                      sqlc-generated Go (package query) — never hand-edited
+  migrations/                 golang-migrate SQL (DDL + schema versions)
+  repository/                 per-domain repositories + Bundle.Transact (the ONLY tx site)
+    repository.go             Bundle + Repositories bundle + bundleTx adapter
+    queue/                    task_queue.go + task_queue_claim.go + task_queue_<concern>.go
+    history/  execution/  …   one package per domain, created by its implementing task
+  pool/                       pool.go + wakeup.go only (no query, no Transact)
 ```
 
 Example authored statement (`sql/queue_tasks.sql`):
@@ -315,7 +320,7 @@ sql:
     gen:
       go:
         package: "queries"
-        out: "internal/persistence/queries"
+        out: "internal/persistence/query"
         sql_package: "pgx/v5"
         emit_interface: false
         emit_prepared_queries: false
@@ -353,7 +358,7 @@ sql:
 One `db_type` override covers only nullable *or* non-nullable columns, hence the pair for `uuid` (stdlib `uuid` has no `NullUUID`, so nullable maps to `*uuid.UUID`) — per the sqlc datatypes reference. Numeric and time overrides need no nullable pair: `emit_pointers_for_null_types: true` already maps nullable numeric/time columns to `*int16`/`*int32`/`*int64`/`*float32`/`*float64`/`*time.Time`. The surface below is exactly what sqlc emits with that config. There is no persistence store wrapper, no `ExecTx`, and no retry helper — transactions are inline at the call site:
 
 ```go
-package queries
+package query
 
 import (
 	"context"
