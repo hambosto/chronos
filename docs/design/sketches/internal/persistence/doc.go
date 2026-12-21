@@ -22,7 +22,7 @@
 //	  migrations/                 golang-migrate SQL (DDL + schema versions)
 //	  repository/                 per-domain repositories + the single
 //	    Bundle.Transact site (repository_transact.go); bundle core in
-//	    repository.go, bundleTx adapter in repository_tx.go; domain
+//	    repository.go, Tx methods on Repositories in repository_tx.go; domain
 //	    packages split by concern (task_queue.go, task_queue_claim.go, ...)
 //	  pool/                       adapter: pool wiring + LISTEN wakeups only
 //

@@ -2,7 +2,6 @@ package testsuite
 
 import (
 	"context"
-	"errors"
 	"time"
 )
 
@@ -18,7 +17,7 @@ func NewWorkflowTestEnvironment() *WorkflowTestEnvironment {
 // RegisterMockActivity registers a mock for one activity function.
 func (e *WorkflowTestEnvironment) RegisterMockActivity(fn any) error {
 	if fn == nil {
-		return errors.New("testsuite: activity function is required")
+		return ErrActivityFunctionRequired
 	}
 	return nil
 }

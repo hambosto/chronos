@@ -2,7 +2,6 @@ package local
 
 import (
 	"context"
-	"errors"
 	"fmt"
 )
 
@@ -10,9 +9,9 @@ import (
 // non-blocking; with it, Start blocks until signalled or ctx ends.
 func Start(ctx context.Context, opts ...Option) error {
 	if ctx == nil {
-		return errors.New("local: context is required")
+		return ErrContextRequired
 	}
-	acc := &options{}
+	acc := &Options{}
 	for _, opt := range opts {
 		if opt == nil {
 			continue

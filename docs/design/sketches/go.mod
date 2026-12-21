@@ -3,6 +3,7 @@ module chronos/design/sketches
 go 1.27
 
 require (
+	github.com/ccoveille/go-safecast/v2 v2.1.1
 	github.com/jackc/pgx/v5 v5.13.0
 	go.uber.org/goleak v1.3.0
 	go.uber.org/zap v1.28.0

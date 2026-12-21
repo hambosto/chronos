@@ -52,7 +52,7 @@ Canonical: `internal/coroutine/coroutine.go` (contract) and `internal/coroutine/
 Layout (normative — authored SQL and generated Go never mix):
 
 ```text
-internal/persistence/          contracts only: doc.go (layout), history.go (HistoryStore/Tx ports), history_claim.go, history_event.go, config.go, errors.go
+internal/persistence/          contracts only: doc.go (layout), history.go (HistoryStore/Tx ports), history_claim.go, history_event.go, config.go, persistence_errors.go
   sql/                        authored statements (this is where SQL is written)
     executions.sql            -- name: ClaimWorkflowTask :one
     queue_tasks.sql
@@ -63,7 +63,7 @@ internal/persistence/          contracts only: doc.go (layout), history.go (Hist
   repository/                 per-domain repositories + Bundle.Transact (the ONLY tx site)
     repository.go             Bundle + New + Repositories bundle
     repository_transact.go    Transact (the ONLY tx site)
-    repository_tx.go          bundleTx adapter (1:1 delegation to domain repositories)
+    repository_tx.go          Tx methods on Repositories (1:1 delegation to domain repositories)
     queue/                    task_queue.go + task_queue_claim.go + task_queue_<concern>.go
     history/  execution/  …   one package per domain, created by its implementing task
   pool/                       pool.go + wakeup.go only (no query, no Transact)
@@ -127,11 +127,11 @@ sql:
             go_type: "float64"
 ```
 
-One `db_type` override covers only nullable *or* non-nullable columns, hence the pair for `uuid` (stdlib `uuid` has no `NullUUID`, so nullable maps to `*uuid.UUID`) — per the sqlc datatypes reference. Numeric and time overrides need no nullable pair: `emit_pointers_for_null_types: true` already maps nullable numeric/time columns to `*int16`/`*int32`/`*int64`/`*float32`/`*float64`/`*time.Time`.
+One `db_type` override covers only nullable *or* non-nullable columns, hence the pair for `uuid` (stdlib `uuid` has no `NullUUID`, so nullable maps to `*uuid.UUID`) — per the sqlc datatypes reference. Numeric and time overrides need no nullable pair: `emit_pointers_for_null_types: true` already maps nullable numeric/time columns to `*int16`/`*int32`/`*int64`/`*float32`/`*float64`/`*time.Time`. Nullable columns that are domain-non-nullable are `COALESCE`d in the authored SQL (values out, no pointers, no deref helpers — §18.7); computed timestamps still emit `pgtype.Timestamptz` under sqlc v1.31.1 even with the override, so they use epoch-nanosecond `bigint` or adapter-boundary translation.
 
-Canonical sketches: `internal/persistence/query/query.go` (the generated surface sqlc emits with this config — `DBTX` stays confined to that generated package and is never a consumer port, §18.2; `New`, `WithTx`), `query/query_claim.go` (per-query generated file shape), `repository/repository.go` (`Bundle`, `New`, `Repositories`), `repository/repository_transact.go` (`Transact`), `repository/repository_tx.go` (`bundleTx`), `repository/queue/` (`task_queue.go`, `task_queue_claim.go`, `task_queue_params.go`).
+The claim path converts generated row widths only via `safecast.Convert` (§18.2) — e.g. `Attempt` is `safecast.Convert[int](row.Attempt)` with the error wrapped, never `int(row.Attempt)`. Canonical sketches: `internal/persistence/query/query.go` (the generated surface sqlc emits with this config — `DBTX` stays confined to that generated package and is never a consumer port, §18.2; `New`, `WithTx`), `query/query_claim.go` (per-query generated file shape), `repository/repository.go` (`Bundle`, `New`, `Repositories`), `repository/repository_transact.go` (`Transact`), `repository/repository_tx.go` (`Repositories` (Tx methods)), `repository/queue/` (`task_queue.go`, `task_queue_claim.go`, `task_queue_params.go`).
 
-- `Bundle.Transact` is the **only** transaction site: it opens one PostgreSQL transaction at the given database timestamp (§18.6), binds the generated queries once with `WithTx`, hands `fn` a `bundleTx` delegating 1:1 to per-domain repositories sharing that one transaction, and commits only if `fn` returns nil. There is no standalone BeginTx/WithTx example and no persistence store wrapper, `ExecTx`, or retry helper — domain repositories never open transactions.
+- `Bundle.Transact` is the **only** transaction site: it opens one PostgreSQL transaction at the given database timestamp (§18.6), binds the generated queries once with `WithTx`, hands `fn` a `Repositories` (Tx methods) delegating 1:1 to per-domain repositories sharing that one transaction, and commits only if `fn` returns nil. There is no standalone BeginTx/WithTx example and no persistence store wrapper, `ExecTx`, or retry helper — domain repositories never open transactions.
 - Rollback is deferred under `context.WithoutCancel` (covers panic unwinding; rollback-after-commit is a deliberate no-op, excluded in §18.13). Adding a domain means one repository package + one `Repositories` field + (where the shared port needs it) one delegating method — never a new transaction site.
 
 ### 18a.7 Config and logging (no clock abstraction — section 18.6)

@@ -2,7 +2,6 @@ package worker
 
 import (
 	"chronos/design/sketches/client"
-	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -27,10 +26,10 @@ type Worker struct {
 // New constructs a Worker. Validation failures are returned as errors.
 func New(c *client.Client, taskQueue string, opts Options) (*Worker, error) {
 	if c == nil {
-		return nil, errors.New("worker: client is required")
+		return nil, ErrClientRequired
 	}
 	if taskQueue == "" {
-		return nil, errors.New("worker: task queue is required")
+		return nil, ErrTaskQueueRequired
 	}
 	if err := opts.Validate(); err != nil {
 		return nil, fmt.Errorf("worker options: %w", err)

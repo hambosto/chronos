@@ -3,7 +3,6 @@ package client
 import (
 	"chronos/design/sketches/converter"
 	"chronos/design/sketches/interceptor"
-	"errors"
 	"net/http"
 	"time"
 
@@ -32,13 +31,13 @@ type Options struct {
 // Validate reports the first invalid field combination.
 func (o Options) Validate() error {
 	if o.RPCTimeout < 0 {
-		return errors.New("client: rpc timeout must not be negative")
+		return ErrNegativeRPCTimeout
 	}
 	if o.WorkerHeartbeatInterval > 60*time.Second {
-		return errors.New("client: worker heartbeat interval must be negative (disable) or between 1s and 60s")
+		return ErrWorkerHeartbeatIntervalRange
 	}
 	if o.WorkerHeartbeatInterval < time.Second && o.WorkerHeartbeatInterval > 0 {
-		return errors.New("client: worker heartbeat interval below the 1s minimum")
+		return ErrWorkerHeartbeatIntervalTooSmall
 	}
 	return nil
 }

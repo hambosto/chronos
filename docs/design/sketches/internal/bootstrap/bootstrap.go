@@ -24,7 +24,7 @@ type Service interface {
 // close pools under still-running services).
 func RunAll(ctx context.Context, services []Service, grace time.Duration) error {
 	if grace <= 0 {
-		return errors.New("bootstrap: grace must be positive")
+		return ErrGraceMustBePositive
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()

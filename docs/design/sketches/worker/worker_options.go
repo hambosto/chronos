@@ -3,7 +3,6 @@ package worker
 import (
 	"chronos/design/sketches/converter"
 	"chronos/design/sketches/interceptor"
-	"errors"
 	"time"
 
 	"go.uber.org/zap"
@@ -42,16 +41,16 @@ type Options struct {
 // never panics (G-004).
 func (o Options) Validate() error {
 	if o.WorkflowTaskPollerBehavior == PollerBehaviorAutoscaling && o.MaxWorkflowPollers > 0 {
-		return errors.New("worker: autoscaling workflow pollers conflict with MaxWorkflowPollers")
+		return ErrAutoscalingConflict
 	}
 	if o.ActivityTaskPollerBehavior == PollerBehaviorAutoscaling && o.MaxActivityPollers > 0 {
-		return errors.New("worker: autoscaling activity pollers conflict with MaxActivityPollers")
+		return ErrAutoscalingConflict
 	}
 	if o.BridgeTaskPollerBehavior == PollerBehaviorAutoscaling && o.MaxWorkflowPollers > 0 {
-		return errors.New("worker: autoscaling bridge pollers conflict with max poller counts")
+		return ErrAutoscalingConflict
 	}
 	if o.MaxConcurrentWorkflowTaskExecutionSize < 0 || o.MaxConcurrentActivityExecutionSize < 0 {
-		return errors.New("worker: max concurrent sizes must not be negative")
+		return ErrNegativeSizes
 	}
 	return nil
 }

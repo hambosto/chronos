@@ -2,7 +2,6 @@ package worker
 
 import (
 	"context"
-	"errors"
 	"os"
 	"os/signal"
 )
@@ -10,7 +9,7 @@ import (
 // Run polls and executes tasks until ctx ends or Stop is called.
 func (w *Worker) Run(ctx context.Context) error {
 	if ctx == nil {
-		return errors.New("worker: context is required")
+		return ErrContextRequired
 	}
 	select {
 	case <-ctx.Done():

@@ -41,3 +41,15 @@ func (e *ServerError) Unwrap() error { return e.Cause }
 
 // Is reports whether target is ErrServer.
 func (e *ServerError) Is(target error) bool { return target == ErrServer }
+
+// ErrContextRequired reports a missing context.
+var ErrContextRequired = errors.New("client: context is required")
+
+// ErrNegativeRPCTimeout reports a negative RPC timeout.
+var ErrNegativeRPCTimeout = errors.New("client: rpc timeout must not be negative")
+
+// ErrWorkerHeartbeatIntervalRange reports an out-of-range worker heartbeat interval.
+var ErrWorkerHeartbeatIntervalRange = errors.New("client: worker heartbeat interval must be negative (disable) or between 1s and 60s")
+
+// ErrWorkerHeartbeatIntervalTooSmall reports a worker heartbeat interval below the minimum.
+var ErrWorkerHeartbeatIntervalTooSmall = errors.New("client: worker heartbeat interval below the 1s minimum")

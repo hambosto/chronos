@@ -9,8 +9,7 @@ import (
 // repositories never open transactions themselves).
 //
 // task_queue.go is type + constructor only; claim mechanics live in
-// task_queue_claim.go and request mapping in task_queue_params.go
-// (section 18.1).
+// task_queue_claim.go (section 18.1).
 type Repository struct {
 	q *query.Queries
 }

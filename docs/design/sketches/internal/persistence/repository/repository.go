@@ -5,6 +5,7 @@ import (
 	"chronos/design/sketches/internal/persistence/repository/execution"
 	"chronos/design/sketches/internal/persistence/repository/history"
 	"chronos/design/sketches/internal/persistence/repository/queue"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -17,6 +18,8 @@ type Repositories struct {
 	Executions execution.Repository
 	History    history.Repository
 	TaskQueues queue.Repository
+
+	now time.Time
 }
 
 // Bundle constructs the repository bundle (wired by

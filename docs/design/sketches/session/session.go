@@ -2,11 +2,7 @@ package session
 
 import (
 	"chronos/design/sketches/workflow"
-	"errors"
 )
-
-// ErrFailed reports a failed host session.
-var ErrFailed = errors.New("session: failed")
 
 // Session is one live host session on a worker.
 type Session struct{}
@@ -15,10 +11,10 @@ type Session struct{}
 // inside workflow code, so it takes workflow.Context (section 9.7).
 func Create(ctx workflow.Context, opts Options) (*Session, error) {
 	if opts.CreationTimeout <= 0 {
-		return nil, errors.New("session: creation timeout is required")
+		return nil, ErrCreationTimeoutRequired
 	}
 	if opts.ExecutionTimeout <= 0 {
-		return nil, errors.New("session: execution timeout is required")
+		return nil, ErrExecutionTimeoutRequired
 	}
 	return &Session{}, nil
 }

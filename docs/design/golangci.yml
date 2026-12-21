@@ -29,7 +29,7 @@ linters:
     - tparallel       # t.Parallel paired correctly with range/subtests
     - misspell        # spelling in comments and identifiers
     - unparam         # params/results that are always the same value
-    - gosec           # security audit (crypto, SQL, file perms, rand)
+    - gosec           # security audit (crypto, SQL, file perms, rand); G115 never excluded — conversions go through safecast (section 18.2)
     - depguard        # encodes the section 17.2 dependency graph
     - forbidigo       # banned calls: fmt.Print*, time.Now/Sleep in engine/domain (use DB now()/event time)
     - nilerr          # a nil error must never be returned as a failure

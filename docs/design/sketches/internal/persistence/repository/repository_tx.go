@@ -3,22 +3,23 @@ package repository
 import (
 	"chronos/design/sketches/internal/persistence"
 	"context"
-	"time"
 )
 
-// bundleTx adapts the Repositories bundle to the shared persistence
-// Tx port. Each method delegates to exactly one domain repository;
-// adding a domain means adding its repository field and (where the
+// Repositories implements the shared persistence Tx port directly:
+// each method delegates to exactly one domain repository.
+// Adding a domain means adding its repository field and (where the
 // shared port needs it) one delegating method — never a new tx site.
-type bundleTx struct {
-	repos Repositories
-	now   time.Time
+// The open transaction timestamp is bound per Transact call and
+// passed explicitly to the queue claim (section 18.2: no private
+// carrier struct).
+
+// ClaimWorkflowTask claims due workflow tasks using the transaction
+// timestamp bound by Transact.
+func (r Repositories) ClaimWorkflowTask(ctx context.Context, req persistence.ClaimRequest) (persistence.ClaimedTask, error) {
+	return r.TaskQueues.ClaimWorkflowTask(ctx, req, r.now)
 }
 
-func (t bundleTx) ClaimWorkflowTask(ctx context.Context, req persistence.ClaimRequest) (persistence.ClaimedTask, error) {
-	return t.repos.TaskQueues.ClaimWorkflowTask(ctx, req, t.now)
-}
-
-func (t bundleTx) AppendEvents(ctx context.Context, events []persistence.Event) error {
-	return t.repos.History.AppendEvents(ctx, events)
+// AppendEvents appends history events inside the caller's transaction.
+func (r Repositories) AppendEvents(ctx context.Context, events []persistence.Event) error {
+	return r.History.AppendEvents(ctx, events)
 }

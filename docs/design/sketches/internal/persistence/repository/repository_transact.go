@@ -30,8 +30,9 @@ func (b *Bundle) Transact(ctx context.Context, now time.Time, fn func(context.Co
 		Executions: execution.New(qtx),
 		History:    history.New(qtx),
 		TaskQueues: queue.New(qtx),
+		now:        now,
 	}
-	if err := fn(ctx, bundleTx{repos: repos, now: now}); err != nil {
+	if err := fn(ctx, repos); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {

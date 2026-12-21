@@ -1,7 +1,6 @@
 package proxy
 
 import (
-	"errors"
 	"io"
 	"net/http"
 
@@ -14,7 +13,7 @@ import (
 // logged server-side and never echoed to the caller.
 func NewHandler(c Client, opts Options) (http.Handler, error) {
 	if c == nil {
-		return nil, errors.New("proxy: client is required")
+		return nil, ErrClientRequired
 	}
 	logger := opts.Logger
 	if logger == nil {

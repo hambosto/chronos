@@ -2,7 +2,6 @@ package bridge
 
 import (
 	"context"
-	"errors"
 )
 
 // Operation is one registered bridge operation.
@@ -21,10 +20,10 @@ type OperationOptions[TIn any, TOut any] struct {
 // is stored type-erased; the registry matches by operation name.
 func NewOperation[TIn, TOut any](opts OperationOptions[TIn, TOut]) (*Operation, error) {
 	if opts.Name == "" {
-		return nil, errors.New("bridge: operation name is required")
+		return nil, ErrOperationNameRequired
 	}
 	if opts.Handler == nil {
-		return nil, errors.New("bridge: handler is required")
+		return nil, ErrHandlerRequired
 	}
 	return &Operation{name: opts.Name, handler: opts.Handler}, nil
 }
@@ -32,10 +31,10 @@ func NewOperation[TIn, TOut any](opts OperationOptions[TIn, TOut]) (*Operation, 
 // NewDynamicOperation is the dynamic (any) core under NewOperation.
 func NewDynamicOperation(name string, handler any) (*Operation, error) {
 	if name == "" {
-		return nil, errors.New("bridge: operation name is required")
+		return nil, ErrOperationNameRequired
 	}
 	if handler == nil {
-		return nil, errors.New("bridge: handler is required")
+		return nil, ErrHandlerRequired
 	}
 	return &Operation{name: name, handler: handler}, nil
 }

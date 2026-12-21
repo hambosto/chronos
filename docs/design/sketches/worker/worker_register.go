@@ -1,13 +1,9 @@
 package worker
 
-import (
-	"errors"
-)
-
 // RegisterWorkflow registers one workflow function.
 func (w *Worker) RegisterWorkflow(fn any) error {
 	if fn == nil {
-		return errors.New("worker: workflow function is required")
+		return ErrWorkflowFunctionRequired
 	}
 	return nil
 }
@@ -15,7 +11,7 @@ func (w *Worker) RegisterWorkflow(fn any) error {
 // RegisterActivity registers one activity function or struct method set.
 func (w *Worker) RegisterActivity(fn any) error {
 	if fn == nil {
-		return errors.New("worker: activity function is required")
+		return ErrActivityFunctionRequired
 	}
 	return nil
 }
@@ -23,7 +19,7 @@ func (w *Worker) RegisterActivity(fn any) error {
 // RegisterBridge registers bridge operation handlers.
 func (w *Worker) RegisterBridge(handler any) error {
 	if handler == nil {
-		return errors.New("worker: bridge handler is required")
+		return ErrBridgeHandlerRequired
 	}
 	return nil
 }

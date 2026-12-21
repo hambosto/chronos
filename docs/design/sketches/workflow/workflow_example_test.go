@@ -1,6 +1,7 @@
 package workflow_test
 
 import (
+	"chronos/design/sketches/order"
 	"chronos/design/sketches/workflow"
 	"fmt"
 	"testing"
@@ -18,8 +19,7 @@ func TestMain(m *testing.M) {
 // compile against the unchanged package surface.
 func ExampleExecuteActivityAs() {
 	var ctx workflow.Context
-	type result struct{ ID string }
-	if _, err := workflow.ExecuteActivityAs[result](ctx, "charge", "order-1").Get(ctx); err != nil {
+	if _, err := workflow.ExecuteActivityAs[order.PaymentResult](ctx, "charge", "order-1").Get(ctx); err != nil {
 		panic(err)
 	}
 	fmt.Println("ok")

@@ -2,7 +2,6 @@ package testsuite
 
 import (
 	"context"
-	"errors"
 )
 
 // TestActivityEnvironment runs single activities with mocked heartbeats.
@@ -16,7 +15,7 @@ func NewTestActivityEnvironment() *TestActivityEnvironment {
 // RegisterDynamicActivity registers an activity by name at runtime.
 func (e *TestActivityEnvironment) RegisterDynamicActivity(fn any) error {
 	if fn == nil {
-		return errors.New("testsuite: activity function is required")
+		return ErrActivityFunctionRequired
 	}
 	return nil
 }
