@@ -47,7 +47,7 @@ Section 7 is split into four files because it is 164 KB / 293 lines: `06` covers
 
 ## Working rules
 
-- Work one `TASKS.md` item at a time; read only the PRD chapter file(s) relevant to the current task, plus the referenced `docs/DECISIONS.md` and `docs/PARITY_AUDIT.md` entries. Do not load or rewrite unrelated chapters.
+- Work one milestone per session: implement its `TASKS.md` items strictly in order (each item's Accept criteria verified and committed — one commit per item — before the next; never mix structural and behavioral changes in one commit); continue within the milestone without reconfirmation, stopping only on ambiguity/contradiction or a failing Accept you cannot root-cause. Read only the PRD chapter file(s) relevant to the current item, plus the referenced `docs/DECISIONS.md` and `docs/PARITY_AUDIT.md` entries. Do not load or rewrite unrelated chapters.
 - Never implement outside the current task's scope. Complete its acceptance criteria, update the relevant conformance tests and `docs/PARITY.md` generation inputs, tick the task, and record open dependencies rather than silently expanding scope.
 - Ask the user instead of guessing when a requirement is ambiguous, contradictory or missing a needed choice. After resolution, record every new technical decision in `docs/DECISIONS.md` with its rationale and affected PRD section; do not edit existing decisions to erase history.
 - Preserve the PRD's fixed stack and dependency rules, keep generated code in sync via `make generate`, run relevant tests with `-race`/`goleak`, and update `docs/DECISIONS.md` for any new dependency, schema index or trade-off.
