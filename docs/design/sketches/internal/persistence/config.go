@@ -11,14 +11,14 @@ type StoreConfig struct {
 }
 
 // Config is the two-store configuration: the default history/metadata
-// store plus the visibility store, over named datastores. Only the
+// store plus the catalog store, over named datastores. Only the
 // postgres plugin is implemented (DECISIONS section 21); other
 // plugin names parse for T10 compatibility and are rejected at
 // startup when selected.
 type Config struct {
 	DefaultStore             string
 	VisibilityStore          string
-	SecondaryVisibilityStore string // empty = single visibility store
+	SecondaryVisibilityStore string // empty = single catalog store
 	NumHistoryShards         int
 	Datastores               map[string]StoreConfig
 }

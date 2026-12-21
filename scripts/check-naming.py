@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Fail if reference-branded names appear outside the allowed locations:
-docs/prd/01-tech-stack-and-glossary.md (glossary), docs/PARITY_AUDIT.md,
-docs/parity/**, internal/wire/**. The PRD is docs/prd/*.md; there is
-no generated mirror file. Usage: python scripts/check-naming.py
+"""Fail if reference-branded names appear in code surfaces outside the
+allowed locations: docs/parity/**, scripts/parity/**, internal/wire/**.
+Code surfaces are source/config files (.go/.proto/.sql/.ts/.tsx/.js/.jsx/
+.css/.py/.yaml/.yml/.toml/.json/.html); documentation prose (.md) is not
+scanned — reference names in docs are governed by review, and banned
+pattern words such as "visibility"/"memo" are ordinary English in prose.
+Usage: python scripts/check-naming.py
 """
 import os
 import re
@@ -16,6 +19,7 @@ pat = re.compile(
     re.I,
 )
 root = Path(__file__).resolve().parent.parent
+CODE_EXTS = {'.go', '.proto', '.sql', '.ts', '.tsx', '.js', '.jsx', '.css', '.py', '.yaml', '.yml', '.toml', '.json', '.html'}
 allowed_prefixes = (Path('docs/parity'), Path('scripts/parity'), Path('internal/wire'))
 allowed_files = {Path('docs/prd/01-tech-stack-and-glossary.md'), Path('docs/PARITY_AUDIT.md')}
 skip_files = {Path('scripts/check-naming.py')}
@@ -25,6 +29,8 @@ for dirpath, dirnames, filenames in os.walk(root):
     for name in filenames:
         p = Path(dirpath) / name
         rel = p.relative_to(root)
+        if p.suffix.lower() not in CODE_EXTS:
+            continue
         if rel in skip_files or rel in allowed_files:
             continue
         if any(rel == pref or pref in rel.parents for pref in allowed_prefixes):
