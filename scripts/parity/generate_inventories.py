@@ -2,7 +2,7 @@
 """Regenerate every docs/parity inventory CSV from the pinned source snapshot.
 
 The script is deterministic and rerunnable: point PARITY_CACHE_DIR (or --cache-dir)
-at the output of docs/parity/tools/fetch_sources.sh.  Every row carries the required
+at the output of scripts/parity/fetch_sources.py.  Every row carries the required
 mapping columns chronos_name, prd_location and status; no row may be blank.
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ ERROR = None
 def parse_args():
     ap = argparse.ArgumentParser()
     ap.add_argument('--cache-dir', default=str(Path('/tmp/opencode/parity_20261218')))
-    ap.add_argument('--repo-root', default=str(Path(__file__).resolve().parents[3]))
+    ap.add_argument('--repo-root', default=str(Path(__file__).resolve().parents[2]))
     ap.add_argument('--only', nargs='*', default=[])
     return ap.parse_args()
 

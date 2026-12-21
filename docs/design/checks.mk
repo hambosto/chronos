@@ -1,7 +1,7 @@
 # Makefile fragment (PRD section 18.13). Include from the root Makefile
 # created in M0:  include docs/design/checks.mk
 # Requires golangci-lint v2 on PATH (or `go tool golangci-lint` once the
-# tool directive lands) and bash for the script checks.
+# tool directive lands) and Python 3 for the script checks.
 
 GOLANGCI_LINT ?= golangci-lint
 SKETCHES_DIR := docs/design/sketches
@@ -20,5 +20,5 @@ test-sketches:
 
 # Naming gate + lint-config validation (the PRD is docs/prd/*.md; no mirror).
 audit-checks:
-	bash scripts/check-naming.sh
+	python scripts/check-naming.py
 	$(GOLANGCI_LINT) config verify -c $(LINT_CONFIG)

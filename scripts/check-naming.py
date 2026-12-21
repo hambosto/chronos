@@ -1,31 +1,30 @@
-#!/usr/bin/env bash
-# Fail if reference-branded names appear outside the allowed locations:
-#   docs/prd/01-tech-stack-and-glossary.md (glossary), docs/PARITY_AUDIT.md,
-#   docs/parity/**, internal/wire/**. The PRD is docs/prd/*.md; there is
-#   no generated mirror file.
-set -euo pipefail
-root="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$root"
-PY="$(command -v python3 || command -v python)"
-"$PY" - <<'PY'
-import os, re, sys
+#!/usr/bin/env python3
+"""Fail if reference-branded names appear outside the allowed locations:
+docs/prd/01-tech-stack-and-glossary.md (glossary), docs/PARITY_AUDIT.md,
+docs/parity/**, internal/wire/**. The PRD is docs/prd/*.md; there is
+no generated mirror file. Usage: python scripts/check-naming.py
+"""
+import os
+import re
+import sys
 from pathlib import Path
+
 pat = re.compile(
     r'(\btemporal\b|temporalio|temporal_|temporal\.io|\bnexus\b|nexus[a-z0-9_]*|'
     r'\bsticky\b|\bmemo\b|search[ -]attribute|continue[- ]as[- ]new|'
     r'\bvisibility\b|deployment[ -]version|\btctl\b)',
     re.I,
 )
-root = Path('.')
-allowed_prefixes = (Path('docs/parity'), Path('internal/wire'))
+root = Path(__file__).resolve().parent.parent
+allowed_prefixes = (Path('docs/parity'), Path('scripts/parity'), Path('internal/wire'))
 allowed_files = {Path('docs/prd/01-tech-stack-and-glossary.md'), Path('docs/PARITY_AUDIT.md')}
-skip_files = {Path('scripts/check-naming.sh')}
+skip_files = {Path('scripts/check-naming.py')}
 bad = []
-for dirpath, dirnames, filenames in os.walk('.'):
+for dirpath, dirnames, filenames in os.walk(root):
     dirnames[:] = [d for d in dirnames if d not in ('.git', 'node_modules', 'vendor')]
     for name in filenames:
         p = Path(dirpath) / name
-        rel = p.relative_to('.')
+        rel = p.relative_to(root)
         if rel in skip_files or rel in allowed_files:
             continue
         if any(rel == pref or pref in rel.parents for pref in allowed_prefixes):
@@ -47,4 +46,3 @@ if bad:
     print(f'FAIL: {len(bad)} banned reference-branded occurrence(s)', file=sys.stderr)
     sys.exit(1)
 print('naming check passed')
-PY

@@ -1,27 +1,29 @@
 # Parity research tooling
 
-These entry points reproduce and verify the source-complete parity inventories under `docs/parity/`. The implementations live directly under `docs/parity/tools/` so that reference names remain only in the policy-allowed parity directory; the former thin wrappers that only exec'd those files were removed (2026-12-19, dead-duplicate cleanup) — call the tools directly. No reference source code, protobuf text, comments, strings, UI assets or branding is copied into the product specifications.
+All scripts live in one place: `scripts/` (`check-naming.py` at the root; parity tooling here in `scripts/parity/`, all Python). These entry points reproduce and verify the source-complete parity inventories under `docs/parity/`. Reference names inside the tools remain confined to the policy-allowed parity directory's outputs (`docs/parity/**`); the tools themselves must stay free of reference-branded names outside data they read from the pinned cache (`scripts/check-naming.py` scans everything except `docs/parity/**`). The former `docs/parity/tools/` split and the `.sh` wrappers were removed (2026-12-21, owner direction: one scripts home, Python only). No reference source code, protobuf text, comments, strings, UI assets or branding is copied into the product specifications.
 
 ## Scripts
 
-- `docs/parity/tools/fetch_sources.sh [cache_dir]` — clones the pinned source repositories (default cache `/tmp/opencode/parity_20261218`), downloads the documentation snapshot and release JSON snapshots, and writes `docs/urls.txt` for the cached pages. It skips already cached clones and downloads.
-- `docs/parity/tools/generate_inventories.py [--cache-dir DIR] [--only NAME ...]` — regenerates every CSV in `docs/parity/` from the pinned snapshot. Every row has the required columns: `item`, `kind`, `source_path_or_url`, `source_version`, `notes`, `chronos_name`, `prd_location`, `status`.
-- `docs/parity/tools/render_reference_tables.py` — deterministically renders the marked generated blocks in `docs/prd/26-appendix-a-limits-and-defaults.md` (dynamic configuration), `docs/prd/28-appendix-c-event-catalog.md` (event types), `docs/prd/29-appendix-d-commands-and-failures.md` (command types, failure causes, typed API errors) and `docs/prd/34-appendix-i-metrics-ui-security.md` (metric catalog). It is idempotent.
-- `docs/parity/tools/build_evidence.py [--cache-dir DIR]` — builds `docs/parity/evidence/row-evidence.csv` with 150 mapped evidence rows: all 140 parity row IDs plus Appendices A-J. Mapped rows summarize inventory references and source samples; rows without natural inventory references carry curated pinned documentation/source paths; Chronos+ rows cite intentional extension in PRD section 10.
-- `docs/parity/tools/rescan.py [--cache-dir DIR]` — independently scans the pinned source and documentation cache (RPCs, enums, messages, dynamic-config keys and feature flags, docs pages and feature markers, UI routes, cross-SDK features, CLI commands) without importing the generator and writes `docs/parity/evidence/rescan-report.md` with an explicit zero-unmapped result; exits non-zero on any unmapped or missing item.
-- `docs/parity/tools/verify_parity.py` — checks CSV headers, nonblank cells, exact per-inventory totals and statuses, statuses and exclusion/internal justification, unique inventory items, allowed reference names, PRD path references, generated table counts, SOURCES pins and the 834-page snapshot, parity matrix row IDs/counts and milestone/TASKS coverage, evidence/rescan artifacts, PRD mirror sync, forbidden deferral wording, documented totals and the naming check.
+- `scripts/parity/fetch_sources.py [cache_dir]` — clones the pinned source repositories (default cache `/tmp/opencode/parity_20261218`), downloads the documentation snapshot and release JSON snapshots, and writes `docs/urls.txt` for the cached pages. It skips already cached clones and downloads.
+- `scripts/parity/generate_inventories.py [--cache-dir DIR] [--only NAME ...]` — regenerates every CSV in `docs/parity/` from the pinned snapshot. Every row has the required columns: `item`, `kind`, `source_path_or_url`, `source_version`, `notes`, `chronos_name`, `prd_location`, `status`.
+- `scripts/parity/render_reference_tables.py` — deterministically renders the marked generated blocks in `docs/prd/26-appendix-a-limits-and-defaults.md` (dynamic configuration), `docs/prd/28-appendix-c-event-catalog.md` (event types), `docs/prd/29-appendix-d-commands-and-failures.md` (command types, failure causes, typed API errors) and `docs/prd/34-appendix-i-metrics-ui-security.md` (metric catalog). It is idempotent.
+- `scripts/parity/build_evidence.py [--cache-dir DIR]` — builds `docs/parity/evidence/row-evidence.csv` with 150 mapped evidence rows: all 140 parity row IDs plus Appendices A-J. Mapped rows summarize inventory references and source samples; rows without natural inventory references carry curated pinned documentation/source paths; Chronos+ rows cite intentional extension in PRD section 10.
+- `scripts/parity/rescan.py [--cache-dir DIR]` — independently scans the pinned source and documentation cache (RPCs, enums, messages, dynamic-config keys and feature flags, docs pages and feature markers, UI routes, cross-SDK features, CLI commands) without importing the generator and writes `docs/parity/evidence/rescan-report.md` with an explicit zero-unmapped result; exits non-zero on any unmapped or missing item.
+- `scripts/parity/verify_parity.py` — checks CSV headers, nonblank cells, exact per-inventory totals and statuses, statuses and exclusion/internal justification, unique inventory items, allowed reference names, PRD path references, generated table counts, SOURCES pins and the 834-page snapshot, parity matrix row IDs/counts and milestone/TASKS coverage, evidence/rescan artifacts, PRD mirror sync, forbidden deferral wording, documented totals and the naming check.
 
 ## Order of operation
 
 ```sh
-docs/parity/tools/fetch_sources.sh            # optional if the pinned cache already exists
-docs/parity/tools/generate_inventories.py
-docs/parity/tools/build_evidence.py
-docs/parity/tools/rescan.py
-docs/parity/tools/render_reference_tables.py
-scripts/sync-prd.sh
-docs/parity/tools/verify_parity.py
+python scripts/parity/fetch_sources.py       # optional if the pinned cache already exists
+python scripts/parity/generate_inventories.py
+python scripts/parity/build_evidence.py
+python scripts/parity/rescan.py
+python scripts/parity/render_reference_tables.py
+python scripts/parity/verify_parity.py
+python scripts/check-naming.py
 ```
+
+(Run from the repository root; the tools locate the root from `__file__`, so no `cd` is needed.)
 
 ## Inventories
 

@@ -13,7 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 PARITY = ROOT / 'docs' / 'parity'
 PRD = ROOT / 'docs' / 'prd'
 EVIDENCE = PARITY / 'evidence' / 'row-evidence.csv'
@@ -221,12 +221,12 @@ def main() -> int:
         fail(f'SOURCES.md has only {len(sha_rows)} pinned repository commits')
     if 'restore-namespace' not in sources and 'restorenamespace' not in sources:
         fail('SOURCES.md missing namespace restore reference-version gap note')
-    if not (ROOT / 'docs/parity/tools/generate_inventories.py').exists():
+    if not (ROOT / 'scripts/parity/generate_inventories.py').exists():
         fail('missing generator implementation')
-    for tool in ['fetch_sources.sh', 'generate_inventories.py', 'render_reference_tables.py',
+    for tool in ['fetch_sources.py', 'generate_inventories.py', 'render_reference_tables.py',
                  'build_evidence.py', 'rescan.py', 'verify_parity.py']:
-        if not (ROOT / 'docs/parity/tools' / tool).exists():
-            fail(f'missing docs/parity/tools/{tool}')
+        if not (ROOT / 'scripts/parity' / tool).exists():
+            fail(f'missing scripts/parity/{tool}')
 
     # Generated reference tables must match inventory counts.
     def block(path: Path, marker: str) -> str:
@@ -351,7 +351,7 @@ def main() -> int:
         fail('PRD section 3 summary missing 19-inventory statement')
 
     # Naming check.
-    proc = subprocess.run(['bash', str(ROOT / 'scripts/check-naming.sh')], cwd=ROOT, capture_output=True, text=True)
+    proc = subprocess.run([sys.executable, str(ROOT / 'scripts/check-naming.py')], cwd=ROOT, capture_output=True, text=True)
     if proc.returncode != 0:
         fail('naming check failed:\n' + proc.stdout + proc.stderr)
 

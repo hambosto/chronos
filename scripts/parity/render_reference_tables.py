@@ -2,14 +2,13 @@
 """Generate the long reference tables in the PRD appendices from docs/parity CSVs.
 
 This script is deterministic and idempotent: it replaces the marked generated block
-in each target file. Run it after docs/parity/tools/generate_inventories.py and then run
-scripts/sync-prd.sh.
+in each target file. Run it after scripts/parity/generate_inventories.py.
 """
 from __future__ import annotations
 import csv, re
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 PARITY = ROOT / 'docs' / 'parity'
 
 def read_csv(name):

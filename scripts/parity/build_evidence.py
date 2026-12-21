@@ -15,7 +15,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 PARITY = ROOT / 'docs' / 'parity'
 PRD = ROOT / 'docs' / 'prd'
 OUT = PARITY / 'evidence' / 'row-evidence.csv'

@@ -1,6 +1,6 @@
 # Independent parity rescan (2026-12-18)
 
-This report is produced by `docs/parity/tools/rescan.py` from the pinned cache described in
+This report is produced by `scripts/parity/rescan.py` from the pinned cache described in
 `docs/parity/SOURCES.md`. The scanner walks documentation and source files directly and
 compares every discovered item with the corresponding inventory CSV; it does not import the
 inventory generator. Feature markers include `experimental`, `preview`, `pre-release` and
@@ -35,4 +35,4 @@ enums, CLI commands and cross-SDK feature scenarios.
 | CLI command paths | `cli/internal/temporalcli/commands.yaml` | 170 | 170 | unmapped=0 | 0 | 1 allowed | docs-only excluded managed-cloud command group | PASS |
 
 Evidence rows for the 140 parity rows and appendices A-J are generated separately by
-`docs/parity/tools/build_evidence.py` into `docs/parity/evidence/row-evidence.csv`.
+`scripts/parity/build_evidence.py` into `docs/parity/evidence/row-evidence.csv`.
