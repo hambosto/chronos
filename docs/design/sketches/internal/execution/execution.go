@@ -15,14 +15,14 @@ type ExecutionKey struct {
 
 // Tx is the transaction-scoped write surface handed to Apply's function.
 type Tx struct {
-	// implemented by internal/persistence/postgres; opaque here by design
+	// implemented by internal/persistence; opaque here by design
 	_ [0]func()
 }
 
 // ExecutionPersistence is the execution slice's narrow view of
 // persistence, declared by the consumer (this package), never by the
 // persistence package (G-010). The product adapter in
-// internal/persistence/postgres translates *Tx onto the pgx transaction
+// internal/persistence translates *Tx onto the pgx transaction
 // it opened (WithTx binding, section 18a.6).
 type ExecutionPersistence interface {
 	Apply(ctx context.Context, key ExecutionKey, expectedVersion int64, fn func(*Tx) error) error

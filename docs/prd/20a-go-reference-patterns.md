@@ -165,7 +165,7 @@ import (
 
 // ExecutionPersistence is the execution slice's narrow view of persistence. It is declared
 // here (by the consumer), not by the store package. Implementations
-// live in internal/persistence/postgres and are wired by internal/bootstrap.
+// live in internal/persistence and are wired by internal/bootstrap.
 type ExecutionPersistence interface {
 	// Apply runs one state-change transaction function with the expected
 	// db_version (section 18.7). fn is transaction-pure.
@@ -282,7 +282,7 @@ The SDK scheduler (`sdk/internal/coroutine`) has exactly one dispatcher goroutin
 Layout (normative — authored SQL and generated Go never mix):
 
 ```text
-internal/persistence/postgres/
+internal/persistence/
   sql/            authored statements (this is where SQL is written)
     executions.sql        -- name: ClaimWorkflowTask :one  (FOR UPDATE SKIP LOCKED ...)
     queue_tasks.sql
@@ -310,12 +310,12 @@ LIMIT $3;
 version: "2"
 sql:
   - engine: "postgresql"
-    schema: "internal/persistence/postgres/migrations"
-    queries: "internal/persistence/postgres/sql"
+    schema: "internal/persistence/migrations"
+    queries: "internal/persistence/sql"
     gen:
       go:
         package: "queries"
-        out: "internal/persistence/postgres/queries"
+        out: "internal/persistence/queries"
         sql_package: "pgx/v5"
         emit_interface: false
         emit_prepared_queries: false

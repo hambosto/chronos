@@ -18,7 +18,7 @@ feature domains (catalog, rules, virtual, releases, bridge,      │
   └─> consumer-declared port interfaces (DB timestamps as values),│
       other feature domains (acyclic order)                       │
 actor loops in their owning slices ──> domain packages, consumer ports, telemetry
-internal/persistence/postgres ──> pgx, sqlc queries, migrations,
+internal/persistence ──> pgx, sqlc queries, migrations,
   consumer-declared port interfaces (never a shared ports pkg)
 internal/wire (T10 only) ──> gen, gateway/domain contracts
                                                                │
@@ -49,7 +49,7 @@ examples ──> public SDK only
 | `internal/gateway`, `internal/stream` | domain interfaces, `auth`, `telemetry`, `gen`, `web.FS` | `store/postgres`, `backgrounds`, `sdk`, concrete engine state |
 | `internal/execution` | consumer ports, pure helpers, `gen` value types (no clock package) | | `gateway`, `cli`, `backgrounds`, `store/postgres`, `web`, `sdk`, pgx/SQL |
 | feature domains | consumer-declared ports, other domains (acyclic) | | transport, CLI, driver, `sdk`, globals |
-| `internal/persistence/postgres` | pgx, sqlc, migrations, consumer port types | `gateway`, `cli`, `backgrounds`, `web`, `sdk` |
+| `internal/persistence` | pgx, sqlc, migrations, consumer port types | `gateway`, `cli`, `backgrounds`, `web`, `sdk` |
 | `actor loops in their owning slices` | domains, consumer ports, `telemetry` | | `gateway`, `cli`, `store/postgres` |
 | `internal/wire` | `gen`, gateway/domain contracts | engine mutation, stores, backgrounds, product APIs |
 | core `sdk/**` | stdlib, minimal wire deps, `sdk/internal` | root module, `internal/**`, `gen/**` (except `sdk/proxy`) |

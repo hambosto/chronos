@@ -2,7 +2,7 @@
 //
 // Product layout (normative):
 //
-//	internal/persistence/postgres/
+//	internal/persistence/
 //	  sql/           authored SQL statements consumed by sqlc (never Go strings)
 //	  queries/       sqlc-generated Go (package queries) — never hand-edited
 //	  migrations/    golang-migrate SQL (DDL + schema versions)
