@@ -2,7 +2,17 @@ package session
 
 import (
 	"chronos/design/sketches/workflow"
+	"errors"
 )
+
+// ErrFailed reports a failed host session.
+var ErrFailed = errors.New("session: failed")
+
+// ErrCreationTimeoutRequired reports a missing creation timeout.
+var ErrCreationTimeoutRequired = errors.New("session: creation timeout is required")
+
+// ErrExecutionTimeoutRequired reports a missing execution timeout.
+var ErrExecutionTimeoutRequired = errors.New("session: execution timeout is required")
 
 // Session is one live host session on a worker.
 type Session struct{}

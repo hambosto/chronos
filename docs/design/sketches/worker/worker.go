@@ -2,12 +2,19 @@ package worker
 
 import (
 	"chronos/design/sketches/client"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
 	"sync"
 	"syscall"
 )
+
+// ErrClientRequired reports a missing client.
+var ErrClientRequired = errors.New("worker: client is required")
+
+// ErrTaskQueueRequired reports a missing task queue.
+var ErrTaskQueueRequired = errors.New("worker: task queue is required")
 
 // Worker runs workflow, activity and bridge tasks from one queue.
 type Worker struct {

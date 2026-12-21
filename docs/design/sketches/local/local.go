@@ -2,8 +2,12 @@ package local
 
 import (
 	"context"
+	"errors"
 	"fmt"
 )
+
+// ErrContextRequired reports a missing context.
+var ErrContextRequired = errors.New("local: context is required")
 
 // Start runs the server in-process. Without InterruptOn it is
 // non-blocking; with it, Start blocks until signalled or ctx ends.

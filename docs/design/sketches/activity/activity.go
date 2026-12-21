@@ -2,9 +2,19 @@ package activity
 
 import (
 	"context"
+	"errors"
 
 	"go.uber.org/zap"
 )
+
+// ErrCompletionPending is returned to complete an activity asynchronously.
+var ErrCompletionPending = errors.New("activity: completion pending")
+
+// ErrPaused is reported via context.Cause after an operator pause.
+var ErrPaused = errors.New("activity: paused")
+
+// ErrReset is reported via context.Cause after an operator reset.
+var ErrReset = errors.New("activity: reset")
 
 // AttemptInfo describes the running activity attempt. It is named
 // differently from the Info accessor function in this package.

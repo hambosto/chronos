@@ -2,10 +2,14 @@ package proxy
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"go.uber.org/zap"
 )
+
+// ErrClientRequired reports a missing client.
+var ErrClientRequired = errors.New("proxy: client is required")
 
 // Client is the forwarding boundary the proxy adapts to net/http.
 type Client interface {

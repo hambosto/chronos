@@ -3,11 +3,24 @@ package client
 import (
 	"chronos/design/sketches/converter"
 	"chronos/design/sketches/interceptor"
+	"errors"
 	"net/http"
 	"time"
 
 	"go.uber.org/zap"
 )
+
+// ErrContextRequired reports a missing context.
+var ErrContextRequired = errors.New("client: context is required")
+
+// ErrNegativeRPCTimeout reports a negative RPC timeout.
+var ErrNegativeRPCTimeout = errors.New("client: rpc timeout must not be negative")
+
+// ErrWorkerHeartbeatIntervalRange reports an out-of-range worker heartbeat interval.
+var ErrWorkerHeartbeatIntervalRange = errors.New("client: worker heartbeat interval must be negative (disable) or between 1s and 60s")
+
+// ErrWorkerHeartbeatIntervalTooSmall reports a worker heartbeat interval below the minimum.
+var ErrWorkerHeartbeatIntervalTooSmall = errors.New("client: worker heartbeat interval below the 1s minimum")
 
 // Options configures a Client. Zero semantics are documented per field.
 type Options struct {

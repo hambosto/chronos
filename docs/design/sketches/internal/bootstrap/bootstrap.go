@@ -9,6 +9,9 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
+// ErrGraceMustBePositive reports a non-positive shutdown grace.
+var ErrGraceMustBePositive = errors.New("bootstrap: grace must be positive")
+
 // Service is one long-lived component supervised by RunAll.
 //
 // bootstrap.go is the package's only file: Service and RunAll are

@@ -3,10 +3,17 @@ package worker
 import (
 	"chronos/design/sketches/converter"
 	"chronos/design/sketches/interceptor"
+	"errors"
 	"time"
 
 	"go.uber.org/zap"
 )
+
+// ErrAutoscalingConflict reports autoscaling combined with fixed poller counts.
+var ErrAutoscalingConflict = errors.New("worker: autoscaling pollers conflict with fixed poller counts")
+
+// ErrNegativeSizes reports negative max concurrent sizes.
+var ErrNegativeSizes = errors.New("worker: max concurrent sizes must not be negative")
 
 // Options configures a Worker. Zero semantics are per field.
 type Options struct {

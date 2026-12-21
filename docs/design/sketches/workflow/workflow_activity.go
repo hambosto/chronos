@@ -4,6 +4,51 @@ import (
 	"time"
 )
 
+// ApplicationErrorOptions carries optional ApplicationError fields.
+type ApplicationErrorOptions struct {
+	NonRetryable   bool
+	NextRetryDelay time.Duration
+	Category       ApplicationErrorCategory
+}
+
+// ApplicationError is a business failure returned by workflow code.
+type ApplicationError struct {
+	message        string
+	errType        string
+	isNonRetryable bool
+	nextRetryDelay time.Duration
+	category       ApplicationErrorCategory
+}
+
+// NewApplicationError creates an ApplicationError. An
+// ApplicationErrorUnknown category (the Options zero value) means
+// ApplicationErrorNormal.
+func NewApplicationError(message, errType string, opts ApplicationErrorOptions) *ApplicationError {
+	category := opts.Category
+	if category == ApplicationErrorUnknown {
+		category = ApplicationErrorNormal
+	}
+	return &ApplicationError{
+		message:        message,
+		errType:        errType,
+		isNonRetryable: opts.NonRetryable,
+		nextRetryDelay: opts.NextRetryDelay,
+		category:       category,
+	}
+}
+
+// Error returns the application error message.
+func (e *ApplicationError) Error() string { return e.message }
+
+// Type returns the application error type.
+func (e *ApplicationError) Type() string { return e.errType }
+
+// IsNonRetryable reports whether retries are disabled for this error.
+func (e *ApplicationError) IsNonRetryable() bool { return e.isNonRetryable }
+
+// Category returns the application error category.
+func (e *ApplicationError) Category() ApplicationErrorCategory { return e.category }
+
 // RetryPolicy configures activity retries (Appendix B). Zero fields
 // take the documented defaults; MaximumAttempts 0 means unlimited
 // retries (explicit parity semantics, Appendix B).

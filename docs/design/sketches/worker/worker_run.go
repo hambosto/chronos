@@ -2,9 +2,13 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/signal"
 )
+
+// ErrContextRequired reports a missing context.
+var ErrContextRequired = errors.New("worker: context is required")
 
 // Run polls and executes tasks until ctx ends or Stop is called.
 func (w *Worker) Run(ctx context.Context) error {
