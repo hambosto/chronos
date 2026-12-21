@@ -4,5 +4,5 @@
 // Cobra flags bound, CHRONOS_ env, TOML file); this sketch is the tree
 // and its validation only.
 //
-// Files (section 18.1): configuration.go (Config, HistoryConfig), configuration_server.go (ServerConfig), configuration_persistence.go (PersistenceConfig), configuration_validate.go (Validate) — one concern per file.
+// Files (section 18.1): configuration.go (sentinels at top, the whole tree: Config, ServerConfig, PersistenceConfig, HistoryConfig, Validate) — one topic file.
 package configuration

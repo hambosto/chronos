@@ -15,7 +15,7 @@ func TestMain(m *testing.M) {
 
 // ExampleExecuteActivityAs shows the generic typed facade. The
 // sketch package is split by concern (workflow_activity.go,
-// workflow_future.go, workflow_errors.go; section 18.1); examples
+// workflow_activity.go, workflow_runtime.go; section 18.1); examples
 // compile against the unchanged package surface.
 func ExampleExecuteActivityAs() {
 	var ctx workflow.Context

@@ -14,7 +14,7 @@ func TestMain(m *testing.M) {
 }
 
 // ExampleNew constructs a lazy client. The sketch package is split
-// by concern (client_options.go, client_errors.go, client_workflow.go,
+// by topic (client.go, client_options.go, client_workflow.go,
 // workflow_handle.go; section 18.1); examples compile against the
 // unchanged package surface.
 func ExampleNew() {

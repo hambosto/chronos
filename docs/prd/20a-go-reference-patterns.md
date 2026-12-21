@@ -14,7 +14,7 @@ Canonical: `client/client_options.go` (`Options`, `Validate`), `client/client.go
 
 ### 18a.2 Errors: sentinel, typed, and mapping at the boundary
 
-Canonical: `client/client_errors.go` (sentinels, `ServerError`); `workflow/workflow_errors.go` (workflow application errors).
+Canonical: `client/client.go` (sentinels + `ServerError` at top); `workflow/workflow_activity.go` (application-error family at top).
 
 - Sentinels are package-prefixed lowercase (`errors.New("client: workflow already started")`); typed errors that wrap a cause expose `Unwrap` so `context.Canceled`/`context.DeadlineExceeded` stay detectable with `errors.Is`, and `Is` matching their class sentinel (e.g. `ErrServer`).
 - Wire→Go translation is a call-site `switch` on the typed detail where the error is received (section 9.7). There is no `classify` helper: a free function with no production caller is dead code (§22). Cancellation errors are never reclassified; they pass through the unwrap unchanged.
@@ -52,7 +52,7 @@ Canonical: `internal/coroutine/coroutine.go` (contract) and `internal/coroutine/
 Layout (normative — authored SQL and generated Go never mix):
 
 ```text
-internal/persistence/          contracts only: doc.go (layout), history.go (HistoryStore/Tx ports), history_claim.go, history_event.go, config.go, persistence_errors.go
+internal/persistence/          contracts only: doc.go (layout), history.go (HistoryStore/Tx ports + ErrNoRows sentinel at top), history_claim.go, history_event.go, config.go
   sql/                        authored statements (this is where SQL is written)
     executions.sql            -- name: ClaimWorkflowTask :one
     queue_tasks.sql
@@ -63,7 +63,7 @@ internal/persistence/          contracts only: doc.go (layout), history.go (Hist
   repository/                 per-domain repositories + Bundle.Transact (the ONLY tx site)
     repository.go             Bundle + New + Repositories bundle
     repository_transact.go    Transact (the ONLY tx site)
-    repository_tx.go          Tx methods on Repositories (1:1 delegation to domain repositories)
+    repository.go               Tx methods on Repositories (1:1 delegation to domain repositories)
     queue/                    task_queue.go + task_queue_claim.go + task_queue_<concern>.go
     history/  execution/  …   one package per domain, created by its implementing task
   pool/                       pool.go + wakeup.go only (no query, no Transact)
@@ -129,14 +129,14 @@ sql:
 
 One `db_type` override covers only nullable *or* non-nullable columns, hence the pair for `uuid` (stdlib `uuid` has no `NullUUID`, so nullable maps to `*uuid.UUID`) — per the sqlc datatypes reference. Numeric and time overrides need no nullable pair: `emit_pointers_for_null_types: true` already maps nullable numeric/time columns to `*int16`/`*int32`/`*int64`/`*float32`/`*float64`/`*time.Time`. Nullable columns that are domain-non-nullable are `COALESCE`d in the authored SQL (values out, no pointers, no deref helpers — §18.7); computed timestamps still emit `pgtype.Timestamptz` under sqlc v1.31.1 even with the override, so they use epoch-nanosecond `bigint` or adapter-boundary translation.
 
-The claim path converts generated row widths only via `safecast.Convert` (§18.2) — e.g. `Attempt` is `safecast.Convert[int](row.Attempt)` with the error wrapped, never `int(row.Attempt)`. Canonical sketches: `internal/persistence/query/query.go` (the generated surface sqlc emits with this config — `DBTX` stays confined to that generated package and is never a consumer port, §18.2; `New`, `WithTx`), `query/query_claim.go` (per-query generated file shape), `repository/repository.go` (`Bundle`, `New`, `Repositories`), `repository/repository_transact.go` (`Transact`), `repository/repository_tx.go` (`Repositories` (Tx methods)), `repository/queue/` (`task_queue.go`, `task_queue_claim.go`, `task_queue_params.go`).
+The claim path converts generated row widths only via `safecast.Convert` (§18.2) — e.g. `Attempt` is `safecast.Convert[int](row.Attempt)` with the error wrapped, never `int(row.Attempt)`. Canonical sketches: `internal/persistence/query/query.go` (the generated surface sqlc emits with this config — `DBTX` stays confined to that generated package and is never a consumer port, §18.2; `New`, `WithTx`), `query/query_claim.go` (per-query generated file shape), `repository/repository.go` (`Bundle`, `New`, `Repositories` + Tx methods), `repository/repository_transact.go` (`Transact`), `repository/queue/` (`task_queue.go`, `task_queue_claim.go`).
 
 - `Bundle.Transact` is the **only** transaction site: it opens one PostgreSQL transaction at the given database timestamp (§18.6), binds the generated queries once with `WithTx`, hands `fn` a `Repositories` (Tx methods) delegating 1:1 to per-domain repositories sharing that one transaction, and commits only if `fn` returns nil. There is no standalone BeginTx/WithTx example and no persistence store wrapper, `ExecTx`, or retry helper — domain repositories never open transactions.
 - Rollback is deferred under `context.WithoutCancel` (covers panic unwinding; rollback-after-commit is a deliberate no-op, excluded in §18.13). Adding a domain means one repository package + one `Repositories` field + (where the shared port needs it) one delegating method — never a new transaction site.
 
 ### 18a.7 Config and logging (no clock abstraction — section 18.6)
 
-Canonical: `internal/configuration/configuration.go` (`Config`, `HistoryConfig`), `configuration_server.go` (`ServerConfig`), `configuration_persistence.go` (`PersistenceConfig`), `configuration_validate.go` (`Validate`); `internal/execution/execution_transition.go` (`TransitionFunc`).
+Canonical: `internal/configuration/configuration.go` (the whole tree: `Config`, `ServerConfig`, `PersistenceConfig`, `HistoryConfig`, `Validate`, sentinels at top); `internal/execution/execution_transition.go` (`TransitionFunc`).
 
 - There is no `Clock` type: engine transitions take the database timestamp as a plain `time.Time` input (the `now` parameter of `TransitionFunc`), background loops use `time.Timer` in the owning package, and tests use `synctest` bubbles or real DB timers.
 - `Config` is the one configuration tree, loaded once in `internal/configuration` (`viper.New()`; flags > env > file, section 12), wired by `internal/bootstrap`, and passed to constructors; nothing reads globals. `Validate` is pure — the loader substitutes environment-specific values (the dev DSN) before calling it, never the other way round. The DSN is a secret supplied via env/file only and never logged.
@@ -144,7 +144,7 @@ Canonical: `internal/configuration/configuration.go` (`Config`, `HistoryConfig`)
 
 ### 18a.8 Generic typed facade over the dynamic core (SDK)
 
-Canonical: `workflow/workflow_activity.go` (`ExecuteActivityAs` over `ExecuteActivity`), `workflow/workflow_future.go` (`Future[T]`, `Get`).
+Canonical: `workflow/workflow_activity.go` (`ExecuteActivityAs` over `ExecuteActivity`, `Future[T]`, `Get`).
 
 - The registry/replay core stays name-based (`any`); `ExecuteActivityAs[T]` is a same-package typed facade that converts the erased result fields — never an assertion cast of `Future[any]`.
 - `Future[T]` is erased in storage and typed at `Get`: a stored error passes through, a nil value yields the zero `T`, and a comma-ok assertion failure yields a `TypeMismatch` `ApplicationError` (never a panic, §18.2). `Get` blocks by yielding to the scheduler, never on a real channel.

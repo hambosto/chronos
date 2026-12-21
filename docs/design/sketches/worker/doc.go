@@ -1,4 +1,4 @@
 // Package worker is the Chronos worker API sketch (section 9.3/9.7).
 //
-// Files (section 18.1): worker.go (Worker, New), worker_options.go (Options, Validate), poller_behavior.go (PollerBehavior), session_mode.go (SessionMode and its two modes), release_options.go (BuildOptions, ReleaseOptions, PreferredVersionProvider), worker_register.go (registration), worker_run.go (Run, Stop, InterruptChannel), worker_info.go (Info snapshot).
+// Files (section 18.1): worker.go (sentinels at top, Worker, New, Info snapshot), worker_options.go (validation sentinels at top, Options, Validate, PollerBehavior, SessionMode, BuildOptions/ReleaseOptions/PreferredVersionProvider), worker_register.go (registration sentinels at top, Register*), worker_run.go (ErrContextRequired at top, Run, Stop, InterruptChannel).
 package worker

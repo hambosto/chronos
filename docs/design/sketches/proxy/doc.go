@@ -6,5 +6,5 @@
 // an http.Handler for a net/http mux. Here the forwarding boundary is a
 // narrow interface so the sketch needs no generated code.
 //
-// Files (section 18.1): proxy.go (Client port and Options), proxy_handler.go (NewHandler) — configuration and handler mechanics never share a file.
+// Files (section 18.1): proxy.go (ErrClientRequired at top, Client port, Options, NewHandler).
 package proxy
