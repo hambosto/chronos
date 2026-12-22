@@ -22,6 +22,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    environment:
+      # Dev-only credentials matching the postgres service above;
+      # production DSNs come from the deployment environment.
+      CHRONOS_PERSISTENCE_DSN: postgres://chronos:chronos@postgres:5432/chronos?sslmode=disable
     restart: "no"
 
 volumes:

@@ -1,10 +1,15 @@
 # syntax=docker/dockerfile:1
 FROM golang:1.27.5-alpine AS build
 WORKDIR /src
+# The root module consumes the api module via a committed local replace
+# (DECISIONS section 55), so both module files must be present before
+# `go mod download`.
 COPY go.mod go.sum ./
+COPY api/go.mod api/go.sum ./api/
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
+COPY api ./api
 RUN CGO_ENABLED=0 go build -o /out/chronos ./cmd/chronos
 
 FROM gcr.io/distroless/static-debian12:nonroot
