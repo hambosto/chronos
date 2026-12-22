@@ -157,10 +157,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 				continue
 			}
 			for _, imp := range parseImports(f) {
-				firstSegment := imp
-				if slash := strings.IndexByte(imp, '/'); slash >= 0 {
-					firstSegment = imp[:slash]
-				}
+				firstSegment, _, _ := strings.Cut(imp, "/")
 				if !strings.Contains(firstSegment, ".") {
 					continue // standard library always allowed
 				}

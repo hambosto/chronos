@@ -1,1 +1,10 @@
 go.work
+.env
+*.exe
+bin/
+dist/
+coverage.out
+web/dist/
+web/node_modules/
+node_modules/
+__pycache__/

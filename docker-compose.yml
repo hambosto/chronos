@@ -1,0 +1,28 @@
+# Chronos dev stack (PRD section 19). The chronos service runs the stub
+# binary until the server lands (health endpoints arrive in M0.4).
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: chronos
+      POSTGRES_PASSWORD: chronos
+      POSTGRES_DB: chronos
+    ports:
+      - "5432:5432"
+    volumes:
+      - chronos-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chronos -d chronos"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  chronos:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+volumes:
+  chronos-postgres:
