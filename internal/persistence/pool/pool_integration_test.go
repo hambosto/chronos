@@ -11,9 +11,10 @@ import (
 	"github.com/hambosto/chronos/internal/persistence/pool"
 )
 
-// TestPoolMigrationsUpDown proves the embedded golang-migrate runner
-// applies and rolls back the initial skeleton against PostgreSQL 17.
-func TestPoolMigrationsUpDown(t *testing.T) {
+// TestPoolMigrate proves the embedded golang-migrate runner applies the
+// initial skeleton against PostgreSQL 17 through Pool.Migrate, and
+// that a second run is a no-change success.
+func TestPoolMigrate(t *testing.T) {
 	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("CHRONOS_TEST_DATABASE_URL not set")
@@ -28,17 +29,18 @@ func TestPoolMigrationsUpDown(t *testing.T) {
 			t.Errorf("Close: %v", err)
 		}
 	}()
-	if err := p.Up(); err != nil {
-		t.Fatalf("Up: %v", err)
-	}
-	version, dirty, err := p.Version()
+	version, dirty, err := p.Migrate(ctx)
 	if err != nil {
-		t.Fatalf("Version: %v", err)
+		t.Fatalf("Migrate: %v", err)
 	}
 	if version != 1 || dirty {
 		t.Errorf("version = %d dirty = %v, want 1/false", version, dirty)
 	}
-	if err := p.Up(); err != nil {
-		t.Fatalf("second Up (no change): %v", err)
+	version, dirty, err = p.Migrate(ctx)
+	if err != nil {
+		t.Fatalf("second Migrate (no change): %v", err)
+	}
+	if version != 1 || dirty {
+		t.Errorf("version = %d dirty = %v, want 1/false", version, dirty)
 	}
 }

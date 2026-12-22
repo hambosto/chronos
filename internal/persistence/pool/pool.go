@@ -24,19 +24,18 @@ var ErrMigrationFailed = errors.New("persistence: migration failed")
 
 // Pool is the PostgreSQL pool wiring for one store. It opens no
 // transactions; the single transaction site is repository.Bundle (M1.2).
-// The migrator is built once in Open and owned by the Pool (section
-// 18.2: no private helper methods — state lives on the owning type).
+// Migration execution is separate (Migrate): pool wiring stays pure
+// pgxpool, and the golang-migrate runner — whose pgx/v5 driver is
+// database/sql-based (section 2) — is built and closed inside Migrate.
 type Pool struct {
-	pgx      *pgxpool.Pool
-	migrator *migrate.Migrate
+	pgx *pgxpool.Pool
+	dsn string
 }
 
 // Open builds a pgxpool from the DSN, pins the pool sizes from
 // configuration (section 2: pgxpool ParseConfig field pinning — there is
 // no acquire-timeout field; the caller's context bounds acquisition),
-// verifies connectivity, and builds the embedded golang-migrate runner
-// (source/iofs over embed.FS + the pgx/v5 driver on a dedicated
-// database/sql handle, section 18.7).
+// and verifies connectivity. It does not run migrations; call Migrate.
 func Open(ctx context.Context, dsn string, maxConns, minConns int32, lifetime, idleTime, pingTimeout time.Duration) (*Pool, error) {
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
@@ -56,47 +55,15 @@ func Open(ctx context.Context, dsn string, maxConns, minConns int32, lifetime, i
 		pool.Close()
 		return nil, fmt.Errorf("%w: %w", ErrPingFailed, err)
 	}
-	sqldb, err := sql.Open("pgx/v5", cfg.ConnString())
-	if err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("%w: open sql handle: %w", ErrMigrationFailed, err)
-	}
-	source, err := iofs.New(migrations.FS, ".")
-	if err != nil {
-		pool.Close()
-		if closeErr := sqldb.Close(); closeErr != nil {
-			return nil, closeErr
-		}
-		return nil, fmt.Errorf("%w: embed source: %w", ErrMigrationFailed, err)
-	}
-	driver, err := pgxdriver.WithInstance(sqldb, &pgxdriver.Config{})
-	if err != nil {
-		pool.Close()
-		if closeErr := sqldb.Close(); closeErr != nil {
-			return nil, closeErr
-		}
-		return nil, fmt.Errorf("%w: driver: %w", ErrMigrationFailed, err)
-	}
-	migrator, err := migrate.NewWithInstance("iofs", source, "pgx/v5", driver)
-	if err != nil {
-		pool.Close()
-		if closeErr := sqldb.Close(); closeErr != nil {
-			return nil, closeErr
-		}
-		return nil, fmt.Errorf("%w: new runner: %w", ErrMigrationFailed, err)
-	}
-	return &Pool{pgx: pool, migrator: migrator}, nil
+	return &Pool{pgx: pool, dsn: dsn}, nil
 }
 
-// Close releases the pool and the migration runner (which owns the
-// dedicated database/sql handle). It returns the first close error.
+// Close releases the pool. It returns nil today (pgxpool.Close has no
+// error); the signature keeps the close error channel for symmetry
+// with the migration handle lifecycle.
 func (p *Pool) Close() error {
-	sourceErr, databaseErr := p.migrator.Close()
 	p.pgx.Close()
-	if sourceErr != nil {
-		return sourceErr
-	}
-	return databaseErr
+	return nil
 }
 
 // Ping verifies the pool answers queries.
@@ -107,9 +74,58 @@ func (p *Pool) Ping(ctx context.Context) error {
 	return nil
 }
 
-// Version returns the applied migration version (0 when none).
-func (p *Pool) Version() (uint, bool, error) {
-	version, dirty, err := p.migrator.Version()
+// Migrate applies all pending embedded migrations on a dedicated
+// database/sql handle (section 2: source/iofs over embed.FS + the
+// pgx/v5 driver lock) and returns the resulting schema version and
+// dirty flag. The runner and its handle are closed before returning;
+// the error never contains the DSN.
+func (p *Pool) Migrate(ctx context.Context) (version uint, dirty bool, err error) {
+	if ctx == nil {
+		return 0, false, ErrMigrationFailed
+	}
+	sqldb, err := sql.Open("pgx/v5", p.dsn)
+	if err != nil {
+		return 0, false, fmt.Errorf("%w: open sql handle: %w", ErrMigrationFailed, err)
+	}
+	source, err := iofs.New(migrations.FS, ".")
+	if err != nil {
+		if closeErr := sqldb.Close(); closeErr != nil {
+			return 0, false, closeErr
+		}
+		return 0, false, fmt.Errorf("%w: embed source: %w", ErrMigrationFailed, err)
+	}
+	driver, err := pgxdriver.WithInstance(sqldb, &pgxdriver.Config{})
+	if err != nil {
+		if closeErr := sqldb.Close(); closeErr != nil {
+			return 0, false, closeErr
+		}
+		return 0, false, fmt.Errorf("%w: driver: %w", ErrMigrationFailed, err)
+	}
+	migrator, err := migrate.NewWithInstance("iofs", source, "pgx/v5", driver)
+	if err != nil {
+		if closeErr := sqldb.Close(); closeErr != nil {
+			return 0, false, closeErr
+		}
+		return 0, false, fmt.Errorf("%w: new runner: %w", ErrMigrationFailed, err)
+	}
+	defer func() {
+		// The migration driver owns the dedicated database/sql handle
+		// (its Close also closes the pinned lock connection). A close
+		// failure after a successful run is surfaced; after a failed
+		// run the original error wins.
+		sourceErr, databaseErr := migrator.Close()
+		if err == nil {
+			if sourceErr != nil {
+				err = sourceErr
+			} else {
+				err = databaseErr
+			}
+		}
+	}()
+	if err := migrator.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		return 0, false, fmt.Errorf("%w: %w", ErrMigrationFailed, err)
+	}
+	version, dirty, err = migrator.Version()
 	if errors.Is(err, migrate.ErrNilVersion) {
 		return 0, false, nil
 	}
@@ -117,12 +133,4 @@ func (p *Pool) Version() (uint, bool, error) {
 		return 0, false, fmt.Errorf("%w: %w", ErrMigrationFailed, err)
 	}
 	return version, dirty, nil
-}
-
-// Up applies all pending migrations.
-func (p *Pool) Up() error {
-	if err := p.migrator.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
-		return fmt.Errorf("%w: %w", ErrMigrationFailed, err)
-	}
-	return nil
 }

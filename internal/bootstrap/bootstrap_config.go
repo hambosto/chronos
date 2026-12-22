@@ -93,7 +93,7 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrDatabaseUnavailable, err)
 	}
-	if err := p.Up(); err != nil {
+	if _, _, err := p.Migrate(ctx); err != nil {
 		_ = p.Close() //nolint:errcheck // best-effort cleanup on the migrate failure path
 		return nil, fmt.Errorf("bootstrap: migrate: %w", err)
 	}
