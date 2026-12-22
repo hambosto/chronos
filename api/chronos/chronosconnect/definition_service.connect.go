@@ -5,205 +5,192 @@
 package chronosconnect
 
 import (
-	connect "connectrpc.com/connect/v2"
+	connect "connectrpc.com/connect"
 	context "context"
+	errors "errors"
 	chronos "github.com/hambosto/chronos/api/chronos"
-	sync "sync"
+	http "net/http"
+	strings "strings"
 )
+
+// This is a compile-time assertion to ensure that this generated file and the connect package are
+// compatible. If you get a compiler error that this constant is not defined, this code was
+// generated with a version of connect newer than the one compiled into your binary. You can fix the
+// problem by either regenerating this code with an older version of connect or updating the connect
+// version compiled into your binary.
+const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// DefinitionServiceName is the fully-qualified name of the DefinitionService service.
 	DefinitionServiceName = "chronos.DefinitionService"
 )
 
-// These constants are the procedure names of the RPCs defined in this package. They're exposed at
-// runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the fully-qualified names of the RPCs defined in this package. They're
+// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// DefinitionServiceApplyDefinitionProcedure is the procedure name of the DefinitionService's
+	// DefinitionServiceApplyDefinitionProcedure is the fully-qualified name of the DefinitionService's
 	// ApplyDefinition RPC.
 	DefinitionServiceApplyDefinitionProcedure = "/chronos.DefinitionService/ApplyDefinition"
-	// DefinitionServiceListDefinitionsProcedure is the procedure name of the DefinitionService's
+	// DefinitionServiceListDefinitionsProcedure is the fully-qualified name of the DefinitionService's
 	// ListDefinitions RPC.
 	DefinitionServiceListDefinitionsProcedure = "/chronos.DefinitionService/ListDefinitions"
-	// DefinitionServiceDeleteDefinitionProcedure is the procedure name of the DefinitionService's
+	// DefinitionServiceDeleteDefinitionProcedure is the fully-qualified name of the DefinitionService's
 	// DeleteDefinition RPC.
 	DefinitionServiceDeleteDefinitionProcedure = "/chronos.DefinitionService/DeleteDefinition"
-	// DefinitionServiceApplyConfigProcedure is the procedure name of the DefinitionService's
+	// DefinitionServiceApplyConfigProcedure is the fully-qualified name of the DefinitionService's
 	// ApplyConfig RPC.
 	DefinitionServiceApplyConfigProcedure = "/chronos.DefinitionService/ApplyConfig"
 )
 
-var (
-	definitionServiceApplyDefinitionSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_definition_service_proto.Services().ByName("DefinitionService").Methods().ByName("ApplyDefinition"),
-			Procedure:  DefinitionServiceApplyDefinitionProcedure,
-		}
-	})
-	definitionServiceListDefinitionsSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_definition_service_proto.Services().ByName("DefinitionService").Methods().ByName("ListDefinitions"),
-			Procedure:  DefinitionServiceListDefinitionsProcedure,
-		}
-	})
-	definitionServiceDeleteDefinitionSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_definition_service_proto.Services().ByName("DefinitionService").Methods().ByName("DeleteDefinition"),
-			Procedure:  DefinitionServiceDeleteDefinitionProcedure,
-		}
-	})
-	definitionServiceApplyConfigSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_definition_service_proto.Services().ByName("DefinitionService").Methods().ByName("ApplyConfig"),
-			Procedure:  DefinitionServiceApplyConfigProcedure,
-		}
-	})
-)
-
 // DefinitionServiceClient is a client for the chronos.DefinitionService service.
 type DefinitionServiceClient interface {
-	ApplyDefinition(context.Context, *chronos.ApplyDefinitionRequest) (*chronos.ApplyDefinitionResponse, error)
-	ListDefinitions(context.Context, *chronos.ListDefinitionsRequest) (*chronos.ListDefinitionsResponse, error)
-	DeleteDefinition(context.Context, *chronos.DeleteDefinitionRequest) (*chronos.DeleteDefinitionResponse, error)
-	ApplyConfig(context.Context, *chronos.ApplyConfigRequest) (*chronos.ApplyConfigResponse, error)
+	ApplyDefinition(context.Context, *connect.Request[chronos.ApplyDefinitionRequest]) (*connect.Response[chronos.ApplyDefinitionResponse], error)
+	ListDefinitions(context.Context, *connect.Request[chronos.ListDefinitionsRequest]) (*connect.Response[chronos.ListDefinitionsResponse], error)
+	DeleteDefinition(context.Context, *connect.Request[chronos.DeleteDefinitionRequest]) (*connect.Response[chronos.DeleteDefinitionResponse], error)
+	ApplyConfig(context.Context, *connect.Request[chronos.ApplyConfigRequest]) (*connect.Response[chronos.ApplyConfigResponse], error)
 }
 
-// NewDefinitionServiceClient constructs a client for the chronos.DefinitionService service.
-// Multiple service clients may share a single connect.Client.
-func NewDefinitionServiceClient(client *connect.Client) DefinitionServiceClient {
-	return &definitionServiceClient{client: client}
+// NewDefinitionServiceClient constructs a client for the chronos.DefinitionService service. By
+// default, it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses,
+// and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the
+// connect.WithGRPC() or connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewDefinitionServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) DefinitionServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	definitionServiceMethods := chronos.File_chronos_definition_service_proto.Services().ByName("DefinitionService").Methods()
+	return &definitionServiceClient{
+		applyDefinition: connect.NewClient[chronos.ApplyDefinitionRequest, chronos.ApplyDefinitionResponse](
+			httpClient,
+			baseURL+DefinitionServiceApplyDefinitionProcedure,
+			connect.WithSchema(definitionServiceMethods.ByName("ApplyDefinition")),
+			connect.WithClientOptions(opts...),
+		),
+		listDefinitions: connect.NewClient[chronos.ListDefinitionsRequest, chronos.ListDefinitionsResponse](
+			httpClient,
+			baseURL+DefinitionServiceListDefinitionsProcedure,
+			connect.WithSchema(definitionServiceMethods.ByName("ListDefinitions")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteDefinition: connect.NewClient[chronos.DeleteDefinitionRequest, chronos.DeleteDefinitionResponse](
+			httpClient,
+			baseURL+DefinitionServiceDeleteDefinitionProcedure,
+			connect.WithSchema(definitionServiceMethods.ByName("DeleteDefinition")),
+			connect.WithClientOptions(opts...),
+		),
+		applyConfig: connect.NewClient[chronos.ApplyConfigRequest, chronos.ApplyConfigResponse](
+			httpClient,
+			baseURL+DefinitionServiceApplyConfigProcedure,
+			connect.WithSchema(definitionServiceMethods.ByName("ApplyConfig")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// definitionServiceClient implements DefinitionServiceClient.
+type definitionServiceClient struct {
+	applyDefinition  *connect.Client[chronos.ApplyDefinitionRequest, chronos.ApplyDefinitionResponse]
+	listDefinitions  *connect.Client[chronos.ListDefinitionsRequest, chronos.ListDefinitionsResponse]
+	deleteDefinition *connect.Client[chronos.DeleteDefinitionRequest, chronos.DeleteDefinitionResponse]
+	applyConfig      *connect.Client[chronos.ApplyConfigRequest, chronos.ApplyConfigResponse]
+}
+
+// ApplyDefinition calls chronos.DefinitionService.ApplyDefinition.
+func (c *definitionServiceClient) ApplyDefinition(ctx context.Context, req *connect.Request[chronos.ApplyDefinitionRequest]) (*connect.Response[chronos.ApplyDefinitionResponse], error) {
+	return c.applyDefinition.CallUnary(ctx, req)
+}
+
+// ListDefinitions calls chronos.DefinitionService.ListDefinitions.
+func (c *definitionServiceClient) ListDefinitions(ctx context.Context, req *connect.Request[chronos.ListDefinitionsRequest]) (*connect.Response[chronos.ListDefinitionsResponse], error) {
+	return c.listDefinitions.CallUnary(ctx, req)
+}
+
+// DeleteDefinition calls chronos.DefinitionService.DeleteDefinition.
+func (c *definitionServiceClient) DeleteDefinition(ctx context.Context, req *connect.Request[chronos.DeleteDefinitionRequest]) (*connect.Response[chronos.DeleteDefinitionResponse], error) {
+	return c.deleteDefinition.CallUnary(ctx, req)
+}
+
+// ApplyConfig calls chronos.DefinitionService.ApplyConfig.
+func (c *definitionServiceClient) ApplyConfig(ctx context.Context, req *connect.Request[chronos.ApplyConfigRequest]) (*connect.Response[chronos.ApplyConfigResponse], error) {
+	return c.applyConfig.CallUnary(ctx, req)
 }
 
 // DefinitionServiceHandler is an implementation of the chronos.DefinitionService service.
 type DefinitionServiceHandler interface {
-	ApplyDefinition(context.Context, *chronos.ApplyDefinitionRequest) (*chronos.ApplyDefinitionResponse, error)
-	ListDefinitions(context.Context, *chronos.ListDefinitionsRequest) (*chronos.ListDefinitionsResponse, error)
-	DeleteDefinition(context.Context, *chronos.DeleteDefinitionRequest) (*chronos.DeleteDefinitionResponse, error)
-	ApplyConfig(context.Context, *chronos.ApplyConfigRequest) (*chronos.ApplyConfigResponse, error)
+	ApplyDefinition(context.Context, *connect.Request[chronos.ApplyDefinitionRequest]) (*connect.Response[chronos.ApplyDefinitionResponse], error)
+	ListDefinitions(context.Context, *connect.Request[chronos.ListDefinitionsRequest]) (*connect.Response[chronos.ListDefinitionsResponse], error)
+	DeleteDefinition(context.Context, *connect.Request[chronos.DeleteDefinitionRequest]) (*connect.Response[chronos.DeleteDefinitionResponse], error)
+	ApplyConfig(context.Context, *connect.Request[chronos.ApplyConfigRequest]) (*connect.Response[chronos.ApplyConfigResponse], error)
 }
 
-// RegisterDefinitionServiceHandler registers svc as the chronos.DefinitionService implementation on
-// server.
-func RegisterDefinitionServiceHandler(server *connect.Server, svc DefinitionServiceHandler) {
-	adapter := definitionServiceHandler{svc: svc}
-	server.Register(
-		connect.Method{Spec: definitionServiceApplyDefinitionSpec(), Handler: adapter.applyDefinition},
-		connect.Method{Spec: definitionServiceListDefinitionsSpec(), Handler: adapter.listDefinitions},
-		connect.Method{Spec: definitionServiceDeleteDefinitionSpec(), Handler: adapter.deleteDefinition},
-		connect.Method{Spec: definitionServiceApplyConfigSpec(), Handler: adapter.applyConfig},
+// NewDefinitionServiceHandler builds an HTTP handler from the service implementation. It returns
+// the path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewDefinitionServiceHandler(svc DefinitionServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	definitionServiceMethods := chronos.File_chronos_definition_service_proto.Services().ByName("DefinitionService").Methods()
+	definitionServiceApplyDefinitionHandler := connect.NewUnaryHandler(
+		DefinitionServiceApplyDefinitionProcedure,
+		svc.ApplyDefinition,
+		connect.WithSchema(definitionServiceMethods.ByName("ApplyDefinition")),
+		connect.WithHandlerOptions(opts...),
 	)
+	definitionServiceListDefinitionsHandler := connect.NewUnaryHandler(
+		DefinitionServiceListDefinitionsProcedure,
+		svc.ListDefinitions,
+		connect.WithSchema(definitionServiceMethods.ByName("ListDefinitions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	definitionServiceDeleteDefinitionHandler := connect.NewUnaryHandler(
+		DefinitionServiceDeleteDefinitionProcedure,
+		svc.DeleteDefinition,
+		connect.WithSchema(definitionServiceMethods.ByName("DeleteDefinition")),
+		connect.WithHandlerOptions(opts...),
+	)
+	definitionServiceApplyConfigHandler := connect.NewUnaryHandler(
+		DefinitionServiceApplyConfigProcedure,
+		svc.ApplyConfig,
+		connect.WithSchema(definitionServiceMethods.ByName("ApplyConfig")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/chronos.DefinitionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case DefinitionServiceApplyDefinitionProcedure:
+			definitionServiceApplyDefinitionHandler.ServeHTTP(w, r)
+		case DefinitionServiceListDefinitionsProcedure:
+			definitionServiceListDefinitionsHandler.ServeHTTP(w, r)
+		case DefinitionServiceDeleteDefinitionProcedure:
+			definitionServiceDeleteDefinitionHandler.ServeHTTP(w, r)
+		case DefinitionServiceApplyConfigProcedure:
+			definitionServiceApplyConfigHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
 }
 
 // UnimplementedDefinitionServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedDefinitionServiceHandler struct{}
 
-func (UnimplementedDefinitionServiceHandler) ApplyDefinition(context.Context, *chronos.ApplyDefinitionRequest) (*chronos.ApplyDefinitionResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.DefinitionService.ApplyDefinition is not implemented")
+func (UnimplementedDefinitionServiceHandler) ApplyDefinition(context.Context, *connect.Request[chronos.ApplyDefinitionRequest]) (*connect.Response[chronos.ApplyDefinitionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.DefinitionService.ApplyDefinition is not implemented"))
 }
 
-func (UnimplementedDefinitionServiceHandler) ListDefinitions(context.Context, *chronos.ListDefinitionsRequest) (*chronos.ListDefinitionsResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.DefinitionService.ListDefinitions is not implemented")
+func (UnimplementedDefinitionServiceHandler) ListDefinitions(context.Context, *connect.Request[chronos.ListDefinitionsRequest]) (*connect.Response[chronos.ListDefinitionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.DefinitionService.ListDefinitions is not implemented"))
 }
 
-func (UnimplementedDefinitionServiceHandler) DeleteDefinition(context.Context, *chronos.DeleteDefinitionRequest) (*chronos.DeleteDefinitionResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.DefinitionService.DeleteDefinition is not implemented")
+func (UnimplementedDefinitionServiceHandler) DeleteDefinition(context.Context, *connect.Request[chronos.DeleteDefinitionRequest]) (*connect.Response[chronos.DeleteDefinitionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.DefinitionService.DeleteDefinition is not implemented"))
 }
 
-func (UnimplementedDefinitionServiceHandler) ApplyConfig(context.Context, *chronos.ApplyConfigRequest) (*chronos.ApplyConfigResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.DefinitionService.ApplyConfig is not implemented")
-}
-
-type definitionServiceClient struct {
-	client *connect.Client
-}
-
-func (c *definitionServiceClient) ApplyDefinition(ctx context.Context, req *chronos.ApplyDefinitionRequest) (*chronos.ApplyDefinitionResponse, error) {
-	var res chronos.ApplyDefinitionResponse
-	if err := c.client.CallUnary(ctx, definitionServiceApplyDefinitionSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *definitionServiceClient) ListDefinitions(ctx context.Context, req *chronos.ListDefinitionsRequest) (*chronos.ListDefinitionsResponse, error) {
-	var res chronos.ListDefinitionsResponse
-	if err := c.client.CallUnary(ctx, definitionServiceListDefinitionsSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *definitionServiceClient) DeleteDefinition(ctx context.Context, req *chronos.DeleteDefinitionRequest) (*chronos.DeleteDefinitionResponse, error) {
-	var res chronos.DeleteDefinitionResponse
-	if err := c.client.CallUnary(ctx, definitionServiceDeleteDefinitionSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *definitionServiceClient) ApplyConfig(ctx context.Context, req *chronos.ApplyConfigRequest) (*chronos.ApplyConfigResponse, error) {
-	var res chronos.ApplyConfigResponse
-	if err := c.client.CallUnary(ctx, definitionServiceApplyConfigSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-type definitionServiceHandler struct{ svc DefinitionServiceHandler }
-
-func (h definitionServiceHandler) applyDefinition(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.ApplyDefinitionRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.ApplyDefinition(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h definitionServiceHandler) listDefinitions(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.ListDefinitionsRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.ListDefinitions(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h definitionServiceHandler) deleteDefinition(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.DeleteDefinitionRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.DeleteDefinition(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h definitionServiceHandler) applyConfig(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.ApplyConfigRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.ApplyConfig(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
+func (UnimplementedDefinitionServiceHandler) ApplyConfig(context.Context, *connect.Request[chronos.ApplyConfigRequest]) (*connect.Response[chronos.ApplyConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.DefinitionService.ApplyConfig is not implemented"))
 }

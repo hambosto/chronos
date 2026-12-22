@@ -5,685 +5,569 @@
 package chronosconnect
 
 import (
-	connect "connectrpc.com/connect/v2"
+	connect "connectrpc.com/connect"
 	context "context"
+	errors "errors"
 	chronos "github.com/hambosto/chronos/api/chronos"
-	sync "sync"
+	http "net/http"
+	strings "strings"
 )
+
+// This is a compile-time assertion to ensure that this generated file and the connect package are
+// compatible. If you get a compiler error that this constant is not defined, this code was
+// generated with a version of connect newer than the one compiled into your binary. You can fix the
+// problem by either regenerating this code with an older version of connect or updating the connect
+// version compiled into your binary.
+const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// BridgeServiceName is the fully-qualified name of the BridgeService service.
 	BridgeServiceName = "chronos.BridgeService"
 )
 
-// These constants are the procedure names of the RPCs defined in this package. They're exposed at
-// runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the fully-qualified names of the RPCs defined in this package. They're
+// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// BridgeServiceCreateBridgeEndpointProcedure is the procedure name of the BridgeService's
+	// BridgeServiceCreateBridgeEndpointProcedure is the fully-qualified name of the BridgeService's
 	// CreateBridgeEndpoint RPC.
 	BridgeServiceCreateBridgeEndpointProcedure = "/chronos.BridgeService/CreateBridgeEndpoint"
-	// BridgeServiceUpdateBridgeEndpointProcedure is the procedure name of the BridgeService's
+	// BridgeServiceUpdateBridgeEndpointProcedure is the fully-qualified name of the BridgeService's
 	// UpdateBridgeEndpoint RPC.
 	BridgeServiceUpdateBridgeEndpointProcedure = "/chronos.BridgeService/UpdateBridgeEndpoint"
-	// BridgeServiceDeleteBridgeEndpointProcedure is the procedure name of the BridgeService's
+	// BridgeServiceDeleteBridgeEndpointProcedure is the fully-qualified name of the BridgeService's
 	// DeleteBridgeEndpoint RPC.
 	BridgeServiceDeleteBridgeEndpointProcedure = "/chronos.BridgeService/DeleteBridgeEndpoint"
-	// BridgeServiceGetBridgeEndpointProcedure is the procedure name of the BridgeService's
+	// BridgeServiceGetBridgeEndpointProcedure is the fully-qualified name of the BridgeService's
 	// GetBridgeEndpoint RPC.
 	BridgeServiceGetBridgeEndpointProcedure = "/chronos.BridgeService/GetBridgeEndpoint"
-	// BridgeServiceListBridgeEndpointsProcedure is the procedure name of the BridgeService's
+	// BridgeServiceListBridgeEndpointsProcedure is the fully-qualified name of the BridgeService's
 	// ListBridgeEndpoints RPC.
 	BridgeServiceListBridgeEndpointsProcedure = "/chronos.BridgeService/ListBridgeEndpoints"
-	// BridgeServicePollBridgeTasksProcedure is the procedure name of the BridgeService's
+	// BridgeServicePollBridgeTasksProcedure is the fully-qualified name of the BridgeService's
 	// PollBridgeTasks RPC.
 	BridgeServicePollBridgeTasksProcedure = "/chronos.BridgeService/PollBridgeTasks"
-	// BridgeServiceCompleteBridgeTaskProcedure is the procedure name of the BridgeService's
+	// BridgeServiceCompleteBridgeTaskProcedure is the fully-qualified name of the BridgeService's
 	// CompleteBridgeTask RPC.
 	BridgeServiceCompleteBridgeTaskProcedure = "/chronos.BridgeService/CompleteBridgeTask"
-	// BridgeServiceFailBridgeTaskProcedure is the procedure name of the BridgeService's FailBridgeTask
-	// RPC.
+	// BridgeServiceFailBridgeTaskProcedure is the fully-qualified name of the BridgeService's
+	// FailBridgeTask RPC.
 	BridgeServiceFailBridgeTaskProcedure = "/chronos.BridgeService/FailBridgeTask"
-	// BridgeServiceStartBridgeCallProcedure is the procedure name of the BridgeService's
+	// BridgeServiceStartBridgeCallProcedure is the fully-qualified name of the BridgeService's
 	// StartBridgeCall RPC.
 	BridgeServiceStartBridgeCallProcedure = "/chronos.BridgeService/StartBridgeCall"
-	// BridgeServiceDescribeBridgeCallProcedure is the procedure name of the BridgeService's
+	// BridgeServiceDescribeBridgeCallProcedure is the fully-qualified name of the BridgeService's
 	// DescribeBridgeCall RPC.
 	BridgeServiceDescribeBridgeCallProcedure = "/chronos.BridgeService/DescribeBridgeCall"
-	// BridgeServicePollBridgeCallResultProcedure is the procedure name of the BridgeService's
+	// BridgeServicePollBridgeCallResultProcedure is the fully-qualified name of the BridgeService's
 	// PollBridgeCallResult RPC.
 	BridgeServicePollBridgeCallResultProcedure = "/chronos.BridgeService/PollBridgeCallResult"
-	// BridgeServiceListBridgeCallsProcedure is the procedure name of the BridgeService's
+	// BridgeServiceListBridgeCallsProcedure is the fully-qualified name of the BridgeService's
 	// ListBridgeCalls RPC.
 	BridgeServiceListBridgeCallsProcedure = "/chronos.BridgeService/ListBridgeCalls"
-	// BridgeServiceCountBridgeCallsProcedure is the procedure name of the BridgeService's
+	// BridgeServiceCountBridgeCallsProcedure is the fully-qualified name of the BridgeService's
 	// CountBridgeCalls RPC.
 	BridgeServiceCountBridgeCallsProcedure = "/chronos.BridgeService/CountBridgeCalls"
-	// BridgeServiceRequestCancelBridgeCallProcedure is the procedure name of the BridgeService's
+	// BridgeServiceRequestCancelBridgeCallProcedure is the fully-qualified name of the BridgeService's
 	// RequestCancelBridgeCall RPC.
 	BridgeServiceRequestCancelBridgeCallProcedure = "/chronos.BridgeService/RequestCancelBridgeCall"
-	// BridgeServiceCancelBridgeCallProcedure is the procedure name of the BridgeService's
+	// BridgeServiceCancelBridgeCallProcedure is the fully-qualified name of the BridgeService's
 	// CancelBridgeCall RPC.
 	BridgeServiceCancelBridgeCallProcedure = "/chronos.BridgeService/CancelBridgeCall"
-	// BridgeServiceTerminateBridgeCallProcedure is the procedure name of the BridgeService's
+	// BridgeServiceTerminateBridgeCallProcedure is the fully-qualified name of the BridgeService's
 	// TerminateBridgeCall RPC.
 	BridgeServiceTerminateBridgeCallProcedure = "/chronos.BridgeService/TerminateBridgeCall"
-	// BridgeServiceDeleteBridgeCallProcedure is the procedure name of the BridgeService's
+	// BridgeServiceDeleteBridgeCallProcedure is the fully-qualified name of the BridgeService's
 	// DeleteBridgeCall RPC.
 	BridgeServiceDeleteBridgeCallProcedure = "/chronos.BridgeService/DeleteBridgeCall"
 )
 
-var (
-	bridgeServiceCreateBridgeEndpointSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods().ByName("CreateBridgeEndpoint"),
-			Procedure:  BridgeServiceCreateBridgeEndpointProcedure,
-		}
-	})
-	bridgeServiceUpdateBridgeEndpointSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods().ByName("UpdateBridgeEndpoint"),
-			Procedure:  BridgeServiceUpdateBridgeEndpointProcedure,
-		}
-	})
-	bridgeServiceDeleteBridgeEndpointSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods().ByName("DeleteBridgeEndpoint"),
-			Procedure:  BridgeServiceDeleteBridgeEndpointProcedure,
-		}
-	})
-	bridgeServiceGetBridgeEndpointSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods().ByName("GetBridgeEndpoint"),
-			Procedure:  BridgeServiceGetBridgeEndpointProcedure,
-		}
-	})
-	bridgeServiceListBridgeEndpointsSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods().ByName("ListBridgeEndpoints"),
-			Procedure:  BridgeServiceListBridgeEndpointsProcedure,
-		}
-	})
-	bridgeServicePollBridgeTasksSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods().ByName("PollBridgeTasks"),
-			Procedure:  BridgeServicePollBridgeTasksProcedure,
-		}
-	})
-	bridgeServiceCompleteBridgeTaskSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods().ByName("CompleteBridgeTask"),
-			Procedure:  BridgeServiceCompleteBridgeTaskProcedure,
-		}
-	})
-	bridgeServiceFailBridgeTaskSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods().ByName("FailBridgeTask"),
-			Procedure:  BridgeServiceFailBridgeTaskProcedure,
-		}
-	})
-	bridgeServiceStartBridgeCallSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods().ByName("StartBridgeCall"),
-			Procedure:  BridgeServiceStartBridgeCallProcedure,
-		}
-	})
-	bridgeServiceDescribeBridgeCallSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods().ByName("DescribeBridgeCall"),
-			Procedure:  BridgeServiceDescribeBridgeCallProcedure,
-		}
-	})
-	bridgeServicePollBridgeCallResultSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods().ByName("PollBridgeCallResult"),
-			Procedure:  BridgeServicePollBridgeCallResultProcedure,
-		}
-	})
-	bridgeServiceListBridgeCallsSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods().ByName("ListBridgeCalls"),
-			Procedure:  BridgeServiceListBridgeCallsProcedure,
-		}
-	})
-	bridgeServiceCountBridgeCallsSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods().ByName("CountBridgeCalls"),
-			Procedure:  BridgeServiceCountBridgeCallsProcedure,
-		}
-	})
-	bridgeServiceRequestCancelBridgeCallSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods().ByName("RequestCancelBridgeCall"),
-			Procedure:  BridgeServiceRequestCancelBridgeCallProcedure,
-		}
-	})
-	bridgeServiceCancelBridgeCallSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods().ByName("CancelBridgeCall"),
-			Procedure:  BridgeServiceCancelBridgeCallProcedure,
-		}
-	})
-	bridgeServiceTerminateBridgeCallSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods().ByName("TerminateBridgeCall"),
-			Procedure:  BridgeServiceTerminateBridgeCallProcedure,
-		}
-	})
-	bridgeServiceDeleteBridgeCallSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods().ByName("DeleteBridgeCall"),
-			Procedure:  BridgeServiceDeleteBridgeCallProcedure,
-		}
-	})
-)
-
 // BridgeServiceClient is a client for the chronos.BridgeService service.
 type BridgeServiceClient interface {
-	CreateBridgeEndpoint(context.Context, *chronos.CreateBridgeEndpointRequest) (*chronos.CreateBridgeEndpointResponse, error)
-	UpdateBridgeEndpoint(context.Context, *chronos.UpdateBridgeEndpointRequest) (*chronos.UpdateBridgeEndpointResponse, error)
-	DeleteBridgeEndpoint(context.Context, *chronos.DeleteBridgeEndpointRequest) (*chronos.DeleteBridgeEndpointResponse, error)
-	GetBridgeEndpoint(context.Context, *chronos.GetBridgeEndpointRequest) (*chronos.GetBridgeEndpointResponse, error)
-	ListBridgeEndpoints(context.Context, *chronos.ListBridgeEndpointsRequest) (*chronos.ListBridgeEndpointsResponse, error)
-	PollBridgeTasks(context.Context, *chronos.PollBridgeTasksRequest) (*chronos.PollBridgeTasksResponse, error)
-	CompleteBridgeTask(context.Context, *chronos.CompleteBridgeTaskRequest) (*chronos.CompleteBridgeTaskResponse, error)
-	FailBridgeTask(context.Context, *chronos.FailBridgeTaskRequest) (*chronos.FailBridgeTaskResponse, error)
-	StartBridgeCall(context.Context, *chronos.StartBridgeCallRequest) (*chronos.StartBridgeCallResponse, error)
-	DescribeBridgeCall(context.Context, *chronos.DescribeBridgeCallRequest) (*chronos.DescribeBridgeCallResponse, error)
-	PollBridgeCallResult(context.Context, *chronos.PollBridgeCallResultRequest) (*chronos.PollBridgeCallResultResponse, error)
-	ListBridgeCalls(context.Context, *chronos.ListBridgeCallsRequest) (*chronos.ListBridgeCallsResponse, error)
-	CountBridgeCalls(context.Context, *chronos.CountBridgeCallsRequest) (*chronos.CountBridgeCallsResponse, error)
-	RequestCancelBridgeCall(context.Context, *chronos.RequestCancelBridgeCallRequest) (*chronos.RequestCancelBridgeCallResponse, error)
-	CancelBridgeCall(context.Context, *chronos.CancelBridgeCallRequest) (*chronos.CancelBridgeCallResponse, error)
-	TerminateBridgeCall(context.Context, *chronos.TerminateBridgeCallRequest) (*chronos.TerminateBridgeCallResponse, error)
-	DeleteBridgeCall(context.Context, *chronos.DeleteBridgeCallRequest) (*chronos.DeleteBridgeCallResponse, error)
+	CreateBridgeEndpoint(context.Context, *connect.Request[chronos.CreateBridgeEndpointRequest]) (*connect.Response[chronos.CreateBridgeEndpointResponse], error)
+	UpdateBridgeEndpoint(context.Context, *connect.Request[chronos.UpdateBridgeEndpointRequest]) (*connect.Response[chronos.UpdateBridgeEndpointResponse], error)
+	DeleteBridgeEndpoint(context.Context, *connect.Request[chronos.DeleteBridgeEndpointRequest]) (*connect.Response[chronos.DeleteBridgeEndpointResponse], error)
+	GetBridgeEndpoint(context.Context, *connect.Request[chronos.GetBridgeEndpointRequest]) (*connect.Response[chronos.GetBridgeEndpointResponse], error)
+	ListBridgeEndpoints(context.Context, *connect.Request[chronos.ListBridgeEndpointsRequest]) (*connect.Response[chronos.ListBridgeEndpointsResponse], error)
+	PollBridgeTasks(context.Context, *connect.Request[chronos.PollBridgeTasksRequest]) (*connect.Response[chronos.PollBridgeTasksResponse], error)
+	CompleteBridgeTask(context.Context, *connect.Request[chronos.CompleteBridgeTaskRequest]) (*connect.Response[chronos.CompleteBridgeTaskResponse], error)
+	FailBridgeTask(context.Context, *connect.Request[chronos.FailBridgeTaskRequest]) (*connect.Response[chronos.FailBridgeTaskResponse], error)
+	StartBridgeCall(context.Context, *connect.Request[chronos.StartBridgeCallRequest]) (*connect.Response[chronos.StartBridgeCallResponse], error)
+	DescribeBridgeCall(context.Context, *connect.Request[chronos.DescribeBridgeCallRequest]) (*connect.Response[chronos.DescribeBridgeCallResponse], error)
+	PollBridgeCallResult(context.Context, *connect.Request[chronos.PollBridgeCallResultRequest]) (*connect.Response[chronos.PollBridgeCallResultResponse], error)
+	ListBridgeCalls(context.Context, *connect.Request[chronos.ListBridgeCallsRequest]) (*connect.Response[chronos.ListBridgeCallsResponse], error)
+	CountBridgeCalls(context.Context, *connect.Request[chronos.CountBridgeCallsRequest]) (*connect.Response[chronos.CountBridgeCallsResponse], error)
+	RequestCancelBridgeCall(context.Context, *connect.Request[chronos.RequestCancelBridgeCallRequest]) (*connect.Response[chronos.RequestCancelBridgeCallResponse], error)
+	CancelBridgeCall(context.Context, *connect.Request[chronos.CancelBridgeCallRequest]) (*connect.Response[chronos.CancelBridgeCallResponse], error)
+	TerminateBridgeCall(context.Context, *connect.Request[chronos.TerminateBridgeCallRequest]) (*connect.Response[chronos.TerminateBridgeCallResponse], error)
+	DeleteBridgeCall(context.Context, *connect.Request[chronos.DeleteBridgeCallRequest]) (*connect.Response[chronos.DeleteBridgeCallResponse], error)
 }
 
-// NewBridgeServiceClient constructs a client for the chronos.BridgeService service. Multiple
-// service clients may share a single connect.Client.
-func NewBridgeServiceClient(client *connect.Client) BridgeServiceClient {
-	return &bridgeServiceClient{client: client}
+// NewBridgeServiceClient constructs a client for the chronos.BridgeService service. By default, it
+// uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and sends
+// uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or
+// connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewBridgeServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) BridgeServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	bridgeServiceMethods := chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods()
+	return &bridgeServiceClient{
+		createBridgeEndpoint: connect.NewClient[chronos.CreateBridgeEndpointRequest, chronos.CreateBridgeEndpointResponse](
+			httpClient,
+			baseURL+BridgeServiceCreateBridgeEndpointProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("CreateBridgeEndpoint")),
+			connect.WithClientOptions(opts...),
+		),
+		updateBridgeEndpoint: connect.NewClient[chronos.UpdateBridgeEndpointRequest, chronos.UpdateBridgeEndpointResponse](
+			httpClient,
+			baseURL+BridgeServiceUpdateBridgeEndpointProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("UpdateBridgeEndpoint")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteBridgeEndpoint: connect.NewClient[chronos.DeleteBridgeEndpointRequest, chronos.DeleteBridgeEndpointResponse](
+			httpClient,
+			baseURL+BridgeServiceDeleteBridgeEndpointProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("DeleteBridgeEndpoint")),
+			connect.WithClientOptions(opts...),
+		),
+		getBridgeEndpoint: connect.NewClient[chronos.GetBridgeEndpointRequest, chronos.GetBridgeEndpointResponse](
+			httpClient,
+			baseURL+BridgeServiceGetBridgeEndpointProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("GetBridgeEndpoint")),
+			connect.WithClientOptions(opts...),
+		),
+		listBridgeEndpoints: connect.NewClient[chronos.ListBridgeEndpointsRequest, chronos.ListBridgeEndpointsResponse](
+			httpClient,
+			baseURL+BridgeServiceListBridgeEndpointsProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("ListBridgeEndpoints")),
+			connect.WithClientOptions(opts...),
+		),
+		pollBridgeTasks: connect.NewClient[chronos.PollBridgeTasksRequest, chronos.PollBridgeTasksResponse](
+			httpClient,
+			baseURL+BridgeServicePollBridgeTasksProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("PollBridgeTasks")),
+			connect.WithClientOptions(opts...),
+		),
+		completeBridgeTask: connect.NewClient[chronos.CompleteBridgeTaskRequest, chronos.CompleteBridgeTaskResponse](
+			httpClient,
+			baseURL+BridgeServiceCompleteBridgeTaskProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("CompleteBridgeTask")),
+			connect.WithClientOptions(opts...),
+		),
+		failBridgeTask: connect.NewClient[chronos.FailBridgeTaskRequest, chronos.FailBridgeTaskResponse](
+			httpClient,
+			baseURL+BridgeServiceFailBridgeTaskProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("FailBridgeTask")),
+			connect.WithClientOptions(opts...),
+		),
+		startBridgeCall: connect.NewClient[chronos.StartBridgeCallRequest, chronos.StartBridgeCallResponse](
+			httpClient,
+			baseURL+BridgeServiceStartBridgeCallProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("StartBridgeCall")),
+			connect.WithClientOptions(opts...),
+		),
+		describeBridgeCall: connect.NewClient[chronos.DescribeBridgeCallRequest, chronos.DescribeBridgeCallResponse](
+			httpClient,
+			baseURL+BridgeServiceDescribeBridgeCallProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("DescribeBridgeCall")),
+			connect.WithClientOptions(opts...),
+		),
+		pollBridgeCallResult: connect.NewClient[chronos.PollBridgeCallResultRequest, chronos.PollBridgeCallResultResponse](
+			httpClient,
+			baseURL+BridgeServicePollBridgeCallResultProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("PollBridgeCallResult")),
+			connect.WithClientOptions(opts...),
+		),
+		listBridgeCalls: connect.NewClient[chronos.ListBridgeCallsRequest, chronos.ListBridgeCallsResponse](
+			httpClient,
+			baseURL+BridgeServiceListBridgeCallsProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("ListBridgeCalls")),
+			connect.WithClientOptions(opts...),
+		),
+		countBridgeCalls: connect.NewClient[chronos.CountBridgeCallsRequest, chronos.CountBridgeCallsResponse](
+			httpClient,
+			baseURL+BridgeServiceCountBridgeCallsProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("CountBridgeCalls")),
+			connect.WithClientOptions(opts...),
+		),
+		requestCancelBridgeCall: connect.NewClient[chronos.RequestCancelBridgeCallRequest, chronos.RequestCancelBridgeCallResponse](
+			httpClient,
+			baseURL+BridgeServiceRequestCancelBridgeCallProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("RequestCancelBridgeCall")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelBridgeCall: connect.NewClient[chronos.CancelBridgeCallRequest, chronos.CancelBridgeCallResponse](
+			httpClient,
+			baseURL+BridgeServiceCancelBridgeCallProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("CancelBridgeCall")),
+			connect.WithClientOptions(opts...),
+		),
+		terminateBridgeCall: connect.NewClient[chronos.TerminateBridgeCallRequest, chronos.TerminateBridgeCallResponse](
+			httpClient,
+			baseURL+BridgeServiceTerminateBridgeCallProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("TerminateBridgeCall")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteBridgeCall: connect.NewClient[chronos.DeleteBridgeCallRequest, chronos.DeleteBridgeCallResponse](
+			httpClient,
+			baseURL+BridgeServiceDeleteBridgeCallProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("DeleteBridgeCall")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// bridgeServiceClient implements BridgeServiceClient.
+type bridgeServiceClient struct {
+	createBridgeEndpoint    *connect.Client[chronos.CreateBridgeEndpointRequest, chronos.CreateBridgeEndpointResponse]
+	updateBridgeEndpoint    *connect.Client[chronos.UpdateBridgeEndpointRequest, chronos.UpdateBridgeEndpointResponse]
+	deleteBridgeEndpoint    *connect.Client[chronos.DeleteBridgeEndpointRequest, chronos.DeleteBridgeEndpointResponse]
+	getBridgeEndpoint       *connect.Client[chronos.GetBridgeEndpointRequest, chronos.GetBridgeEndpointResponse]
+	listBridgeEndpoints     *connect.Client[chronos.ListBridgeEndpointsRequest, chronos.ListBridgeEndpointsResponse]
+	pollBridgeTasks         *connect.Client[chronos.PollBridgeTasksRequest, chronos.PollBridgeTasksResponse]
+	completeBridgeTask      *connect.Client[chronos.CompleteBridgeTaskRequest, chronos.CompleteBridgeTaskResponse]
+	failBridgeTask          *connect.Client[chronos.FailBridgeTaskRequest, chronos.FailBridgeTaskResponse]
+	startBridgeCall         *connect.Client[chronos.StartBridgeCallRequest, chronos.StartBridgeCallResponse]
+	describeBridgeCall      *connect.Client[chronos.DescribeBridgeCallRequest, chronos.DescribeBridgeCallResponse]
+	pollBridgeCallResult    *connect.Client[chronos.PollBridgeCallResultRequest, chronos.PollBridgeCallResultResponse]
+	listBridgeCalls         *connect.Client[chronos.ListBridgeCallsRequest, chronos.ListBridgeCallsResponse]
+	countBridgeCalls        *connect.Client[chronos.CountBridgeCallsRequest, chronos.CountBridgeCallsResponse]
+	requestCancelBridgeCall *connect.Client[chronos.RequestCancelBridgeCallRequest, chronos.RequestCancelBridgeCallResponse]
+	cancelBridgeCall        *connect.Client[chronos.CancelBridgeCallRequest, chronos.CancelBridgeCallResponse]
+	terminateBridgeCall     *connect.Client[chronos.TerminateBridgeCallRequest, chronos.TerminateBridgeCallResponse]
+	deleteBridgeCall        *connect.Client[chronos.DeleteBridgeCallRequest, chronos.DeleteBridgeCallResponse]
+}
+
+// CreateBridgeEndpoint calls chronos.BridgeService.CreateBridgeEndpoint.
+func (c *bridgeServiceClient) CreateBridgeEndpoint(ctx context.Context, req *connect.Request[chronos.CreateBridgeEndpointRequest]) (*connect.Response[chronos.CreateBridgeEndpointResponse], error) {
+	return c.createBridgeEndpoint.CallUnary(ctx, req)
+}
+
+// UpdateBridgeEndpoint calls chronos.BridgeService.UpdateBridgeEndpoint.
+func (c *bridgeServiceClient) UpdateBridgeEndpoint(ctx context.Context, req *connect.Request[chronos.UpdateBridgeEndpointRequest]) (*connect.Response[chronos.UpdateBridgeEndpointResponse], error) {
+	return c.updateBridgeEndpoint.CallUnary(ctx, req)
+}
+
+// DeleteBridgeEndpoint calls chronos.BridgeService.DeleteBridgeEndpoint.
+func (c *bridgeServiceClient) DeleteBridgeEndpoint(ctx context.Context, req *connect.Request[chronos.DeleteBridgeEndpointRequest]) (*connect.Response[chronos.DeleteBridgeEndpointResponse], error) {
+	return c.deleteBridgeEndpoint.CallUnary(ctx, req)
+}
+
+// GetBridgeEndpoint calls chronos.BridgeService.GetBridgeEndpoint.
+func (c *bridgeServiceClient) GetBridgeEndpoint(ctx context.Context, req *connect.Request[chronos.GetBridgeEndpointRequest]) (*connect.Response[chronos.GetBridgeEndpointResponse], error) {
+	return c.getBridgeEndpoint.CallUnary(ctx, req)
+}
+
+// ListBridgeEndpoints calls chronos.BridgeService.ListBridgeEndpoints.
+func (c *bridgeServiceClient) ListBridgeEndpoints(ctx context.Context, req *connect.Request[chronos.ListBridgeEndpointsRequest]) (*connect.Response[chronos.ListBridgeEndpointsResponse], error) {
+	return c.listBridgeEndpoints.CallUnary(ctx, req)
+}
+
+// PollBridgeTasks calls chronos.BridgeService.PollBridgeTasks.
+func (c *bridgeServiceClient) PollBridgeTasks(ctx context.Context, req *connect.Request[chronos.PollBridgeTasksRequest]) (*connect.Response[chronos.PollBridgeTasksResponse], error) {
+	return c.pollBridgeTasks.CallUnary(ctx, req)
+}
+
+// CompleteBridgeTask calls chronos.BridgeService.CompleteBridgeTask.
+func (c *bridgeServiceClient) CompleteBridgeTask(ctx context.Context, req *connect.Request[chronos.CompleteBridgeTaskRequest]) (*connect.Response[chronos.CompleteBridgeTaskResponse], error) {
+	return c.completeBridgeTask.CallUnary(ctx, req)
+}
+
+// FailBridgeTask calls chronos.BridgeService.FailBridgeTask.
+func (c *bridgeServiceClient) FailBridgeTask(ctx context.Context, req *connect.Request[chronos.FailBridgeTaskRequest]) (*connect.Response[chronos.FailBridgeTaskResponse], error) {
+	return c.failBridgeTask.CallUnary(ctx, req)
+}
+
+// StartBridgeCall calls chronos.BridgeService.StartBridgeCall.
+func (c *bridgeServiceClient) StartBridgeCall(ctx context.Context, req *connect.Request[chronos.StartBridgeCallRequest]) (*connect.Response[chronos.StartBridgeCallResponse], error) {
+	return c.startBridgeCall.CallUnary(ctx, req)
+}
+
+// DescribeBridgeCall calls chronos.BridgeService.DescribeBridgeCall.
+func (c *bridgeServiceClient) DescribeBridgeCall(ctx context.Context, req *connect.Request[chronos.DescribeBridgeCallRequest]) (*connect.Response[chronos.DescribeBridgeCallResponse], error) {
+	return c.describeBridgeCall.CallUnary(ctx, req)
+}
+
+// PollBridgeCallResult calls chronos.BridgeService.PollBridgeCallResult.
+func (c *bridgeServiceClient) PollBridgeCallResult(ctx context.Context, req *connect.Request[chronos.PollBridgeCallResultRequest]) (*connect.Response[chronos.PollBridgeCallResultResponse], error) {
+	return c.pollBridgeCallResult.CallUnary(ctx, req)
+}
+
+// ListBridgeCalls calls chronos.BridgeService.ListBridgeCalls.
+func (c *bridgeServiceClient) ListBridgeCalls(ctx context.Context, req *connect.Request[chronos.ListBridgeCallsRequest]) (*connect.Response[chronos.ListBridgeCallsResponse], error) {
+	return c.listBridgeCalls.CallUnary(ctx, req)
+}
+
+// CountBridgeCalls calls chronos.BridgeService.CountBridgeCalls.
+func (c *bridgeServiceClient) CountBridgeCalls(ctx context.Context, req *connect.Request[chronos.CountBridgeCallsRequest]) (*connect.Response[chronos.CountBridgeCallsResponse], error) {
+	return c.countBridgeCalls.CallUnary(ctx, req)
+}
+
+// RequestCancelBridgeCall calls chronos.BridgeService.RequestCancelBridgeCall.
+func (c *bridgeServiceClient) RequestCancelBridgeCall(ctx context.Context, req *connect.Request[chronos.RequestCancelBridgeCallRequest]) (*connect.Response[chronos.RequestCancelBridgeCallResponse], error) {
+	return c.requestCancelBridgeCall.CallUnary(ctx, req)
+}
+
+// CancelBridgeCall calls chronos.BridgeService.CancelBridgeCall.
+func (c *bridgeServiceClient) CancelBridgeCall(ctx context.Context, req *connect.Request[chronos.CancelBridgeCallRequest]) (*connect.Response[chronos.CancelBridgeCallResponse], error) {
+	return c.cancelBridgeCall.CallUnary(ctx, req)
+}
+
+// TerminateBridgeCall calls chronos.BridgeService.TerminateBridgeCall.
+func (c *bridgeServiceClient) TerminateBridgeCall(ctx context.Context, req *connect.Request[chronos.TerminateBridgeCallRequest]) (*connect.Response[chronos.TerminateBridgeCallResponse], error) {
+	return c.terminateBridgeCall.CallUnary(ctx, req)
+}
+
+// DeleteBridgeCall calls chronos.BridgeService.DeleteBridgeCall.
+func (c *bridgeServiceClient) DeleteBridgeCall(ctx context.Context, req *connect.Request[chronos.DeleteBridgeCallRequest]) (*connect.Response[chronos.DeleteBridgeCallResponse], error) {
+	return c.deleteBridgeCall.CallUnary(ctx, req)
 }
 
 // BridgeServiceHandler is an implementation of the chronos.BridgeService service.
 type BridgeServiceHandler interface {
-	CreateBridgeEndpoint(context.Context, *chronos.CreateBridgeEndpointRequest) (*chronos.CreateBridgeEndpointResponse, error)
-	UpdateBridgeEndpoint(context.Context, *chronos.UpdateBridgeEndpointRequest) (*chronos.UpdateBridgeEndpointResponse, error)
-	DeleteBridgeEndpoint(context.Context, *chronos.DeleteBridgeEndpointRequest) (*chronos.DeleteBridgeEndpointResponse, error)
-	GetBridgeEndpoint(context.Context, *chronos.GetBridgeEndpointRequest) (*chronos.GetBridgeEndpointResponse, error)
-	ListBridgeEndpoints(context.Context, *chronos.ListBridgeEndpointsRequest) (*chronos.ListBridgeEndpointsResponse, error)
-	PollBridgeTasks(context.Context, *chronos.PollBridgeTasksRequest) (*chronos.PollBridgeTasksResponse, error)
-	CompleteBridgeTask(context.Context, *chronos.CompleteBridgeTaskRequest) (*chronos.CompleteBridgeTaskResponse, error)
-	FailBridgeTask(context.Context, *chronos.FailBridgeTaskRequest) (*chronos.FailBridgeTaskResponse, error)
-	StartBridgeCall(context.Context, *chronos.StartBridgeCallRequest) (*chronos.StartBridgeCallResponse, error)
-	DescribeBridgeCall(context.Context, *chronos.DescribeBridgeCallRequest) (*chronos.DescribeBridgeCallResponse, error)
-	PollBridgeCallResult(context.Context, *chronos.PollBridgeCallResultRequest) (*chronos.PollBridgeCallResultResponse, error)
-	ListBridgeCalls(context.Context, *chronos.ListBridgeCallsRequest) (*chronos.ListBridgeCallsResponse, error)
-	CountBridgeCalls(context.Context, *chronos.CountBridgeCallsRequest) (*chronos.CountBridgeCallsResponse, error)
-	RequestCancelBridgeCall(context.Context, *chronos.RequestCancelBridgeCallRequest) (*chronos.RequestCancelBridgeCallResponse, error)
-	CancelBridgeCall(context.Context, *chronos.CancelBridgeCallRequest) (*chronos.CancelBridgeCallResponse, error)
-	TerminateBridgeCall(context.Context, *chronos.TerminateBridgeCallRequest) (*chronos.TerminateBridgeCallResponse, error)
-	DeleteBridgeCall(context.Context, *chronos.DeleteBridgeCallRequest) (*chronos.DeleteBridgeCallResponse, error)
+	CreateBridgeEndpoint(context.Context, *connect.Request[chronos.CreateBridgeEndpointRequest]) (*connect.Response[chronos.CreateBridgeEndpointResponse], error)
+	UpdateBridgeEndpoint(context.Context, *connect.Request[chronos.UpdateBridgeEndpointRequest]) (*connect.Response[chronos.UpdateBridgeEndpointResponse], error)
+	DeleteBridgeEndpoint(context.Context, *connect.Request[chronos.DeleteBridgeEndpointRequest]) (*connect.Response[chronos.DeleteBridgeEndpointResponse], error)
+	GetBridgeEndpoint(context.Context, *connect.Request[chronos.GetBridgeEndpointRequest]) (*connect.Response[chronos.GetBridgeEndpointResponse], error)
+	ListBridgeEndpoints(context.Context, *connect.Request[chronos.ListBridgeEndpointsRequest]) (*connect.Response[chronos.ListBridgeEndpointsResponse], error)
+	PollBridgeTasks(context.Context, *connect.Request[chronos.PollBridgeTasksRequest]) (*connect.Response[chronos.PollBridgeTasksResponse], error)
+	CompleteBridgeTask(context.Context, *connect.Request[chronos.CompleteBridgeTaskRequest]) (*connect.Response[chronos.CompleteBridgeTaskResponse], error)
+	FailBridgeTask(context.Context, *connect.Request[chronos.FailBridgeTaskRequest]) (*connect.Response[chronos.FailBridgeTaskResponse], error)
+	StartBridgeCall(context.Context, *connect.Request[chronos.StartBridgeCallRequest]) (*connect.Response[chronos.StartBridgeCallResponse], error)
+	DescribeBridgeCall(context.Context, *connect.Request[chronos.DescribeBridgeCallRequest]) (*connect.Response[chronos.DescribeBridgeCallResponse], error)
+	PollBridgeCallResult(context.Context, *connect.Request[chronos.PollBridgeCallResultRequest]) (*connect.Response[chronos.PollBridgeCallResultResponse], error)
+	ListBridgeCalls(context.Context, *connect.Request[chronos.ListBridgeCallsRequest]) (*connect.Response[chronos.ListBridgeCallsResponse], error)
+	CountBridgeCalls(context.Context, *connect.Request[chronos.CountBridgeCallsRequest]) (*connect.Response[chronos.CountBridgeCallsResponse], error)
+	RequestCancelBridgeCall(context.Context, *connect.Request[chronos.RequestCancelBridgeCallRequest]) (*connect.Response[chronos.RequestCancelBridgeCallResponse], error)
+	CancelBridgeCall(context.Context, *connect.Request[chronos.CancelBridgeCallRequest]) (*connect.Response[chronos.CancelBridgeCallResponse], error)
+	TerminateBridgeCall(context.Context, *connect.Request[chronos.TerminateBridgeCallRequest]) (*connect.Response[chronos.TerminateBridgeCallResponse], error)
+	DeleteBridgeCall(context.Context, *connect.Request[chronos.DeleteBridgeCallRequest]) (*connect.Response[chronos.DeleteBridgeCallResponse], error)
 }
 
-// RegisterBridgeServiceHandler registers svc as the chronos.BridgeService implementation on server.
-func RegisterBridgeServiceHandler(server *connect.Server, svc BridgeServiceHandler) {
-	adapter := bridgeServiceHandler{svc: svc}
-	server.Register(
-		connect.Method{Spec: bridgeServiceCreateBridgeEndpointSpec(), Handler: adapter.createBridgeEndpoint},
-		connect.Method{Spec: bridgeServiceUpdateBridgeEndpointSpec(), Handler: adapter.updateBridgeEndpoint},
-		connect.Method{Spec: bridgeServiceDeleteBridgeEndpointSpec(), Handler: adapter.deleteBridgeEndpoint},
-		connect.Method{Spec: bridgeServiceGetBridgeEndpointSpec(), Handler: adapter.getBridgeEndpoint},
-		connect.Method{Spec: bridgeServiceListBridgeEndpointsSpec(), Handler: adapter.listBridgeEndpoints},
-		connect.Method{Spec: bridgeServicePollBridgeTasksSpec(), Handler: adapter.pollBridgeTasks},
-		connect.Method{Spec: bridgeServiceCompleteBridgeTaskSpec(), Handler: adapter.completeBridgeTask},
-		connect.Method{Spec: bridgeServiceFailBridgeTaskSpec(), Handler: adapter.failBridgeTask},
-		connect.Method{Spec: bridgeServiceStartBridgeCallSpec(), Handler: adapter.startBridgeCall},
-		connect.Method{Spec: bridgeServiceDescribeBridgeCallSpec(), Handler: adapter.describeBridgeCall},
-		connect.Method{Spec: bridgeServicePollBridgeCallResultSpec(), Handler: adapter.pollBridgeCallResult},
-		connect.Method{Spec: bridgeServiceListBridgeCallsSpec(), Handler: adapter.listBridgeCalls},
-		connect.Method{Spec: bridgeServiceCountBridgeCallsSpec(), Handler: adapter.countBridgeCalls},
-		connect.Method{Spec: bridgeServiceRequestCancelBridgeCallSpec(), Handler: adapter.requestCancelBridgeCall},
-		connect.Method{Spec: bridgeServiceCancelBridgeCallSpec(), Handler: adapter.cancelBridgeCall},
-		connect.Method{Spec: bridgeServiceTerminateBridgeCallSpec(), Handler: adapter.terminateBridgeCall},
-		connect.Method{Spec: bridgeServiceDeleteBridgeCallSpec(), Handler: adapter.deleteBridgeCall},
+// NewBridgeServiceHandler builds an HTTP handler from the service implementation. It returns the
+// path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewBridgeServiceHandler(svc BridgeServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	bridgeServiceMethods := chronos.File_chronos_bridge_service_proto.Services().ByName("BridgeService").Methods()
+	bridgeServiceCreateBridgeEndpointHandler := connect.NewUnaryHandler(
+		BridgeServiceCreateBridgeEndpointProcedure,
+		svc.CreateBridgeEndpoint,
+		connect.WithSchema(bridgeServiceMethods.ByName("CreateBridgeEndpoint")),
+		connect.WithHandlerOptions(opts...),
 	)
+	bridgeServiceUpdateBridgeEndpointHandler := connect.NewUnaryHandler(
+		BridgeServiceUpdateBridgeEndpointProcedure,
+		svc.UpdateBridgeEndpoint,
+		connect.WithSchema(bridgeServiceMethods.ByName("UpdateBridgeEndpoint")),
+		connect.WithHandlerOptions(opts...),
+	)
+	bridgeServiceDeleteBridgeEndpointHandler := connect.NewUnaryHandler(
+		BridgeServiceDeleteBridgeEndpointProcedure,
+		svc.DeleteBridgeEndpoint,
+		connect.WithSchema(bridgeServiceMethods.ByName("DeleteBridgeEndpoint")),
+		connect.WithHandlerOptions(opts...),
+	)
+	bridgeServiceGetBridgeEndpointHandler := connect.NewUnaryHandler(
+		BridgeServiceGetBridgeEndpointProcedure,
+		svc.GetBridgeEndpoint,
+		connect.WithSchema(bridgeServiceMethods.ByName("GetBridgeEndpoint")),
+		connect.WithHandlerOptions(opts...),
+	)
+	bridgeServiceListBridgeEndpointsHandler := connect.NewUnaryHandler(
+		BridgeServiceListBridgeEndpointsProcedure,
+		svc.ListBridgeEndpoints,
+		connect.WithSchema(bridgeServiceMethods.ByName("ListBridgeEndpoints")),
+		connect.WithHandlerOptions(opts...),
+	)
+	bridgeServicePollBridgeTasksHandler := connect.NewUnaryHandler(
+		BridgeServicePollBridgeTasksProcedure,
+		svc.PollBridgeTasks,
+		connect.WithSchema(bridgeServiceMethods.ByName("PollBridgeTasks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	bridgeServiceCompleteBridgeTaskHandler := connect.NewUnaryHandler(
+		BridgeServiceCompleteBridgeTaskProcedure,
+		svc.CompleteBridgeTask,
+		connect.WithSchema(bridgeServiceMethods.ByName("CompleteBridgeTask")),
+		connect.WithHandlerOptions(opts...),
+	)
+	bridgeServiceFailBridgeTaskHandler := connect.NewUnaryHandler(
+		BridgeServiceFailBridgeTaskProcedure,
+		svc.FailBridgeTask,
+		connect.WithSchema(bridgeServiceMethods.ByName("FailBridgeTask")),
+		connect.WithHandlerOptions(opts...),
+	)
+	bridgeServiceStartBridgeCallHandler := connect.NewUnaryHandler(
+		BridgeServiceStartBridgeCallProcedure,
+		svc.StartBridgeCall,
+		connect.WithSchema(bridgeServiceMethods.ByName("StartBridgeCall")),
+		connect.WithHandlerOptions(opts...),
+	)
+	bridgeServiceDescribeBridgeCallHandler := connect.NewUnaryHandler(
+		BridgeServiceDescribeBridgeCallProcedure,
+		svc.DescribeBridgeCall,
+		connect.WithSchema(bridgeServiceMethods.ByName("DescribeBridgeCall")),
+		connect.WithHandlerOptions(opts...),
+	)
+	bridgeServicePollBridgeCallResultHandler := connect.NewUnaryHandler(
+		BridgeServicePollBridgeCallResultProcedure,
+		svc.PollBridgeCallResult,
+		connect.WithSchema(bridgeServiceMethods.ByName("PollBridgeCallResult")),
+		connect.WithHandlerOptions(opts...),
+	)
+	bridgeServiceListBridgeCallsHandler := connect.NewUnaryHandler(
+		BridgeServiceListBridgeCallsProcedure,
+		svc.ListBridgeCalls,
+		connect.WithSchema(bridgeServiceMethods.ByName("ListBridgeCalls")),
+		connect.WithHandlerOptions(opts...),
+	)
+	bridgeServiceCountBridgeCallsHandler := connect.NewUnaryHandler(
+		BridgeServiceCountBridgeCallsProcedure,
+		svc.CountBridgeCalls,
+		connect.WithSchema(bridgeServiceMethods.ByName("CountBridgeCalls")),
+		connect.WithHandlerOptions(opts...),
+	)
+	bridgeServiceRequestCancelBridgeCallHandler := connect.NewUnaryHandler(
+		BridgeServiceRequestCancelBridgeCallProcedure,
+		svc.RequestCancelBridgeCall,
+		connect.WithSchema(bridgeServiceMethods.ByName("RequestCancelBridgeCall")),
+		connect.WithHandlerOptions(opts...),
+	)
+	bridgeServiceCancelBridgeCallHandler := connect.NewUnaryHandler(
+		BridgeServiceCancelBridgeCallProcedure,
+		svc.CancelBridgeCall,
+		connect.WithSchema(bridgeServiceMethods.ByName("CancelBridgeCall")),
+		connect.WithHandlerOptions(opts...),
+	)
+	bridgeServiceTerminateBridgeCallHandler := connect.NewUnaryHandler(
+		BridgeServiceTerminateBridgeCallProcedure,
+		svc.TerminateBridgeCall,
+		connect.WithSchema(bridgeServiceMethods.ByName("TerminateBridgeCall")),
+		connect.WithHandlerOptions(opts...),
+	)
+	bridgeServiceDeleteBridgeCallHandler := connect.NewUnaryHandler(
+		BridgeServiceDeleteBridgeCallProcedure,
+		svc.DeleteBridgeCall,
+		connect.WithSchema(bridgeServiceMethods.ByName("DeleteBridgeCall")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/chronos.BridgeService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case BridgeServiceCreateBridgeEndpointProcedure:
+			bridgeServiceCreateBridgeEndpointHandler.ServeHTTP(w, r)
+		case BridgeServiceUpdateBridgeEndpointProcedure:
+			bridgeServiceUpdateBridgeEndpointHandler.ServeHTTP(w, r)
+		case BridgeServiceDeleteBridgeEndpointProcedure:
+			bridgeServiceDeleteBridgeEndpointHandler.ServeHTTP(w, r)
+		case BridgeServiceGetBridgeEndpointProcedure:
+			bridgeServiceGetBridgeEndpointHandler.ServeHTTP(w, r)
+		case BridgeServiceListBridgeEndpointsProcedure:
+			bridgeServiceListBridgeEndpointsHandler.ServeHTTP(w, r)
+		case BridgeServicePollBridgeTasksProcedure:
+			bridgeServicePollBridgeTasksHandler.ServeHTTP(w, r)
+		case BridgeServiceCompleteBridgeTaskProcedure:
+			bridgeServiceCompleteBridgeTaskHandler.ServeHTTP(w, r)
+		case BridgeServiceFailBridgeTaskProcedure:
+			bridgeServiceFailBridgeTaskHandler.ServeHTTP(w, r)
+		case BridgeServiceStartBridgeCallProcedure:
+			bridgeServiceStartBridgeCallHandler.ServeHTTP(w, r)
+		case BridgeServiceDescribeBridgeCallProcedure:
+			bridgeServiceDescribeBridgeCallHandler.ServeHTTP(w, r)
+		case BridgeServicePollBridgeCallResultProcedure:
+			bridgeServicePollBridgeCallResultHandler.ServeHTTP(w, r)
+		case BridgeServiceListBridgeCallsProcedure:
+			bridgeServiceListBridgeCallsHandler.ServeHTTP(w, r)
+		case BridgeServiceCountBridgeCallsProcedure:
+			bridgeServiceCountBridgeCallsHandler.ServeHTTP(w, r)
+		case BridgeServiceRequestCancelBridgeCallProcedure:
+			bridgeServiceRequestCancelBridgeCallHandler.ServeHTTP(w, r)
+		case BridgeServiceCancelBridgeCallProcedure:
+			bridgeServiceCancelBridgeCallHandler.ServeHTTP(w, r)
+		case BridgeServiceTerminateBridgeCallProcedure:
+			bridgeServiceTerminateBridgeCallHandler.ServeHTTP(w, r)
+		case BridgeServiceDeleteBridgeCallProcedure:
+			bridgeServiceDeleteBridgeCallHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
 }
 
 // UnimplementedBridgeServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedBridgeServiceHandler struct{}
 
-func (UnimplementedBridgeServiceHandler) CreateBridgeEndpoint(context.Context, *chronos.CreateBridgeEndpointRequest) (*chronos.CreateBridgeEndpointResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BridgeService.CreateBridgeEndpoint is not implemented")
+func (UnimplementedBridgeServiceHandler) CreateBridgeEndpoint(context.Context, *connect.Request[chronos.CreateBridgeEndpointRequest]) (*connect.Response[chronos.CreateBridgeEndpointResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BridgeService.CreateBridgeEndpoint is not implemented"))
 }
 
-func (UnimplementedBridgeServiceHandler) UpdateBridgeEndpoint(context.Context, *chronos.UpdateBridgeEndpointRequest) (*chronos.UpdateBridgeEndpointResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BridgeService.UpdateBridgeEndpoint is not implemented")
+func (UnimplementedBridgeServiceHandler) UpdateBridgeEndpoint(context.Context, *connect.Request[chronos.UpdateBridgeEndpointRequest]) (*connect.Response[chronos.UpdateBridgeEndpointResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BridgeService.UpdateBridgeEndpoint is not implemented"))
 }
 
-func (UnimplementedBridgeServiceHandler) DeleteBridgeEndpoint(context.Context, *chronos.DeleteBridgeEndpointRequest) (*chronos.DeleteBridgeEndpointResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BridgeService.DeleteBridgeEndpoint is not implemented")
+func (UnimplementedBridgeServiceHandler) DeleteBridgeEndpoint(context.Context, *connect.Request[chronos.DeleteBridgeEndpointRequest]) (*connect.Response[chronos.DeleteBridgeEndpointResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BridgeService.DeleteBridgeEndpoint is not implemented"))
 }
 
-func (UnimplementedBridgeServiceHandler) GetBridgeEndpoint(context.Context, *chronos.GetBridgeEndpointRequest) (*chronos.GetBridgeEndpointResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BridgeService.GetBridgeEndpoint is not implemented")
+func (UnimplementedBridgeServiceHandler) GetBridgeEndpoint(context.Context, *connect.Request[chronos.GetBridgeEndpointRequest]) (*connect.Response[chronos.GetBridgeEndpointResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BridgeService.GetBridgeEndpoint is not implemented"))
 }
 
-func (UnimplementedBridgeServiceHandler) ListBridgeEndpoints(context.Context, *chronos.ListBridgeEndpointsRequest) (*chronos.ListBridgeEndpointsResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BridgeService.ListBridgeEndpoints is not implemented")
+func (UnimplementedBridgeServiceHandler) ListBridgeEndpoints(context.Context, *connect.Request[chronos.ListBridgeEndpointsRequest]) (*connect.Response[chronos.ListBridgeEndpointsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BridgeService.ListBridgeEndpoints is not implemented"))
 }
 
-func (UnimplementedBridgeServiceHandler) PollBridgeTasks(context.Context, *chronos.PollBridgeTasksRequest) (*chronos.PollBridgeTasksResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BridgeService.PollBridgeTasks is not implemented")
+func (UnimplementedBridgeServiceHandler) PollBridgeTasks(context.Context, *connect.Request[chronos.PollBridgeTasksRequest]) (*connect.Response[chronos.PollBridgeTasksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BridgeService.PollBridgeTasks is not implemented"))
 }
 
-func (UnimplementedBridgeServiceHandler) CompleteBridgeTask(context.Context, *chronos.CompleteBridgeTaskRequest) (*chronos.CompleteBridgeTaskResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BridgeService.CompleteBridgeTask is not implemented")
+func (UnimplementedBridgeServiceHandler) CompleteBridgeTask(context.Context, *connect.Request[chronos.CompleteBridgeTaskRequest]) (*connect.Response[chronos.CompleteBridgeTaskResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BridgeService.CompleteBridgeTask is not implemented"))
 }
 
-func (UnimplementedBridgeServiceHandler) FailBridgeTask(context.Context, *chronos.FailBridgeTaskRequest) (*chronos.FailBridgeTaskResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BridgeService.FailBridgeTask is not implemented")
+func (UnimplementedBridgeServiceHandler) FailBridgeTask(context.Context, *connect.Request[chronos.FailBridgeTaskRequest]) (*connect.Response[chronos.FailBridgeTaskResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BridgeService.FailBridgeTask is not implemented"))
 }
 
-func (UnimplementedBridgeServiceHandler) StartBridgeCall(context.Context, *chronos.StartBridgeCallRequest) (*chronos.StartBridgeCallResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BridgeService.StartBridgeCall is not implemented")
+func (UnimplementedBridgeServiceHandler) StartBridgeCall(context.Context, *connect.Request[chronos.StartBridgeCallRequest]) (*connect.Response[chronos.StartBridgeCallResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BridgeService.StartBridgeCall is not implemented"))
 }
 
-func (UnimplementedBridgeServiceHandler) DescribeBridgeCall(context.Context, *chronos.DescribeBridgeCallRequest) (*chronos.DescribeBridgeCallResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BridgeService.DescribeBridgeCall is not implemented")
+func (UnimplementedBridgeServiceHandler) DescribeBridgeCall(context.Context, *connect.Request[chronos.DescribeBridgeCallRequest]) (*connect.Response[chronos.DescribeBridgeCallResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BridgeService.DescribeBridgeCall is not implemented"))
 }
 
-func (UnimplementedBridgeServiceHandler) PollBridgeCallResult(context.Context, *chronos.PollBridgeCallResultRequest) (*chronos.PollBridgeCallResultResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BridgeService.PollBridgeCallResult is not implemented")
+func (UnimplementedBridgeServiceHandler) PollBridgeCallResult(context.Context, *connect.Request[chronos.PollBridgeCallResultRequest]) (*connect.Response[chronos.PollBridgeCallResultResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BridgeService.PollBridgeCallResult is not implemented"))
 }
 
-func (UnimplementedBridgeServiceHandler) ListBridgeCalls(context.Context, *chronos.ListBridgeCallsRequest) (*chronos.ListBridgeCallsResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BridgeService.ListBridgeCalls is not implemented")
+func (UnimplementedBridgeServiceHandler) ListBridgeCalls(context.Context, *connect.Request[chronos.ListBridgeCallsRequest]) (*connect.Response[chronos.ListBridgeCallsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BridgeService.ListBridgeCalls is not implemented"))
 }
 
-func (UnimplementedBridgeServiceHandler) CountBridgeCalls(context.Context, *chronos.CountBridgeCallsRequest) (*chronos.CountBridgeCallsResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BridgeService.CountBridgeCalls is not implemented")
+func (UnimplementedBridgeServiceHandler) CountBridgeCalls(context.Context, *connect.Request[chronos.CountBridgeCallsRequest]) (*connect.Response[chronos.CountBridgeCallsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BridgeService.CountBridgeCalls is not implemented"))
 }
 
-func (UnimplementedBridgeServiceHandler) RequestCancelBridgeCall(context.Context, *chronos.RequestCancelBridgeCallRequest) (*chronos.RequestCancelBridgeCallResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BridgeService.RequestCancelBridgeCall is not implemented")
+func (UnimplementedBridgeServiceHandler) RequestCancelBridgeCall(context.Context, *connect.Request[chronos.RequestCancelBridgeCallRequest]) (*connect.Response[chronos.RequestCancelBridgeCallResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BridgeService.RequestCancelBridgeCall is not implemented"))
 }
 
-func (UnimplementedBridgeServiceHandler) CancelBridgeCall(context.Context, *chronos.CancelBridgeCallRequest) (*chronos.CancelBridgeCallResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BridgeService.CancelBridgeCall is not implemented")
+func (UnimplementedBridgeServiceHandler) CancelBridgeCall(context.Context, *connect.Request[chronos.CancelBridgeCallRequest]) (*connect.Response[chronos.CancelBridgeCallResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BridgeService.CancelBridgeCall is not implemented"))
 }
 
-func (UnimplementedBridgeServiceHandler) TerminateBridgeCall(context.Context, *chronos.TerminateBridgeCallRequest) (*chronos.TerminateBridgeCallResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BridgeService.TerminateBridgeCall is not implemented")
+func (UnimplementedBridgeServiceHandler) TerminateBridgeCall(context.Context, *connect.Request[chronos.TerminateBridgeCallRequest]) (*connect.Response[chronos.TerminateBridgeCallResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BridgeService.TerminateBridgeCall is not implemented"))
 }
 
-func (UnimplementedBridgeServiceHandler) DeleteBridgeCall(context.Context, *chronos.DeleteBridgeCallRequest) (*chronos.DeleteBridgeCallResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BridgeService.DeleteBridgeCall is not implemented")
-}
-
-type bridgeServiceClient struct {
-	client *connect.Client
-}
-
-func (c *bridgeServiceClient) CreateBridgeEndpoint(ctx context.Context, req *chronos.CreateBridgeEndpointRequest) (*chronos.CreateBridgeEndpointResponse, error) {
-	var res chronos.CreateBridgeEndpointResponse
-	if err := c.client.CallUnary(ctx, bridgeServiceCreateBridgeEndpointSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bridgeServiceClient) UpdateBridgeEndpoint(ctx context.Context, req *chronos.UpdateBridgeEndpointRequest) (*chronos.UpdateBridgeEndpointResponse, error) {
-	var res chronos.UpdateBridgeEndpointResponse
-	if err := c.client.CallUnary(ctx, bridgeServiceUpdateBridgeEndpointSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bridgeServiceClient) DeleteBridgeEndpoint(ctx context.Context, req *chronos.DeleteBridgeEndpointRequest) (*chronos.DeleteBridgeEndpointResponse, error) {
-	var res chronos.DeleteBridgeEndpointResponse
-	if err := c.client.CallUnary(ctx, bridgeServiceDeleteBridgeEndpointSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bridgeServiceClient) GetBridgeEndpoint(ctx context.Context, req *chronos.GetBridgeEndpointRequest) (*chronos.GetBridgeEndpointResponse, error) {
-	var res chronos.GetBridgeEndpointResponse
-	if err := c.client.CallUnary(ctx, bridgeServiceGetBridgeEndpointSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bridgeServiceClient) ListBridgeEndpoints(ctx context.Context, req *chronos.ListBridgeEndpointsRequest) (*chronos.ListBridgeEndpointsResponse, error) {
-	var res chronos.ListBridgeEndpointsResponse
-	if err := c.client.CallUnary(ctx, bridgeServiceListBridgeEndpointsSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bridgeServiceClient) PollBridgeTasks(ctx context.Context, req *chronos.PollBridgeTasksRequest) (*chronos.PollBridgeTasksResponse, error) {
-	var res chronos.PollBridgeTasksResponse
-	if err := c.client.CallUnary(ctx, bridgeServicePollBridgeTasksSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bridgeServiceClient) CompleteBridgeTask(ctx context.Context, req *chronos.CompleteBridgeTaskRequest) (*chronos.CompleteBridgeTaskResponse, error) {
-	var res chronos.CompleteBridgeTaskResponse
-	if err := c.client.CallUnary(ctx, bridgeServiceCompleteBridgeTaskSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bridgeServiceClient) FailBridgeTask(ctx context.Context, req *chronos.FailBridgeTaskRequest) (*chronos.FailBridgeTaskResponse, error) {
-	var res chronos.FailBridgeTaskResponse
-	if err := c.client.CallUnary(ctx, bridgeServiceFailBridgeTaskSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bridgeServiceClient) StartBridgeCall(ctx context.Context, req *chronos.StartBridgeCallRequest) (*chronos.StartBridgeCallResponse, error) {
-	var res chronos.StartBridgeCallResponse
-	if err := c.client.CallUnary(ctx, bridgeServiceStartBridgeCallSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bridgeServiceClient) DescribeBridgeCall(ctx context.Context, req *chronos.DescribeBridgeCallRequest) (*chronos.DescribeBridgeCallResponse, error) {
-	var res chronos.DescribeBridgeCallResponse
-	if err := c.client.CallUnary(ctx, bridgeServiceDescribeBridgeCallSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bridgeServiceClient) PollBridgeCallResult(ctx context.Context, req *chronos.PollBridgeCallResultRequest) (*chronos.PollBridgeCallResultResponse, error) {
-	var res chronos.PollBridgeCallResultResponse
-	if err := c.client.CallUnary(ctx, bridgeServicePollBridgeCallResultSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bridgeServiceClient) ListBridgeCalls(ctx context.Context, req *chronos.ListBridgeCallsRequest) (*chronos.ListBridgeCallsResponse, error) {
-	var res chronos.ListBridgeCallsResponse
-	if err := c.client.CallUnary(ctx, bridgeServiceListBridgeCallsSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bridgeServiceClient) CountBridgeCalls(ctx context.Context, req *chronos.CountBridgeCallsRequest) (*chronos.CountBridgeCallsResponse, error) {
-	var res chronos.CountBridgeCallsResponse
-	if err := c.client.CallUnary(ctx, bridgeServiceCountBridgeCallsSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bridgeServiceClient) RequestCancelBridgeCall(ctx context.Context, req *chronos.RequestCancelBridgeCallRequest) (*chronos.RequestCancelBridgeCallResponse, error) {
-	var res chronos.RequestCancelBridgeCallResponse
-	if err := c.client.CallUnary(ctx, bridgeServiceRequestCancelBridgeCallSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bridgeServiceClient) CancelBridgeCall(ctx context.Context, req *chronos.CancelBridgeCallRequest) (*chronos.CancelBridgeCallResponse, error) {
-	var res chronos.CancelBridgeCallResponse
-	if err := c.client.CallUnary(ctx, bridgeServiceCancelBridgeCallSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bridgeServiceClient) TerminateBridgeCall(ctx context.Context, req *chronos.TerminateBridgeCallRequest) (*chronos.TerminateBridgeCallResponse, error) {
-	var res chronos.TerminateBridgeCallResponse
-	if err := c.client.CallUnary(ctx, bridgeServiceTerminateBridgeCallSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bridgeServiceClient) DeleteBridgeCall(ctx context.Context, req *chronos.DeleteBridgeCallRequest) (*chronos.DeleteBridgeCallResponse, error) {
-	var res chronos.DeleteBridgeCallResponse
-	if err := c.client.CallUnary(ctx, bridgeServiceDeleteBridgeCallSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-type bridgeServiceHandler struct{ svc BridgeServiceHandler }
-
-func (h bridgeServiceHandler) createBridgeEndpoint(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.CreateBridgeEndpointRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.CreateBridgeEndpoint(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bridgeServiceHandler) updateBridgeEndpoint(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.UpdateBridgeEndpointRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.UpdateBridgeEndpoint(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bridgeServiceHandler) deleteBridgeEndpoint(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.DeleteBridgeEndpointRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.DeleteBridgeEndpoint(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bridgeServiceHandler) getBridgeEndpoint(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.GetBridgeEndpointRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.GetBridgeEndpoint(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bridgeServiceHandler) listBridgeEndpoints(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.ListBridgeEndpointsRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.ListBridgeEndpoints(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bridgeServiceHandler) pollBridgeTasks(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.PollBridgeTasksRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.PollBridgeTasks(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bridgeServiceHandler) completeBridgeTask(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.CompleteBridgeTaskRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.CompleteBridgeTask(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bridgeServiceHandler) failBridgeTask(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.FailBridgeTaskRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.FailBridgeTask(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bridgeServiceHandler) startBridgeCall(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.StartBridgeCallRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.StartBridgeCall(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bridgeServiceHandler) describeBridgeCall(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.DescribeBridgeCallRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.DescribeBridgeCall(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bridgeServiceHandler) pollBridgeCallResult(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.PollBridgeCallResultRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.PollBridgeCallResult(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bridgeServiceHandler) listBridgeCalls(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.ListBridgeCallsRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.ListBridgeCalls(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bridgeServiceHandler) countBridgeCalls(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.CountBridgeCallsRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.CountBridgeCalls(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bridgeServiceHandler) requestCancelBridgeCall(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.RequestCancelBridgeCallRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.RequestCancelBridgeCall(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bridgeServiceHandler) cancelBridgeCall(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.CancelBridgeCallRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.CancelBridgeCall(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bridgeServiceHandler) terminateBridgeCall(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.TerminateBridgeCallRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.TerminateBridgeCall(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bridgeServiceHandler) deleteBridgeCall(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.DeleteBridgeCallRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.DeleteBridgeCall(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
+func (UnimplementedBridgeServiceHandler) DeleteBridgeCall(context.Context, *connect.Request[chronos.DeleteBridgeCallRequest]) (*connect.Response[chronos.DeleteBridgeCallResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BridgeService.DeleteBridgeCall is not implemented"))
 }

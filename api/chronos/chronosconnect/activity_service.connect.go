@@ -5,538 +5,453 @@
 package chronosconnect
 
 import (
-	connect "connectrpc.com/connect/v2"
+	connect "connectrpc.com/connect"
 	context "context"
+	errors "errors"
 	chronos "github.com/hambosto/chronos/api/chronos"
-	sync "sync"
+	http "net/http"
+	strings "strings"
 )
+
+// This is a compile-time assertion to ensure that this generated file and the connect package are
+// compatible. If you get a compiler error that this constant is not defined, this code was
+// generated with a version of connect newer than the one compiled into your binary. You can fix the
+// problem by either regenerating this code with an older version of connect or updating the connect
+// version compiled into your binary.
+const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// ActivityServiceName is the fully-qualified name of the ActivityService service.
 	ActivityServiceName = "chronos.ActivityService"
 )
 
-// These constants are the procedure names of the RPCs defined in this package. They're exposed at
-// runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the fully-qualified names of the RPCs defined in this package. They're
+// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// ActivityServicePauseActivityProcedure is the procedure name of the ActivityService's
+	// ActivityServicePauseActivityProcedure is the fully-qualified name of the ActivityService's
 	// PauseActivity RPC.
 	ActivityServicePauseActivityProcedure = "/chronos.ActivityService/PauseActivity"
-	// ActivityServiceUnpauseActivityProcedure is the procedure name of the ActivityService's
+	// ActivityServiceUnpauseActivityProcedure is the fully-qualified name of the ActivityService's
 	// UnpauseActivity RPC.
 	ActivityServiceUnpauseActivityProcedure = "/chronos.ActivityService/UnpauseActivity"
-	// ActivityServiceResetActivityProcedure is the procedure name of the ActivityService's
+	// ActivityServiceResetActivityProcedure is the fully-qualified name of the ActivityService's
 	// ResetActivity RPC.
 	ActivityServiceResetActivityProcedure = "/chronos.ActivityService/ResetActivity"
-	// ActivityServiceUpdateActivityOptionsProcedure is the procedure name of the ActivityService's
-	// UpdateActivityOptions RPC.
+	// ActivityServiceUpdateActivityOptionsProcedure is the fully-qualified name of the
+	// ActivityService's UpdateActivityOptions RPC.
 	ActivityServiceUpdateActivityOptionsProcedure = "/chronos.ActivityService/UpdateActivityOptions"
-	// ActivityServiceStartActivityProcedure is the procedure name of the ActivityService's
+	// ActivityServiceStartActivityProcedure is the fully-qualified name of the ActivityService's
 	// StartActivity RPC.
 	ActivityServiceStartActivityProcedure = "/chronos.ActivityService/StartActivity"
-	// ActivityServiceExecuteActivityProcedure is the procedure name of the ActivityService's
+	// ActivityServiceExecuteActivityProcedure is the fully-qualified name of the ActivityService's
 	// ExecuteActivity RPC.
 	ActivityServiceExecuteActivityProcedure = "/chronos.ActivityService/ExecuteActivity"
-	// ActivityServiceDescribeActivityProcedure is the procedure name of the ActivityService's
+	// ActivityServiceDescribeActivityProcedure is the fully-qualified name of the ActivityService's
 	// DescribeActivity RPC.
 	ActivityServiceDescribeActivityProcedure = "/chronos.ActivityService/DescribeActivity"
-	// ActivityServicePollActivityResultProcedure is the procedure name of the ActivityService's
+	// ActivityServicePollActivityResultProcedure is the fully-qualified name of the ActivityService's
 	// PollActivityResult RPC.
 	ActivityServicePollActivityResultProcedure = "/chronos.ActivityService/PollActivityResult"
-	// ActivityServiceListActivitiesProcedure is the procedure name of the ActivityService's
+	// ActivityServiceListActivitiesProcedure is the fully-qualified name of the ActivityService's
 	// ListActivities RPC.
 	ActivityServiceListActivitiesProcedure = "/chronos.ActivityService/ListActivities"
-	// ActivityServiceCountActivitiesProcedure is the procedure name of the ActivityService's
+	// ActivityServiceCountActivitiesProcedure is the fully-qualified name of the ActivityService's
 	// CountActivities RPC.
 	ActivityServiceCountActivitiesProcedure = "/chronos.ActivityService/CountActivities"
-	// ActivityServiceCancelActivityProcedure is the procedure name of the ActivityService's
+	// ActivityServiceCancelActivityProcedure is the fully-qualified name of the ActivityService's
 	// CancelActivity RPC.
 	ActivityServiceCancelActivityProcedure = "/chronos.ActivityService/CancelActivity"
-	// ActivityServiceTerminateActivityProcedure is the procedure name of the ActivityService's
+	// ActivityServiceTerminateActivityProcedure is the fully-qualified name of the ActivityService's
 	// TerminateActivity RPC.
 	ActivityServiceTerminateActivityProcedure = "/chronos.ActivityService/TerminateActivity"
-	// ActivityServiceDeleteActivityProcedure is the procedure name of the ActivityService's
+	// ActivityServiceDeleteActivityProcedure is the fully-qualified name of the ActivityService's
 	// DeleteActivity RPC.
 	ActivityServiceDeleteActivityProcedure = "/chronos.ActivityService/DeleteActivity"
 )
 
-var (
-	activityServicePauseActivitySpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_activity_service_proto.Services().ByName("ActivityService").Methods().ByName("PauseActivity"),
-			Procedure:  ActivityServicePauseActivityProcedure,
-		}
-	})
-	activityServiceUnpauseActivitySpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_activity_service_proto.Services().ByName("ActivityService").Methods().ByName("UnpauseActivity"),
-			Procedure:  ActivityServiceUnpauseActivityProcedure,
-		}
-	})
-	activityServiceResetActivitySpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_activity_service_proto.Services().ByName("ActivityService").Methods().ByName("ResetActivity"),
-			Procedure:  ActivityServiceResetActivityProcedure,
-		}
-	})
-	activityServiceUpdateActivityOptionsSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_activity_service_proto.Services().ByName("ActivityService").Methods().ByName("UpdateActivityOptions"),
-			Procedure:  ActivityServiceUpdateActivityOptionsProcedure,
-		}
-	})
-	activityServiceStartActivitySpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_activity_service_proto.Services().ByName("ActivityService").Methods().ByName("StartActivity"),
-			Procedure:  ActivityServiceStartActivityProcedure,
-		}
-	})
-	activityServiceExecuteActivitySpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_activity_service_proto.Services().ByName("ActivityService").Methods().ByName("ExecuteActivity"),
-			Procedure:  ActivityServiceExecuteActivityProcedure,
-		}
-	})
-	activityServiceDescribeActivitySpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_activity_service_proto.Services().ByName("ActivityService").Methods().ByName("DescribeActivity"),
-			Procedure:  ActivityServiceDescribeActivityProcedure,
-		}
-	})
-	activityServicePollActivityResultSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_activity_service_proto.Services().ByName("ActivityService").Methods().ByName("PollActivityResult"),
-			Procedure:  ActivityServicePollActivityResultProcedure,
-		}
-	})
-	activityServiceListActivitiesSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_activity_service_proto.Services().ByName("ActivityService").Methods().ByName("ListActivities"),
-			Procedure:  ActivityServiceListActivitiesProcedure,
-		}
-	})
-	activityServiceCountActivitiesSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_activity_service_proto.Services().ByName("ActivityService").Methods().ByName("CountActivities"),
-			Procedure:  ActivityServiceCountActivitiesProcedure,
-		}
-	})
-	activityServiceCancelActivitySpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_activity_service_proto.Services().ByName("ActivityService").Methods().ByName("CancelActivity"),
-			Procedure:  ActivityServiceCancelActivityProcedure,
-		}
-	})
-	activityServiceTerminateActivitySpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_activity_service_proto.Services().ByName("ActivityService").Methods().ByName("TerminateActivity"),
-			Procedure:  ActivityServiceTerminateActivityProcedure,
-		}
-	})
-	activityServiceDeleteActivitySpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_activity_service_proto.Services().ByName("ActivityService").Methods().ByName("DeleteActivity"),
-			Procedure:  ActivityServiceDeleteActivityProcedure,
-		}
-	})
-)
-
 // ActivityServiceClient is a client for the chronos.ActivityService service.
 type ActivityServiceClient interface {
-	PauseActivity(context.Context, *chronos.PauseActivityRequest) (*chronos.PauseActivityResponse, error)
-	UnpauseActivity(context.Context, *chronos.UnpauseActivityRequest) (*chronos.UnpauseActivityResponse, error)
-	ResetActivity(context.Context, *chronos.ResetActivityRequest) (*chronos.ResetActivityResponse, error)
-	UpdateActivityOptions(context.Context, *chronos.UpdateActivityOptionsRequest) (*chronos.UpdateActivityOptionsResponse, error)
-	StartActivity(context.Context, *chronos.StartActivityRequest) (*chronos.StartActivityResponse, error)
-	ExecuteActivity(context.Context, *chronos.ExecuteActivityRequest) (*chronos.ExecuteActivityResponse, error)
-	DescribeActivity(context.Context, *chronos.DescribeActivityRequest) (*chronos.DescribeActivityResponse, error)
-	PollActivityResult(context.Context, *chronos.PollActivityResultRequest) (*chronos.PollActivityResultResponse, error)
-	ListActivities(context.Context, *chronos.ListActivitiesRequest) (*chronos.ListActivitiesResponse, error)
-	CountActivities(context.Context, *chronos.CountActivitiesRequest) (*chronos.CountActivitiesResponse, error)
-	CancelActivity(context.Context, *chronos.ActivityServiceCancelActivityRequest) (*chronos.ActivityServiceCancelActivityResponse, error)
-	TerminateActivity(context.Context, *chronos.TerminateActivityRequest) (*chronos.TerminateActivityResponse, error)
-	DeleteActivity(context.Context, *chronos.DeleteActivityRequest) (*chronos.DeleteActivityResponse, error)
+	PauseActivity(context.Context, *connect.Request[chronos.PauseActivityRequest]) (*connect.Response[chronos.PauseActivityResponse], error)
+	UnpauseActivity(context.Context, *connect.Request[chronos.UnpauseActivityRequest]) (*connect.Response[chronos.UnpauseActivityResponse], error)
+	ResetActivity(context.Context, *connect.Request[chronos.ResetActivityRequest]) (*connect.Response[chronos.ResetActivityResponse], error)
+	UpdateActivityOptions(context.Context, *connect.Request[chronos.UpdateActivityOptionsRequest]) (*connect.Response[chronos.UpdateActivityOptionsResponse], error)
+	StartActivity(context.Context, *connect.Request[chronos.StartActivityRequest]) (*connect.Response[chronos.StartActivityResponse], error)
+	ExecuteActivity(context.Context, *connect.Request[chronos.ExecuteActivityRequest]) (*connect.Response[chronos.ExecuteActivityResponse], error)
+	DescribeActivity(context.Context, *connect.Request[chronos.DescribeActivityRequest]) (*connect.Response[chronos.DescribeActivityResponse], error)
+	PollActivityResult(context.Context, *connect.Request[chronos.PollActivityResultRequest]) (*connect.Response[chronos.PollActivityResultResponse], error)
+	ListActivities(context.Context, *connect.Request[chronos.ListActivitiesRequest]) (*connect.Response[chronos.ListActivitiesResponse], error)
+	CountActivities(context.Context, *connect.Request[chronos.CountActivitiesRequest]) (*connect.Response[chronos.CountActivitiesResponse], error)
+	CancelActivity(context.Context, *connect.Request[chronos.ActivityServiceCancelActivityRequest]) (*connect.Response[chronos.ActivityServiceCancelActivityResponse], error)
+	TerminateActivity(context.Context, *connect.Request[chronos.TerminateActivityRequest]) (*connect.Response[chronos.TerminateActivityResponse], error)
+	DeleteActivity(context.Context, *connect.Request[chronos.DeleteActivityRequest]) (*connect.Response[chronos.DeleteActivityResponse], error)
 }
 
-// NewActivityServiceClient constructs a client for the chronos.ActivityService service. Multiple
-// service clients may share a single connect.Client.
-func NewActivityServiceClient(client *connect.Client) ActivityServiceClient {
-	return &activityServiceClient{client: client}
+// NewActivityServiceClient constructs a client for the chronos.ActivityService service. By default,
+// it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and
+// sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC()
+// or connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewActivityServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ActivityServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	activityServiceMethods := chronos.File_chronos_activity_service_proto.Services().ByName("ActivityService").Methods()
+	return &activityServiceClient{
+		pauseActivity: connect.NewClient[chronos.PauseActivityRequest, chronos.PauseActivityResponse](
+			httpClient,
+			baseURL+ActivityServicePauseActivityProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("PauseActivity")),
+			connect.WithClientOptions(opts...),
+		),
+		unpauseActivity: connect.NewClient[chronos.UnpauseActivityRequest, chronos.UnpauseActivityResponse](
+			httpClient,
+			baseURL+ActivityServiceUnpauseActivityProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("UnpauseActivity")),
+			connect.WithClientOptions(opts...),
+		),
+		resetActivity: connect.NewClient[chronos.ResetActivityRequest, chronos.ResetActivityResponse](
+			httpClient,
+			baseURL+ActivityServiceResetActivityProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("ResetActivity")),
+			connect.WithClientOptions(opts...),
+		),
+		updateActivityOptions: connect.NewClient[chronos.UpdateActivityOptionsRequest, chronos.UpdateActivityOptionsResponse](
+			httpClient,
+			baseURL+ActivityServiceUpdateActivityOptionsProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("UpdateActivityOptions")),
+			connect.WithClientOptions(opts...),
+		),
+		startActivity: connect.NewClient[chronos.StartActivityRequest, chronos.StartActivityResponse](
+			httpClient,
+			baseURL+ActivityServiceStartActivityProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("StartActivity")),
+			connect.WithClientOptions(opts...),
+		),
+		executeActivity: connect.NewClient[chronos.ExecuteActivityRequest, chronos.ExecuteActivityResponse](
+			httpClient,
+			baseURL+ActivityServiceExecuteActivityProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("ExecuteActivity")),
+			connect.WithClientOptions(opts...),
+		),
+		describeActivity: connect.NewClient[chronos.DescribeActivityRequest, chronos.DescribeActivityResponse](
+			httpClient,
+			baseURL+ActivityServiceDescribeActivityProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("DescribeActivity")),
+			connect.WithClientOptions(opts...),
+		),
+		pollActivityResult: connect.NewClient[chronos.PollActivityResultRequest, chronos.PollActivityResultResponse](
+			httpClient,
+			baseURL+ActivityServicePollActivityResultProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("PollActivityResult")),
+			connect.WithClientOptions(opts...),
+		),
+		listActivities: connect.NewClient[chronos.ListActivitiesRequest, chronos.ListActivitiesResponse](
+			httpClient,
+			baseURL+ActivityServiceListActivitiesProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("ListActivities")),
+			connect.WithClientOptions(opts...),
+		),
+		countActivities: connect.NewClient[chronos.CountActivitiesRequest, chronos.CountActivitiesResponse](
+			httpClient,
+			baseURL+ActivityServiceCountActivitiesProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("CountActivities")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelActivity: connect.NewClient[chronos.ActivityServiceCancelActivityRequest, chronos.ActivityServiceCancelActivityResponse](
+			httpClient,
+			baseURL+ActivityServiceCancelActivityProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("CancelActivity")),
+			connect.WithClientOptions(opts...),
+		),
+		terminateActivity: connect.NewClient[chronos.TerminateActivityRequest, chronos.TerminateActivityResponse](
+			httpClient,
+			baseURL+ActivityServiceTerminateActivityProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("TerminateActivity")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteActivity: connect.NewClient[chronos.DeleteActivityRequest, chronos.DeleteActivityResponse](
+			httpClient,
+			baseURL+ActivityServiceDeleteActivityProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("DeleteActivity")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// activityServiceClient implements ActivityServiceClient.
+type activityServiceClient struct {
+	pauseActivity         *connect.Client[chronos.PauseActivityRequest, chronos.PauseActivityResponse]
+	unpauseActivity       *connect.Client[chronos.UnpauseActivityRequest, chronos.UnpauseActivityResponse]
+	resetActivity         *connect.Client[chronos.ResetActivityRequest, chronos.ResetActivityResponse]
+	updateActivityOptions *connect.Client[chronos.UpdateActivityOptionsRequest, chronos.UpdateActivityOptionsResponse]
+	startActivity         *connect.Client[chronos.StartActivityRequest, chronos.StartActivityResponse]
+	executeActivity       *connect.Client[chronos.ExecuteActivityRequest, chronos.ExecuteActivityResponse]
+	describeActivity      *connect.Client[chronos.DescribeActivityRequest, chronos.DescribeActivityResponse]
+	pollActivityResult    *connect.Client[chronos.PollActivityResultRequest, chronos.PollActivityResultResponse]
+	listActivities        *connect.Client[chronos.ListActivitiesRequest, chronos.ListActivitiesResponse]
+	countActivities       *connect.Client[chronos.CountActivitiesRequest, chronos.CountActivitiesResponse]
+	cancelActivity        *connect.Client[chronos.ActivityServiceCancelActivityRequest, chronos.ActivityServiceCancelActivityResponse]
+	terminateActivity     *connect.Client[chronos.TerminateActivityRequest, chronos.TerminateActivityResponse]
+	deleteActivity        *connect.Client[chronos.DeleteActivityRequest, chronos.DeleteActivityResponse]
+}
+
+// PauseActivity calls chronos.ActivityService.PauseActivity.
+func (c *activityServiceClient) PauseActivity(ctx context.Context, req *connect.Request[chronos.PauseActivityRequest]) (*connect.Response[chronos.PauseActivityResponse], error) {
+	return c.pauseActivity.CallUnary(ctx, req)
+}
+
+// UnpauseActivity calls chronos.ActivityService.UnpauseActivity.
+func (c *activityServiceClient) UnpauseActivity(ctx context.Context, req *connect.Request[chronos.UnpauseActivityRequest]) (*connect.Response[chronos.UnpauseActivityResponse], error) {
+	return c.unpauseActivity.CallUnary(ctx, req)
+}
+
+// ResetActivity calls chronos.ActivityService.ResetActivity.
+func (c *activityServiceClient) ResetActivity(ctx context.Context, req *connect.Request[chronos.ResetActivityRequest]) (*connect.Response[chronos.ResetActivityResponse], error) {
+	return c.resetActivity.CallUnary(ctx, req)
+}
+
+// UpdateActivityOptions calls chronos.ActivityService.UpdateActivityOptions.
+func (c *activityServiceClient) UpdateActivityOptions(ctx context.Context, req *connect.Request[chronos.UpdateActivityOptionsRequest]) (*connect.Response[chronos.UpdateActivityOptionsResponse], error) {
+	return c.updateActivityOptions.CallUnary(ctx, req)
+}
+
+// StartActivity calls chronos.ActivityService.StartActivity.
+func (c *activityServiceClient) StartActivity(ctx context.Context, req *connect.Request[chronos.StartActivityRequest]) (*connect.Response[chronos.StartActivityResponse], error) {
+	return c.startActivity.CallUnary(ctx, req)
+}
+
+// ExecuteActivity calls chronos.ActivityService.ExecuteActivity.
+func (c *activityServiceClient) ExecuteActivity(ctx context.Context, req *connect.Request[chronos.ExecuteActivityRequest]) (*connect.Response[chronos.ExecuteActivityResponse], error) {
+	return c.executeActivity.CallUnary(ctx, req)
+}
+
+// DescribeActivity calls chronos.ActivityService.DescribeActivity.
+func (c *activityServiceClient) DescribeActivity(ctx context.Context, req *connect.Request[chronos.DescribeActivityRequest]) (*connect.Response[chronos.DescribeActivityResponse], error) {
+	return c.describeActivity.CallUnary(ctx, req)
+}
+
+// PollActivityResult calls chronos.ActivityService.PollActivityResult.
+func (c *activityServiceClient) PollActivityResult(ctx context.Context, req *connect.Request[chronos.PollActivityResultRequest]) (*connect.Response[chronos.PollActivityResultResponse], error) {
+	return c.pollActivityResult.CallUnary(ctx, req)
+}
+
+// ListActivities calls chronos.ActivityService.ListActivities.
+func (c *activityServiceClient) ListActivities(ctx context.Context, req *connect.Request[chronos.ListActivitiesRequest]) (*connect.Response[chronos.ListActivitiesResponse], error) {
+	return c.listActivities.CallUnary(ctx, req)
+}
+
+// CountActivities calls chronos.ActivityService.CountActivities.
+func (c *activityServiceClient) CountActivities(ctx context.Context, req *connect.Request[chronos.CountActivitiesRequest]) (*connect.Response[chronos.CountActivitiesResponse], error) {
+	return c.countActivities.CallUnary(ctx, req)
+}
+
+// CancelActivity calls chronos.ActivityService.CancelActivity.
+func (c *activityServiceClient) CancelActivity(ctx context.Context, req *connect.Request[chronos.ActivityServiceCancelActivityRequest]) (*connect.Response[chronos.ActivityServiceCancelActivityResponse], error) {
+	return c.cancelActivity.CallUnary(ctx, req)
+}
+
+// TerminateActivity calls chronos.ActivityService.TerminateActivity.
+func (c *activityServiceClient) TerminateActivity(ctx context.Context, req *connect.Request[chronos.TerminateActivityRequest]) (*connect.Response[chronos.TerminateActivityResponse], error) {
+	return c.terminateActivity.CallUnary(ctx, req)
+}
+
+// DeleteActivity calls chronos.ActivityService.DeleteActivity.
+func (c *activityServiceClient) DeleteActivity(ctx context.Context, req *connect.Request[chronos.DeleteActivityRequest]) (*connect.Response[chronos.DeleteActivityResponse], error) {
+	return c.deleteActivity.CallUnary(ctx, req)
 }
 
 // ActivityServiceHandler is an implementation of the chronos.ActivityService service.
 type ActivityServiceHandler interface {
-	PauseActivity(context.Context, *chronos.PauseActivityRequest) (*chronos.PauseActivityResponse, error)
-	UnpauseActivity(context.Context, *chronos.UnpauseActivityRequest) (*chronos.UnpauseActivityResponse, error)
-	ResetActivity(context.Context, *chronos.ResetActivityRequest) (*chronos.ResetActivityResponse, error)
-	UpdateActivityOptions(context.Context, *chronos.UpdateActivityOptionsRequest) (*chronos.UpdateActivityOptionsResponse, error)
-	StartActivity(context.Context, *chronos.StartActivityRequest) (*chronos.StartActivityResponse, error)
-	ExecuteActivity(context.Context, *chronos.ExecuteActivityRequest) (*chronos.ExecuteActivityResponse, error)
-	DescribeActivity(context.Context, *chronos.DescribeActivityRequest) (*chronos.DescribeActivityResponse, error)
-	PollActivityResult(context.Context, *chronos.PollActivityResultRequest) (*chronos.PollActivityResultResponse, error)
-	ListActivities(context.Context, *chronos.ListActivitiesRequest) (*chronos.ListActivitiesResponse, error)
-	CountActivities(context.Context, *chronos.CountActivitiesRequest) (*chronos.CountActivitiesResponse, error)
-	CancelActivity(context.Context, *chronos.ActivityServiceCancelActivityRequest) (*chronos.ActivityServiceCancelActivityResponse, error)
-	TerminateActivity(context.Context, *chronos.TerminateActivityRequest) (*chronos.TerminateActivityResponse, error)
-	DeleteActivity(context.Context, *chronos.DeleteActivityRequest) (*chronos.DeleteActivityResponse, error)
+	PauseActivity(context.Context, *connect.Request[chronos.PauseActivityRequest]) (*connect.Response[chronos.PauseActivityResponse], error)
+	UnpauseActivity(context.Context, *connect.Request[chronos.UnpauseActivityRequest]) (*connect.Response[chronos.UnpauseActivityResponse], error)
+	ResetActivity(context.Context, *connect.Request[chronos.ResetActivityRequest]) (*connect.Response[chronos.ResetActivityResponse], error)
+	UpdateActivityOptions(context.Context, *connect.Request[chronos.UpdateActivityOptionsRequest]) (*connect.Response[chronos.UpdateActivityOptionsResponse], error)
+	StartActivity(context.Context, *connect.Request[chronos.StartActivityRequest]) (*connect.Response[chronos.StartActivityResponse], error)
+	ExecuteActivity(context.Context, *connect.Request[chronos.ExecuteActivityRequest]) (*connect.Response[chronos.ExecuteActivityResponse], error)
+	DescribeActivity(context.Context, *connect.Request[chronos.DescribeActivityRequest]) (*connect.Response[chronos.DescribeActivityResponse], error)
+	PollActivityResult(context.Context, *connect.Request[chronos.PollActivityResultRequest]) (*connect.Response[chronos.PollActivityResultResponse], error)
+	ListActivities(context.Context, *connect.Request[chronos.ListActivitiesRequest]) (*connect.Response[chronos.ListActivitiesResponse], error)
+	CountActivities(context.Context, *connect.Request[chronos.CountActivitiesRequest]) (*connect.Response[chronos.CountActivitiesResponse], error)
+	CancelActivity(context.Context, *connect.Request[chronos.ActivityServiceCancelActivityRequest]) (*connect.Response[chronos.ActivityServiceCancelActivityResponse], error)
+	TerminateActivity(context.Context, *connect.Request[chronos.TerminateActivityRequest]) (*connect.Response[chronos.TerminateActivityResponse], error)
+	DeleteActivity(context.Context, *connect.Request[chronos.DeleteActivityRequest]) (*connect.Response[chronos.DeleteActivityResponse], error)
 }
 
-// RegisterActivityServiceHandler registers svc as the chronos.ActivityService implementation on
-// server.
-func RegisterActivityServiceHandler(server *connect.Server, svc ActivityServiceHandler) {
-	adapter := activityServiceHandler{svc: svc}
-	server.Register(
-		connect.Method{Spec: activityServicePauseActivitySpec(), Handler: adapter.pauseActivity},
-		connect.Method{Spec: activityServiceUnpauseActivitySpec(), Handler: adapter.unpauseActivity},
-		connect.Method{Spec: activityServiceResetActivitySpec(), Handler: adapter.resetActivity},
-		connect.Method{Spec: activityServiceUpdateActivityOptionsSpec(), Handler: adapter.updateActivityOptions},
-		connect.Method{Spec: activityServiceStartActivitySpec(), Handler: adapter.startActivity},
-		connect.Method{Spec: activityServiceExecuteActivitySpec(), Handler: adapter.executeActivity},
-		connect.Method{Spec: activityServiceDescribeActivitySpec(), Handler: adapter.describeActivity},
-		connect.Method{Spec: activityServicePollActivityResultSpec(), Handler: adapter.pollActivityResult},
-		connect.Method{Spec: activityServiceListActivitiesSpec(), Handler: adapter.listActivities},
-		connect.Method{Spec: activityServiceCountActivitiesSpec(), Handler: adapter.countActivities},
-		connect.Method{Spec: activityServiceCancelActivitySpec(), Handler: adapter.cancelActivity},
-		connect.Method{Spec: activityServiceTerminateActivitySpec(), Handler: adapter.terminateActivity},
-		connect.Method{Spec: activityServiceDeleteActivitySpec(), Handler: adapter.deleteActivity},
+// NewActivityServiceHandler builds an HTTP handler from the service implementation. It returns the
+// path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewActivityServiceHandler(svc ActivityServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	activityServiceMethods := chronos.File_chronos_activity_service_proto.Services().ByName("ActivityService").Methods()
+	activityServicePauseActivityHandler := connect.NewUnaryHandler(
+		ActivityServicePauseActivityProcedure,
+		svc.PauseActivity,
+		connect.WithSchema(activityServiceMethods.ByName("PauseActivity")),
+		connect.WithHandlerOptions(opts...),
 	)
+	activityServiceUnpauseActivityHandler := connect.NewUnaryHandler(
+		ActivityServiceUnpauseActivityProcedure,
+		svc.UnpauseActivity,
+		connect.WithSchema(activityServiceMethods.ByName("UnpauseActivity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	activityServiceResetActivityHandler := connect.NewUnaryHandler(
+		ActivityServiceResetActivityProcedure,
+		svc.ResetActivity,
+		connect.WithSchema(activityServiceMethods.ByName("ResetActivity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	activityServiceUpdateActivityOptionsHandler := connect.NewUnaryHandler(
+		ActivityServiceUpdateActivityOptionsProcedure,
+		svc.UpdateActivityOptions,
+		connect.WithSchema(activityServiceMethods.ByName("UpdateActivityOptions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	activityServiceStartActivityHandler := connect.NewUnaryHandler(
+		ActivityServiceStartActivityProcedure,
+		svc.StartActivity,
+		connect.WithSchema(activityServiceMethods.ByName("StartActivity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	activityServiceExecuteActivityHandler := connect.NewUnaryHandler(
+		ActivityServiceExecuteActivityProcedure,
+		svc.ExecuteActivity,
+		connect.WithSchema(activityServiceMethods.ByName("ExecuteActivity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	activityServiceDescribeActivityHandler := connect.NewUnaryHandler(
+		ActivityServiceDescribeActivityProcedure,
+		svc.DescribeActivity,
+		connect.WithSchema(activityServiceMethods.ByName("DescribeActivity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	activityServicePollActivityResultHandler := connect.NewUnaryHandler(
+		ActivityServicePollActivityResultProcedure,
+		svc.PollActivityResult,
+		connect.WithSchema(activityServiceMethods.ByName("PollActivityResult")),
+		connect.WithHandlerOptions(opts...),
+	)
+	activityServiceListActivitiesHandler := connect.NewUnaryHandler(
+		ActivityServiceListActivitiesProcedure,
+		svc.ListActivities,
+		connect.WithSchema(activityServiceMethods.ByName("ListActivities")),
+		connect.WithHandlerOptions(opts...),
+	)
+	activityServiceCountActivitiesHandler := connect.NewUnaryHandler(
+		ActivityServiceCountActivitiesProcedure,
+		svc.CountActivities,
+		connect.WithSchema(activityServiceMethods.ByName("CountActivities")),
+		connect.WithHandlerOptions(opts...),
+	)
+	activityServiceCancelActivityHandler := connect.NewUnaryHandler(
+		ActivityServiceCancelActivityProcedure,
+		svc.CancelActivity,
+		connect.WithSchema(activityServiceMethods.ByName("CancelActivity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	activityServiceTerminateActivityHandler := connect.NewUnaryHandler(
+		ActivityServiceTerminateActivityProcedure,
+		svc.TerminateActivity,
+		connect.WithSchema(activityServiceMethods.ByName("TerminateActivity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	activityServiceDeleteActivityHandler := connect.NewUnaryHandler(
+		ActivityServiceDeleteActivityProcedure,
+		svc.DeleteActivity,
+		connect.WithSchema(activityServiceMethods.ByName("DeleteActivity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/chronos.ActivityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case ActivityServicePauseActivityProcedure:
+			activityServicePauseActivityHandler.ServeHTTP(w, r)
+		case ActivityServiceUnpauseActivityProcedure:
+			activityServiceUnpauseActivityHandler.ServeHTTP(w, r)
+		case ActivityServiceResetActivityProcedure:
+			activityServiceResetActivityHandler.ServeHTTP(w, r)
+		case ActivityServiceUpdateActivityOptionsProcedure:
+			activityServiceUpdateActivityOptionsHandler.ServeHTTP(w, r)
+		case ActivityServiceStartActivityProcedure:
+			activityServiceStartActivityHandler.ServeHTTP(w, r)
+		case ActivityServiceExecuteActivityProcedure:
+			activityServiceExecuteActivityHandler.ServeHTTP(w, r)
+		case ActivityServiceDescribeActivityProcedure:
+			activityServiceDescribeActivityHandler.ServeHTTP(w, r)
+		case ActivityServicePollActivityResultProcedure:
+			activityServicePollActivityResultHandler.ServeHTTP(w, r)
+		case ActivityServiceListActivitiesProcedure:
+			activityServiceListActivitiesHandler.ServeHTTP(w, r)
+		case ActivityServiceCountActivitiesProcedure:
+			activityServiceCountActivitiesHandler.ServeHTTP(w, r)
+		case ActivityServiceCancelActivityProcedure:
+			activityServiceCancelActivityHandler.ServeHTTP(w, r)
+		case ActivityServiceTerminateActivityProcedure:
+			activityServiceTerminateActivityHandler.ServeHTTP(w, r)
+		case ActivityServiceDeleteActivityProcedure:
+			activityServiceDeleteActivityHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
 }
 
 // UnimplementedActivityServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedActivityServiceHandler struct{}
 
-func (UnimplementedActivityServiceHandler) PauseActivity(context.Context, *chronos.PauseActivityRequest) (*chronos.PauseActivityResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ActivityService.PauseActivity is not implemented")
+func (UnimplementedActivityServiceHandler) PauseActivity(context.Context, *connect.Request[chronos.PauseActivityRequest]) (*connect.Response[chronos.PauseActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ActivityService.PauseActivity is not implemented"))
 }
 
-func (UnimplementedActivityServiceHandler) UnpauseActivity(context.Context, *chronos.UnpauseActivityRequest) (*chronos.UnpauseActivityResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ActivityService.UnpauseActivity is not implemented")
+func (UnimplementedActivityServiceHandler) UnpauseActivity(context.Context, *connect.Request[chronos.UnpauseActivityRequest]) (*connect.Response[chronos.UnpauseActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ActivityService.UnpauseActivity is not implemented"))
 }
 
-func (UnimplementedActivityServiceHandler) ResetActivity(context.Context, *chronos.ResetActivityRequest) (*chronos.ResetActivityResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ActivityService.ResetActivity is not implemented")
+func (UnimplementedActivityServiceHandler) ResetActivity(context.Context, *connect.Request[chronos.ResetActivityRequest]) (*connect.Response[chronos.ResetActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ActivityService.ResetActivity is not implemented"))
 }
 
-func (UnimplementedActivityServiceHandler) UpdateActivityOptions(context.Context, *chronos.UpdateActivityOptionsRequest) (*chronos.UpdateActivityOptionsResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ActivityService.UpdateActivityOptions is not implemented")
+func (UnimplementedActivityServiceHandler) UpdateActivityOptions(context.Context, *connect.Request[chronos.UpdateActivityOptionsRequest]) (*connect.Response[chronos.UpdateActivityOptionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ActivityService.UpdateActivityOptions is not implemented"))
 }
 
-func (UnimplementedActivityServiceHandler) StartActivity(context.Context, *chronos.StartActivityRequest) (*chronos.StartActivityResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ActivityService.StartActivity is not implemented")
+func (UnimplementedActivityServiceHandler) StartActivity(context.Context, *connect.Request[chronos.StartActivityRequest]) (*connect.Response[chronos.StartActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ActivityService.StartActivity is not implemented"))
 }
 
-func (UnimplementedActivityServiceHandler) ExecuteActivity(context.Context, *chronos.ExecuteActivityRequest) (*chronos.ExecuteActivityResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ActivityService.ExecuteActivity is not implemented")
+func (UnimplementedActivityServiceHandler) ExecuteActivity(context.Context, *connect.Request[chronos.ExecuteActivityRequest]) (*connect.Response[chronos.ExecuteActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ActivityService.ExecuteActivity is not implemented"))
 }
 
-func (UnimplementedActivityServiceHandler) DescribeActivity(context.Context, *chronos.DescribeActivityRequest) (*chronos.DescribeActivityResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ActivityService.DescribeActivity is not implemented")
+func (UnimplementedActivityServiceHandler) DescribeActivity(context.Context, *connect.Request[chronos.DescribeActivityRequest]) (*connect.Response[chronos.DescribeActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ActivityService.DescribeActivity is not implemented"))
 }
 
-func (UnimplementedActivityServiceHandler) PollActivityResult(context.Context, *chronos.PollActivityResultRequest) (*chronos.PollActivityResultResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ActivityService.PollActivityResult is not implemented")
+func (UnimplementedActivityServiceHandler) PollActivityResult(context.Context, *connect.Request[chronos.PollActivityResultRequest]) (*connect.Response[chronos.PollActivityResultResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ActivityService.PollActivityResult is not implemented"))
 }
 
-func (UnimplementedActivityServiceHandler) ListActivities(context.Context, *chronos.ListActivitiesRequest) (*chronos.ListActivitiesResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ActivityService.ListActivities is not implemented")
+func (UnimplementedActivityServiceHandler) ListActivities(context.Context, *connect.Request[chronos.ListActivitiesRequest]) (*connect.Response[chronos.ListActivitiesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ActivityService.ListActivities is not implemented"))
 }
 
-func (UnimplementedActivityServiceHandler) CountActivities(context.Context, *chronos.CountActivitiesRequest) (*chronos.CountActivitiesResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ActivityService.CountActivities is not implemented")
+func (UnimplementedActivityServiceHandler) CountActivities(context.Context, *connect.Request[chronos.CountActivitiesRequest]) (*connect.Response[chronos.CountActivitiesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ActivityService.CountActivities is not implemented"))
 }
 
-func (UnimplementedActivityServiceHandler) CancelActivity(context.Context, *chronos.ActivityServiceCancelActivityRequest) (*chronos.ActivityServiceCancelActivityResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ActivityService.CancelActivity is not implemented")
+func (UnimplementedActivityServiceHandler) CancelActivity(context.Context, *connect.Request[chronos.ActivityServiceCancelActivityRequest]) (*connect.Response[chronos.ActivityServiceCancelActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ActivityService.CancelActivity is not implemented"))
 }
 
-func (UnimplementedActivityServiceHandler) TerminateActivity(context.Context, *chronos.TerminateActivityRequest) (*chronos.TerminateActivityResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ActivityService.TerminateActivity is not implemented")
+func (UnimplementedActivityServiceHandler) TerminateActivity(context.Context, *connect.Request[chronos.TerminateActivityRequest]) (*connect.Response[chronos.TerminateActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ActivityService.TerminateActivity is not implemented"))
 }
 
-func (UnimplementedActivityServiceHandler) DeleteActivity(context.Context, *chronos.DeleteActivityRequest) (*chronos.DeleteActivityResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ActivityService.DeleteActivity is not implemented")
-}
-
-type activityServiceClient struct {
-	client *connect.Client
-}
-
-func (c *activityServiceClient) PauseActivity(ctx context.Context, req *chronos.PauseActivityRequest) (*chronos.PauseActivityResponse, error) {
-	var res chronos.PauseActivityResponse
-	if err := c.client.CallUnary(ctx, activityServicePauseActivitySpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *activityServiceClient) UnpauseActivity(ctx context.Context, req *chronos.UnpauseActivityRequest) (*chronos.UnpauseActivityResponse, error) {
-	var res chronos.UnpauseActivityResponse
-	if err := c.client.CallUnary(ctx, activityServiceUnpauseActivitySpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *activityServiceClient) ResetActivity(ctx context.Context, req *chronos.ResetActivityRequest) (*chronos.ResetActivityResponse, error) {
-	var res chronos.ResetActivityResponse
-	if err := c.client.CallUnary(ctx, activityServiceResetActivitySpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *activityServiceClient) UpdateActivityOptions(ctx context.Context, req *chronos.UpdateActivityOptionsRequest) (*chronos.UpdateActivityOptionsResponse, error) {
-	var res chronos.UpdateActivityOptionsResponse
-	if err := c.client.CallUnary(ctx, activityServiceUpdateActivityOptionsSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *activityServiceClient) StartActivity(ctx context.Context, req *chronos.StartActivityRequest) (*chronos.StartActivityResponse, error) {
-	var res chronos.StartActivityResponse
-	if err := c.client.CallUnary(ctx, activityServiceStartActivitySpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *activityServiceClient) ExecuteActivity(ctx context.Context, req *chronos.ExecuteActivityRequest) (*chronos.ExecuteActivityResponse, error) {
-	var res chronos.ExecuteActivityResponse
-	if err := c.client.CallUnary(ctx, activityServiceExecuteActivitySpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *activityServiceClient) DescribeActivity(ctx context.Context, req *chronos.DescribeActivityRequest) (*chronos.DescribeActivityResponse, error) {
-	var res chronos.DescribeActivityResponse
-	if err := c.client.CallUnary(ctx, activityServiceDescribeActivitySpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *activityServiceClient) PollActivityResult(ctx context.Context, req *chronos.PollActivityResultRequest) (*chronos.PollActivityResultResponse, error) {
-	var res chronos.PollActivityResultResponse
-	if err := c.client.CallUnary(ctx, activityServicePollActivityResultSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *activityServiceClient) ListActivities(ctx context.Context, req *chronos.ListActivitiesRequest) (*chronos.ListActivitiesResponse, error) {
-	var res chronos.ListActivitiesResponse
-	if err := c.client.CallUnary(ctx, activityServiceListActivitiesSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *activityServiceClient) CountActivities(ctx context.Context, req *chronos.CountActivitiesRequest) (*chronos.CountActivitiesResponse, error) {
-	var res chronos.CountActivitiesResponse
-	if err := c.client.CallUnary(ctx, activityServiceCountActivitiesSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *activityServiceClient) CancelActivity(ctx context.Context, req *chronos.ActivityServiceCancelActivityRequest) (*chronos.ActivityServiceCancelActivityResponse, error) {
-	var res chronos.ActivityServiceCancelActivityResponse
-	if err := c.client.CallUnary(ctx, activityServiceCancelActivitySpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *activityServiceClient) TerminateActivity(ctx context.Context, req *chronos.TerminateActivityRequest) (*chronos.TerminateActivityResponse, error) {
-	var res chronos.TerminateActivityResponse
-	if err := c.client.CallUnary(ctx, activityServiceTerminateActivitySpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *activityServiceClient) DeleteActivity(ctx context.Context, req *chronos.DeleteActivityRequest) (*chronos.DeleteActivityResponse, error) {
-	var res chronos.DeleteActivityResponse
-	if err := c.client.CallUnary(ctx, activityServiceDeleteActivitySpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-type activityServiceHandler struct{ svc ActivityServiceHandler }
-
-func (h activityServiceHandler) pauseActivity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.PauseActivityRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.PauseActivity(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h activityServiceHandler) unpauseActivity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.UnpauseActivityRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.UnpauseActivity(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h activityServiceHandler) resetActivity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.ResetActivityRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.ResetActivity(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h activityServiceHandler) updateActivityOptions(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.UpdateActivityOptionsRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.UpdateActivityOptions(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h activityServiceHandler) startActivity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.StartActivityRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.StartActivity(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h activityServiceHandler) executeActivity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.ExecuteActivityRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.ExecuteActivity(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h activityServiceHandler) describeActivity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.DescribeActivityRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.DescribeActivity(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h activityServiceHandler) pollActivityResult(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.PollActivityResultRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.PollActivityResult(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h activityServiceHandler) listActivities(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.ListActivitiesRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.ListActivities(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h activityServiceHandler) countActivities(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.CountActivitiesRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.CountActivities(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h activityServiceHandler) cancelActivity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.ActivityServiceCancelActivityRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.CancelActivity(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h activityServiceHandler) terminateActivity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.TerminateActivityRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.TerminateActivity(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h activityServiceHandler) deleteActivity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.DeleteActivityRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.DeleteActivity(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
+func (UnimplementedActivityServiceHandler) DeleteActivity(context.Context, *connect.Request[chronos.DeleteActivityRequest]) (*connect.Response[chronos.DeleteActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ActivityService.DeleteActivity is not implemented"))
 }

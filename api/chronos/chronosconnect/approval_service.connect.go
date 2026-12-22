@@ -5,168 +5,163 @@
 package chronosconnect
 
 import (
-	connect "connectrpc.com/connect/v2"
+	connect "connectrpc.com/connect"
 	context "context"
+	errors "errors"
 	chronos "github.com/hambosto/chronos/api/chronos"
-	sync "sync"
+	http "net/http"
+	strings "strings"
 )
+
+// This is a compile-time assertion to ensure that this generated file and the connect package are
+// compatible. If you get a compiler error that this constant is not defined, this code was
+// generated with a version of connect newer than the one compiled into your binary. You can fix the
+// problem by either regenerating this code with an older version of connect or updating the connect
+// version compiled into your binary.
+const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// ApprovalServiceName is the fully-qualified name of the ApprovalService service.
 	ApprovalServiceName = "chronos.ApprovalService"
 )
 
-// These constants are the procedure names of the RPCs defined in this package. They're exposed at
-// runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the fully-qualified names of the RPCs defined in this package. They're
+// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// ApprovalServiceListApprovalsProcedure is the procedure name of the ApprovalService's
+	// ApprovalServiceListApprovalsProcedure is the fully-qualified name of the ApprovalService's
 	// ListApprovals RPC.
 	ApprovalServiceListApprovalsProcedure = "/chronos.ApprovalService/ListApprovals"
-	// ApprovalServiceGetApprovalProcedure is the procedure name of the ApprovalService's GetApproval
-	// RPC.
+	// ApprovalServiceGetApprovalProcedure is the fully-qualified name of the ApprovalService's
+	// GetApproval RPC.
 	ApprovalServiceGetApprovalProcedure = "/chronos.ApprovalService/GetApproval"
-	// ApprovalServiceDecideApprovalProcedure is the procedure name of the ApprovalService's
+	// ApprovalServiceDecideApprovalProcedure is the fully-qualified name of the ApprovalService's
 	// DecideApproval RPC.
 	ApprovalServiceDecideApprovalProcedure = "/chronos.ApprovalService/DecideApproval"
 )
 
-var (
-	approvalServiceListApprovalsSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_approval_service_proto.Services().ByName("ApprovalService").Methods().ByName("ListApprovals"),
-			Procedure:  ApprovalServiceListApprovalsProcedure,
-		}
-	})
-	approvalServiceGetApprovalSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_approval_service_proto.Services().ByName("ApprovalService").Methods().ByName("GetApproval"),
-			Procedure:  ApprovalServiceGetApprovalProcedure,
-		}
-	})
-	approvalServiceDecideApprovalSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_approval_service_proto.Services().ByName("ApprovalService").Methods().ByName("DecideApproval"),
-			Procedure:  ApprovalServiceDecideApprovalProcedure,
-		}
-	})
-)
-
 // ApprovalServiceClient is a client for the chronos.ApprovalService service.
 type ApprovalServiceClient interface {
-	ListApprovals(context.Context, *chronos.ListApprovalsRequest) (*chronos.ListApprovalsResponse, error)
-	GetApproval(context.Context, *chronos.GetApprovalRequest) (*chronos.GetApprovalResponse, error)
-	DecideApproval(context.Context, *chronos.DecideApprovalRequest) (*chronos.DecideApprovalResponse, error)
+	ListApprovals(context.Context, *connect.Request[chronos.ListApprovalsRequest]) (*connect.Response[chronos.ListApprovalsResponse], error)
+	GetApproval(context.Context, *connect.Request[chronos.GetApprovalRequest]) (*connect.Response[chronos.GetApprovalResponse], error)
+	DecideApproval(context.Context, *connect.Request[chronos.DecideApprovalRequest]) (*connect.Response[chronos.DecideApprovalResponse], error)
 }
 
-// NewApprovalServiceClient constructs a client for the chronos.ApprovalService service. Multiple
-// service clients may share a single connect.Client.
-func NewApprovalServiceClient(client *connect.Client) ApprovalServiceClient {
-	return &approvalServiceClient{client: client}
+// NewApprovalServiceClient constructs a client for the chronos.ApprovalService service. By default,
+// it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and
+// sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC()
+// or connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewApprovalServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ApprovalServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	approvalServiceMethods := chronos.File_chronos_approval_service_proto.Services().ByName("ApprovalService").Methods()
+	return &approvalServiceClient{
+		listApprovals: connect.NewClient[chronos.ListApprovalsRequest, chronos.ListApprovalsResponse](
+			httpClient,
+			baseURL+ApprovalServiceListApprovalsProcedure,
+			connect.WithSchema(approvalServiceMethods.ByName("ListApprovals")),
+			connect.WithClientOptions(opts...),
+		),
+		getApproval: connect.NewClient[chronos.GetApprovalRequest, chronos.GetApprovalResponse](
+			httpClient,
+			baseURL+ApprovalServiceGetApprovalProcedure,
+			connect.WithSchema(approvalServiceMethods.ByName("GetApproval")),
+			connect.WithClientOptions(opts...),
+		),
+		decideApproval: connect.NewClient[chronos.DecideApprovalRequest, chronos.DecideApprovalResponse](
+			httpClient,
+			baseURL+ApprovalServiceDecideApprovalProcedure,
+			connect.WithSchema(approvalServiceMethods.ByName("DecideApproval")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// approvalServiceClient implements ApprovalServiceClient.
+type approvalServiceClient struct {
+	listApprovals  *connect.Client[chronos.ListApprovalsRequest, chronos.ListApprovalsResponse]
+	getApproval    *connect.Client[chronos.GetApprovalRequest, chronos.GetApprovalResponse]
+	decideApproval *connect.Client[chronos.DecideApprovalRequest, chronos.DecideApprovalResponse]
+}
+
+// ListApprovals calls chronos.ApprovalService.ListApprovals.
+func (c *approvalServiceClient) ListApprovals(ctx context.Context, req *connect.Request[chronos.ListApprovalsRequest]) (*connect.Response[chronos.ListApprovalsResponse], error) {
+	return c.listApprovals.CallUnary(ctx, req)
+}
+
+// GetApproval calls chronos.ApprovalService.GetApproval.
+func (c *approvalServiceClient) GetApproval(ctx context.Context, req *connect.Request[chronos.GetApprovalRequest]) (*connect.Response[chronos.GetApprovalResponse], error) {
+	return c.getApproval.CallUnary(ctx, req)
+}
+
+// DecideApproval calls chronos.ApprovalService.DecideApproval.
+func (c *approvalServiceClient) DecideApproval(ctx context.Context, req *connect.Request[chronos.DecideApprovalRequest]) (*connect.Response[chronos.DecideApprovalResponse], error) {
+	return c.decideApproval.CallUnary(ctx, req)
 }
 
 // ApprovalServiceHandler is an implementation of the chronos.ApprovalService service.
 type ApprovalServiceHandler interface {
-	ListApprovals(context.Context, *chronos.ListApprovalsRequest) (*chronos.ListApprovalsResponse, error)
-	GetApproval(context.Context, *chronos.GetApprovalRequest) (*chronos.GetApprovalResponse, error)
-	DecideApproval(context.Context, *chronos.DecideApprovalRequest) (*chronos.DecideApprovalResponse, error)
+	ListApprovals(context.Context, *connect.Request[chronos.ListApprovalsRequest]) (*connect.Response[chronos.ListApprovalsResponse], error)
+	GetApproval(context.Context, *connect.Request[chronos.GetApprovalRequest]) (*connect.Response[chronos.GetApprovalResponse], error)
+	DecideApproval(context.Context, *connect.Request[chronos.DecideApprovalRequest]) (*connect.Response[chronos.DecideApprovalResponse], error)
 }
 
-// RegisterApprovalServiceHandler registers svc as the chronos.ApprovalService implementation on
-// server.
-func RegisterApprovalServiceHandler(server *connect.Server, svc ApprovalServiceHandler) {
-	adapter := approvalServiceHandler{svc: svc}
-	server.Register(
-		connect.Method{Spec: approvalServiceListApprovalsSpec(), Handler: adapter.listApprovals},
-		connect.Method{Spec: approvalServiceGetApprovalSpec(), Handler: adapter.getApproval},
-		connect.Method{Spec: approvalServiceDecideApprovalSpec(), Handler: adapter.decideApproval},
+// NewApprovalServiceHandler builds an HTTP handler from the service implementation. It returns the
+// path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewApprovalServiceHandler(svc ApprovalServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	approvalServiceMethods := chronos.File_chronos_approval_service_proto.Services().ByName("ApprovalService").Methods()
+	approvalServiceListApprovalsHandler := connect.NewUnaryHandler(
+		ApprovalServiceListApprovalsProcedure,
+		svc.ListApprovals,
+		connect.WithSchema(approvalServiceMethods.ByName("ListApprovals")),
+		connect.WithHandlerOptions(opts...),
 	)
+	approvalServiceGetApprovalHandler := connect.NewUnaryHandler(
+		ApprovalServiceGetApprovalProcedure,
+		svc.GetApproval,
+		connect.WithSchema(approvalServiceMethods.ByName("GetApproval")),
+		connect.WithHandlerOptions(opts...),
+	)
+	approvalServiceDecideApprovalHandler := connect.NewUnaryHandler(
+		ApprovalServiceDecideApprovalProcedure,
+		svc.DecideApproval,
+		connect.WithSchema(approvalServiceMethods.ByName("DecideApproval")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/chronos.ApprovalService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case ApprovalServiceListApprovalsProcedure:
+			approvalServiceListApprovalsHandler.ServeHTTP(w, r)
+		case ApprovalServiceGetApprovalProcedure:
+			approvalServiceGetApprovalHandler.ServeHTTP(w, r)
+		case ApprovalServiceDecideApprovalProcedure:
+			approvalServiceDecideApprovalHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
 }
 
 // UnimplementedApprovalServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedApprovalServiceHandler struct{}
 
-func (UnimplementedApprovalServiceHandler) ListApprovals(context.Context, *chronos.ListApprovalsRequest) (*chronos.ListApprovalsResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ApprovalService.ListApprovals is not implemented")
+func (UnimplementedApprovalServiceHandler) ListApprovals(context.Context, *connect.Request[chronos.ListApprovalsRequest]) (*connect.Response[chronos.ListApprovalsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ApprovalService.ListApprovals is not implemented"))
 }
 
-func (UnimplementedApprovalServiceHandler) GetApproval(context.Context, *chronos.GetApprovalRequest) (*chronos.GetApprovalResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ApprovalService.GetApproval is not implemented")
+func (UnimplementedApprovalServiceHandler) GetApproval(context.Context, *connect.Request[chronos.GetApprovalRequest]) (*connect.Response[chronos.GetApprovalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ApprovalService.GetApproval is not implemented"))
 }
 
-func (UnimplementedApprovalServiceHandler) DecideApproval(context.Context, *chronos.DecideApprovalRequest) (*chronos.DecideApprovalResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ApprovalService.DecideApproval is not implemented")
-}
-
-type approvalServiceClient struct {
-	client *connect.Client
-}
-
-func (c *approvalServiceClient) ListApprovals(ctx context.Context, req *chronos.ListApprovalsRequest) (*chronos.ListApprovalsResponse, error) {
-	var res chronos.ListApprovalsResponse
-	if err := c.client.CallUnary(ctx, approvalServiceListApprovalsSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *approvalServiceClient) GetApproval(ctx context.Context, req *chronos.GetApprovalRequest) (*chronos.GetApprovalResponse, error) {
-	var res chronos.GetApprovalResponse
-	if err := c.client.CallUnary(ctx, approvalServiceGetApprovalSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *approvalServiceClient) DecideApproval(ctx context.Context, req *chronos.DecideApprovalRequest) (*chronos.DecideApprovalResponse, error) {
-	var res chronos.DecideApprovalResponse
-	if err := c.client.CallUnary(ctx, approvalServiceDecideApprovalSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-type approvalServiceHandler struct{ svc ApprovalServiceHandler }
-
-func (h approvalServiceHandler) listApprovals(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.ListApprovalsRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.ListApprovals(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h approvalServiceHandler) getApproval(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.GetApprovalRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.GetApproval(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h approvalServiceHandler) decideApproval(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.DecideApprovalRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.DecideApproval(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
+func (UnimplementedApprovalServiceHandler) DecideApproval(context.Context, *connect.Request[chronos.DecideApprovalRequest]) (*connect.Response[chronos.DecideApprovalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ApprovalService.DecideApproval is not implemented"))
 }

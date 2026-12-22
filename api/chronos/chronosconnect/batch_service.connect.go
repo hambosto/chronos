@@ -5,200 +5,190 @@
 package chronosconnect
 
 import (
-	connect "connectrpc.com/connect/v2"
+	connect "connectrpc.com/connect"
 	context "context"
+	errors "errors"
 	chronos "github.com/hambosto/chronos/api/chronos"
-	sync "sync"
+	http "net/http"
+	strings "strings"
 )
+
+// This is a compile-time assertion to ensure that this generated file and the connect package are
+// compatible. If you get a compiler error that this constant is not defined, this code was
+// generated with a version of connect newer than the one compiled into your binary. You can fix the
+// problem by either regenerating this code with an older version of connect or updating the connect
+// version compiled into your binary.
+const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// BatchServiceName is the fully-qualified name of the BatchService service.
 	BatchServiceName = "chronos.BatchService"
 )
 
-// These constants are the procedure names of the RPCs defined in this package. They're exposed at
-// runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the fully-qualified names of the RPCs defined in this package. They're
+// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// BatchServiceStartBatchProcedure is the procedure name of the BatchService's StartBatch RPC.
+	// BatchServiceStartBatchProcedure is the fully-qualified name of the BatchService's StartBatch RPC.
 	BatchServiceStartBatchProcedure = "/chronos.BatchService/StartBatch"
-	// BatchServiceStopBatchProcedure is the procedure name of the BatchService's StopBatch RPC.
+	// BatchServiceStopBatchProcedure is the fully-qualified name of the BatchService's StopBatch RPC.
 	BatchServiceStopBatchProcedure = "/chronos.BatchService/StopBatch"
-	// BatchServiceDescribeBatchProcedure is the procedure name of the BatchService's DescribeBatch RPC.
+	// BatchServiceDescribeBatchProcedure is the fully-qualified name of the BatchService's
+	// DescribeBatch RPC.
 	BatchServiceDescribeBatchProcedure = "/chronos.BatchService/DescribeBatch"
-	// BatchServiceListBatchesProcedure is the procedure name of the BatchService's ListBatches RPC.
+	// BatchServiceListBatchesProcedure is the fully-qualified name of the BatchService's ListBatches
+	// RPC.
 	BatchServiceListBatchesProcedure = "/chronos.BatchService/ListBatches"
-)
-
-var (
-	batchServiceStartBatchSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_batch_service_proto.Services().ByName("BatchService").Methods().ByName("StartBatch"),
-			Procedure:  BatchServiceStartBatchProcedure,
-		}
-	})
-	batchServiceStopBatchSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_batch_service_proto.Services().ByName("BatchService").Methods().ByName("StopBatch"),
-			Procedure:  BatchServiceStopBatchProcedure,
-		}
-	})
-	batchServiceDescribeBatchSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_batch_service_proto.Services().ByName("BatchService").Methods().ByName("DescribeBatch"),
-			Procedure:  BatchServiceDescribeBatchProcedure,
-		}
-	})
-	batchServiceListBatchesSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_batch_service_proto.Services().ByName("BatchService").Methods().ByName("ListBatches"),
-			Procedure:  BatchServiceListBatchesProcedure,
-		}
-	})
 )
 
 // BatchServiceClient is a client for the chronos.BatchService service.
 type BatchServiceClient interface {
-	StartBatch(context.Context, *chronos.StartBatchRequest) (*chronos.StartBatchResponse, error)
-	StopBatch(context.Context, *chronos.StopBatchRequest) (*chronos.StopBatchResponse, error)
-	DescribeBatch(context.Context, *chronos.DescribeBatchRequest) (*chronos.DescribeBatchResponse, error)
-	ListBatches(context.Context, *chronos.ListBatchesRequest) (*chronos.ListBatchesResponse, error)
+	StartBatch(context.Context, *connect.Request[chronos.StartBatchRequest]) (*connect.Response[chronos.StartBatchResponse], error)
+	StopBatch(context.Context, *connect.Request[chronos.StopBatchRequest]) (*connect.Response[chronos.StopBatchResponse], error)
+	DescribeBatch(context.Context, *connect.Request[chronos.DescribeBatchRequest]) (*connect.Response[chronos.DescribeBatchResponse], error)
+	ListBatches(context.Context, *connect.Request[chronos.ListBatchesRequest]) (*connect.Response[chronos.ListBatchesResponse], error)
 }
 
-// NewBatchServiceClient constructs a client for the chronos.BatchService service. Multiple service
-// clients may share a single connect.Client.
-func NewBatchServiceClient(client *connect.Client) BatchServiceClient {
-	return &batchServiceClient{client: client}
+// NewBatchServiceClient constructs a client for the chronos.BatchService service. By default, it
+// uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and sends
+// uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or
+// connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewBatchServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) BatchServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	batchServiceMethods := chronos.File_chronos_batch_service_proto.Services().ByName("BatchService").Methods()
+	return &batchServiceClient{
+		startBatch: connect.NewClient[chronos.StartBatchRequest, chronos.StartBatchResponse](
+			httpClient,
+			baseURL+BatchServiceStartBatchProcedure,
+			connect.WithSchema(batchServiceMethods.ByName("StartBatch")),
+			connect.WithClientOptions(opts...),
+		),
+		stopBatch: connect.NewClient[chronos.StopBatchRequest, chronos.StopBatchResponse](
+			httpClient,
+			baseURL+BatchServiceStopBatchProcedure,
+			connect.WithSchema(batchServiceMethods.ByName("StopBatch")),
+			connect.WithClientOptions(opts...),
+		),
+		describeBatch: connect.NewClient[chronos.DescribeBatchRequest, chronos.DescribeBatchResponse](
+			httpClient,
+			baseURL+BatchServiceDescribeBatchProcedure,
+			connect.WithSchema(batchServiceMethods.ByName("DescribeBatch")),
+			connect.WithClientOptions(opts...),
+		),
+		listBatches: connect.NewClient[chronos.ListBatchesRequest, chronos.ListBatchesResponse](
+			httpClient,
+			baseURL+BatchServiceListBatchesProcedure,
+			connect.WithSchema(batchServiceMethods.ByName("ListBatches")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// batchServiceClient implements BatchServiceClient.
+type batchServiceClient struct {
+	startBatch    *connect.Client[chronos.StartBatchRequest, chronos.StartBatchResponse]
+	stopBatch     *connect.Client[chronos.StopBatchRequest, chronos.StopBatchResponse]
+	describeBatch *connect.Client[chronos.DescribeBatchRequest, chronos.DescribeBatchResponse]
+	listBatches   *connect.Client[chronos.ListBatchesRequest, chronos.ListBatchesResponse]
+}
+
+// StartBatch calls chronos.BatchService.StartBatch.
+func (c *batchServiceClient) StartBatch(ctx context.Context, req *connect.Request[chronos.StartBatchRequest]) (*connect.Response[chronos.StartBatchResponse], error) {
+	return c.startBatch.CallUnary(ctx, req)
+}
+
+// StopBatch calls chronos.BatchService.StopBatch.
+func (c *batchServiceClient) StopBatch(ctx context.Context, req *connect.Request[chronos.StopBatchRequest]) (*connect.Response[chronos.StopBatchResponse], error) {
+	return c.stopBatch.CallUnary(ctx, req)
+}
+
+// DescribeBatch calls chronos.BatchService.DescribeBatch.
+func (c *batchServiceClient) DescribeBatch(ctx context.Context, req *connect.Request[chronos.DescribeBatchRequest]) (*connect.Response[chronos.DescribeBatchResponse], error) {
+	return c.describeBatch.CallUnary(ctx, req)
+}
+
+// ListBatches calls chronos.BatchService.ListBatches.
+func (c *batchServiceClient) ListBatches(ctx context.Context, req *connect.Request[chronos.ListBatchesRequest]) (*connect.Response[chronos.ListBatchesResponse], error) {
+	return c.listBatches.CallUnary(ctx, req)
 }
 
 // BatchServiceHandler is an implementation of the chronos.BatchService service.
 type BatchServiceHandler interface {
-	StartBatch(context.Context, *chronos.StartBatchRequest) (*chronos.StartBatchResponse, error)
-	StopBatch(context.Context, *chronos.StopBatchRequest) (*chronos.StopBatchResponse, error)
-	DescribeBatch(context.Context, *chronos.DescribeBatchRequest) (*chronos.DescribeBatchResponse, error)
-	ListBatches(context.Context, *chronos.ListBatchesRequest) (*chronos.ListBatchesResponse, error)
+	StartBatch(context.Context, *connect.Request[chronos.StartBatchRequest]) (*connect.Response[chronos.StartBatchResponse], error)
+	StopBatch(context.Context, *connect.Request[chronos.StopBatchRequest]) (*connect.Response[chronos.StopBatchResponse], error)
+	DescribeBatch(context.Context, *connect.Request[chronos.DescribeBatchRequest]) (*connect.Response[chronos.DescribeBatchResponse], error)
+	ListBatches(context.Context, *connect.Request[chronos.ListBatchesRequest]) (*connect.Response[chronos.ListBatchesResponse], error)
 }
 
-// RegisterBatchServiceHandler registers svc as the chronos.BatchService implementation on server.
-func RegisterBatchServiceHandler(server *connect.Server, svc BatchServiceHandler) {
-	adapter := batchServiceHandler{svc: svc}
-	server.Register(
-		connect.Method{Spec: batchServiceStartBatchSpec(), Handler: adapter.startBatch},
-		connect.Method{Spec: batchServiceStopBatchSpec(), Handler: adapter.stopBatch},
-		connect.Method{Spec: batchServiceDescribeBatchSpec(), Handler: adapter.describeBatch},
-		connect.Method{Spec: batchServiceListBatchesSpec(), Handler: adapter.listBatches},
+// NewBatchServiceHandler builds an HTTP handler from the service implementation. It returns the
+// path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewBatchServiceHandler(svc BatchServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	batchServiceMethods := chronos.File_chronos_batch_service_proto.Services().ByName("BatchService").Methods()
+	batchServiceStartBatchHandler := connect.NewUnaryHandler(
+		BatchServiceStartBatchProcedure,
+		svc.StartBatch,
+		connect.WithSchema(batchServiceMethods.ByName("StartBatch")),
+		connect.WithHandlerOptions(opts...),
 	)
+	batchServiceStopBatchHandler := connect.NewUnaryHandler(
+		BatchServiceStopBatchProcedure,
+		svc.StopBatch,
+		connect.WithSchema(batchServiceMethods.ByName("StopBatch")),
+		connect.WithHandlerOptions(opts...),
+	)
+	batchServiceDescribeBatchHandler := connect.NewUnaryHandler(
+		BatchServiceDescribeBatchProcedure,
+		svc.DescribeBatch,
+		connect.WithSchema(batchServiceMethods.ByName("DescribeBatch")),
+		connect.WithHandlerOptions(opts...),
+	)
+	batchServiceListBatchesHandler := connect.NewUnaryHandler(
+		BatchServiceListBatchesProcedure,
+		svc.ListBatches,
+		connect.WithSchema(batchServiceMethods.ByName("ListBatches")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/chronos.BatchService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case BatchServiceStartBatchProcedure:
+			batchServiceStartBatchHandler.ServeHTTP(w, r)
+		case BatchServiceStopBatchProcedure:
+			batchServiceStopBatchHandler.ServeHTTP(w, r)
+		case BatchServiceDescribeBatchProcedure:
+			batchServiceDescribeBatchHandler.ServeHTTP(w, r)
+		case BatchServiceListBatchesProcedure:
+			batchServiceListBatchesHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
 }
 
 // UnimplementedBatchServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedBatchServiceHandler struct{}
 
-func (UnimplementedBatchServiceHandler) StartBatch(context.Context, *chronos.StartBatchRequest) (*chronos.StartBatchResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BatchService.StartBatch is not implemented")
+func (UnimplementedBatchServiceHandler) StartBatch(context.Context, *connect.Request[chronos.StartBatchRequest]) (*connect.Response[chronos.StartBatchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BatchService.StartBatch is not implemented"))
 }
 
-func (UnimplementedBatchServiceHandler) StopBatch(context.Context, *chronos.StopBatchRequest) (*chronos.StopBatchResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BatchService.StopBatch is not implemented")
+func (UnimplementedBatchServiceHandler) StopBatch(context.Context, *connect.Request[chronos.StopBatchRequest]) (*connect.Response[chronos.StopBatchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BatchService.StopBatch is not implemented"))
 }
 
-func (UnimplementedBatchServiceHandler) DescribeBatch(context.Context, *chronos.DescribeBatchRequest) (*chronos.DescribeBatchResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BatchService.DescribeBatch is not implemented")
+func (UnimplementedBatchServiceHandler) DescribeBatch(context.Context, *connect.Request[chronos.DescribeBatchRequest]) (*connect.Response[chronos.DescribeBatchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BatchService.DescribeBatch is not implemented"))
 }
 
-func (UnimplementedBatchServiceHandler) ListBatches(context.Context, *chronos.ListBatchesRequest) (*chronos.ListBatchesResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.BatchService.ListBatches is not implemented")
-}
-
-type batchServiceClient struct {
-	client *connect.Client
-}
-
-func (c *batchServiceClient) StartBatch(ctx context.Context, req *chronos.StartBatchRequest) (*chronos.StartBatchResponse, error) {
-	var res chronos.StartBatchResponse
-	if err := c.client.CallUnary(ctx, batchServiceStartBatchSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *batchServiceClient) StopBatch(ctx context.Context, req *chronos.StopBatchRequest) (*chronos.StopBatchResponse, error) {
-	var res chronos.StopBatchResponse
-	if err := c.client.CallUnary(ctx, batchServiceStopBatchSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *batchServiceClient) DescribeBatch(ctx context.Context, req *chronos.DescribeBatchRequest) (*chronos.DescribeBatchResponse, error) {
-	var res chronos.DescribeBatchResponse
-	if err := c.client.CallUnary(ctx, batchServiceDescribeBatchSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *batchServiceClient) ListBatches(ctx context.Context, req *chronos.ListBatchesRequest) (*chronos.ListBatchesResponse, error) {
-	var res chronos.ListBatchesResponse
-	if err := c.client.CallUnary(ctx, batchServiceListBatchesSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-type batchServiceHandler struct{ svc BatchServiceHandler }
-
-func (h batchServiceHandler) startBatch(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.StartBatchRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.StartBatch(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h batchServiceHandler) stopBatch(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.StopBatchRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.StopBatch(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h batchServiceHandler) describeBatch(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.DescribeBatchRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.DescribeBatch(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h batchServiceHandler) listBatches(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.ListBatchesRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.ListBatches(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
+func (UnimplementedBatchServiceHandler) ListBatches(context.Context, *connect.Request[chronos.ListBatchesRequest]) (*connect.Response[chronos.ListBatchesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.BatchService.ListBatches is not implemented"))
 }

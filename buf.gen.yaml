@@ -8,10 +8,13 @@ managed:
     - file_option: go_package_prefix
       value: github.com/hambosto/chronos/api
 plugins:
-  - remote: buf.build/protocolbuffers/go
+  # Local plugins installed with `go install ...@latest` into
+  # $(go env GOPATH)/bin (section 17.3: no remote execution, no
+  # network dependency in make generate).
+  - local: protoc-gen-go
     out: api
     opt: paths=source_relative
-  - remote: buf.build/connectrpc/go
+  - local: protoc-gen-connect-go
     out: api
     opt: paths=source_relative
 inputs:

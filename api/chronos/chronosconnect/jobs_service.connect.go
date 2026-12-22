@@ -5,452 +5,385 @@
 package chronosconnect
 
 import (
-	connect "connectrpc.com/connect/v2"
+	connect "connectrpc.com/connect"
 	context "context"
+	errors "errors"
 	chronos "github.com/hambosto/chronos/api/chronos"
-	sync "sync"
+	http "net/http"
+	strings "strings"
 )
+
+// This is a compile-time assertion to ensure that this generated file and the connect package are
+// compatible. If you get a compiler error that this constant is not defined, this code was
+// generated with a version of connect newer than the one compiled into your binary. You can fix the
+// problem by either regenerating this code with an older version of connect or updating the connect
+// version compiled into your binary.
+const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// JobsServiceName is the fully-qualified name of the JobsService service.
 	JobsServiceName = "chronos.JobsService"
 )
 
-// These constants are the procedure names of the RPCs defined in this package. They're exposed at
-// runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the fully-qualified names of the RPCs defined in this package. They're
+// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// JobsServiceEnqueueJobProcedure is the procedure name of the JobsService's EnqueueJob RPC.
+	// JobsServiceEnqueueJobProcedure is the fully-qualified name of the JobsService's EnqueueJob RPC.
 	JobsServiceEnqueueJobProcedure = "/chronos.JobsService/EnqueueJob"
-	// JobsServiceEnqueueJobsProcedure is the procedure name of the JobsService's EnqueueJobs RPC.
+	// JobsServiceEnqueueJobsProcedure is the fully-qualified name of the JobsService's EnqueueJobs RPC.
 	JobsServiceEnqueueJobsProcedure = "/chronos.JobsService/EnqueueJobs"
-	// JobsServicePollJobsProcedure is the procedure name of the JobsService's PollJobs RPC.
+	// JobsServicePollJobsProcedure is the fully-qualified name of the JobsService's PollJobs RPC.
 	JobsServicePollJobsProcedure = "/chronos.JobsService/PollJobs"
-	// JobsServiceAckJobProcedure is the procedure name of the JobsService's AckJob RPC.
+	// JobsServiceAckJobProcedure is the fully-qualified name of the JobsService's AckJob RPC.
 	JobsServiceAckJobProcedure = "/chronos.JobsService/AckJob"
-	// JobsServiceFailJobProcedure is the procedure name of the JobsService's FailJob RPC.
+	// JobsServiceFailJobProcedure is the fully-qualified name of the JobsService's FailJob RPC.
 	JobsServiceFailJobProcedure = "/chronos.JobsService/FailJob"
-	// JobsServiceHeartbeatJobProcedure is the procedure name of the JobsService's HeartbeatJob RPC.
+	// JobsServiceHeartbeatJobProcedure is the fully-qualified name of the JobsService's HeartbeatJob
+	// RPC.
 	JobsServiceHeartbeatJobProcedure = "/chronos.JobsService/HeartbeatJob"
-	// JobsServiceGetJobProcedure is the procedure name of the JobsService's GetJob RPC.
+	// JobsServiceGetJobProcedure is the fully-qualified name of the JobsService's GetJob RPC.
 	JobsServiceGetJobProcedure = "/chronos.JobsService/GetJob"
-	// JobsServiceListJobsProcedure is the procedure name of the JobsService's ListJobs RPC.
+	// JobsServiceListJobsProcedure is the fully-qualified name of the JobsService's ListJobs RPC.
 	JobsServiceListJobsProcedure = "/chronos.JobsService/ListJobs"
-	// JobsServiceCancelJobProcedure is the procedure name of the JobsService's CancelJob RPC.
+	// JobsServiceCancelJobProcedure is the fully-qualified name of the JobsService's CancelJob RPC.
 	JobsServiceCancelJobProcedure = "/chronos.JobsService/CancelJob"
-	// JobsServiceRetryJobProcedure is the procedure name of the JobsService's RetryJob RPC.
+	// JobsServiceRetryJobProcedure is the fully-qualified name of the JobsService's RetryJob RPC.
 	JobsServiceRetryJobProcedure = "/chronos.JobsService/RetryJob"
-	// JobsServiceQueueAdminProcedure is the procedure name of the JobsService's QueueAdmin RPC.
+	// JobsServiceQueueAdminProcedure is the fully-qualified name of the JobsService's QueueAdmin RPC.
 	JobsServiceQueueAdminProcedure = "/chronos.JobsService/QueueAdmin"
-)
-
-var (
-	jobsServiceEnqueueJobSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_jobs_service_proto.Services().ByName("JobsService").Methods().ByName("EnqueueJob"),
-			Procedure:  JobsServiceEnqueueJobProcedure,
-		}
-	})
-	jobsServiceEnqueueJobsSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_jobs_service_proto.Services().ByName("JobsService").Methods().ByName("EnqueueJobs"),
-			Procedure:  JobsServiceEnqueueJobsProcedure,
-		}
-	})
-	jobsServicePollJobsSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_jobs_service_proto.Services().ByName("JobsService").Methods().ByName("PollJobs"),
-			Procedure:  JobsServicePollJobsProcedure,
-		}
-	})
-	jobsServiceAckJobSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_jobs_service_proto.Services().ByName("JobsService").Methods().ByName("AckJob"),
-			Procedure:  JobsServiceAckJobProcedure,
-		}
-	})
-	jobsServiceFailJobSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_jobs_service_proto.Services().ByName("JobsService").Methods().ByName("FailJob"),
-			Procedure:  JobsServiceFailJobProcedure,
-		}
-	})
-	jobsServiceHeartbeatJobSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_jobs_service_proto.Services().ByName("JobsService").Methods().ByName("HeartbeatJob"),
-			Procedure:  JobsServiceHeartbeatJobProcedure,
-		}
-	})
-	jobsServiceGetJobSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_jobs_service_proto.Services().ByName("JobsService").Methods().ByName("GetJob"),
-			Procedure:  JobsServiceGetJobProcedure,
-		}
-	})
-	jobsServiceListJobsSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_jobs_service_proto.Services().ByName("JobsService").Methods().ByName("ListJobs"),
-			Procedure:  JobsServiceListJobsProcedure,
-		}
-	})
-	jobsServiceCancelJobSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_jobs_service_proto.Services().ByName("JobsService").Methods().ByName("CancelJob"),
-			Procedure:  JobsServiceCancelJobProcedure,
-		}
-	})
-	jobsServiceRetryJobSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_jobs_service_proto.Services().ByName("JobsService").Methods().ByName("RetryJob"),
-			Procedure:  JobsServiceRetryJobProcedure,
-		}
-	})
-	jobsServiceQueueAdminSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     chronos.File_chronos_jobs_service_proto.Services().ByName("JobsService").Methods().ByName("QueueAdmin"),
-			Procedure:  JobsServiceQueueAdminProcedure,
-		}
-	})
 )
 
 // JobsServiceClient is a client for the chronos.JobsService service.
 type JobsServiceClient interface {
-	EnqueueJob(context.Context, *chronos.EnqueueJobRequest) (*chronos.EnqueueJobResponse, error)
-	EnqueueJobs(context.Context, *chronos.EnqueueJobsRequest) (*chronos.EnqueueJobsResponse, error)
-	PollJobs(context.Context, *chronos.PollJobsRequest) (*chronos.PollJobsResponse, error)
-	AckJob(context.Context, *chronos.AckJobRequest) (*chronos.AckJobResponse, error)
-	FailJob(context.Context, *chronos.FailJobRequest) (*chronos.FailJobResponse, error)
-	HeartbeatJob(context.Context, *chronos.HeartbeatJobRequest) (*chronos.HeartbeatJobResponse, error)
-	GetJob(context.Context, *chronos.GetJobRequest) (*chronos.GetJobResponse, error)
-	ListJobs(context.Context, *chronos.ListJobsRequest) (*chronos.ListJobsResponse, error)
-	CancelJob(context.Context, *chronos.CancelJobRequest) (*chronos.CancelJobResponse, error)
-	RetryJob(context.Context, *chronos.RetryJobRequest) (*chronos.RetryJobResponse, error)
-	QueueAdmin(context.Context, *chronos.QueueAdminRequest) (*chronos.QueueAdminResponse, error)
+	EnqueueJob(context.Context, *connect.Request[chronos.EnqueueJobRequest]) (*connect.Response[chronos.EnqueueJobResponse], error)
+	EnqueueJobs(context.Context, *connect.Request[chronos.EnqueueJobsRequest]) (*connect.Response[chronos.EnqueueJobsResponse], error)
+	PollJobs(context.Context, *connect.Request[chronos.PollJobsRequest]) (*connect.Response[chronos.PollJobsResponse], error)
+	AckJob(context.Context, *connect.Request[chronos.AckJobRequest]) (*connect.Response[chronos.AckJobResponse], error)
+	FailJob(context.Context, *connect.Request[chronos.FailJobRequest]) (*connect.Response[chronos.FailJobResponse], error)
+	HeartbeatJob(context.Context, *connect.Request[chronos.HeartbeatJobRequest]) (*connect.Response[chronos.HeartbeatJobResponse], error)
+	GetJob(context.Context, *connect.Request[chronos.GetJobRequest]) (*connect.Response[chronos.GetJobResponse], error)
+	ListJobs(context.Context, *connect.Request[chronos.ListJobsRequest]) (*connect.Response[chronos.ListJobsResponse], error)
+	CancelJob(context.Context, *connect.Request[chronos.CancelJobRequest]) (*connect.Response[chronos.CancelJobResponse], error)
+	RetryJob(context.Context, *connect.Request[chronos.RetryJobRequest]) (*connect.Response[chronos.RetryJobResponse], error)
+	QueueAdmin(context.Context, *connect.Request[chronos.QueueAdminRequest]) (*connect.Response[chronos.QueueAdminResponse], error)
 }
 
-// NewJobsServiceClient constructs a client for the chronos.JobsService service. Multiple service
-// clients may share a single connect.Client.
-func NewJobsServiceClient(client *connect.Client) JobsServiceClient {
-	return &jobsServiceClient{client: client}
+// NewJobsServiceClient constructs a client for the chronos.JobsService service. By default, it uses
+// the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and sends
+// uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or
+// connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewJobsServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) JobsServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	jobsServiceMethods := chronos.File_chronos_jobs_service_proto.Services().ByName("JobsService").Methods()
+	return &jobsServiceClient{
+		enqueueJob: connect.NewClient[chronos.EnqueueJobRequest, chronos.EnqueueJobResponse](
+			httpClient,
+			baseURL+JobsServiceEnqueueJobProcedure,
+			connect.WithSchema(jobsServiceMethods.ByName("EnqueueJob")),
+			connect.WithClientOptions(opts...),
+		),
+		enqueueJobs: connect.NewClient[chronos.EnqueueJobsRequest, chronos.EnqueueJobsResponse](
+			httpClient,
+			baseURL+JobsServiceEnqueueJobsProcedure,
+			connect.WithSchema(jobsServiceMethods.ByName("EnqueueJobs")),
+			connect.WithClientOptions(opts...),
+		),
+		pollJobs: connect.NewClient[chronos.PollJobsRequest, chronos.PollJobsResponse](
+			httpClient,
+			baseURL+JobsServicePollJobsProcedure,
+			connect.WithSchema(jobsServiceMethods.ByName("PollJobs")),
+			connect.WithClientOptions(opts...),
+		),
+		ackJob: connect.NewClient[chronos.AckJobRequest, chronos.AckJobResponse](
+			httpClient,
+			baseURL+JobsServiceAckJobProcedure,
+			connect.WithSchema(jobsServiceMethods.ByName("AckJob")),
+			connect.WithClientOptions(opts...),
+		),
+		failJob: connect.NewClient[chronos.FailJobRequest, chronos.FailJobResponse](
+			httpClient,
+			baseURL+JobsServiceFailJobProcedure,
+			connect.WithSchema(jobsServiceMethods.ByName("FailJob")),
+			connect.WithClientOptions(opts...),
+		),
+		heartbeatJob: connect.NewClient[chronos.HeartbeatJobRequest, chronos.HeartbeatJobResponse](
+			httpClient,
+			baseURL+JobsServiceHeartbeatJobProcedure,
+			connect.WithSchema(jobsServiceMethods.ByName("HeartbeatJob")),
+			connect.WithClientOptions(opts...),
+		),
+		getJob: connect.NewClient[chronos.GetJobRequest, chronos.GetJobResponse](
+			httpClient,
+			baseURL+JobsServiceGetJobProcedure,
+			connect.WithSchema(jobsServiceMethods.ByName("GetJob")),
+			connect.WithClientOptions(opts...),
+		),
+		listJobs: connect.NewClient[chronos.ListJobsRequest, chronos.ListJobsResponse](
+			httpClient,
+			baseURL+JobsServiceListJobsProcedure,
+			connect.WithSchema(jobsServiceMethods.ByName("ListJobs")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelJob: connect.NewClient[chronos.CancelJobRequest, chronos.CancelJobResponse](
+			httpClient,
+			baseURL+JobsServiceCancelJobProcedure,
+			connect.WithSchema(jobsServiceMethods.ByName("CancelJob")),
+			connect.WithClientOptions(opts...),
+		),
+		retryJob: connect.NewClient[chronos.RetryJobRequest, chronos.RetryJobResponse](
+			httpClient,
+			baseURL+JobsServiceRetryJobProcedure,
+			connect.WithSchema(jobsServiceMethods.ByName("RetryJob")),
+			connect.WithClientOptions(opts...),
+		),
+		queueAdmin: connect.NewClient[chronos.QueueAdminRequest, chronos.QueueAdminResponse](
+			httpClient,
+			baseURL+JobsServiceQueueAdminProcedure,
+			connect.WithSchema(jobsServiceMethods.ByName("QueueAdmin")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// jobsServiceClient implements JobsServiceClient.
+type jobsServiceClient struct {
+	enqueueJob   *connect.Client[chronos.EnqueueJobRequest, chronos.EnqueueJobResponse]
+	enqueueJobs  *connect.Client[chronos.EnqueueJobsRequest, chronos.EnqueueJobsResponse]
+	pollJobs     *connect.Client[chronos.PollJobsRequest, chronos.PollJobsResponse]
+	ackJob       *connect.Client[chronos.AckJobRequest, chronos.AckJobResponse]
+	failJob      *connect.Client[chronos.FailJobRequest, chronos.FailJobResponse]
+	heartbeatJob *connect.Client[chronos.HeartbeatJobRequest, chronos.HeartbeatJobResponse]
+	getJob       *connect.Client[chronos.GetJobRequest, chronos.GetJobResponse]
+	listJobs     *connect.Client[chronos.ListJobsRequest, chronos.ListJobsResponse]
+	cancelJob    *connect.Client[chronos.CancelJobRequest, chronos.CancelJobResponse]
+	retryJob     *connect.Client[chronos.RetryJobRequest, chronos.RetryJobResponse]
+	queueAdmin   *connect.Client[chronos.QueueAdminRequest, chronos.QueueAdminResponse]
+}
+
+// EnqueueJob calls chronos.JobsService.EnqueueJob.
+func (c *jobsServiceClient) EnqueueJob(ctx context.Context, req *connect.Request[chronos.EnqueueJobRequest]) (*connect.Response[chronos.EnqueueJobResponse], error) {
+	return c.enqueueJob.CallUnary(ctx, req)
+}
+
+// EnqueueJobs calls chronos.JobsService.EnqueueJobs.
+func (c *jobsServiceClient) EnqueueJobs(ctx context.Context, req *connect.Request[chronos.EnqueueJobsRequest]) (*connect.Response[chronos.EnqueueJobsResponse], error) {
+	return c.enqueueJobs.CallUnary(ctx, req)
+}
+
+// PollJobs calls chronos.JobsService.PollJobs.
+func (c *jobsServiceClient) PollJobs(ctx context.Context, req *connect.Request[chronos.PollJobsRequest]) (*connect.Response[chronos.PollJobsResponse], error) {
+	return c.pollJobs.CallUnary(ctx, req)
+}
+
+// AckJob calls chronos.JobsService.AckJob.
+func (c *jobsServiceClient) AckJob(ctx context.Context, req *connect.Request[chronos.AckJobRequest]) (*connect.Response[chronos.AckJobResponse], error) {
+	return c.ackJob.CallUnary(ctx, req)
+}
+
+// FailJob calls chronos.JobsService.FailJob.
+func (c *jobsServiceClient) FailJob(ctx context.Context, req *connect.Request[chronos.FailJobRequest]) (*connect.Response[chronos.FailJobResponse], error) {
+	return c.failJob.CallUnary(ctx, req)
+}
+
+// HeartbeatJob calls chronos.JobsService.HeartbeatJob.
+func (c *jobsServiceClient) HeartbeatJob(ctx context.Context, req *connect.Request[chronos.HeartbeatJobRequest]) (*connect.Response[chronos.HeartbeatJobResponse], error) {
+	return c.heartbeatJob.CallUnary(ctx, req)
+}
+
+// GetJob calls chronos.JobsService.GetJob.
+func (c *jobsServiceClient) GetJob(ctx context.Context, req *connect.Request[chronos.GetJobRequest]) (*connect.Response[chronos.GetJobResponse], error) {
+	return c.getJob.CallUnary(ctx, req)
+}
+
+// ListJobs calls chronos.JobsService.ListJobs.
+func (c *jobsServiceClient) ListJobs(ctx context.Context, req *connect.Request[chronos.ListJobsRequest]) (*connect.Response[chronos.ListJobsResponse], error) {
+	return c.listJobs.CallUnary(ctx, req)
+}
+
+// CancelJob calls chronos.JobsService.CancelJob.
+func (c *jobsServiceClient) CancelJob(ctx context.Context, req *connect.Request[chronos.CancelJobRequest]) (*connect.Response[chronos.CancelJobResponse], error) {
+	return c.cancelJob.CallUnary(ctx, req)
+}
+
+// RetryJob calls chronos.JobsService.RetryJob.
+func (c *jobsServiceClient) RetryJob(ctx context.Context, req *connect.Request[chronos.RetryJobRequest]) (*connect.Response[chronos.RetryJobResponse], error) {
+	return c.retryJob.CallUnary(ctx, req)
+}
+
+// QueueAdmin calls chronos.JobsService.QueueAdmin.
+func (c *jobsServiceClient) QueueAdmin(ctx context.Context, req *connect.Request[chronos.QueueAdminRequest]) (*connect.Response[chronos.QueueAdminResponse], error) {
+	return c.queueAdmin.CallUnary(ctx, req)
 }
 
 // JobsServiceHandler is an implementation of the chronos.JobsService service.
 type JobsServiceHandler interface {
-	EnqueueJob(context.Context, *chronos.EnqueueJobRequest) (*chronos.EnqueueJobResponse, error)
-	EnqueueJobs(context.Context, *chronos.EnqueueJobsRequest) (*chronos.EnqueueJobsResponse, error)
-	PollJobs(context.Context, *chronos.PollJobsRequest) (*chronos.PollJobsResponse, error)
-	AckJob(context.Context, *chronos.AckJobRequest) (*chronos.AckJobResponse, error)
-	FailJob(context.Context, *chronos.FailJobRequest) (*chronos.FailJobResponse, error)
-	HeartbeatJob(context.Context, *chronos.HeartbeatJobRequest) (*chronos.HeartbeatJobResponse, error)
-	GetJob(context.Context, *chronos.GetJobRequest) (*chronos.GetJobResponse, error)
-	ListJobs(context.Context, *chronos.ListJobsRequest) (*chronos.ListJobsResponse, error)
-	CancelJob(context.Context, *chronos.CancelJobRequest) (*chronos.CancelJobResponse, error)
-	RetryJob(context.Context, *chronos.RetryJobRequest) (*chronos.RetryJobResponse, error)
-	QueueAdmin(context.Context, *chronos.QueueAdminRequest) (*chronos.QueueAdminResponse, error)
+	EnqueueJob(context.Context, *connect.Request[chronos.EnqueueJobRequest]) (*connect.Response[chronos.EnqueueJobResponse], error)
+	EnqueueJobs(context.Context, *connect.Request[chronos.EnqueueJobsRequest]) (*connect.Response[chronos.EnqueueJobsResponse], error)
+	PollJobs(context.Context, *connect.Request[chronos.PollJobsRequest]) (*connect.Response[chronos.PollJobsResponse], error)
+	AckJob(context.Context, *connect.Request[chronos.AckJobRequest]) (*connect.Response[chronos.AckJobResponse], error)
+	FailJob(context.Context, *connect.Request[chronos.FailJobRequest]) (*connect.Response[chronos.FailJobResponse], error)
+	HeartbeatJob(context.Context, *connect.Request[chronos.HeartbeatJobRequest]) (*connect.Response[chronos.HeartbeatJobResponse], error)
+	GetJob(context.Context, *connect.Request[chronos.GetJobRequest]) (*connect.Response[chronos.GetJobResponse], error)
+	ListJobs(context.Context, *connect.Request[chronos.ListJobsRequest]) (*connect.Response[chronos.ListJobsResponse], error)
+	CancelJob(context.Context, *connect.Request[chronos.CancelJobRequest]) (*connect.Response[chronos.CancelJobResponse], error)
+	RetryJob(context.Context, *connect.Request[chronos.RetryJobRequest]) (*connect.Response[chronos.RetryJobResponse], error)
+	QueueAdmin(context.Context, *connect.Request[chronos.QueueAdminRequest]) (*connect.Response[chronos.QueueAdminResponse], error)
 }
 
-// RegisterJobsServiceHandler registers svc as the chronos.JobsService implementation on server.
-func RegisterJobsServiceHandler(server *connect.Server, svc JobsServiceHandler) {
-	adapter := jobsServiceHandler{svc: svc}
-	server.Register(
-		connect.Method{Spec: jobsServiceEnqueueJobSpec(), Handler: adapter.enqueueJob},
-		connect.Method{Spec: jobsServiceEnqueueJobsSpec(), Handler: adapter.enqueueJobs},
-		connect.Method{Spec: jobsServicePollJobsSpec(), Handler: adapter.pollJobs},
-		connect.Method{Spec: jobsServiceAckJobSpec(), Handler: adapter.ackJob},
-		connect.Method{Spec: jobsServiceFailJobSpec(), Handler: adapter.failJob},
-		connect.Method{Spec: jobsServiceHeartbeatJobSpec(), Handler: adapter.heartbeatJob},
-		connect.Method{Spec: jobsServiceGetJobSpec(), Handler: adapter.getJob},
-		connect.Method{Spec: jobsServiceListJobsSpec(), Handler: adapter.listJobs},
-		connect.Method{Spec: jobsServiceCancelJobSpec(), Handler: adapter.cancelJob},
-		connect.Method{Spec: jobsServiceRetryJobSpec(), Handler: adapter.retryJob},
-		connect.Method{Spec: jobsServiceQueueAdminSpec(), Handler: adapter.queueAdmin},
+// NewJobsServiceHandler builds an HTTP handler from the service implementation. It returns the path
+// on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewJobsServiceHandler(svc JobsServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	jobsServiceMethods := chronos.File_chronos_jobs_service_proto.Services().ByName("JobsService").Methods()
+	jobsServiceEnqueueJobHandler := connect.NewUnaryHandler(
+		JobsServiceEnqueueJobProcedure,
+		svc.EnqueueJob,
+		connect.WithSchema(jobsServiceMethods.ByName("EnqueueJob")),
+		connect.WithHandlerOptions(opts...),
 	)
+	jobsServiceEnqueueJobsHandler := connect.NewUnaryHandler(
+		JobsServiceEnqueueJobsProcedure,
+		svc.EnqueueJobs,
+		connect.WithSchema(jobsServiceMethods.ByName("EnqueueJobs")),
+		connect.WithHandlerOptions(opts...),
+	)
+	jobsServicePollJobsHandler := connect.NewUnaryHandler(
+		JobsServicePollJobsProcedure,
+		svc.PollJobs,
+		connect.WithSchema(jobsServiceMethods.ByName("PollJobs")),
+		connect.WithHandlerOptions(opts...),
+	)
+	jobsServiceAckJobHandler := connect.NewUnaryHandler(
+		JobsServiceAckJobProcedure,
+		svc.AckJob,
+		connect.WithSchema(jobsServiceMethods.ByName("AckJob")),
+		connect.WithHandlerOptions(opts...),
+	)
+	jobsServiceFailJobHandler := connect.NewUnaryHandler(
+		JobsServiceFailJobProcedure,
+		svc.FailJob,
+		connect.WithSchema(jobsServiceMethods.ByName("FailJob")),
+		connect.WithHandlerOptions(opts...),
+	)
+	jobsServiceHeartbeatJobHandler := connect.NewUnaryHandler(
+		JobsServiceHeartbeatJobProcedure,
+		svc.HeartbeatJob,
+		connect.WithSchema(jobsServiceMethods.ByName("HeartbeatJob")),
+		connect.WithHandlerOptions(opts...),
+	)
+	jobsServiceGetJobHandler := connect.NewUnaryHandler(
+		JobsServiceGetJobProcedure,
+		svc.GetJob,
+		connect.WithSchema(jobsServiceMethods.ByName("GetJob")),
+		connect.WithHandlerOptions(opts...),
+	)
+	jobsServiceListJobsHandler := connect.NewUnaryHandler(
+		JobsServiceListJobsProcedure,
+		svc.ListJobs,
+		connect.WithSchema(jobsServiceMethods.ByName("ListJobs")),
+		connect.WithHandlerOptions(opts...),
+	)
+	jobsServiceCancelJobHandler := connect.NewUnaryHandler(
+		JobsServiceCancelJobProcedure,
+		svc.CancelJob,
+		connect.WithSchema(jobsServiceMethods.ByName("CancelJob")),
+		connect.WithHandlerOptions(opts...),
+	)
+	jobsServiceRetryJobHandler := connect.NewUnaryHandler(
+		JobsServiceRetryJobProcedure,
+		svc.RetryJob,
+		connect.WithSchema(jobsServiceMethods.ByName("RetryJob")),
+		connect.WithHandlerOptions(opts...),
+	)
+	jobsServiceQueueAdminHandler := connect.NewUnaryHandler(
+		JobsServiceQueueAdminProcedure,
+		svc.QueueAdmin,
+		connect.WithSchema(jobsServiceMethods.ByName("QueueAdmin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/chronos.JobsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case JobsServiceEnqueueJobProcedure:
+			jobsServiceEnqueueJobHandler.ServeHTTP(w, r)
+		case JobsServiceEnqueueJobsProcedure:
+			jobsServiceEnqueueJobsHandler.ServeHTTP(w, r)
+		case JobsServicePollJobsProcedure:
+			jobsServicePollJobsHandler.ServeHTTP(w, r)
+		case JobsServiceAckJobProcedure:
+			jobsServiceAckJobHandler.ServeHTTP(w, r)
+		case JobsServiceFailJobProcedure:
+			jobsServiceFailJobHandler.ServeHTTP(w, r)
+		case JobsServiceHeartbeatJobProcedure:
+			jobsServiceHeartbeatJobHandler.ServeHTTP(w, r)
+		case JobsServiceGetJobProcedure:
+			jobsServiceGetJobHandler.ServeHTTP(w, r)
+		case JobsServiceListJobsProcedure:
+			jobsServiceListJobsHandler.ServeHTTP(w, r)
+		case JobsServiceCancelJobProcedure:
+			jobsServiceCancelJobHandler.ServeHTTP(w, r)
+		case JobsServiceRetryJobProcedure:
+			jobsServiceRetryJobHandler.ServeHTTP(w, r)
+		case JobsServiceQueueAdminProcedure:
+			jobsServiceQueueAdminHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
 }
 
 // UnimplementedJobsServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedJobsServiceHandler struct{}
 
-func (UnimplementedJobsServiceHandler) EnqueueJob(context.Context, *chronos.EnqueueJobRequest) (*chronos.EnqueueJobResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.JobsService.EnqueueJob is not implemented")
+func (UnimplementedJobsServiceHandler) EnqueueJob(context.Context, *connect.Request[chronos.EnqueueJobRequest]) (*connect.Response[chronos.EnqueueJobResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.JobsService.EnqueueJob is not implemented"))
 }
 
-func (UnimplementedJobsServiceHandler) EnqueueJobs(context.Context, *chronos.EnqueueJobsRequest) (*chronos.EnqueueJobsResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.JobsService.EnqueueJobs is not implemented")
+func (UnimplementedJobsServiceHandler) EnqueueJobs(context.Context, *connect.Request[chronos.EnqueueJobsRequest]) (*connect.Response[chronos.EnqueueJobsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.JobsService.EnqueueJobs is not implemented"))
 }
 
-func (UnimplementedJobsServiceHandler) PollJobs(context.Context, *chronos.PollJobsRequest) (*chronos.PollJobsResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.JobsService.PollJobs is not implemented")
+func (UnimplementedJobsServiceHandler) PollJobs(context.Context, *connect.Request[chronos.PollJobsRequest]) (*connect.Response[chronos.PollJobsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.JobsService.PollJobs is not implemented"))
 }
 
-func (UnimplementedJobsServiceHandler) AckJob(context.Context, *chronos.AckJobRequest) (*chronos.AckJobResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.JobsService.AckJob is not implemented")
+func (UnimplementedJobsServiceHandler) AckJob(context.Context, *connect.Request[chronos.AckJobRequest]) (*connect.Response[chronos.AckJobResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.JobsService.AckJob is not implemented"))
 }
 
-func (UnimplementedJobsServiceHandler) FailJob(context.Context, *chronos.FailJobRequest) (*chronos.FailJobResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.JobsService.FailJob is not implemented")
+func (UnimplementedJobsServiceHandler) FailJob(context.Context, *connect.Request[chronos.FailJobRequest]) (*connect.Response[chronos.FailJobResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.JobsService.FailJob is not implemented"))
 }
 
-func (UnimplementedJobsServiceHandler) HeartbeatJob(context.Context, *chronos.HeartbeatJobRequest) (*chronos.HeartbeatJobResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.JobsService.HeartbeatJob is not implemented")
+func (UnimplementedJobsServiceHandler) HeartbeatJob(context.Context, *connect.Request[chronos.HeartbeatJobRequest]) (*connect.Response[chronos.HeartbeatJobResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.JobsService.HeartbeatJob is not implemented"))
 }
 
-func (UnimplementedJobsServiceHandler) GetJob(context.Context, *chronos.GetJobRequest) (*chronos.GetJobResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.JobsService.GetJob is not implemented")
+func (UnimplementedJobsServiceHandler) GetJob(context.Context, *connect.Request[chronos.GetJobRequest]) (*connect.Response[chronos.GetJobResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.JobsService.GetJob is not implemented"))
 }
 
-func (UnimplementedJobsServiceHandler) ListJobs(context.Context, *chronos.ListJobsRequest) (*chronos.ListJobsResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.JobsService.ListJobs is not implemented")
+func (UnimplementedJobsServiceHandler) ListJobs(context.Context, *connect.Request[chronos.ListJobsRequest]) (*connect.Response[chronos.ListJobsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.JobsService.ListJobs is not implemented"))
 }
 
-func (UnimplementedJobsServiceHandler) CancelJob(context.Context, *chronos.CancelJobRequest) (*chronos.CancelJobResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.JobsService.CancelJob is not implemented")
+func (UnimplementedJobsServiceHandler) CancelJob(context.Context, *connect.Request[chronos.CancelJobRequest]) (*connect.Response[chronos.CancelJobResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.JobsService.CancelJob is not implemented"))
 }
 
-func (UnimplementedJobsServiceHandler) RetryJob(context.Context, *chronos.RetryJobRequest) (*chronos.RetryJobResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.JobsService.RetryJob is not implemented")
+func (UnimplementedJobsServiceHandler) RetryJob(context.Context, *connect.Request[chronos.RetryJobRequest]) (*connect.Response[chronos.RetryJobResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.JobsService.RetryJob is not implemented"))
 }
 
-func (UnimplementedJobsServiceHandler) QueueAdmin(context.Context, *chronos.QueueAdminRequest) (*chronos.QueueAdminResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.JobsService.QueueAdmin is not implemented")
-}
-
-type jobsServiceClient struct {
-	client *connect.Client
-}
-
-func (c *jobsServiceClient) EnqueueJob(ctx context.Context, req *chronos.EnqueueJobRequest) (*chronos.EnqueueJobResponse, error) {
-	var res chronos.EnqueueJobResponse
-	if err := c.client.CallUnary(ctx, jobsServiceEnqueueJobSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *jobsServiceClient) EnqueueJobs(ctx context.Context, req *chronos.EnqueueJobsRequest) (*chronos.EnqueueJobsResponse, error) {
-	var res chronos.EnqueueJobsResponse
-	if err := c.client.CallUnary(ctx, jobsServiceEnqueueJobsSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *jobsServiceClient) PollJobs(ctx context.Context, req *chronos.PollJobsRequest) (*chronos.PollJobsResponse, error) {
-	var res chronos.PollJobsResponse
-	if err := c.client.CallUnary(ctx, jobsServicePollJobsSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *jobsServiceClient) AckJob(ctx context.Context, req *chronos.AckJobRequest) (*chronos.AckJobResponse, error) {
-	var res chronos.AckJobResponse
-	if err := c.client.CallUnary(ctx, jobsServiceAckJobSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *jobsServiceClient) FailJob(ctx context.Context, req *chronos.FailJobRequest) (*chronos.FailJobResponse, error) {
-	var res chronos.FailJobResponse
-	if err := c.client.CallUnary(ctx, jobsServiceFailJobSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *jobsServiceClient) HeartbeatJob(ctx context.Context, req *chronos.HeartbeatJobRequest) (*chronos.HeartbeatJobResponse, error) {
-	var res chronos.HeartbeatJobResponse
-	if err := c.client.CallUnary(ctx, jobsServiceHeartbeatJobSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *jobsServiceClient) GetJob(ctx context.Context, req *chronos.GetJobRequest) (*chronos.GetJobResponse, error) {
-	var res chronos.GetJobResponse
-	if err := c.client.CallUnary(ctx, jobsServiceGetJobSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *jobsServiceClient) ListJobs(ctx context.Context, req *chronos.ListJobsRequest) (*chronos.ListJobsResponse, error) {
-	var res chronos.ListJobsResponse
-	if err := c.client.CallUnary(ctx, jobsServiceListJobsSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *jobsServiceClient) CancelJob(ctx context.Context, req *chronos.CancelJobRequest) (*chronos.CancelJobResponse, error) {
-	var res chronos.CancelJobResponse
-	if err := c.client.CallUnary(ctx, jobsServiceCancelJobSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *jobsServiceClient) RetryJob(ctx context.Context, req *chronos.RetryJobRequest) (*chronos.RetryJobResponse, error) {
-	var res chronos.RetryJobResponse
-	if err := c.client.CallUnary(ctx, jobsServiceRetryJobSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *jobsServiceClient) QueueAdmin(ctx context.Context, req *chronos.QueueAdminRequest) (*chronos.QueueAdminResponse, error) {
-	var res chronos.QueueAdminResponse
-	if err := c.client.CallUnary(ctx, jobsServiceQueueAdminSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-type jobsServiceHandler struct{ svc JobsServiceHandler }
-
-func (h jobsServiceHandler) enqueueJob(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.EnqueueJobRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.EnqueueJob(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h jobsServiceHandler) enqueueJobs(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.EnqueueJobsRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.EnqueueJobs(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h jobsServiceHandler) pollJobs(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.PollJobsRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.PollJobs(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h jobsServiceHandler) ackJob(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.AckJobRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.AckJob(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h jobsServiceHandler) failJob(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.FailJobRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.FailJob(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h jobsServiceHandler) heartbeatJob(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.HeartbeatJobRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.HeartbeatJob(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h jobsServiceHandler) getJob(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.GetJobRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.GetJob(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h jobsServiceHandler) listJobs(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.ListJobsRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.ListJobs(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h jobsServiceHandler) cancelJob(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.CancelJobRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.CancelJob(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h jobsServiceHandler) retryJob(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.RetryJobRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.RetryJob(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h jobsServiceHandler) queueAdmin(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req chronos.QueueAdminRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.QueueAdmin(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
+func (UnimplementedJobsServiceHandler) QueueAdmin(context.Context, *connect.Request[chronos.QueueAdminRequest]) (*connect.Response[chronos.QueueAdminResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.JobsService.QueueAdmin is not implemented"))
 }
