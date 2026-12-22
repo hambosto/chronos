@@ -15,7 +15,7 @@
 - Every state change goes through one transaction function that takes the expected `db_version`. No code path updates executions, history, tasks and the catalog separately.
 - Handle every error with context. Keep dependencies minimal and justify each in `DECISIONS.md`.
 - If a requirement is infeasible or contradictory, choose the smallest safe interpretation, document it, and continue.
-- **Definition of done (Tier 1 gate):** all Tier 1 rows pass in the conformance suite, the torture test passes, CI is green (Postgres 17 full suite per PR; 15/16 smoke green nightly, section 19), benchmarks and docs are complete with real numbers, the README is finished, the rolling build from `main` is published, and the demo is deployed (or its deployment config and instructions are committed if credentials are unavailable).
+- **Definition of done (Tier 1 gate):** all Tier 1 rows pass in the conformance suite, the torture test passes, CI is green (PostgreSQL 17 only, full suite per PR and nightly, section 19), benchmarks and docs are complete with real numbers, the README is finished, the rolling build from `main` is published, and the demo is deployed (or its deployment config and instructions are committed if credentials are unavailable).
 - **Definition of done (Tier 3 gate, parity complete):** every row in section 3.1 passes its conformance test, the final audit finds no unmapped feature, the torture and replication tests pass, benchmarks are refreshed, and the README states the date of the audit.
 
 ---

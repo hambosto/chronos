@@ -9,7 +9,7 @@
 | Latency | Idle schedule-to-start p99 under 50ms with NOTIFY wakeups; timer firing within 100ms of due time under normal load |
 | Replay | Replaying a 10,000-event history in the Go SDK takes under 500ms |
 | Security | Hashed API keys with scopes, constant-time compare, (API keys are a Chronos extension — the reference server has no API-key authentication, Appendix I.4) request size limits, no payload logging, codec-based encryption, SQL built only from parameterized queries, outbound URLs validated by one shared SSRF policy (https-only; private, link-local and reserved ranges — including cloud metadata addresses — denied by default; redirects re-validated; DNS resolved-and-pinned; timeout and body caps) with an explicit dev-only `allowPrivateURLs` escape |
-| Operations | Config by env vars, flags and file, validated at startup. Graceful shutdown drains in under 30s (stop accepting → drain → close pools). `GOMEMLIMIT` is set from the container memory limit in `internal/bootstrap` (≈90% of the limit) and `GOMAXPROCS` is passed through to the runtime's container-aware default, never hard-coded. Postgres 15, 16, 17 in the CI matrix. Zero-downtime rolling restarts of server replicas. |
+| Operations | Config by env vars, flags and file, validated at startup. Graceful shutdown drains in under 30s (stop accepting → drain → close pools). `GOMEMLIMIT` is set from the container memory limit in `internal/bootstrap` (≈90% of the limit) and `GOMAXPROCS` is passed through to the runtime's container-aware default, never hard-coded. PostgreSQL 17 only, in CI and in all local/test Docker/testcontainers runs. Zero-downtime rolling restarts of server replicas. |
 
 ---
 
