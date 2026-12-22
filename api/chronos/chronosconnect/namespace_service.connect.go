@@ -5,366 +5,427 @@
 package chronosconnect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	chronos "github.com/hambosto/chronos/api/chronos"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// NamespaceServiceName is the fully-qualified name of the NamespaceService service.
 	NamespaceServiceName = "chronos.NamespaceService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// NamespaceServiceRegisterNamespaceProcedure is the fully-qualified name of the NamespaceService's
+	// NamespaceServiceRegisterNamespaceProcedure is the procedure name of the NamespaceService's
 	// RegisterNamespace RPC.
 	NamespaceServiceRegisterNamespaceProcedure = "/chronos.NamespaceService/RegisterNamespace"
-	// NamespaceServiceDescribeNamespaceProcedure is the fully-qualified name of the NamespaceService's
+	// NamespaceServiceDescribeNamespaceProcedure is the procedure name of the NamespaceService's
 	// DescribeNamespace RPC.
 	NamespaceServiceDescribeNamespaceProcedure = "/chronos.NamespaceService/DescribeNamespace"
-	// NamespaceServiceListNamespacesProcedure is the fully-qualified name of the NamespaceService's
+	// NamespaceServiceListNamespacesProcedure is the procedure name of the NamespaceService's
 	// ListNamespaces RPC.
 	NamespaceServiceListNamespacesProcedure = "/chronos.NamespaceService/ListNamespaces"
-	// NamespaceServiceUpdateNamespaceProcedure is the fully-qualified name of the NamespaceService's
+	// NamespaceServiceUpdateNamespaceProcedure is the procedure name of the NamespaceService's
 	// UpdateNamespace RPC.
 	NamespaceServiceUpdateNamespaceProcedure = "/chronos.NamespaceService/UpdateNamespace"
-	// NamespaceServiceDeprecateNamespaceProcedure is the fully-qualified name of the NamespaceService's
+	// NamespaceServiceDeprecateNamespaceProcedure is the procedure name of the NamespaceService's
 	// DeprecateNamespace RPC.
 	NamespaceServiceDeprecateNamespaceProcedure = "/chronos.NamespaceService/DeprecateNamespace"
-	// NamespaceServiceDeleteNamespaceProcedure is the fully-qualified name of the NamespaceService's
+	// NamespaceServiceDeleteNamespaceProcedure is the procedure name of the NamespaceService's
 	// DeleteNamespace RPC.
 	NamespaceServiceDeleteNamespaceProcedure = "/chronos.NamespaceService/DeleteNamespace"
-	// NamespaceServiceFailoverNamespaceProcedure is the fully-qualified name of the NamespaceService's
+	// NamespaceServiceFailoverNamespaceProcedure is the procedure name of the NamespaceService's
 	// FailoverNamespace RPC.
 	NamespaceServiceFailoverNamespaceProcedure = "/chronos.NamespaceService/FailoverNamespace"
-	// NamespaceServiceSoftDeleteNamespaceProcedure is the fully-qualified name of the
-	// NamespaceService's SoftDeleteNamespace RPC.
+	// NamespaceServiceSoftDeleteNamespaceProcedure is the procedure name of the NamespaceService's
+	// SoftDeleteNamespace RPC.
 	NamespaceServiceSoftDeleteNamespaceProcedure = "/chronos.NamespaceService/SoftDeleteNamespace"
-	// NamespaceServiceRestoreNamespaceProcedure is the fully-qualified name of the NamespaceService's
+	// NamespaceServiceRestoreNamespaceProcedure is the procedure name of the NamespaceService's
 	// RestoreNamespace RPC.
 	NamespaceServiceRestoreNamespaceProcedure = "/chronos.NamespaceService/RestoreNamespace"
-	// NamespaceServiceDescribeNamespaceRestoreProcedure is the fully-qualified name of the
-	// NamespaceService's DescribeNamespaceRestore RPC.
+	// NamespaceServiceDescribeNamespaceRestoreProcedure is the procedure name of the NamespaceService's
+	// DescribeNamespaceRestore RPC.
 	NamespaceServiceDescribeNamespaceRestoreProcedure = "/chronos.NamespaceService/DescribeNamespaceRestore"
+)
+
+var (
+	namespaceServiceRegisterNamespaceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_namespace_service_proto.Services().ByName("NamespaceService").Methods().ByName("RegisterNamespace"),
+			Procedure:  NamespaceServiceRegisterNamespaceProcedure,
+		}
+	})
+	namespaceServiceDescribeNamespaceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_namespace_service_proto.Services().ByName("NamespaceService").Methods().ByName("DescribeNamespace"),
+			Procedure:  NamespaceServiceDescribeNamespaceProcedure,
+		}
+	})
+	namespaceServiceListNamespacesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_namespace_service_proto.Services().ByName("NamespaceService").Methods().ByName("ListNamespaces"),
+			Procedure:  NamespaceServiceListNamespacesProcedure,
+		}
+	})
+	namespaceServiceUpdateNamespaceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_namespace_service_proto.Services().ByName("NamespaceService").Methods().ByName("UpdateNamespace"),
+			Procedure:  NamespaceServiceUpdateNamespaceProcedure,
+		}
+	})
+	namespaceServiceDeprecateNamespaceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_namespace_service_proto.Services().ByName("NamespaceService").Methods().ByName("DeprecateNamespace"),
+			Procedure:  NamespaceServiceDeprecateNamespaceProcedure,
+		}
+	})
+	namespaceServiceDeleteNamespaceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_namespace_service_proto.Services().ByName("NamespaceService").Methods().ByName("DeleteNamespace"),
+			Procedure:  NamespaceServiceDeleteNamespaceProcedure,
+		}
+	})
+	namespaceServiceFailoverNamespaceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_namespace_service_proto.Services().ByName("NamespaceService").Methods().ByName("FailoverNamespace"),
+			Procedure:  NamespaceServiceFailoverNamespaceProcedure,
+		}
+	})
+	namespaceServiceSoftDeleteNamespaceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_namespace_service_proto.Services().ByName("NamespaceService").Methods().ByName("SoftDeleteNamespace"),
+			Procedure:  NamespaceServiceSoftDeleteNamespaceProcedure,
+		}
+	})
+	namespaceServiceRestoreNamespaceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_namespace_service_proto.Services().ByName("NamespaceService").Methods().ByName("RestoreNamespace"),
+			Procedure:  NamespaceServiceRestoreNamespaceProcedure,
+		}
+	})
+	namespaceServiceDescribeNamespaceRestoreSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_namespace_service_proto.Services().ByName("NamespaceService").Methods().ByName("DescribeNamespaceRestore"),
+			Procedure:  NamespaceServiceDescribeNamespaceRestoreProcedure,
+		}
+	})
 )
 
 // NamespaceServiceClient is a client for the chronos.NamespaceService service.
 type NamespaceServiceClient interface {
-	RegisterNamespace(context.Context, *connect.Request[chronos.RegisterNamespaceRequest]) (*connect.Response[chronos.RegisterNamespaceResponse], error)
-	DescribeNamespace(context.Context, *connect.Request[chronos.DescribeNamespaceRequest]) (*connect.Response[chronos.DescribeNamespaceResponse], error)
-	ListNamespaces(context.Context, *connect.Request[chronos.ListNamespacesRequest]) (*connect.Response[chronos.ListNamespacesResponse], error)
-	UpdateNamespace(context.Context, *connect.Request[chronos.UpdateNamespaceRequest]) (*connect.Response[chronos.UpdateNamespaceResponse], error)
-	DeprecateNamespace(context.Context, *connect.Request[chronos.DeprecateNamespaceRequest]) (*connect.Response[chronos.DeprecateNamespaceResponse], error)
-	DeleteNamespace(context.Context, *connect.Request[chronos.DeleteNamespaceRequest]) (*connect.Response[chronos.DeleteNamespaceResponse], error)
-	FailoverNamespace(context.Context, *connect.Request[chronos.FailoverNamespaceRequest]) (*connect.Response[chronos.FailoverNamespaceResponse], error)
-	SoftDeleteNamespace(context.Context, *connect.Request[chronos.SoftDeleteNamespaceRequest]) (*connect.Response[chronos.SoftDeleteNamespaceResponse], error)
-	RestoreNamespace(context.Context, *connect.Request[chronos.RestoreNamespaceRequest]) (*connect.Response[chronos.RestoreNamespaceResponse], error)
-	DescribeNamespaceRestore(context.Context, *connect.Request[chronos.DescribeNamespaceRestoreRequest]) (*connect.Response[chronos.DescribeNamespaceRestoreResponse], error)
+	RegisterNamespace(context.Context, *chronos.RegisterNamespaceRequest) (*chronos.RegisterNamespaceResponse, error)
+	DescribeNamespace(context.Context, *chronos.DescribeNamespaceRequest) (*chronos.DescribeNamespaceResponse, error)
+	ListNamespaces(context.Context, *chronos.ListNamespacesRequest) (*chronos.ListNamespacesResponse, error)
+	UpdateNamespace(context.Context, *chronos.UpdateNamespaceRequest) (*chronos.UpdateNamespaceResponse, error)
+	DeprecateNamespace(context.Context, *chronos.DeprecateNamespaceRequest) (*chronos.DeprecateNamespaceResponse, error)
+	DeleteNamespace(context.Context, *chronos.DeleteNamespaceRequest) (*chronos.DeleteNamespaceResponse, error)
+	FailoverNamespace(context.Context, *chronos.FailoverNamespaceRequest) (*chronos.FailoverNamespaceResponse, error)
+	SoftDeleteNamespace(context.Context, *chronos.SoftDeleteNamespaceRequest) (*chronos.SoftDeleteNamespaceResponse, error)
+	RestoreNamespace(context.Context, *chronos.RestoreNamespaceRequest) (*chronos.RestoreNamespaceResponse, error)
+	DescribeNamespaceRestore(context.Context, *chronos.DescribeNamespaceRestoreRequest) (*chronos.DescribeNamespaceRestoreResponse, error)
 }
 
-// NewNamespaceServiceClient constructs a client for the chronos.NamespaceService service. By
-// default, it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses,
-// and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the
-// connect.WithGRPC() or connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewNamespaceServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) NamespaceServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	namespaceServiceMethods := chronos.File_chronos_namespace_service_proto.Services().ByName("NamespaceService").Methods()
-	return &namespaceServiceClient{
-		registerNamespace: connect.NewClient[chronos.RegisterNamespaceRequest, chronos.RegisterNamespaceResponse](
-			httpClient,
-			baseURL+NamespaceServiceRegisterNamespaceProcedure,
-			connect.WithSchema(namespaceServiceMethods.ByName("RegisterNamespace")),
-			connect.WithClientOptions(opts...),
-		),
-		describeNamespace: connect.NewClient[chronos.DescribeNamespaceRequest, chronos.DescribeNamespaceResponse](
-			httpClient,
-			baseURL+NamespaceServiceDescribeNamespaceProcedure,
-			connect.WithSchema(namespaceServiceMethods.ByName("DescribeNamespace")),
-			connect.WithClientOptions(opts...),
-		),
-		listNamespaces: connect.NewClient[chronos.ListNamespacesRequest, chronos.ListNamespacesResponse](
-			httpClient,
-			baseURL+NamespaceServiceListNamespacesProcedure,
-			connect.WithSchema(namespaceServiceMethods.ByName("ListNamespaces")),
-			connect.WithClientOptions(opts...),
-		),
-		updateNamespace: connect.NewClient[chronos.UpdateNamespaceRequest, chronos.UpdateNamespaceResponse](
-			httpClient,
-			baseURL+NamespaceServiceUpdateNamespaceProcedure,
-			connect.WithSchema(namespaceServiceMethods.ByName("UpdateNamespace")),
-			connect.WithClientOptions(opts...),
-		),
-		deprecateNamespace: connect.NewClient[chronos.DeprecateNamespaceRequest, chronos.DeprecateNamespaceResponse](
-			httpClient,
-			baseURL+NamespaceServiceDeprecateNamespaceProcedure,
-			connect.WithSchema(namespaceServiceMethods.ByName("DeprecateNamespace")),
-			connect.WithClientOptions(opts...),
-		),
-		deleteNamespace: connect.NewClient[chronos.DeleteNamespaceRequest, chronos.DeleteNamespaceResponse](
-			httpClient,
-			baseURL+NamespaceServiceDeleteNamespaceProcedure,
-			connect.WithSchema(namespaceServiceMethods.ByName("DeleteNamespace")),
-			connect.WithClientOptions(opts...),
-		),
-		failoverNamespace: connect.NewClient[chronos.FailoverNamespaceRequest, chronos.FailoverNamespaceResponse](
-			httpClient,
-			baseURL+NamespaceServiceFailoverNamespaceProcedure,
-			connect.WithSchema(namespaceServiceMethods.ByName("FailoverNamespace")),
-			connect.WithClientOptions(opts...),
-		),
-		softDeleteNamespace: connect.NewClient[chronos.SoftDeleteNamespaceRequest, chronos.SoftDeleteNamespaceResponse](
-			httpClient,
-			baseURL+NamespaceServiceSoftDeleteNamespaceProcedure,
-			connect.WithSchema(namespaceServiceMethods.ByName("SoftDeleteNamespace")),
-			connect.WithClientOptions(opts...),
-		),
-		restoreNamespace: connect.NewClient[chronos.RestoreNamespaceRequest, chronos.RestoreNamespaceResponse](
-			httpClient,
-			baseURL+NamespaceServiceRestoreNamespaceProcedure,
-			connect.WithSchema(namespaceServiceMethods.ByName("RestoreNamespace")),
-			connect.WithClientOptions(opts...),
-		),
-		describeNamespaceRestore: connect.NewClient[chronos.DescribeNamespaceRestoreRequest, chronos.DescribeNamespaceRestoreResponse](
-			httpClient,
-			baseURL+NamespaceServiceDescribeNamespaceRestoreProcedure,
-			connect.WithSchema(namespaceServiceMethods.ByName("DescribeNamespaceRestore")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// namespaceServiceClient implements NamespaceServiceClient.
-type namespaceServiceClient struct {
-	registerNamespace        *connect.Client[chronos.RegisterNamespaceRequest, chronos.RegisterNamespaceResponse]
-	describeNamespace        *connect.Client[chronos.DescribeNamespaceRequest, chronos.DescribeNamespaceResponse]
-	listNamespaces           *connect.Client[chronos.ListNamespacesRequest, chronos.ListNamespacesResponse]
-	updateNamespace          *connect.Client[chronos.UpdateNamespaceRequest, chronos.UpdateNamespaceResponse]
-	deprecateNamespace       *connect.Client[chronos.DeprecateNamespaceRequest, chronos.DeprecateNamespaceResponse]
-	deleteNamespace          *connect.Client[chronos.DeleteNamespaceRequest, chronos.DeleteNamespaceResponse]
-	failoverNamespace        *connect.Client[chronos.FailoverNamespaceRequest, chronos.FailoverNamespaceResponse]
-	softDeleteNamespace      *connect.Client[chronos.SoftDeleteNamespaceRequest, chronos.SoftDeleteNamespaceResponse]
-	restoreNamespace         *connect.Client[chronos.RestoreNamespaceRequest, chronos.RestoreNamespaceResponse]
-	describeNamespaceRestore *connect.Client[chronos.DescribeNamespaceRestoreRequest, chronos.DescribeNamespaceRestoreResponse]
-}
-
-// RegisterNamespace calls chronos.NamespaceService.RegisterNamespace.
-func (c *namespaceServiceClient) RegisterNamespace(ctx context.Context, req *connect.Request[chronos.RegisterNamespaceRequest]) (*connect.Response[chronos.RegisterNamespaceResponse], error) {
-	return c.registerNamespace.CallUnary(ctx, req)
-}
-
-// DescribeNamespace calls chronos.NamespaceService.DescribeNamespace.
-func (c *namespaceServiceClient) DescribeNamespace(ctx context.Context, req *connect.Request[chronos.DescribeNamespaceRequest]) (*connect.Response[chronos.DescribeNamespaceResponse], error) {
-	return c.describeNamespace.CallUnary(ctx, req)
-}
-
-// ListNamespaces calls chronos.NamespaceService.ListNamespaces.
-func (c *namespaceServiceClient) ListNamespaces(ctx context.Context, req *connect.Request[chronos.ListNamespacesRequest]) (*connect.Response[chronos.ListNamespacesResponse], error) {
-	return c.listNamespaces.CallUnary(ctx, req)
-}
-
-// UpdateNamespace calls chronos.NamespaceService.UpdateNamespace.
-func (c *namespaceServiceClient) UpdateNamespace(ctx context.Context, req *connect.Request[chronos.UpdateNamespaceRequest]) (*connect.Response[chronos.UpdateNamespaceResponse], error) {
-	return c.updateNamespace.CallUnary(ctx, req)
-}
-
-// DeprecateNamespace calls chronos.NamespaceService.DeprecateNamespace.
-func (c *namespaceServiceClient) DeprecateNamespace(ctx context.Context, req *connect.Request[chronos.DeprecateNamespaceRequest]) (*connect.Response[chronos.DeprecateNamespaceResponse], error) {
-	return c.deprecateNamespace.CallUnary(ctx, req)
-}
-
-// DeleteNamespace calls chronos.NamespaceService.DeleteNamespace.
-func (c *namespaceServiceClient) DeleteNamespace(ctx context.Context, req *connect.Request[chronos.DeleteNamespaceRequest]) (*connect.Response[chronos.DeleteNamespaceResponse], error) {
-	return c.deleteNamespace.CallUnary(ctx, req)
-}
-
-// FailoverNamespace calls chronos.NamespaceService.FailoverNamespace.
-func (c *namespaceServiceClient) FailoverNamespace(ctx context.Context, req *connect.Request[chronos.FailoverNamespaceRequest]) (*connect.Response[chronos.FailoverNamespaceResponse], error) {
-	return c.failoverNamespace.CallUnary(ctx, req)
-}
-
-// SoftDeleteNamespace calls chronos.NamespaceService.SoftDeleteNamespace.
-func (c *namespaceServiceClient) SoftDeleteNamespace(ctx context.Context, req *connect.Request[chronos.SoftDeleteNamespaceRequest]) (*connect.Response[chronos.SoftDeleteNamespaceResponse], error) {
-	return c.softDeleteNamespace.CallUnary(ctx, req)
-}
-
-// RestoreNamespace calls chronos.NamespaceService.RestoreNamespace.
-func (c *namespaceServiceClient) RestoreNamespace(ctx context.Context, req *connect.Request[chronos.RestoreNamespaceRequest]) (*connect.Response[chronos.RestoreNamespaceResponse], error) {
-	return c.restoreNamespace.CallUnary(ctx, req)
-}
-
-// DescribeNamespaceRestore calls chronos.NamespaceService.DescribeNamespaceRestore.
-func (c *namespaceServiceClient) DescribeNamespaceRestore(ctx context.Context, req *connect.Request[chronos.DescribeNamespaceRestoreRequest]) (*connect.Response[chronos.DescribeNamespaceRestoreResponse], error) {
-	return c.describeNamespaceRestore.CallUnary(ctx, req)
+// NewNamespaceServiceClient constructs a client for the chronos.NamespaceService service. Multiple
+// service clients may share a single connect.Client.
+func NewNamespaceServiceClient(client *connect.Client) NamespaceServiceClient {
+	return &namespaceServiceClient{client: client}
 }
 
 // NamespaceServiceHandler is an implementation of the chronos.NamespaceService service.
 type NamespaceServiceHandler interface {
-	RegisterNamespace(context.Context, *connect.Request[chronos.RegisterNamespaceRequest]) (*connect.Response[chronos.RegisterNamespaceResponse], error)
-	DescribeNamespace(context.Context, *connect.Request[chronos.DescribeNamespaceRequest]) (*connect.Response[chronos.DescribeNamespaceResponse], error)
-	ListNamespaces(context.Context, *connect.Request[chronos.ListNamespacesRequest]) (*connect.Response[chronos.ListNamespacesResponse], error)
-	UpdateNamespace(context.Context, *connect.Request[chronos.UpdateNamespaceRequest]) (*connect.Response[chronos.UpdateNamespaceResponse], error)
-	DeprecateNamespace(context.Context, *connect.Request[chronos.DeprecateNamespaceRequest]) (*connect.Response[chronos.DeprecateNamespaceResponse], error)
-	DeleteNamespace(context.Context, *connect.Request[chronos.DeleteNamespaceRequest]) (*connect.Response[chronos.DeleteNamespaceResponse], error)
-	FailoverNamespace(context.Context, *connect.Request[chronos.FailoverNamespaceRequest]) (*connect.Response[chronos.FailoverNamespaceResponse], error)
-	SoftDeleteNamespace(context.Context, *connect.Request[chronos.SoftDeleteNamespaceRequest]) (*connect.Response[chronos.SoftDeleteNamespaceResponse], error)
-	RestoreNamespace(context.Context, *connect.Request[chronos.RestoreNamespaceRequest]) (*connect.Response[chronos.RestoreNamespaceResponse], error)
-	DescribeNamespaceRestore(context.Context, *connect.Request[chronos.DescribeNamespaceRestoreRequest]) (*connect.Response[chronos.DescribeNamespaceRestoreResponse], error)
+	RegisterNamespace(context.Context, *chronos.RegisterNamespaceRequest) (*chronos.RegisterNamespaceResponse, error)
+	DescribeNamespace(context.Context, *chronos.DescribeNamespaceRequest) (*chronos.DescribeNamespaceResponse, error)
+	ListNamespaces(context.Context, *chronos.ListNamespacesRequest) (*chronos.ListNamespacesResponse, error)
+	UpdateNamespace(context.Context, *chronos.UpdateNamespaceRequest) (*chronos.UpdateNamespaceResponse, error)
+	DeprecateNamespace(context.Context, *chronos.DeprecateNamespaceRequest) (*chronos.DeprecateNamespaceResponse, error)
+	DeleteNamespace(context.Context, *chronos.DeleteNamespaceRequest) (*chronos.DeleteNamespaceResponse, error)
+	FailoverNamespace(context.Context, *chronos.FailoverNamespaceRequest) (*chronos.FailoverNamespaceResponse, error)
+	SoftDeleteNamespace(context.Context, *chronos.SoftDeleteNamespaceRequest) (*chronos.SoftDeleteNamespaceResponse, error)
+	RestoreNamespace(context.Context, *chronos.RestoreNamespaceRequest) (*chronos.RestoreNamespaceResponse, error)
+	DescribeNamespaceRestore(context.Context, *chronos.DescribeNamespaceRestoreRequest) (*chronos.DescribeNamespaceRestoreResponse, error)
 }
 
-// NewNamespaceServiceHandler builds an HTTP handler from the service implementation. It returns the
-// path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewNamespaceServiceHandler(svc NamespaceServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	namespaceServiceMethods := chronos.File_chronos_namespace_service_proto.Services().ByName("NamespaceService").Methods()
-	namespaceServiceRegisterNamespaceHandler := connect.NewUnaryHandler(
-		NamespaceServiceRegisterNamespaceProcedure,
-		svc.RegisterNamespace,
-		connect.WithSchema(namespaceServiceMethods.ByName("RegisterNamespace")),
-		connect.WithHandlerOptions(opts...),
+// RegisterNamespaceServiceHandler registers svc as the chronos.NamespaceService implementation on
+// server.
+func RegisterNamespaceServiceHandler(server *connect.Server, svc NamespaceServiceHandler) {
+	adapter := namespaceServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: namespaceServiceRegisterNamespaceSpec(), Handler: adapter.registerNamespace},
+		connect.Method{Spec: namespaceServiceDescribeNamespaceSpec(), Handler: adapter.describeNamespace},
+		connect.Method{Spec: namespaceServiceListNamespacesSpec(), Handler: adapter.listNamespaces},
+		connect.Method{Spec: namespaceServiceUpdateNamespaceSpec(), Handler: adapter.updateNamespace},
+		connect.Method{Spec: namespaceServiceDeprecateNamespaceSpec(), Handler: adapter.deprecateNamespace},
+		connect.Method{Spec: namespaceServiceDeleteNamespaceSpec(), Handler: adapter.deleteNamespace},
+		connect.Method{Spec: namespaceServiceFailoverNamespaceSpec(), Handler: adapter.failoverNamespace},
+		connect.Method{Spec: namespaceServiceSoftDeleteNamespaceSpec(), Handler: adapter.softDeleteNamespace},
+		connect.Method{Spec: namespaceServiceRestoreNamespaceSpec(), Handler: adapter.restoreNamespace},
+		connect.Method{Spec: namespaceServiceDescribeNamespaceRestoreSpec(), Handler: adapter.describeNamespaceRestore},
 	)
-	namespaceServiceDescribeNamespaceHandler := connect.NewUnaryHandler(
-		NamespaceServiceDescribeNamespaceProcedure,
-		svc.DescribeNamespace,
-		connect.WithSchema(namespaceServiceMethods.ByName("DescribeNamespace")),
-		connect.WithHandlerOptions(opts...),
-	)
-	namespaceServiceListNamespacesHandler := connect.NewUnaryHandler(
-		NamespaceServiceListNamespacesProcedure,
-		svc.ListNamespaces,
-		connect.WithSchema(namespaceServiceMethods.ByName("ListNamespaces")),
-		connect.WithHandlerOptions(opts...),
-	)
-	namespaceServiceUpdateNamespaceHandler := connect.NewUnaryHandler(
-		NamespaceServiceUpdateNamespaceProcedure,
-		svc.UpdateNamespace,
-		connect.WithSchema(namespaceServiceMethods.ByName("UpdateNamespace")),
-		connect.WithHandlerOptions(opts...),
-	)
-	namespaceServiceDeprecateNamespaceHandler := connect.NewUnaryHandler(
-		NamespaceServiceDeprecateNamespaceProcedure,
-		svc.DeprecateNamespace,
-		connect.WithSchema(namespaceServiceMethods.ByName("DeprecateNamespace")),
-		connect.WithHandlerOptions(opts...),
-	)
-	namespaceServiceDeleteNamespaceHandler := connect.NewUnaryHandler(
-		NamespaceServiceDeleteNamespaceProcedure,
-		svc.DeleteNamespace,
-		connect.WithSchema(namespaceServiceMethods.ByName("DeleteNamespace")),
-		connect.WithHandlerOptions(opts...),
-	)
-	namespaceServiceFailoverNamespaceHandler := connect.NewUnaryHandler(
-		NamespaceServiceFailoverNamespaceProcedure,
-		svc.FailoverNamespace,
-		connect.WithSchema(namespaceServiceMethods.ByName("FailoverNamespace")),
-		connect.WithHandlerOptions(opts...),
-	)
-	namespaceServiceSoftDeleteNamespaceHandler := connect.NewUnaryHandler(
-		NamespaceServiceSoftDeleteNamespaceProcedure,
-		svc.SoftDeleteNamespace,
-		connect.WithSchema(namespaceServiceMethods.ByName("SoftDeleteNamespace")),
-		connect.WithHandlerOptions(opts...),
-	)
-	namespaceServiceRestoreNamespaceHandler := connect.NewUnaryHandler(
-		NamespaceServiceRestoreNamespaceProcedure,
-		svc.RestoreNamespace,
-		connect.WithSchema(namespaceServiceMethods.ByName("RestoreNamespace")),
-		connect.WithHandlerOptions(opts...),
-	)
-	namespaceServiceDescribeNamespaceRestoreHandler := connect.NewUnaryHandler(
-		NamespaceServiceDescribeNamespaceRestoreProcedure,
-		svc.DescribeNamespaceRestore,
-		connect.WithSchema(namespaceServiceMethods.ByName("DescribeNamespaceRestore")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/chronos.NamespaceService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case NamespaceServiceRegisterNamespaceProcedure:
-			namespaceServiceRegisterNamespaceHandler.ServeHTTP(w, r)
-		case NamespaceServiceDescribeNamespaceProcedure:
-			namespaceServiceDescribeNamespaceHandler.ServeHTTP(w, r)
-		case NamespaceServiceListNamespacesProcedure:
-			namespaceServiceListNamespacesHandler.ServeHTTP(w, r)
-		case NamespaceServiceUpdateNamespaceProcedure:
-			namespaceServiceUpdateNamespaceHandler.ServeHTTP(w, r)
-		case NamespaceServiceDeprecateNamespaceProcedure:
-			namespaceServiceDeprecateNamespaceHandler.ServeHTTP(w, r)
-		case NamespaceServiceDeleteNamespaceProcedure:
-			namespaceServiceDeleteNamespaceHandler.ServeHTTP(w, r)
-		case NamespaceServiceFailoverNamespaceProcedure:
-			namespaceServiceFailoverNamespaceHandler.ServeHTTP(w, r)
-		case NamespaceServiceSoftDeleteNamespaceProcedure:
-			namespaceServiceSoftDeleteNamespaceHandler.ServeHTTP(w, r)
-		case NamespaceServiceRestoreNamespaceProcedure:
-			namespaceServiceRestoreNamespaceHandler.ServeHTTP(w, r)
-		case NamespaceServiceDescribeNamespaceRestoreProcedure:
-			namespaceServiceDescribeNamespaceRestoreHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedNamespaceServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedNamespaceServiceHandler struct{}
 
-func (UnimplementedNamespaceServiceHandler) RegisterNamespace(context.Context, *connect.Request[chronos.RegisterNamespaceRequest]) (*connect.Response[chronos.RegisterNamespaceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.NamespaceService.RegisterNamespace is not implemented"))
+func (UnimplementedNamespaceServiceHandler) RegisterNamespace(context.Context, *chronos.RegisterNamespaceRequest) (*chronos.RegisterNamespaceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.NamespaceService.RegisterNamespace is not implemented")
 }
 
-func (UnimplementedNamespaceServiceHandler) DescribeNamespace(context.Context, *connect.Request[chronos.DescribeNamespaceRequest]) (*connect.Response[chronos.DescribeNamespaceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.NamespaceService.DescribeNamespace is not implemented"))
+func (UnimplementedNamespaceServiceHandler) DescribeNamespace(context.Context, *chronos.DescribeNamespaceRequest) (*chronos.DescribeNamespaceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.NamespaceService.DescribeNamespace is not implemented")
 }
 
-func (UnimplementedNamespaceServiceHandler) ListNamespaces(context.Context, *connect.Request[chronos.ListNamespacesRequest]) (*connect.Response[chronos.ListNamespacesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.NamespaceService.ListNamespaces is not implemented"))
+func (UnimplementedNamespaceServiceHandler) ListNamespaces(context.Context, *chronos.ListNamespacesRequest) (*chronos.ListNamespacesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.NamespaceService.ListNamespaces is not implemented")
 }
 
-func (UnimplementedNamespaceServiceHandler) UpdateNamespace(context.Context, *connect.Request[chronos.UpdateNamespaceRequest]) (*connect.Response[chronos.UpdateNamespaceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.NamespaceService.UpdateNamespace is not implemented"))
+func (UnimplementedNamespaceServiceHandler) UpdateNamespace(context.Context, *chronos.UpdateNamespaceRequest) (*chronos.UpdateNamespaceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.NamespaceService.UpdateNamespace is not implemented")
 }
 
-func (UnimplementedNamespaceServiceHandler) DeprecateNamespace(context.Context, *connect.Request[chronos.DeprecateNamespaceRequest]) (*connect.Response[chronos.DeprecateNamespaceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.NamespaceService.DeprecateNamespace is not implemented"))
+func (UnimplementedNamespaceServiceHandler) DeprecateNamespace(context.Context, *chronos.DeprecateNamespaceRequest) (*chronos.DeprecateNamespaceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.NamespaceService.DeprecateNamespace is not implemented")
 }
 
-func (UnimplementedNamespaceServiceHandler) DeleteNamespace(context.Context, *connect.Request[chronos.DeleteNamespaceRequest]) (*connect.Response[chronos.DeleteNamespaceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.NamespaceService.DeleteNamespace is not implemented"))
+func (UnimplementedNamespaceServiceHandler) DeleteNamespace(context.Context, *chronos.DeleteNamespaceRequest) (*chronos.DeleteNamespaceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.NamespaceService.DeleteNamespace is not implemented")
 }
 
-func (UnimplementedNamespaceServiceHandler) FailoverNamespace(context.Context, *connect.Request[chronos.FailoverNamespaceRequest]) (*connect.Response[chronos.FailoverNamespaceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.NamespaceService.FailoverNamespace is not implemented"))
+func (UnimplementedNamespaceServiceHandler) FailoverNamespace(context.Context, *chronos.FailoverNamespaceRequest) (*chronos.FailoverNamespaceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.NamespaceService.FailoverNamespace is not implemented")
 }
 
-func (UnimplementedNamespaceServiceHandler) SoftDeleteNamespace(context.Context, *connect.Request[chronos.SoftDeleteNamespaceRequest]) (*connect.Response[chronos.SoftDeleteNamespaceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.NamespaceService.SoftDeleteNamespace is not implemented"))
+func (UnimplementedNamespaceServiceHandler) SoftDeleteNamespace(context.Context, *chronos.SoftDeleteNamespaceRequest) (*chronos.SoftDeleteNamespaceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.NamespaceService.SoftDeleteNamespace is not implemented")
 }
 
-func (UnimplementedNamespaceServiceHandler) RestoreNamespace(context.Context, *connect.Request[chronos.RestoreNamespaceRequest]) (*connect.Response[chronos.RestoreNamespaceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.NamespaceService.RestoreNamespace is not implemented"))
+func (UnimplementedNamespaceServiceHandler) RestoreNamespace(context.Context, *chronos.RestoreNamespaceRequest) (*chronos.RestoreNamespaceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.NamespaceService.RestoreNamespace is not implemented")
 }
 
-func (UnimplementedNamespaceServiceHandler) DescribeNamespaceRestore(context.Context, *connect.Request[chronos.DescribeNamespaceRestoreRequest]) (*connect.Response[chronos.DescribeNamespaceRestoreResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.NamespaceService.DescribeNamespaceRestore is not implemented"))
+func (UnimplementedNamespaceServiceHandler) DescribeNamespaceRestore(context.Context, *chronos.DescribeNamespaceRestoreRequest) (*chronos.DescribeNamespaceRestoreResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.NamespaceService.DescribeNamespaceRestore is not implemented")
+}
+
+type namespaceServiceClient struct {
+	client *connect.Client
+}
+
+func (c *namespaceServiceClient) RegisterNamespace(ctx context.Context, req *chronos.RegisterNamespaceRequest) (*chronos.RegisterNamespaceResponse, error) {
+	var res chronos.RegisterNamespaceResponse
+	if err := c.client.CallUnary(ctx, namespaceServiceRegisterNamespaceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *namespaceServiceClient) DescribeNamespace(ctx context.Context, req *chronos.DescribeNamespaceRequest) (*chronos.DescribeNamespaceResponse, error) {
+	var res chronos.DescribeNamespaceResponse
+	if err := c.client.CallUnary(ctx, namespaceServiceDescribeNamespaceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *namespaceServiceClient) ListNamespaces(ctx context.Context, req *chronos.ListNamespacesRequest) (*chronos.ListNamespacesResponse, error) {
+	var res chronos.ListNamespacesResponse
+	if err := c.client.CallUnary(ctx, namespaceServiceListNamespacesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *namespaceServiceClient) UpdateNamespace(ctx context.Context, req *chronos.UpdateNamespaceRequest) (*chronos.UpdateNamespaceResponse, error) {
+	var res chronos.UpdateNamespaceResponse
+	if err := c.client.CallUnary(ctx, namespaceServiceUpdateNamespaceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *namespaceServiceClient) DeprecateNamespace(ctx context.Context, req *chronos.DeprecateNamespaceRequest) (*chronos.DeprecateNamespaceResponse, error) {
+	var res chronos.DeprecateNamespaceResponse
+	if err := c.client.CallUnary(ctx, namespaceServiceDeprecateNamespaceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *namespaceServiceClient) DeleteNamespace(ctx context.Context, req *chronos.DeleteNamespaceRequest) (*chronos.DeleteNamespaceResponse, error) {
+	var res chronos.DeleteNamespaceResponse
+	if err := c.client.CallUnary(ctx, namespaceServiceDeleteNamespaceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *namespaceServiceClient) FailoverNamespace(ctx context.Context, req *chronos.FailoverNamespaceRequest) (*chronos.FailoverNamespaceResponse, error) {
+	var res chronos.FailoverNamespaceResponse
+	if err := c.client.CallUnary(ctx, namespaceServiceFailoverNamespaceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *namespaceServiceClient) SoftDeleteNamespace(ctx context.Context, req *chronos.SoftDeleteNamespaceRequest) (*chronos.SoftDeleteNamespaceResponse, error) {
+	var res chronos.SoftDeleteNamespaceResponse
+	if err := c.client.CallUnary(ctx, namespaceServiceSoftDeleteNamespaceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *namespaceServiceClient) RestoreNamespace(ctx context.Context, req *chronos.RestoreNamespaceRequest) (*chronos.RestoreNamespaceResponse, error) {
+	var res chronos.RestoreNamespaceResponse
+	if err := c.client.CallUnary(ctx, namespaceServiceRestoreNamespaceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *namespaceServiceClient) DescribeNamespaceRestore(ctx context.Context, req *chronos.DescribeNamespaceRestoreRequest) (*chronos.DescribeNamespaceRestoreResponse, error) {
+	var res chronos.DescribeNamespaceRestoreResponse
+	if err := c.client.CallUnary(ctx, namespaceServiceDescribeNamespaceRestoreSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type namespaceServiceHandler struct{ svc NamespaceServiceHandler }
+
+func (h namespaceServiceHandler) registerNamespace(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.RegisterNamespaceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RegisterNamespace(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h namespaceServiceHandler) describeNamespace(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DescribeNamespaceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DescribeNamespace(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h namespaceServiceHandler) listNamespaces(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListNamespacesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListNamespaces(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h namespaceServiceHandler) updateNamespace(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.UpdateNamespaceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateNamespace(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h namespaceServiceHandler) deprecateNamespace(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DeprecateNamespaceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeprecateNamespace(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h namespaceServiceHandler) deleteNamespace(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DeleteNamespaceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteNamespace(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h namespaceServiceHandler) failoverNamespace(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.FailoverNamespaceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FailoverNamespace(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h namespaceServiceHandler) softDeleteNamespace(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.SoftDeleteNamespaceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SoftDeleteNamespace(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h namespaceServiceHandler) restoreNamespace(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.RestoreNamespaceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RestoreNamespace(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h namespaceServiceHandler) describeNamespaceRestore(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DescribeNamespaceRestoreRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DescribeNamespaceRestore(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

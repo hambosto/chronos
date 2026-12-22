@@ -5,192 +5,205 @@
 package chronosconnect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	chronos "github.com/hambosto/chronos/api/chronos"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// TriggerServiceName is the fully-qualified name of the TriggerService service.
 	TriggerServiceName = "chronos.TriggerService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// TriggerServiceCreateTriggerProcedure is the fully-qualified name of the TriggerService's
-	// CreateTrigger RPC.
+	// TriggerServiceCreateTriggerProcedure is the procedure name of the TriggerService's CreateTrigger
+	// RPC.
 	TriggerServiceCreateTriggerProcedure = "/chronos.TriggerService/CreateTrigger"
-	// TriggerServiceListTriggersProcedure is the fully-qualified name of the TriggerService's
-	// ListTriggers RPC.
+	// TriggerServiceListTriggersProcedure is the procedure name of the TriggerService's ListTriggers
+	// RPC.
 	TriggerServiceListTriggersProcedure = "/chronos.TriggerService/ListTriggers"
-	// TriggerServiceDeleteTriggerProcedure is the fully-qualified name of the TriggerService's
-	// DeleteTrigger RPC.
+	// TriggerServiceDeleteTriggerProcedure is the procedure name of the TriggerService's DeleteTrigger
+	// RPC.
 	TriggerServiceDeleteTriggerProcedure = "/chronos.TriggerService/DeleteTrigger"
-	// TriggerServiceListDeliveriesProcedure is the fully-qualified name of the TriggerService's
+	// TriggerServiceListDeliveriesProcedure is the procedure name of the TriggerService's
 	// ListDeliveries RPC.
 	TriggerServiceListDeliveriesProcedure = "/chronos.TriggerService/ListDeliveries"
 )
 
+var (
+	triggerServiceCreateTriggerSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_trigger_service_proto.Services().ByName("TriggerService").Methods().ByName("CreateTrigger"),
+			Procedure:  TriggerServiceCreateTriggerProcedure,
+		}
+	})
+	triggerServiceListTriggersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_trigger_service_proto.Services().ByName("TriggerService").Methods().ByName("ListTriggers"),
+			Procedure:  TriggerServiceListTriggersProcedure,
+		}
+	})
+	triggerServiceDeleteTriggerSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_trigger_service_proto.Services().ByName("TriggerService").Methods().ByName("DeleteTrigger"),
+			Procedure:  TriggerServiceDeleteTriggerProcedure,
+		}
+	})
+	triggerServiceListDeliveriesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_trigger_service_proto.Services().ByName("TriggerService").Methods().ByName("ListDeliveries"),
+			Procedure:  TriggerServiceListDeliveriesProcedure,
+		}
+	})
+)
+
 // TriggerServiceClient is a client for the chronos.TriggerService service.
 type TriggerServiceClient interface {
-	CreateTrigger(context.Context, *connect.Request[chronos.CreateTriggerRequest]) (*connect.Response[chronos.CreateTriggerResponse], error)
-	ListTriggers(context.Context, *connect.Request[chronos.ListTriggersRequest]) (*connect.Response[chronos.ListTriggersResponse], error)
-	DeleteTrigger(context.Context, *connect.Request[chronos.DeleteTriggerRequest]) (*connect.Response[chronos.DeleteTriggerResponse], error)
-	ListDeliveries(context.Context, *connect.Request[chronos.ListDeliveriesRequest]) (*connect.Response[chronos.ListDeliveriesResponse], error)
+	CreateTrigger(context.Context, *chronos.CreateTriggerRequest) (*chronos.CreateTriggerResponse, error)
+	ListTriggers(context.Context, *chronos.ListTriggersRequest) (*chronos.ListTriggersResponse, error)
+	DeleteTrigger(context.Context, *chronos.DeleteTriggerRequest) (*chronos.DeleteTriggerResponse, error)
+	ListDeliveries(context.Context, *chronos.ListDeliveriesRequest) (*chronos.ListDeliveriesResponse, error)
 }
 
-// NewTriggerServiceClient constructs a client for the chronos.TriggerService service. By default,
-// it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and
-// sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC()
-// or connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewTriggerServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) TriggerServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	triggerServiceMethods := chronos.File_chronos_trigger_service_proto.Services().ByName("TriggerService").Methods()
-	return &triggerServiceClient{
-		createTrigger: connect.NewClient[chronos.CreateTriggerRequest, chronos.CreateTriggerResponse](
-			httpClient,
-			baseURL+TriggerServiceCreateTriggerProcedure,
-			connect.WithSchema(triggerServiceMethods.ByName("CreateTrigger")),
-			connect.WithClientOptions(opts...),
-		),
-		listTriggers: connect.NewClient[chronos.ListTriggersRequest, chronos.ListTriggersResponse](
-			httpClient,
-			baseURL+TriggerServiceListTriggersProcedure,
-			connect.WithSchema(triggerServiceMethods.ByName("ListTriggers")),
-			connect.WithClientOptions(opts...),
-		),
-		deleteTrigger: connect.NewClient[chronos.DeleteTriggerRequest, chronos.DeleteTriggerResponse](
-			httpClient,
-			baseURL+TriggerServiceDeleteTriggerProcedure,
-			connect.WithSchema(triggerServiceMethods.ByName("DeleteTrigger")),
-			connect.WithClientOptions(opts...),
-		),
-		listDeliveries: connect.NewClient[chronos.ListDeliveriesRequest, chronos.ListDeliveriesResponse](
-			httpClient,
-			baseURL+TriggerServiceListDeliveriesProcedure,
-			connect.WithSchema(triggerServiceMethods.ByName("ListDeliveries")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// triggerServiceClient implements TriggerServiceClient.
-type triggerServiceClient struct {
-	createTrigger  *connect.Client[chronos.CreateTriggerRequest, chronos.CreateTriggerResponse]
-	listTriggers   *connect.Client[chronos.ListTriggersRequest, chronos.ListTriggersResponse]
-	deleteTrigger  *connect.Client[chronos.DeleteTriggerRequest, chronos.DeleteTriggerResponse]
-	listDeliveries *connect.Client[chronos.ListDeliveriesRequest, chronos.ListDeliveriesResponse]
-}
-
-// CreateTrigger calls chronos.TriggerService.CreateTrigger.
-func (c *triggerServiceClient) CreateTrigger(ctx context.Context, req *connect.Request[chronos.CreateTriggerRequest]) (*connect.Response[chronos.CreateTriggerResponse], error) {
-	return c.createTrigger.CallUnary(ctx, req)
-}
-
-// ListTriggers calls chronos.TriggerService.ListTriggers.
-func (c *triggerServiceClient) ListTriggers(ctx context.Context, req *connect.Request[chronos.ListTriggersRequest]) (*connect.Response[chronos.ListTriggersResponse], error) {
-	return c.listTriggers.CallUnary(ctx, req)
-}
-
-// DeleteTrigger calls chronos.TriggerService.DeleteTrigger.
-func (c *triggerServiceClient) DeleteTrigger(ctx context.Context, req *connect.Request[chronos.DeleteTriggerRequest]) (*connect.Response[chronos.DeleteTriggerResponse], error) {
-	return c.deleteTrigger.CallUnary(ctx, req)
-}
-
-// ListDeliveries calls chronos.TriggerService.ListDeliveries.
-func (c *triggerServiceClient) ListDeliveries(ctx context.Context, req *connect.Request[chronos.ListDeliveriesRequest]) (*connect.Response[chronos.ListDeliveriesResponse], error) {
-	return c.listDeliveries.CallUnary(ctx, req)
+// NewTriggerServiceClient constructs a client for the chronos.TriggerService service. Multiple
+// service clients may share a single connect.Client.
+func NewTriggerServiceClient(client *connect.Client) TriggerServiceClient {
+	return &triggerServiceClient{client: client}
 }
 
 // TriggerServiceHandler is an implementation of the chronos.TriggerService service.
 type TriggerServiceHandler interface {
-	CreateTrigger(context.Context, *connect.Request[chronos.CreateTriggerRequest]) (*connect.Response[chronos.CreateTriggerResponse], error)
-	ListTriggers(context.Context, *connect.Request[chronos.ListTriggersRequest]) (*connect.Response[chronos.ListTriggersResponse], error)
-	DeleteTrigger(context.Context, *connect.Request[chronos.DeleteTriggerRequest]) (*connect.Response[chronos.DeleteTriggerResponse], error)
-	ListDeliveries(context.Context, *connect.Request[chronos.ListDeliveriesRequest]) (*connect.Response[chronos.ListDeliveriesResponse], error)
+	CreateTrigger(context.Context, *chronos.CreateTriggerRequest) (*chronos.CreateTriggerResponse, error)
+	ListTriggers(context.Context, *chronos.ListTriggersRequest) (*chronos.ListTriggersResponse, error)
+	DeleteTrigger(context.Context, *chronos.DeleteTriggerRequest) (*chronos.DeleteTriggerResponse, error)
+	ListDeliveries(context.Context, *chronos.ListDeliveriesRequest) (*chronos.ListDeliveriesResponse, error)
 }
 
-// NewTriggerServiceHandler builds an HTTP handler from the service implementation. It returns the
-// path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewTriggerServiceHandler(svc TriggerServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	triggerServiceMethods := chronos.File_chronos_trigger_service_proto.Services().ByName("TriggerService").Methods()
-	triggerServiceCreateTriggerHandler := connect.NewUnaryHandler(
-		TriggerServiceCreateTriggerProcedure,
-		svc.CreateTrigger,
-		connect.WithSchema(triggerServiceMethods.ByName("CreateTrigger")),
-		connect.WithHandlerOptions(opts...),
+// RegisterTriggerServiceHandler registers svc as the chronos.TriggerService implementation on
+// server.
+func RegisterTriggerServiceHandler(server *connect.Server, svc TriggerServiceHandler) {
+	adapter := triggerServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: triggerServiceCreateTriggerSpec(), Handler: adapter.createTrigger},
+		connect.Method{Spec: triggerServiceListTriggersSpec(), Handler: adapter.listTriggers},
+		connect.Method{Spec: triggerServiceDeleteTriggerSpec(), Handler: adapter.deleteTrigger},
+		connect.Method{Spec: triggerServiceListDeliveriesSpec(), Handler: adapter.listDeliveries},
 	)
-	triggerServiceListTriggersHandler := connect.NewUnaryHandler(
-		TriggerServiceListTriggersProcedure,
-		svc.ListTriggers,
-		connect.WithSchema(triggerServiceMethods.ByName("ListTriggers")),
-		connect.WithHandlerOptions(opts...),
-	)
-	triggerServiceDeleteTriggerHandler := connect.NewUnaryHandler(
-		TriggerServiceDeleteTriggerProcedure,
-		svc.DeleteTrigger,
-		connect.WithSchema(triggerServiceMethods.ByName("DeleteTrigger")),
-		connect.WithHandlerOptions(opts...),
-	)
-	triggerServiceListDeliveriesHandler := connect.NewUnaryHandler(
-		TriggerServiceListDeliveriesProcedure,
-		svc.ListDeliveries,
-		connect.WithSchema(triggerServiceMethods.ByName("ListDeliveries")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/chronos.TriggerService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case TriggerServiceCreateTriggerProcedure:
-			triggerServiceCreateTriggerHandler.ServeHTTP(w, r)
-		case TriggerServiceListTriggersProcedure:
-			triggerServiceListTriggersHandler.ServeHTTP(w, r)
-		case TriggerServiceDeleteTriggerProcedure:
-			triggerServiceDeleteTriggerHandler.ServeHTTP(w, r)
-		case TriggerServiceListDeliveriesProcedure:
-			triggerServiceListDeliveriesHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedTriggerServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedTriggerServiceHandler struct{}
 
-func (UnimplementedTriggerServiceHandler) CreateTrigger(context.Context, *connect.Request[chronos.CreateTriggerRequest]) (*connect.Response[chronos.CreateTriggerResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.TriggerService.CreateTrigger is not implemented"))
+func (UnimplementedTriggerServiceHandler) CreateTrigger(context.Context, *chronos.CreateTriggerRequest) (*chronos.CreateTriggerResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.TriggerService.CreateTrigger is not implemented")
 }
 
-func (UnimplementedTriggerServiceHandler) ListTriggers(context.Context, *connect.Request[chronos.ListTriggersRequest]) (*connect.Response[chronos.ListTriggersResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.TriggerService.ListTriggers is not implemented"))
+func (UnimplementedTriggerServiceHandler) ListTriggers(context.Context, *chronos.ListTriggersRequest) (*chronos.ListTriggersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.TriggerService.ListTriggers is not implemented")
 }
 
-func (UnimplementedTriggerServiceHandler) DeleteTrigger(context.Context, *connect.Request[chronos.DeleteTriggerRequest]) (*connect.Response[chronos.DeleteTriggerResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.TriggerService.DeleteTrigger is not implemented"))
+func (UnimplementedTriggerServiceHandler) DeleteTrigger(context.Context, *chronos.DeleteTriggerRequest) (*chronos.DeleteTriggerResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.TriggerService.DeleteTrigger is not implemented")
 }
 
-func (UnimplementedTriggerServiceHandler) ListDeliveries(context.Context, *connect.Request[chronos.ListDeliveriesRequest]) (*connect.Response[chronos.ListDeliveriesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.TriggerService.ListDeliveries is not implemented"))
+func (UnimplementedTriggerServiceHandler) ListDeliveries(context.Context, *chronos.ListDeliveriesRequest) (*chronos.ListDeliveriesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.TriggerService.ListDeliveries is not implemented")
+}
+
+type triggerServiceClient struct {
+	client *connect.Client
+}
+
+func (c *triggerServiceClient) CreateTrigger(ctx context.Context, req *chronos.CreateTriggerRequest) (*chronos.CreateTriggerResponse, error) {
+	var res chronos.CreateTriggerResponse
+	if err := c.client.CallUnary(ctx, triggerServiceCreateTriggerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *triggerServiceClient) ListTriggers(ctx context.Context, req *chronos.ListTriggersRequest) (*chronos.ListTriggersResponse, error) {
+	var res chronos.ListTriggersResponse
+	if err := c.client.CallUnary(ctx, triggerServiceListTriggersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *triggerServiceClient) DeleteTrigger(ctx context.Context, req *chronos.DeleteTriggerRequest) (*chronos.DeleteTriggerResponse, error) {
+	var res chronos.DeleteTriggerResponse
+	if err := c.client.CallUnary(ctx, triggerServiceDeleteTriggerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *triggerServiceClient) ListDeliveries(ctx context.Context, req *chronos.ListDeliveriesRequest) (*chronos.ListDeliveriesResponse, error) {
+	var res chronos.ListDeliveriesResponse
+	if err := c.client.CallUnary(ctx, triggerServiceListDeliveriesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type triggerServiceHandler struct{ svc TriggerServiceHandler }
+
+func (h triggerServiceHandler) createTrigger(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.CreateTriggerRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateTrigger(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h triggerServiceHandler) listTriggers(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListTriggersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListTriggers(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h triggerServiceHandler) deleteTrigger(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DeleteTriggerRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteTrigger(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h triggerServiceHandler) listDeliveries(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListDeliveriesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListDeliveries(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

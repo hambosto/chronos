@@ -5,308 +5,353 @@
 package chronosconnect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	chronos "github.com/hambosto/chronos/api/chronos"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// ScheduleServiceName is the fully-qualified name of the ScheduleService service.
 	ScheduleServiceName = "chronos.ScheduleService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// ScheduleServiceCreateScheduleProcedure is the fully-qualified name of the ScheduleService's
+	// ScheduleServiceCreateScheduleProcedure is the procedure name of the ScheduleService's
 	// CreateSchedule RPC.
 	ScheduleServiceCreateScheduleProcedure = "/chronos.ScheduleService/CreateSchedule"
-	// ScheduleServiceDescribeScheduleProcedure is the fully-qualified name of the ScheduleService's
+	// ScheduleServiceDescribeScheduleProcedure is the procedure name of the ScheduleService's
 	// DescribeSchedule RPC.
 	ScheduleServiceDescribeScheduleProcedure = "/chronos.ScheduleService/DescribeSchedule"
-	// ScheduleServiceUpdateScheduleProcedure is the fully-qualified name of the ScheduleService's
+	// ScheduleServiceUpdateScheduleProcedure is the procedure name of the ScheduleService's
 	// UpdateSchedule RPC.
 	ScheduleServiceUpdateScheduleProcedure = "/chronos.ScheduleService/UpdateSchedule"
-	// ScheduleServicePatchScheduleProcedure is the fully-qualified name of the ScheduleService's
+	// ScheduleServicePatchScheduleProcedure is the procedure name of the ScheduleService's
 	// PatchSchedule RPC.
 	ScheduleServicePatchScheduleProcedure = "/chronos.ScheduleService/PatchSchedule"
-	// ScheduleServiceListScheduleMatchingTimesProcedure is the fully-qualified name of the
-	// ScheduleService's ListScheduleMatchingTimes RPC.
+	// ScheduleServiceListScheduleMatchingTimesProcedure is the procedure name of the ScheduleService's
+	// ListScheduleMatchingTimes RPC.
 	ScheduleServiceListScheduleMatchingTimesProcedure = "/chronos.ScheduleService/ListScheduleMatchingTimes"
-	// ScheduleServiceDeleteScheduleProcedure is the fully-qualified name of the ScheduleService's
+	// ScheduleServiceDeleteScheduleProcedure is the procedure name of the ScheduleService's
 	// DeleteSchedule RPC.
 	ScheduleServiceDeleteScheduleProcedure = "/chronos.ScheduleService/DeleteSchedule"
-	// ScheduleServiceListSchedulesProcedure is the fully-qualified name of the ScheduleService's
+	// ScheduleServiceListSchedulesProcedure is the procedure name of the ScheduleService's
 	// ListSchedules RPC.
 	ScheduleServiceListSchedulesProcedure = "/chronos.ScheduleService/ListSchedules"
-	// ScheduleServiceCountSchedulesProcedure is the fully-qualified name of the ScheduleService's
+	// ScheduleServiceCountSchedulesProcedure is the procedure name of the ScheduleService's
 	// CountSchedules RPC.
 	ScheduleServiceCountSchedulesProcedure = "/chronos.ScheduleService/CountSchedules"
 )
 
+var (
+	scheduleServiceCreateScheduleSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_schedule_service_proto.Services().ByName("ScheduleService").Methods().ByName("CreateSchedule"),
+			Procedure:  ScheduleServiceCreateScheduleProcedure,
+		}
+	})
+	scheduleServiceDescribeScheduleSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_schedule_service_proto.Services().ByName("ScheduleService").Methods().ByName("DescribeSchedule"),
+			Procedure:  ScheduleServiceDescribeScheduleProcedure,
+		}
+	})
+	scheduleServiceUpdateScheduleSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_schedule_service_proto.Services().ByName("ScheduleService").Methods().ByName("UpdateSchedule"),
+			Procedure:  ScheduleServiceUpdateScheduleProcedure,
+		}
+	})
+	scheduleServicePatchScheduleSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_schedule_service_proto.Services().ByName("ScheduleService").Methods().ByName("PatchSchedule"),
+			Procedure:  ScheduleServicePatchScheduleProcedure,
+		}
+	})
+	scheduleServiceListScheduleMatchingTimesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_schedule_service_proto.Services().ByName("ScheduleService").Methods().ByName("ListScheduleMatchingTimes"),
+			Procedure:  ScheduleServiceListScheduleMatchingTimesProcedure,
+		}
+	})
+	scheduleServiceDeleteScheduleSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_schedule_service_proto.Services().ByName("ScheduleService").Methods().ByName("DeleteSchedule"),
+			Procedure:  ScheduleServiceDeleteScheduleProcedure,
+		}
+	})
+	scheduleServiceListSchedulesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_schedule_service_proto.Services().ByName("ScheduleService").Methods().ByName("ListSchedules"),
+			Procedure:  ScheduleServiceListSchedulesProcedure,
+		}
+	})
+	scheduleServiceCountSchedulesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_schedule_service_proto.Services().ByName("ScheduleService").Methods().ByName("CountSchedules"),
+			Procedure:  ScheduleServiceCountSchedulesProcedure,
+		}
+	})
+)
+
 // ScheduleServiceClient is a client for the chronos.ScheduleService service.
 type ScheduleServiceClient interface {
-	CreateSchedule(context.Context, *connect.Request[chronos.CreateScheduleRequest]) (*connect.Response[chronos.CreateScheduleResponse], error)
-	DescribeSchedule(context.Context, *connect.Request[chronos.DescribeScheduleRequest]) (*connect.Response[chronos.DescribeScheduleResponse], error)
-	UpdateSchedule(context.Context, *connect.Request[chronos.UpdateScheduleRequest]) (*connect.Response[chronos.UpdateScheduleResponse], error)
-	PatchSchedule(context.Context, *connect.Request[chronos.PatchScheduleRequest]) (*connect.Response[chronos.PatchScheduleResponse], error)
-	ListScheduleMatchingTimes(context.Context, *connect.Request[chronos.ListScheduleMatchingTimesRequest]) (*connect.Response[chronos.ListScheduleMatchingTimesResponse], error)
-	DeleteSchedule(context.Context, *connect.Request[chronos.DeleteScheduleRequest]) (*connect.Response[chronos.DeleteScheduleResponse], error)
-	ListSchedules(context.Context, *connect.Request[chronos.ListSchedulesRequest]) (*connect.Response[chronos.ListSchedulesResponse], error)
-	CountSchedules(context.Context, *connect.Request[chronos.CountSchedulesRequest]) (*connect.Response[chronos.CountSchedulesResponse], error)
+	CreateSchedule(context.Context, *chronos.CreateScheduleRequest) (*chronos.CreateScheduleResponse, error)
+	DescribeSchedule(context.Context, *chronos.DescribeScheduleRequest) (*chronos.DescribeScheduleResponse, error)
+	UpdateSchedule(context.Context, *chronos.UpdateScheduleRequest) (*chronos.UpdateScheduleResponse, error)
+	PatchSchedule(context.Context, *chronos.PatchScheduleRequest) (*chronos.PatchScheduleResponse, error)
+	ListScheduleMatchingTimes(context.Context, *chronos.ListScheduleMatchingTimesRequest) (*chronos.ListScheduleMatchingTimesResponse, error)
+	DeleteSchedule(context.Context, *chronos.DeleteScheduleRequest) (*chronos.DeleteScheduleResponse, error)
+	ListSchedules(context.Context, *chronos.ListSchedulesRequest) (*chronos.ListSchedulesResponse, error)
+	CountSchedules(context.Context, *chronos.CountSchedulesRequest) (*chronos.CountSchedulesResponse, error)
 }
 
-// NewScheduleServiceClient constructs a client for the chronos.ScheduleService service. By default,
-// it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and
-// sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC()
-// or connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewScheduleServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ScheduleServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	scheduleServiceMethods := chronos.File_chronos_schedule_service_proto.Services().ByName("ScheduleService").Methods()
-	return &scheduleServiceClient{
-		createSchedule: connect.NewClient[chronos.CreateScheduleRequest, chronos.CreateScheduleResponse](
-			httpClient,
-			baseURL+ScheduleServiceCreateScheduleProcedure,
-			connect.WithSchema(scheduleServiceMethods.ByName("CreateSchedule")),
-			connect.WithClientOptions(opts...),
-		),
-		describeSchedule: connect.NewClient[chronos.DescribeScheduleRequest, chronos.DescribeScheduleResponse](
-			httpClient,
-			baseURL+ScheduleServiceDescribeScheduleProcedure,
-			connect.WithSchema(scheduleServiceMethods.ByName("DescribeSchedule")),
-			connect.WithClientOptions(opts...),
-		),
-		updateSchedule: connect.NewClient[chronos.UpdateScheduleRequest, chronos.UpdateScheduleResponse](
-			httpClient,
-			baseURL+ScheduleServiceUpdateScheduleProcedure,
-			connect.WithSchema(scheduleServiceMethods.ByName("UpdateSchedule")),
-			connect.WithClientOptions(opts...),
-		),
-		patchSchedule: connect.NewClient[chronos.PatchScheduleRequest, chronos.PatchScheduleResponse](
-			httpClient,
-			baseURL+ScheduleServicePatchScheduleProcedure,
-			connect.WithSchema(scheduleServiceMethods.ByName("PatchSchedule")),
-			connect.WithClientOptions(opts...),
-		),
-		listScheduleMatchingTimes: connect.NewClient[chronos.ListScheduleMatchingTimesRequest, chronos.ListScheduleMatchingTimesResponse](
-			httpClient,
-			baseURL+ScheduleServiceListScheduleMatchingTimesProcedure,
-			connect.WithSchema(scheduleServiceMethods.ByName("ListScheduleMatchingTimes")),
-			connect.WithClientOptions(opts...),
-		),
-		deleteSchedule: connect.NewClient[chronos.DeleteScheduleRequest, chronos.DeleteScheduleResponse](
-			httpClient,
-			baseURL+ScheduleServiceDeleteScheduleProcedure,
-			connect.WithSchema(scheduleServiceMethods.ByName("DeleteSchedule")),
-			connect.WithClientOptions(opts...),
-		),
-		listSchedules: connect.NewClient[chronos.ListSchedulesRequest, chronos.ListSchedulesResponse](
-			httpClient,
-			baseURL+ScheduleServiceListSchedulesProcedure,
-			connect.WithSchema(scheduleServiceMethods.ByName("ListSchedules")),
-			connect.WithClientOptions(opts...),
-		),
-		countSchedules: connect.NewClient[chronos.CountSchedulesRequest, chronos.CountSchedulesResponse](
-			httpClient,
-			baseURL+ScheduleServiceCountSchedulesProcedure,
-			connect.WithSchema(scheduleServiceMethods.ByName("CountSchedules")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// scheduleServiceClient implements ScheduleServiceClient.
-type scheduleServiceClient struct {
-	createSchedule            *connect.Client[chronos.CreateScheduleRequest, chronos.CreateScheduleResponse]
-	describeSchedule          *connect.Client[chronos.DescribeScheduleRequest, chronos.DescribeScheduleResponse]
-	updateSchedule            *connect.Client[chronos.UpdateScheduleRequest, chronos.UpdateScheduleResponse]
-	patchSchedule             *connect.Client[chronos.PatchScheduleRequest, chronos.PatchScheduleResponse]
-	listScheduleMatchingTimes *connect.Client[chronos.ListScheduleMatchingTimesRequest, chronos.ListScheduleMatchingTimesResponse]
-	deleteSchedule            *connect.Client[chronos.DeleteScheduleRequest, chronos.DeleteScheduleResponse]
-	listSchedules             *connect.Client[chronos.ListSchedulesRequest, chronos.ListSchedulesResponse]
-	countSchedules            *connect.Client[chronos.CountSchedulesRequest, chronos.CountSchedulesResponse]
-}
-
-// CreateSchedule calls chronos.ScheduleService.CreateSchedule.
-func (c *scheduleServiceClient) CreateSchedule(ctx context.Context, req *connect.Request[chronos.CreateScheduleRequest]) (*connect.Response[chronos.CreateScheduleResponse], error) {
-	return c.createSchedule.CallUnary(ctx, req)
-}
-
-// DescribeSchedule calls chronos.ScheduleService.DescribeSchedule.
-func (c *scheduleServiceClient) DescribeSchedule(ctx context.Context, req *connect.Request[chronos.DescribeScheduleRequest]) (*connect.Response[chronos.DescribeScheduleResponse], error) {
-	return c.describeSchedule.CallUnary(ctx, req)
-}
-
-// UpdateSchedule calls chronos.ScheduleService.UpdateSchedule.
-func (c *scheduleServiceClient) UpdateSchedule(ctx context.Context, req *connect.Request[chronos.UpdateScheduleRequest]) (*connect.Response[chronos.UpdateScheduleResponse], error) {
-	return c.updateSchedule.CallUnary(ctx, req)
-}
-
-// PatchSchedule calls chronos.ScheduleService.PatchSchedule.
-func (c *scheduleServiceClient) PatchSchedule(ctx context.Context, req *connect.Request[chronos.PatchScheduleRequest]) (*connect.Response[chronos.PatchScheduleResponse], error) {
-	return c.patchSchedule.CallUnary(ctx, req)
-}
-
-// ListScheduleMatchingTimes calls chronos.ScheduleService.ListScheduleMatchingTimes.
-func (c *scheduleServiceClient) ListScheduleMatchingTimes(ctx context.Context, req *connect.Request[chronos.ListScheduleMatchingTimesRequest]) (*connect.Response[chronos.ListScheduleMatchingTimesResponse], error) {
-	return c.listScheduleMatchingTimes.CallUnary(ctx, req)
-}
-
-// DeleteSchedule calls chronos.ScheduleService.DeleteSchedule.
-func (c *scheduleServiceClient) DeleteSchedule(ctx context.Context, req *connect.Request[chronos.DeleteScheduleRequest]) (*connect.Response[chronos.DeleteScheduleResponse], error) {
-	return c.deleteSchedule.CallUnary(ctx, req)
-}
-
-// ListSchedules calls chronos.ScheduleService.ListSchedules.
-func (c *scheduleServiceClient) ListSchedules(ctx context.Context, req *connect.Request[chronos.ListSchedulesRequest]) (*connect.Response[chronos.ListSchedulesResponse], error) {
-	return c.listSchedules.CallUnary(ctx, req)
-}
-
-// CountSchedules calls chronos.ScheduleService.CountSchedules.
-func (c *scheduleServiceClient) CountSchedules(ctx context.Context, req *connect.Request[chronos.CountSchedulesRequest]) (*connect.Response[chronos.CountSchedulesResponse], error) {
-	return c.countSchedules.CallUnary(ctx, req)
+// NewScheduleServiceClient constructs a client for the chronos.ScheduleService service. Multiple
+// service clients may share a single connect.Client.
+func NewScheduleServiceClient(client *connect.Client) ScheduleServiceClient {
+	return &scheduleServiceClient{client: client}
 }
 
 // ScheduleServiceHandler is an implementation of the chronos.ScheduleService service.
 type ScheduleServiceHandler interface {
-	CreateSchedule(context.Context, *connect.Request[chronos.CreateScheduleRequest]) (*connect.Response[chronos.CreateScheduleResponse], error)
-	DescribeSchedule(context.Context, *connect.Request[chronos.DescribeScheduleRequest]) (*connect.Response[chronos.DescribeScheduleResponse], error)
-	UpdateSchedule(context.Context, *connect.Request[chronos.UpdateScheduleRequest]) (*connect.Response[chronos.UpdateScheduleResponse], error)
-	PatchSchedule(context.Context, *connect.Request[chronos.PatchScheduleRequest]) (*connect.Response[chronos.PatchScheduleResponse], error)
-	ListScheduleMatchingTimes(context.Context, *connect.Request[chronos.ListScheduleMatchingTimesRequest]) (*connect.Response[chronos.ListScheduleMatchingTimesResponse], error)
-	DeleteSchedule(context.Context, *connect.Request[chronos.DeleteScheduleRequest]) (*connect.Response[chronos.DeleteScheduleResponse], error)
-	ListSchedules(context.Context, *connect.Request[chronos.ListSchedulesRequest]) (*connect.Response[chronos.ListSchedulesResponse], error)
-	CountSchedules(context.Context, *connect.Request[chronos.CountSchedulesRequest]) (*connect.Response[chronos.CountSchedulesResponse], error)
+	CreateSchedule(context.Context, *chronos.CreateScheduleRequest) (*chronos.CreateScheduleResponse, error)
+	DescribeSchedule(context.Context, *chronos.DescribeScheduleRequest) (*chronos.DescribeScheduleResponse, error)
+	UpdateSchedule(context.Context, *chronos.UpdateScheduleRequest) (*chronos.UpdateScheduleResponse, error)
+	PatchSchedule(context.Context, *chronos.PatchScheduleRequest) (*chronos.PatchScheduleResponse, error)
+	ListScheduleMatchingTimes(context.Context, *chronos.ListScheduleMatchingTimesRequest) (*chronos.ListScheduleMatchingTimesResponse, error)
+	DeleteSchedule(context.Context, *chronos.DeleteScheduleRequest) (*chronos.DeleteScheduleResponse, error)
+	ListSchedules(context.Context, *chronos.ListSchedulesRequest) (*chronos.ListSchedulesResponse, error)
+	CountSchedules(context.Context, *chronos.CountSchedulesRequest) (*chronos.CountSchedulesResponse, error)
 }
 
-// NewScheduleServiceHandler builds an HTTP handler from the service implementation. It returns the
-// path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewScheduleServiceHandler(svc ScheduleServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	scheduleServiceMethods := chronos.File_chronos_schedule_service_proto.Services().ByName("ScheduleService").Methods()
-	scheduleServiceCreateScheduleHandler := connect.NewUnaryHandler(
-		ScheduleServiceCreateScheduleProcedure,
-		svc.CreateSchedule,
-		connect.WithSchema(scheduleServiceMethods.ByName("CreateSchedule")),
-		connect.WithHandlerOptions(opts...),
+// RegisterScheduleServiceHandler registers svc as the chronos.ScheduleService implementation on
+// server.
+func RegisterScheduleServiceHandler(server *connect.Server, svc ScheduleServiceHandler) {
+	adapter := scheduleServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: scheduleServiceCreateScheduleSpec(), Handler: adapter.createSchedule},
+		connect.Method{Spec: scheduleServiceDescribeScheduleSpec(), Handler: adapter.describeSchedule},
+		connect.Method{Spec: scheduleServiceUpdateScheduleSpec(), Handler: adapter.updateSchedule},
+		connect.Method{Spec: scheduleServicePatchScheduleSpec(), Handler: adapter.patchSchedule},
+		connect.Method{Spec: scheduleServiceListScheduleMatchingTimesSpec(), Handler: adapter.listScheduleMatchingTimes},
+		connect.Method{Spec: scheduleServiceDeleteScheduleSpec(), Handler: adapter.deleteSchedule},
+		connect.Method{Spec: scheduleServiceListSchedulesSpec(), Handler: adapter.listSchedules},
+		connect.Method{Spec: scheduleServiceCountSchedulesSpec(), Handler: adapter.countSchedules},
 	)
-	scheduleServiceDescribeScheduleHandler := connect.NewUnaryHandler(
-		ScheduleServiceDescribeScheduleProcedure,
-		svc.DescribeSchedule,
-		connect.WithSchema(scheduleServiceMethods.ByName("DescribeSchedule")),
-		connect.WithHandlerOptions(opts...),
-	)
-	scheduleServiceUpdateScheduleHandler := connect.NewUnaryHandler(
-		ScheduleServiceUpdateScheduleProcedure,
-		svc.UpdateSchedule,
-		connect.WithSchema(scheduleServiceMethods.ByName("UpdateSchedule")),
-		connect.WithHandlerOptions(opts...),
-	)
-	scheduleServicePatchScheduleHandler := connect.NewUnaryHandler(
-		ScheduleServicePatchScheduleProcedure,
-		svc.PatchSchedule,
-		connect.WithSchema(scheduleServiceMethods.ByName("PatchSchedule")),
-		connect.WithHandlerOptions(opts...),
-	)
-	scheduleServiceListScheduleMatchingTimesHandler := connect.NewUnaryHandler(
-		ScheduleServiceListScheduleMatchingTimesProcedure,
-		svc.ListScheduleMatchingTimes,
-		connect.WithSchema(scheduleServiceMethods.ByName("ListScheduleMatchingTimes")),
-		connect.WithHandlerOptions(opts...),
-	)
-	scheduleServiceDeleteScheduleHandler := connect.NewUnaryHandler(
-		ScheduleServiceDeleteScheduleProcedure,
-		svc.DeleteSchedule,
-		connect.WithSchema(scheduleServiceMethods.ByName("DeleteSchedule")),
-		connect.WithHandlerOptions(opts...),
-	)
-	scheduleServiceListSchedulesHandler := connect.NewUnaryHandler(
-		ScheduleServiceListSchedulesProcedure,
-		svc.ListSchedules,
-		connect.WithSchema(scheduleServiceMethods.ByName("ListSchedules")),
-		connect.WithHandlerOptions(opts...),
-	)
-	scheduleServiceCountSchedulesHandler := connect.NewUnaryHandler(
-		ScheduleServiceCountSchedulesProcedure,
-		svc.CountSchedules,
-		connect.WithSchema(scheduleServiceMethods.ByName("CountSchedules")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/chronos.ScheduleService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case ScheduleServiceCreateScheduleProcedure:
-			scheduleServiceCreateScheduleHandler.ServeHTTP(w, r)
-		case ScheduleServiceDescribeScheduleProcedure:
-			scheduleServiceDescribeScheduleHandler.ServeHTTP(w, r)
-		case ScheduleServiceUpdateScheduleProcedure:
-			scheduleServiceUpdateScheduleHandler.ServeHTTP(w, r)
-		case ScheduleServicePatchScheduleProcedure:
-			scheduleServicePatchScheduleHandler.ServeHTTP(w, r)
-		case ScheduleServiceListScheduleMatchingTimesProcedure:
-			scheduleServiceListScheduleMatchingTimesHandler.ServeHTTP(w, r)
-		case ScheduleServiceDeleteScheduleProcedure:
-			scheduleServiceDeleteScheduleHandler.ServeHTTP(w, r)
-		case ScheduleServiceListSchedulesProcedure:
-			scheduleServiceListSchedulesHandler.ServeHTTP(w, r)
-		case ScheduleServiceCountSchedulesProcedure:
-			scheduleServiceCountSchedulesHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedScheduleServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedScheduleServiceHandler struct{}
 
-func (UnimplementedScheduleServiceHandler) CreateSchedule(context.Context, *connect.Request[chronos.CreateScheduleRequest]) (*connect.Response[chronos.CreateScheduleResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ScheduleService.CreateSchedule is not implemented"))
+func (UnimplementedScheduleServiceHandler) CreateSchedule(context.Context, *chronos.CreateScheduleRequest) (*chronos.CreateScheduleResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ScheduleService.CreateSchedule is not implemented")
 }
 
-func (UnimplementedScheduleServiceHandler) DescribeSchedule(context.Context, *connect.Request[chronos.DescribeScheduleRequest]) (*connect.Response[chronos.DescribeScheduleResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ScheduleService.DescribeSchedule is not implemented"))
+func (UnimplementedScheduleServiceHandler) DescribeSchedule(context.Context, *chronos.DescribeScheduleRequest) (*chronos.DescribeScheduleResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ScheduleService.DescribeSchedule is not implemented")
 }
 
-func (UnimplementedScheduleServiceHandler) UpdateSchedule(context.Context, *connect.Request[chronos.UpdateScheduleRequest]) (*connect.Response[chronos.UpdateScheduleResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ScheduleService.UpdateSchedule is not implemented"))
+func (UnimplementedScheduleServiceHandler) UpdateSchedule(context.Context, *chronos.UpdateScheduleRequest) (*chronos.UpdateScheduleResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ScheduleService.UpdateSchedule is not implemented")
 }
 
-func (UnimplementedScheduleServiceHandler) PatchSchedule(context.Context, *connect.Request[chronos.PatchScheduleRequest]) (*connect.Response[chronos.PatchScheduleResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ScheduleService.PatchSchedule is not implemented"))
+func (UnimplementedScheduleServiceHandler) PatchSchedule(context.Context, *chronos.PatchScheduleRequest) (*chronos.PatchScheduleResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ScheduleService.PatchSchedule is not implemented")
 }
 
-func (UnimplementedScheduleServiceHandler) ListScheduleMatchingTimes(context.Context, *connect.Request[chronos.ListScheduleMatchingTimesRequest]) (*connect.Response[chronos.ListScheduleMatchingTimesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ScheduleService.ListScheduleMatchingTimes is not implemented"))
+func (UnimplementedScheduleServiceHandler) ListScheduleMatchingTimes(context.Context, *chronos.ListScheduleMatchingTimesRequest) (*chronos.ListScheduleMatchingTimesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ScheduleService.ListScheduleMatchingTimes is not implemented")
 }
 
-func (UnimplementedScheduleServiceHandler) DeleteSchedule(context.Context, *connect.Request[chronos.DeleteScheduleRequest]) (*connect.Response[chronos.DeleteScheduleResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ScheduleService.DeleteSchedule is not implemented"))
+func (UnimplementedScheduleServiceHandler) DeleteSchedule(context.Context, *chronos.DeleteScheduleRequest) (*chronos.DeleteScheduleResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ScheduleService.DeleteSchedule is not implemented")
 }
 
-func (UnimplementedScheduleServiceHandler) ListSchedules(context.Context, *connect.Request[chronos.ListSchedulesRequest]) (*connect.Response[chronos.ListSchedulesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ScheduleService.ListSchedules is not implemented"))
+func (UnimplementedScheduleServiceHandler) ListSchedules(context.Context, *chronos.ListSchedulesRequest) (*chronos.ListSchedulesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ScheduleService.ListSchedules is not implemented")
 }
 
-func (UnimplementedScheduleServiceHandler) CountSchedules(context.Context, *connect.Request[chronos.CountSchedulesRequest]) (*connect.Response[chronos.CountSchedulesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ScheduleService.CountSchedules is not implemented"))
+func (UnimplementedScheduleServiceHandler) CountSchedules(context.Context, *chronos.CountSchedulesRequest) (*chronos.CountSchedulesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ScheduleService.CountSchedules is not implemented")
+}
+
+type scheduleServiceClient struct {
+	client *connect.Client
+}
+
+func (c *scheduleServiceClient) CreateSchedule(ctx context.Context, req *chronos.CreateScheduleRequest) (*chronos.CreateScheduleResponse, error) {
+	var res chronos.CreateScheduleResponse
+	if err := c.client.CallUnary(ctx, scheduleServiceCreateScheduleSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *scheduleServiceClient) DescribeSchedule(ctx context.Context, req *chronos.DescribeScheduleRequest) (*chronos.DescribeScheduleResponse, error) {
+	var res chronos.DescribeScheduleResponse
+	if err := c.client.CallUnary(ctx, scheduleServiceDescribeScheduleSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *scheduleServiceClient) UpdateSchedule(ctx context.Context, req *chronos.UpdateScheduleRequest) (*chronos.UpdateScheduleResponse, error) {
+	var res chronos.UpdateScheduleResponse
+	if err := c.client.CallUnary(ctx, scheduleServiceUpdateScheduleSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *scheduleServiceClient) PatchSchedule(ctx context.Context, req *chronos.PatchScheduleRequest) (*chronos.PatchScheduleResponse, error) {
+	var res chronos.PatchScheduleResponse
+	if err := c.client.CallUnary(ctx, scheduleServicePatchScheduleSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *scheduleServiceClient) ListScheduleMatchingTimes(ctx context.Context, req *chronos.ListScheduleMatchingTimesRequest) (*chronos.ListScheduleMatchingTimesResponse, error) {
+	var res chronos.ListScheduleMatchingTimesResponse
+	if err := c.client.CallUnary(ctx, scheduleServiceListScheduleMatchingTimesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *scheduleServiceClient) DeleteSchedule(ctx context.Context, req *chronos.DeleteScheduleRequest) (*chronos.DeleteScheduleResponse, error) {
+	var res chronos.DeleteScheduleResponse
+	if err := c.client.CallUnary(ctx, scheduleServiceDeleteScheduleSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *scheduleServiceClient) ListSchedules(ctx context.Context, req *chronos.ListSchedulesRequest) (*chronos.ListSchedulesResponse, error) {
+	var res chronos.ListSchedulesResponse
+	if err := c.client.CallUnary(ctx, scheduleServiceListSchedulesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *scheduleServiceClient) CountSchedules(ctx context.Context, req *chronos.CountSchedulesRequest) (*chronos.CountSchedulesResponse, error) {
+	var res chronos.CountSchedulesResponse
+	if err := c.client.CallUnary(ctx, scheduleServiceCountSchedulesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type scheduleServiceHandler struct{ svc ScheduleServiceHandler }
+
+func (h scheduleServiceHandler) createSchedule(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.CreateScheduleRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateSchedule(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h scheduleServiceHandler) describeSchedule(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DescribeScheduleRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DescribeSchedule(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h scheduleServiceHandler) updateSchedule(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.UpdateScheduleRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateSchedule(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h scheduleServiceHandler) patchSchedule(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.PatchScheduleRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PatchSchedule(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h scheduleServiceHandler) listScheduleMatchingTimes(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListScheduleMatchingTimesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListScheduleMatchingTimes(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h scheduleServiceHandler) deleteSchedule(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DeleteScheduleRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteSchedule(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h scheduleServiceHandler) listSchedules(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListSchedulesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSchedules(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h scheduleServiceHandler) countSchedules(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.CountSchedulesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CountSchedules(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

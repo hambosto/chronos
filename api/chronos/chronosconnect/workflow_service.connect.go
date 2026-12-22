@@ -5,946 +5,1165 @@
 package chronosconnect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	chronos "github.com/hambosto/chronos/api/chronos"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// WorkflowServiceName is the fully-qualified name of the WorkflowService service.
 	WorkflowServiceName = "chronos.WorkflowService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// WorkflowServiceStartWorkflowProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceStartWorkflowProcedure is the procedure name of the WorkflowService's
 	// StartWorkflow RPC.
 	WorkflowServiceStartWorkflowProcedure = "/chronos.WorkflowService/StartWorkflow"
-	// WorkflowServiceExecuteMultiOperationProcedure is the fully-qualified name of the
-	// WorkflowService's ExecuteMultiOperation RPC.
+	// WorkflowServiceExecuteMultiOperationProcedure is the procedure name of the WorkflowService's
+	// ExecuteMultiOperation RPC.
 	WorkflowServiceExecuteMultiOperationProcedure = "/chronos.WorkflowService/ExecuteMultiOperation"
-	// WorkflowServiceSignalWorkflowProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceSignalWorkflowProcedure is the procedure name of the WorkflowService's
 	// SignalWorkflow RPC.
 	WorkflowServiceSignalWorkflowProcedure = "/chronos.WorkflowService/SignalWorkflow"
-	// WorkflowServiceSignalOrStartWorkflowProcedure is the fully-qualified name of the
-	// WorkflowService's SignalOrStartWorkflow RPC.
+	// WorkflowServiceSignalOrStartWorkflowProcedure is the procedure name of the WorkflowService's
+	// SignalOrStartWorkflow RPC.
 	WorkflowServiceSignalOrStartWorkflowProcedure = "/chronos.WorkflowService/SignalOrStartWorkflow"
-	// WorkflowServiceQueryWorkflowProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceQueryWorkflowProcedure is the procedure name of the WorkflowService's
 	// QueryWorkflow RPC.
 	WorkflowServiceQueryWorkflowProcedure = "/chronos.WorkflowService/QueryWorkflow"
-	// WorkflowServiceUpdateWorkflowProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceUpdateWorkflowProcedure is the procedure name of the WorkflowService's
 	// UpdateWorkflow RPC.
 	WorkflowServiceUpdateWorkflowProcedure = "/chronos.WorkflowService/UpdateWorkflow"
-	// WorkflowServicePollUpdateProcedure is the fully-qualified name of the WorkflowService's
-	// PollUpdate RPC.
+	// WorkflowServicePollUpdateProcedure is the procedure name of the WorkflowService's PollUpdate RPC.
 	WorkflowServicePollUpdateProcedure = "/chronos.WorkflowService/PollUpdate"
-	// WorkflowServiceCancelWorkflowProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceCancelWorkflowProcedure is the procedure name of the WorkflowService's
 	// CancelWorkflow RPC.
 	WorkflowServiceCancelWorkflowProcedure = "/chronos.WorkflowService/CancelWorkflow"
-	// WorkflowServiceTerminateWorkflowProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceTerminateWorkflowProcedure is the procedure name of the WorkflowService's
 	// TerminateWorkflow RPC.
 	WorkflowServiceTerminateWorkflowProcedure = "/chronos.WorkflowService/TerminateWorkflow"
-	// WorkflowServiceResetWorkflowProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceResetWorkflowProcedure is the procedure name of the WorkflowService's
 	// ResetWorkflow RPC.
 	WorkflowServiceResetWorkflowProcedure = "/chronos.WorkflowService/ResetWorkflow"
-	// WorkflowServiceDeleteWorkflowProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceDeleteWorkflowProcedure is the procedure name of the WorkflowService's
 	// DeleteWorkflow RPC.
 	WorkflowServiceDeleteWorkflowProcedure = "/chronos.WorkflowService/DeleteWorkflow"
-	// WorkflowServicePauseWorkflowProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServicePauseWorkflowProcedure is the procedure name of the WorkflowService's
 	// PauseWorkflow RPC.
 	WorkflowServicePauseWorkflowProcedure = "/chronos.WorkflowService/PauseWorkflow"
-	// WorkflowServiceUnpauseWorkflowProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceUnpauseWorkflowProcedure is the procedure name of the WorkflowService's
 	// UnpauseWorkflow RPC.
 	WorkflowServiceUnpauseWorkflowProcedure = "/chronos.WorkflowService/UnpauseWorkflow"
-	// WorkflowServiceUpdateWorkflowOptionsProcedure is the fully-qualified name of the
-	// WorkflowService's UpdateWorkflowOptions RPC.
+	// WorkflowServiceUpdateWorkflowOptionsProcedure is the procedure name of the WorkflowService's
+	// UpdateWorkflowOptions RPC.
 	WorkflowServiceUpdateWorkflowOptionsProcedure = "/chronos.WorkflowService/UpdateWorkflowOptions"
-	// WorkflowServiceDescribeWorkflowProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceDescribeWorkflowProcedure is the procedure name of the WorkflowService's
 	// DescribeWorkflow RPC.
 	WorkflowServiceDescribeWorkflowProcedure = "/chronos.WorkflowService/DescribeWorkflow"
-	// WorkflowServiceGetHistoryProcedure is the fully-qualified name of the WorkflowService's
-	// GetHistory RPC.
+	// WorkflowServiceGetHistoryProcedure is the procedure name of the WorkflowService's GetHistory RPC.
 	WorkflowServiceGetHistoryProcedure = "/chronos.WorkflowService/GetHistory"
-	// WorkflowServiceGetHistoryReverseProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceGetHistoryReverseProcedure is the procedure name of the WorkflowService's
 	// GetHistoryReverse RPC.
 	WorkflowServiceGetHistoryReverseProcedure = "/chronos.WorkflowService/GetHistoryReverse"
-	// WorkflowServiceListWorkflowsProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceListWorkflowsProcedure is the procedure name of the WorkflowService's
 	// ListWorkflows RPC.
 	WorkflowServiceListWorkflowsProcedure = "/chronos.WorkflowService/ListWorkflows"
-	// WorkflowServiceScanWorkflowsProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceScanWorkflowsProcedure is the procedure name of the WorkflowService's
 	// ScanWorkflows RPC.
 	WorkflowServiceScanWorkflowsProcedure = "/chronos.WorkflowService/ScanWorkflows"
-	// WorkflowServiceListOpenWorkflowsProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceListOpenWorkflowsProcedure is the procedure name of the WorkflowService's
 	// ListOpenWorkflows RPC.
 	WorkflowServiceListOpenWorkflowsProcedure = "/chronos.WorkflowService/ListOpenWorkflows"
-	// WorkflowServiceListClosedWorkflowsProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceListClosedWorkflowsProcedure is the procedure name of the WorkflowService's
 	// ListClosedWorkflows RPC.
 	WorkflowServiceListClosedWorkflowsProcedure = "/chronos.WorkflowService/ListClosedWorkflows"
-	// WorkflowServiceCountWorkflowsProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceCountWorkflowsProcedure is the procedure name of the WorkflowService's
 	// CountWorkflows RPC.
 	WorkflowServiceCountWorkflowsProcedure = "/chronos.WorkflowService/CountWorkflows"
-	// WorkflowServiceListArchivedExecutionsProcedure is the fully-qualified name of the
-	// WorkflowService's ListArchivedExecutions RPC.
+	// WorkflowServiceListArchivedExecutionsProcedure is the procedure name of the WorkflowService's
+	// ListArchivedExecutions RPC.
 	WorkflowServiceListArchivedExecutionsProcedure = "/chronos.WorkflowService/ListArchivedExecutions"
-	// WorkflowServiceGetArchivedHistoryProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceGetArchivedHistoryProcedure is the procedure name of the WorkflowService's
 	// GetArchivedHistory RPC.
 	WorkflowServiceGetArchivedHistoryProcedure = "/chronos.WorkflowService/GetArchivedHistory"
-	// WorkflowServicePollWorkflowVirtualTimeProcedure is the fully-qualified name of the
-	// WorkflowService's PollWorkflowVirtualTime RPC.
+	// WorkflowServicePollWorkflowVirtualTimeProcedure is the procedure name of the WorkflowService's
+	// PollWorkflowVirtualTime RPC.
 	WorkflowServicePollWorkflowVirtualTimeProcedure = "/chronos.WorkflowService/PollWorkflowVirtualTime"
-	// WorkflowServiceCreateActivityRuleProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceCreateActivityRuleProcedure is the procedure name of the WorkflowService's
 	// CreateActivityRule RPC.
 	WorkflowServiceCreateActivityRuleProcedure = "/chronos.WorkflowService/CreateActivityRule"
-	// WorkflowServiceDescribeActivityRuleProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceDescribeActivityRuleProcedure is the procedure name of the WorkflowService's
 	// DescribeActivityRule RPC.
 	WorkflowServiceDescribeActivityRuleProcedure = "/chronos.WorkflowService/DescribeActivityRule"
-	// WorkflowServiceDeleteActivityRuleProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceDeleteActivityRuleProcedure is the procedure name of the WorkflowService's
 	// DeleteActivityRule RPC.
 	WorkflowServiceDeleteActivityRuleProcedure = "/chronos.WorkflowService/DeleteActivityRule"
-	// WorkflowServiceListActivityRulesProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceListActivityRulesProcedure is the procedure name of the WorkflowService's
 	// ListActivityRules RPC.
 	WorkflowServiceListActivityRulesProcedure = "/chronos.WorkflowService/ListActivityRules"
-	// WorkflowServiceTriggerActivityRuleProcedure is the fully-qualified name of the WorkflowService's
+	// WorkflowServiceTriggerActivityRuleProcedure is the procedure name of the WorkflowService's
 	// TriggerActivityRule RPC.
 	WorkflowServiceTriggerActivityRuleProcedure = "/chronos.WorkflowService/TriggerActivityRule"
 )
 
+var (
+	workflowServiceStartWorkflowSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("StartWorkflow"),
+			Procedure:  WorkflowServiceStartWorkflowProcedure,
+		}
+	})
+	workflowServiceExecuteMultiOperationSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("ExecuteMultiOperation"),
+			Procedure:  WorkflowServiceExecuteMultiOperationProcedure,
+		}
+	})
+	workflowServiceSignalWorkflowSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("SignalWorkflow"),
+			Procedure:  WorkflowServiceSignalWorkflowProcedure,
+		}
+	})
+	workflowServiceSignalOrStartWorkflowSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("SignalOrStartWorkflow"),
+			Procedure:  WorkflowServiceSignalOrStartWorkflowProcedure,
+		}
+	})
+	workflowServiceQueryWorkflowSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("QueryWorkflow"),
+			Procedure:  WorkflowServiceQueryWorkflowProcedure,
+		}
+	})
+	workflowServiceUpdateWorkflowSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("UpdateWorkflow"),
+			Procedure:  WorkflowServiceUpdateWorkflowProcedure,
+		}
+	})
+	workflowServicePollUpdateSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("PollUpdate"),
+			Procedure:  WorkflowServicePollUpdateProcedure,
+		}
+	})
+	workflowServiceCancelWorkflowSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("CancelWorkflow"),
+			Procedure:  WorkflowServiceCancelWorkflowProcedure,
+		}
+	})
+	workflowServiceTerminateWorkflowSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("TerminateWorkflow"),
+			Procedure:  WorkflowServiceTerminateWorkflowProcedure,
+		}
+	})
+	workflowServiceResetWorkflowSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("ResetWorkflow"),
+			Procedure:  WorkflowServiceResetWorkflowProcedure,
+		}
+	})
+	workflowServiceDeleteWorkflowSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("DeleteWorkflow"),
+			Procedure:  WorkflowServiceDeleteWorkflowProcedure,
+		}
+	})
+	workflowServicePauseWorkflowSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("PauseWorkflow"),
+			Procedure:  WorkflowServicePauseWorkflowProcedure,
+		}
+	})
+	workflowServiceUnpauseWorkflowSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("UnpauseWorkflow"),
+			Procedure:  WorkflowServiceUnpauseWorkflowProcedure,
+		}
+	})
+	workflowServiceUpdateWorkflowOptionsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("UpdateWorkflowOptions"),
+			Procedure:  WorkflowServiceUpdateWorkflowOptionsProcedure,
+		}
+	})
+	workflowServiceDescribeWorkflowSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("DescribeWorkflow"),
+			Procedure:  WorkflowServiceDescribeWorkflowProcedure,
+		}
+	})
+	workflowServiceGetHistorySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("GetHistory"),
+			Procedure:  WorkflowServiceGetHistoryProcedure,
+		}
+	})
+	workflowServiceGetHistoryReverseSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("GetHistoryReverse"),
+			Procedure:  WorkflowServiceGetHistoryReverseProcedure,
+		}
+	})
+	workflowServiceListWorkflowsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("ListWorkflows"),
+			Procedure:  WorkflowServiceListWorkflowsProcedure,
+		}
+	})
+	workflowServiceScanWorkflowsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("ScanWorkflows"),
+			Procedure:  WorkflowServiceScanWorkflowsProcedure,
+		}
+	})
+	workflowServiceListOpenWorkflowsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("ListOpenWorkflows"),
+			Procedure:  WorkflowServiceListOpenWorkflowsProcedure,
+		}
+	})
+	workflowServiceListClosedWorkflowsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("ListClosedWorkflows"),
+			Procedure:  WorkflowServiceListClosedWorkflowsProcedure,
+		}
+	})
+	workflowServiceCountWorkflowsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("CountWorkflows"),
+			Procedure:  WorkflowServiceCountWorkflowsProcedure,
+		}
+	})
+	workflowServiceListArchivedExecutionsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("ListArchivedExecutions"),
+			Procedure:  WorkflowServiceListArchivedExecutionsProcedure,
+		}
+	})
+	workflowServiceGetArchivedHistorySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("GetArchivedHistory"),
+			Procedure:  WorkflowServiceGetArchivedHistoryProcedure,
+		}
+	})
+	workflowServicePollWorkflowVirtualTimeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("PollWorkflowVirtualTime"),
+			Procedure:  WorkflowServicePollWorkflowVirtualTimeProcedure,
+		}
+	})
+	workflowServiceCreateActivityRuleSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("CreateActivityRule"),
+			Procedure:  WorkflowServiceCreateActivityRuleProcedure,
+		}
+	})
+	workflowServiceDescribeActivityRuleSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("DescribeActivityRule"),
+			Procedure:  WorkflowServiceDescribeActivityRuleProcedure,
+		}
+	})
+	workflowServiceDeleteActivityRuleSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("DeleteActivityRule"),
+			Procedure:  WorkflowServiceDeleteActivityRuleProcedure,
+		}
+	})
+	workflowServiceListActivityRulesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("ListActivityRules"),
+			Procedure:  WorkflowServiceListActivityRulesProcedure,
+		}
+	})
+	workflowServiceTriggerActivityRuleSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods().ByName("TriggerActivityRule"),
+			Procedure:  WorkflowServiceTriggerActivityRuleProcedure,
+		}
+	})
+)
+
 // WorkflowServiceClient is a client for the chronos.WorkflowService service.
 type WorkflowServiceClient interface {
-	StartWorkflow(context.Context, *connect.Request[chronos.StartWorkflowRequest]) (*connect.Response[chronos.StartWorkflowResponse], error)
-	ExecuteMultiOperation(context.Context, *connect.Request[chronos.ExecuteMultiOperationRequest]) (*connect.Response[chronos.ExecuteMultiOperationResponse], error)
-	SignalWorkflow(context.Context, *connect.Request[chronos.SignalWorkflowRequest]) (*connect.Response[chronos.SignalWorkflowResponse], error)
-	SignalOrStartWorkflow(context.Context, *connect.Request[chronos.SignalOrStartWorkflowRequest]) (*connect.Response[chronos.SignalOrStartWorkflowResponse], error)
-	QueryWorkflow(context.Context, *connect.Request[chronos.QueryWorkflowRequest]) (*connect.Response[chronos.QueryWorkflowResponse], error)
-	UpdateWorkflow(context.Context, *connect.Request[chronos.UpdateWorkflowRequest]) (*connect.Response[chronos.UpdateWorkflowResponse], error)
-	PollUpdate(context.Context, *connect.Request[chronos.PollUpdateRequest]) (*connect.Response[chronos.PollUpdateResponse], error)
-	CancelWorkflow(context.Context, *connect.Request[chronos.CancelWorkflowRequest]) (*connect.Response[chronos.CancelWorkflowResponse], error)
-	TerminateWorkflow(context.Context, *connect.Request[chronos.TerminateWorkflowRequest]) (*connect.Response[chronos.TerminateWorkflowResponse], error)
-	ResetWorkflow(context.Context, *connect.Request[chronos.ResetWorkflowRequest]) (*connect.Response[chronos.ResetWorkflowResponse], error)
-	DeleteWorkflow(context.Context, *connect.Request[chronos.DeleteWorkflowRequest]) (*connect.Response[chronos.DeleteWorkflowResponse], error)
-	PauseWorkflow(context.Context, *connect.Request[chronos.PauseWorkflowRequest]) (*connect.Response[chronos.PauseWorkflowResponse], error)
-	UnpauseWorkflow(context.Context, *connect.Request[chronos.UnpauseWorkflowRequest]) (*connect.Response[chronos.UnpauseWorkflowResponse], error)
-	UpdateWorkflowOptions(context.Context, *connect.Request[chronos.UpdateWorkflowOptionsRequest]) (*connect.Response[chronos.UpdateWorkflowOptionsResponse], error)
-	DescribeWorkflow(context.Context, *connect.Request[chronos.DescribeWorkflowRequest]) (*connect.Response[chronos.DescribeWorkflowResponse], error)
-	GetHistory(context.Context, *connect.Request[chronos.GetHistoryRequest]) (*connect.Response[chronos.GetHistoryResponse], error)
-	GetHistoryReverse(context.Context, *connect.Request[chronos.GetHistoryReverseRequest]) (*connect.Response[chronos.GetHistoryReverseResponse], error)
-	ListWorkflows(context.Context, *connect.Request[chronos.ListWorkflowsRequest]) (*connect.Response[chronos.ListWorkflowsResponse], error)
-	ScanWorkflows(context.Context, *connect.Request[chronos.ScanWorkflowsRequest]) (*connect.Response[chronos.ScanWorkflowsResponse], error)
-	ListOpenWorkflows(context.Context, *connect.Request[chronos.ListOpenWorkflowsRequest]) (*connect.Response[chronos.ListOpenWorkflowsResponse], error)
-	ListClosedWorkflows(context.Context, *connect.Request[chronos.ListClosedWorkflowsRequest]) (*connect.Response[chronos.ListClosedWorkflowsResponse], error)
-	CountWorkflows(context.Context, *connect.Request[chronos.CountWorkflowsRequest]) (*connect.Response[chronos.CountWorkflowsResponse], error)
-	ListArchivedExecutions(context.Context, *connect.Request[chronos.ListArchivedExecutionsRequest]) (*connect.Response[chronos.ListArchivedExecutionsResponse], error)
-	GetArchivedHistory(context.Context, *connect.Request[chronos.GetArchivedHistoryRequest]) (*connect.Response[chronos.GetArchivedHistoryResponse], error)
-	PollWorkflowVirtualTime(context.Context, *connect.Request[chronos.PollWorkflowVirtualTimeRequest]) (*connect.Response[chronos.PollWorkflowVirtualTimeResponse], error)
-	CreateActivityRule(context.Context, *connect.Request[chronos.CreateActivityRuleRequest]) (*connect.Response[chronos.CreateActivityRuleResponse], error)
-	DescribeActivityRule(context.Context, *connect.Request[chronos.DescribeActivityRuleRequest]) (*connect.Response[chronos.DescribeActivityRuleResponse], error)
-	DeleteActivityRule(context.Context, *connect.Request[chronos.DeleteActivityRuleRequest]) (*connect.Response[chronos.DeleteActivityRuleResponse], error)
-	ListActivityRules(context.Context, *connect.Request[chronos.ListActivityRulesRequest]) (*connect.Response[chronos.ListActivityRulesResponse], error)
-	TriggerActivityRule(context.Context, *connect.Request[chronos.TriggerActivityRuleRequest]) (*connect.Response[chronos.TriggerActivityRuleResponse], error)
+	StartWorkflow(context.Context, *chronos.StartWorkflowRequest) (*chronos.StartWorkflowResponse, error)
+	ExecuteMultiOperation(context.Context, *chronos.ExecuteMultiOperationRequest) (*chronos.ExecuteMultiOperationResponse, error)
+	SignalWorkflow(context.Context, *chronos.SignalWorkflowRequest) (*chronos.SignalWorkflowResponse, error)
+	SignalOrStartWorkflow(context.Context, *chronos.SignalOrStartWorkflowRequest) (*chronos.SignalOrStartWorkflowResponse, error)
+	QueryWorkflow(context.Context, *chronos.QueryWorkflowRequest) (*chronos.QueryWorkflowResponse, error)
+	UpdateWorkflow(context.Context, *chronos.UpdateWorkflowRequest) (*chronos.UpdateWorkflowResponse, error)
+	PollUpdate(context.Context, *chronos.PollUpdateRequest) (*chronos.PollUpdateResponse, error)
+	CancelWorkflow(context.Context, *chronos.CancelWorkflowRequest) (*chronos.CancelWorkflowResponse, error)
+	TerminateWorkflow(context.Context, *chronos.TerminateWorkflowRequest) (*chronos.TerminateWorkflowResponse, error)
+	ResetWorkflow(context.Context, *chronos.ResetWorkflowRequest) (*chronos.ResetWorkflowResponse, error)
+	DeleteWorkflow(context.Context, *chronos.DeleteWorkflowRequest) (*chronos.DeleteWorkflowResponse, error)
+	PauseWorkflow(context.Context, *chronos.PauseWorkflowRequest) (*chronos.PauseWorkflowResponse, error)
+	UnpauseWorkflow(context.Context, *chronos.UnpauseWorkflowRequest) (*chronos.UnpauseWorkflowResponse, error)
+	UpdateWorkflowOptions(context.Context, *chronos.UpdateWorkflowOptionsRequest) (*chronos.UpdateWorkflowOptionsResponse, error)
+	DescribeWorkflow(context.Context, *chronos.DescribeWorkflowRequest) (*chronos.DescribeWorkflowResponse, error)
+	GetHistory(context.Context, *chronos.GetHistoryRequest) (*chronos.GetHistoryResponse, error)
+	GetHistoryReverse(context.Context, *chronos.GetHistoryReverseRequest) (*chronos.GetHistoryReverseResponse, error)
+	ListWorkflows(context.Context, *chronos.ListWorkflowsRequest) (*chronos.ListWorkflowsResponse, error)
+	ScanWorkflows(context.Context, *chronos.ScanWorkflowsRequest) (*chronos.ScanWorkflowsResponse, error)
+	ListOpenWorkflows(context.Context, *chronos.ListOpenWorkflowsRequest) (*chronos.ListOpenWorkflowsResponse, error)
+	ListClosedWorkflows(context.Context, *chronos.ListClosedWorkflowsRequest) (*chronos.ListClosedWorkflowsResponse, error)
+	CountWorkflows(context.Context, *chronos.CountWorkflowsRequest) (*chronos.CountWorkflowsResponse, error)
+	ListArchivedExecutions(context.Context, *chronos.ListArchivedExecutionsRequest) (*chronos.ListArchivedExecutionsResponse, error)
+	GetArchivedHistory(context.Context, *chronos.GetArchivedHistoryRequest) (*chronos.GetArchivedHistoryResponse, error)
+	PollWorkflowVirtualTime(context.Context, *chronos.PollWorkflowVirtualTimeRequest) (*chronos.PollWorkflowVirtualTimeResponse, error)
+	CreateActivityRule(context.Context, *chronos.CreateActivityRuleRequest) (*chronos.CreateActivityRuleResponse, error)
+	DescribeActivityRule(context.Context, *chronos.DescribeActivityRuleRequest) (*chronos.DescribeActivityRuleResponse, error)
+	DeleteActivityRule(context.Context, *chronos.DeleteActivityRuleRequest) (*chronos.DeleteActivityRuleResponse, error)
+	ListActivityRules(context.Context, *chronos.ListActivityRulesRequest) (*chronos.ListActivityRulesResponse, error)
+	TriggerActivityRule(context.Context, *chronos.TriggerActivityRuleRequest) (*chronos.TriggerActivityRuleResponse, error)
 }
 
-// NewWorkflowServiceClient constructs a client for the chronos.WorkflowService service. By default,
-// it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and
-// sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC()
-// or connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewWorkflowServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) WorkflowServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	workflowServiceMethods := chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods()
-	return &workflowServiceClient{
-		startWorkflow: connect.NewClient[chronos.StartWorkflowRequest, chronos.StartWorkflowResponse](
-			httpClient,
-			baseURL+WorkflowServiceStartWorkflowProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("StartWorkflow")),
-			connect.WithClientOptions(opts...),
-		),
-		executeMultiOperation: connect.NewClient[chronos.ExecuteMultiOperationRequest, chronos.ExecuteMultiOperationResponse](
-			httpClient,
-			baseURL+WorkflowServiceExecuteMultiOperationProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("ExecuteMultiOperation")),
-			connect.WithClientOptions(opts...),
-		),
-		signalWorkflow: connect.NewClient[chronos.SignalWorkflowRequest, chronos.SignalWorkflowResponse](
-			httpClient,
-			baseURL+WorkflowServiceSignalWorkflowProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("SignalWorkflow")),
-			connect.WithClientOptions(opts...),
-		),
-		signalOrStartWorkflow: connect.NewClient[chronos.SignalOrStartWorkflowRequest, chronos.SignalOrStartWorkflowResponse](
-			httpClient,
-			baseURL+WorkflowServiceSignalOrStartWorkflowProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("SignalOrStartWorkflow")),
-			connect.WithClientOptions(opts...),
-		),
-		queryWorkflow: connect.NewClient[chronos.QueryWorkflowRequest, chronos.QueryWorkflowResponse](
-			httpClient,
-			baseURL+WorkflowServiceQueryWorkflowProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("QueryWorkflow")),
-			connect.WithClientOptions(opts...),
-		),
-		updateWorkflow: connect.NewClient[chronos.UpdateWorkflowRequest, chronos.UpdateWorkflowResponse](
-			httpClient,
-			baseURL+WorkflowServiceUpdateWorkflowProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("UpdateWorkflow")),
-			connect.WithClientOptions(opts...),
-		),
-		pollUpdate: connect.NewClient[chronos.PollUpdateRequest, chronos.PollUpdateResponse](
-			httpClient,
-			baseURL+WorkflowServicePollUpdateProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("PollUpdate")),
-			connect.WithClientOptions(opts...),
-		),
-		cancelWorkflow: connect.NewClient[chronos.CancelWorkflowRequest, chronos.CancelWorkflowResponse](
-			httpClient,
-			baseURL+WorkflowServiceCancelWorkflowProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("CancelWorkflow")),
-			connect.WithClientOptions(opts...),
-		),
-		terminateWorkflow: connect.NewClient[chronos.TerminateWorkflowRequest, chronos.TerminateWorkflowResponse](
-			httpClient,
-			baseURL+WorkflowServiceTerminateWorkflowProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("TerminateWorkflow")),
-			connect.WithClientOptions(opts...),
-		),
-		resetWorkflow: connect.NewClient[chronos.ResetWorkflowRequest, chronos.ResetWorkflowResponse](
-			httpClient,
-			baseURL+WorkflowServiceResetWorkflowProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("ResetWorkflow")),
-			connect.WithClientOptions(opts...),
-		),
-		deleteWorkflow: connect.NewClient[chronos.DeleteWorkflowRequest, chronos.DeleteWorkflowResponse](
-			httpClient,
-			baseURL+WorkflowServiceDeleteWorkflowProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("DeleteWorkflow")),
-			connect.WithClientOptions(opts...),
-		),
-		pauseWorkflow: connect.NewClient[chronos.PauseWorkflowRequest, chronos.PauseWorkflowResponse](
-			httpClient,
-			baseURL+WorkflowServicePauseWorkflowProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("PauseWorkflow")),
-			connect.WithClientOptions(opts...),
-		),
-		unpauseWorkflow: connect.NewClient[chronos.UnpauseWorkflowRequest, chronos.UnpauseWorkflowResponse](
-			httpClient,
-			baseURL+WorkflowServiceUnpauseWorkflowProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("UnpauseWorkflow")),
-			connect.WithClientOptions(opts...),
-		),
-		updateWorkflowOptions: connect.NewClient[chronos.UpdateWorkflowOptionsRequest, chronos.UpdateWorkflowOptionsResponse](
-			httpClient,
-			baseURL+WorkflowServiceUpdateWorkflowOptionsProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("UpdateWorkflowOptions")),
-			connect.WithClientOptions(opts...),
-		),
-		describeWorkflow: connect.NewClient[chronos.DescribeWorkflowRequest, chronos.DescribeWorkflowResponse](
-			httpClient,
-			baseURL+WorkflowServiceDescribeWorkflowProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("DescribeWorkflow")),
-			connect.WithClientOptions(opts...),
-		),
-		getHistory: connect.NewClient[chronos.GetHistoryRequest, chronos.GetHistoryResponse](
-			httpClient,
-			baseURL+WorkflowServiceGetHistoryProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("GetHistory")),
-			connect.WithClientOptions(opts...),
-		),
-		getHistoryReverse: connect.NewClient[chronos.GetHistoryReverseRequest, chronos.GetHistoryReverseResponse](
-			httpClient,
-			baseURL+WorkflowServiceGetHistoryReverseProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("GetHistoryReverse")),
-			connect.WithClientOptions(opts...),
-		),
-		listWorkflows: connect.NewClient[chronos.ListWorkflowsRequest, chronos.ListWorkflowsResponse](
-			httpClient,
-			baseURL+WorkflowServiceListWorkflowsProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("ListWorkflows")),
-			connect.WithClientOptions(opts...),
-		),
-		scanWorkflows: connect.NewClient[chronos.ScanWorkflowsRequest, chronos.ScanWorkflowsResponse](
-			httpClient,
-			baseURL+WorkflowServiceScanWorkflowsProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("ScanWorkflows")),
-			connect.WithClientOptions(opts...),
-		),
-		listOpenWorkflows: connect.NewClient[chronos.ListOpenWorkflowsRequest, chronos.ListOpenWorkflowsResponse](
-			httpClient,
-			baseURL+WorkflowServiceListOpenWorkflowsProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("ListOpenWorkflows")),
-			connect.WithClientOptions(opts...),
-		),
-		listClosedWorkflows: connect.NewClient[chronos.ListClosedWorkflowsRequest, chronos.ListClosedWorkflowsResponse](
-			httpClient,
-			baseURL+WorkflowServiceListClosedWorkflowsProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("ListClosedWorkflows")),
-			connect.WithClientOptions(opts...),
-		),
-		countWorkflows: connect.NewClient[chronos.CountWorkflowsRequest, chronos.CountWorkflowsResponse](
-			httpClient,
-			baseURL+WorkflowServiceCountWorkflowsProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("CountWorkflows")),
-			connect.WithClientOptions(opts...),
-		),
-		listArchivedExecutions: connect.NewClient[chronos.ListArchivedExecutionsRequest, chronos.ListArchivedExecutionsResponse](
-			httpClient,
-			baseURL+WorkflowServiceListArchivedExecutionsProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("ListArchivedExecutions")),
-			connect.WithClientOptions(opts...),
-		),
-		getArchivedHistory: connect.NewClient[chronos.GetArchivedHistoryRequest, chronos.GetArchivedHistoryResponse](
-			httpClient,
-			baseURL+WorkflowServiceGetArchivedHistoryProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("GetArchivedHistory")),
-			connect.WithClientOptions(opts...),
-		),
-		pollWorkflowVirtualTime: connect.NewClient[chronos.PollWorkflowVirtualTimeRequest, chronos.PollWorkflowVirtualTimeResponse](
-			httpClient,
-			baseURL+WorkflowServicePollWorkflowVirtualTimeProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("PollWorkflowVirtualTime")),
-			connect.WithClientOptions(opts...),
-		),
-		createActivityRule: connect.NewClient[chronos.CreateActivityRuleRequest, chronos.CreateActivityRuleResponse](
-			httpClient,
-			baseURL+WorkflowServiceCreateActivityRuleProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("CreateActivityRule")),
-			connect.WithClientOptions(opts...),
-		),
-		describeActivityRule: connect.NewClient[chronos.DescribeActivityRuleRequest, chronos.DescribeActivityRuleResponse](
-			httpClient,
-			baseURL+WorkflowServiceDescribeActivityRuleProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("DescribeActivityRule")),
-			connect.WithClientOptions(opts...),
-		),
-		deleteActivityRule: connect.NewClient[chronos.DeleteActivityRuleRequest, chronos.DeleteActivityRuleResponse](
-			httpClient,
-			baseURL+WorkflowServiceDeleteActivityRuleProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("DeleteActivityRule")),
-			connect.WithClientOptions(opts...),
-		),
-		listActivityRules: connect.NewClient[chronos.ListActivityRulesRequest, chronos.ListActivityRulesResponse](
-			httpClient,
-			baseURL+WorkflowServiceListActivityRulesProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("ListActivityRules")),
-			connect.WithClientOptions(opts...),
-		),
-		triggerActivityRule: connect.NewClient[chronos.TriggerActivityRuleRequest, chronos.TriggerActivityRuleResponse](
-			httpClient,
-			baseURL+WorkflowServiceTriggerActivityRuleProcedure,
-			connect.WithSchema(workflowServiceMethods.ByName("TriggerActivityRule")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// workflowServiceClient implements WorkflowServiceClient.
-type workflowServiceClient struct {
-	startWorkflow           *connect.Client[chronos.StartWorkflowRequest, chronos.StartWorkflowResponse]
-	executeMultiOperation   *connect.Client[chronos.ExecuteMultiOperationRequest, chronos.ExecuteMultiOperationResponse]
-	signalWorkflow          *connect.Client[chronos.SignalWorkflowRequest, chronos.SignalWorkflowResponse]
-	signalOrStartWorkflow   *connect.Client[chronos.SignalOrStartWorkflowRequest, chronos.SignalOrStartWorkflowResponse]
-	queryWorkflow           *connect.Client[chronos.QueryWorkflowRequest, chronos.QueryWorkflowResponse]
-	updateWorkflow          *connect.Client[chronos.UpdateWorkflowRequest, chronos.UpdateWorkflowResponse]
-	pollUpdate              *connect.Client[chronos.PollUpdateRequest, chronos.PollUpdateResponse]
-	cancelWorkflow          *connect.Client[chronos.CancelWorkflowRequest, chronos.CancelWorkflowResponse]
-	terminateWorkflow       *connect.Client[chronos.TerminateWorkflowRequest, chronos.TerminateWorkflowResponse]
-	resetWorkflow           *connect.Client[chronos.ResetWorkflowRequest, chronos.ResetWorkflowResponse]
-	deleteWorkflow          *connect.Client[chronos.DeleteWorkflowRequest, chronos.DeleteWorkflowResponse]
-	pauseWorkflow           *connect.Client[chronos.PauseWorkflowRequest, chronos.PauseWorkflowResponse]
-	unpauseWorkflow         *connect.Client[chronos.UnpauseWorkflowRequest, chronos.UnpauseWorkflowResponse]
-	updateWorkflowOptions   *connect.Client[chronos.UpdateWorkflowOptionsRequest, chronos.UpdateWorkflowOptionsResponse]
-	describeWorkflow        *connect.Client[chronos.DescribeWorkflowRequest, chronos.DescribeWorkflowResponse]
-	getHistory              *connect.Client[chronos.GetHistoryRequest, chronos.GetHistoryResponse]
-	getHistoryReverse       *connect.Client[chronos.GetHistoryReverseRequest, chronos.GetHistoryReverseResponse]
-	listWorkflows           *connect.Client[chronos.ListWorkflowsRequest, chronos.ListWorkflowsResponse]
-	scanWorkflows           *connect.Client[chronos.ScanWorkflowsRequest, chronos.ScanWorkflowsResponse]
-	listOpenWorkflows       *connect.Client[chronos.ListOpenWorkflowsRequest, chronos.ListOpenWorkflowsResponse]
-	listClosedWorkflows     *connect.Client[chronos.ListClosedWorkflowsRequest, chronos.ListClosedWorkflowsResponse]
-	countWorkflows          *connect.Client[chronos.CountWorkflowsRequest, chronos.CountWorkflowsResponse]
-	listArchivedExecutions  *connect.Client[chronos.ListArchivedExecutionsRequest, chronos.ListArchivedExecutionsResponse]
-	getArchivedHistory      *connect.Client[chronos.GetArchivedHistoryRequest, chronos.GetArchivedHistoryResponse]
-	pollWorkflowVirtualTime *connect.Client[chronos.PollWorkflowVirtualTimeRequest, chronos.PollWorkflowVirtualTimeResponse]
-	createActivityRule      *connect.Client[chronos.CreateActivityRuleRequest, chronos.CreateActivityRuleResponse]
-	describeActivityRule    *connect.Client[chronos.DescribeActivityRuleRequest, chronos.DescribeActivityRuleResponse]
-	deleteActivityRule      *connect.Client[chronos.DeleteActivityRuleRequest, chronos.DeleteActivityRuleResponse]
-	listActivityRules       *connect.Client[chronos.ListActivityRulesRequest, chronos.ListActivityRulesResponse]
-	triggerActivityRule     *connect.Client[chronos.TriggerActivityRuleRequest, chronos.TriggerActivityRuleResponse]
-}
-
-// StartWorkflow calls chronos.WorkflowService.StartWorkflow.
-func (c *workflowServiceClient) StartWorkflow(ctx context.Context, req *connect.Request[chronos.StartWorkflowRequest]) (*connect.Response[chronos.StartWorkflowResponse], error) {
-	return c.startWorkflow.CallUnary(ctx, req)
-}
-
-// ExecuteMultiOperation calls chronos.WorkflowService.ExecuteMultiOperation.
-func (c *workflowServiceClient) ExecuteMultiOperation(ctx context.Context, req *connect.Request[chronos.ExecuteMultiOperationRequest]) (*connect.Response[chronos.ExecuteMultiOperationResponse], error) {
-	return c.executeMultiOperation.CallUnary(ctx, req)
-}
-
-// SignalWorkflow calls chronos.WorkflowService.SignalWorkflow.
-func (c *workflowServiceClient) SignalWorkflow(ctx context.Context, req *connect.Request[chronos.SignalWorkflowRequest]) (*connect.Response[chronos.SignalWorkflowResponse], error) {
-	return c.signalWorkflow.CallUnary(ctx, req)
-}
-
-// SignalOrStartWorkflow calls chronos.WorkflowService.SignalOrStartWorkflow.
-func (c *workflowServiceClient) SignalOrStartWorkflow(ctx context.Context, req *connect.Request[chronos.SignalOrStartWorkflowRequest]) (*connect.Response[chronos.SignalOrStartWorkflowResponse], error) {
-	return c.signalOrStartWorkflow.CallUnary(ctx, req)
-}
-
-// QueryWorkflow calls chronos.WorkflowService.QueryWorkflow.
-func (c *workflowServiceClient) QueryWorkflow(ctx context.Context, req *connect.Request[chronos.QueryWorkflowRequest]) (*connect.Response[chronos.QueryWorkflowResponse], error) {
-	return c.queryWorkflow.CallUnary(ctx, req)
-}
-
-// UpdateWorkflow calls chronos.WorkflowService.UpdateWorkflow.
-func (c *workflowServiceClient) UpdateWorkflow(ctx context.Context, req *connect.Request[chronos.UpdateWorkflowRequest]) (*connect.Response[chronos.UpdateWorkflowResponse], error) {
-	return c.updateWorkflow.CallUnary(ctx, req)
-}
-
-// PollUpdate calls chronos.WorkflowService.PollUpdate.
-func (c *workflowServiceClient) PollUpdate(ctx context.Context, req *connect.Request[chronos.PollUpdateRequest]) (*connect.Response[chronos.PollUpdateResponse], error) {
-	return c.pollUpdate.CallUnary(ctx, req)
-}
-
-// CancelWorkflow calls chronos.WorkflowService.CancelWorkflow.
-func (c *workflowServiceClient) CancelWorkflow(ctx context.Context, req *connect.Request[chronos.CancelWorkflowRequest]) (*connect.Response[chronos.CancelWorkflowResponse], error) {
-	return c.cancelWorkflow.CallUnary(ctx, req)
-}
-
-// TerminateWorkflow calls chronos.WorkflowService.TerminateWorkflow.
-func (c *workflowServiceClient) TerminateWorkflow(ctx context.Context, req *connect.Request[chronos.TerminateWorkflowRequest]) (*connect.Response[chronos.TerminateWorkflowResponse], error) {
-	return c.terminateWorkflow.CallUnary(ctx, req)
-}
-
-// ResetWorkflow calls chronos.WorkflowService.ResetWorkflow.
-func (c *workflowServiceClient) ResetWorkflow(ctx context.Context, req *connect.Request[chronos.ResetWorkflowRequest]) (*connect.Response[chronos.ResetWorkflowResponse], error) {
-	return c.resetWorkflow.CallUnary(ctx, req)
-}
-
-// DeleteWorkflow calls chronos.WorkflowService.DeleteWorkflow.
-func (c *workflowServiceClient) DeleteWorkflow(ctx context.Context, req *connect.Request[chronos.DeleteWorkflowRequest]) (*connect.Response[chronos.DeleteWorkflowResponse], error) {
-	return c.deleteWorkflow.CallUnary(ctx, req)
-}
-
-// PauseWorkflow calls chronos.WorkflowService.PauseWorkflow.
-func (c *workflowServiceClient) PauseWorkflow(ctx context.Context, req *connect.Request[chronos.PauseWorkflowRequest]) (*connect.Response[chronos.PauseWorkflowResponse], error) {
-	return c.pauseWorkflow.CallUnary(ctx, req)
-}
-
-// UnpauseWorkflow calls chronos.WorkflowService.UnpauseWorkflow.
-func (c *workflowServiceClient) UnpauseWorkflow(ctx context.Context, req *connect.Request[chronos.UnpauseWorkflowRequest]) (*connect.Response[chronos.UnpauseWorkflowResponse], error) {
-	return c.unpauseWorkflow.CallUnary(ctx, req)
-}
-
-// UpdateWorkflowOptions calls chronos.WorkflowService.UpdateWorkflowOptions.
-func (c *workflowServiceClient) UpdateWorkflowOptions(ctx context.Context, req *connect.Request[chronos.UpdateWorkflowOptionsRequest]) (*connect.Response[chronos.UpdateWorkflowOptionsResponse], error) {
-	return c.updateWorkflowOptions.CallUnary(ctx, req)
-}
-
-// DescribeWorkflow calls chronos.WorkflowService.DescribeWorkflow.
-func (c *workflowServiceClient) DescribeWorkflow(ctx context.Context, req *connect.Request[chronos.DescribeWorkflowRequest]) (*connect.Response[chronos.DescribeWorkflowResponse], error) {
-	return c.describeWorkflow.CallUnary(ctx, req)
-}
-
-// GetHistory calls chronos.WorkflowService.GetHistory.
-func (c *workflowServiceClient) GetHistory(ctx context.Context, req *connect.Request[chronos.GetHistoryRequest]) (*connect.Response[chronos.GetHistoryResponse], error) {
-	return c.getHistory.CallUnary(ctx, req)
-}
-
-// GetHistoryReverse calls chronos.WorkflowService.GetHistoryReverse.
-func (c *workflowServiceClient) GetHistoryReverse(ctx context.Context, req *connect.Request[chronos.GetHistoryReverseRequest]) (*connect.Response[chronos.GetHistoryReverseResponse], error) {
-	return c.getHistoryReverse.CallUnary(ctx, req)
-}
-
-// ListWorkflows calls chronos.WorkflowService.ListWorkflows.
-func (c *workflowServiceClient) ListWorkflows(ctx context.Context, req *connect.Request[chronos.ListWorkflowsRequest]) (*connect.Response[chronos.ListWorkflowsResponse], error) {
-	return c.listWorkflows.CallUnary(ctx, req)
-}
-
-// ScanWorkflows calls chronos.WorkflowService.ScanWorkflows.
-func (c *workflowServiceClient) ScanWorkflows(ctx context.Context, req *connect.Request[chronos.ScanWorkflowsRequest]) (*connect.Response[chronos.ScanWorkflowsResponse], error) {
-	return c.scanWorkflows.CallUnary(ctx, req)
-}
-
-// ListOpenWorkflows calls chronos.WorkflowService.ListOpenWorkflows.
-func (c *workflowServiceClient) ListOpenWorkflows(ctx context.Context, req *connect.Request[chronos.ListOpenWorkflowsRequest]) (*connect.Response[chronos.ListOpenWorkflowsResponse], error) {
-	return c.listOpenWorkflows.CallUnary(ctx, req)
-}
-
-// ListClosedWorkflows calls chronos.WorkflowService.ListClosedWorkflows.
-func (c *workflowServiceClient) ListClosedWorkflows(ctx context.Context, req *connect.Request[chronos.ListClosedWorkflowsRequest]) (*connect.Response[chronos.ListClosedWorkflowsResponse], error) {
-	return c.listClosedWorkflows.CallUnary(ctx, req)
-}
-
-// CountWorkflows calls chronos.WorkflowService.CountWorkflows.
-func (c *workflowServiceClient) CountWorkflows(ctx context.Context, req *connect.Request[chronos.CountWorkflowsRequest]) (*connect.Response[chronos.CountWorkflowsResponse], error) {
-	return c.countWorkflows.CallUnary(ctx, req)
-}
-
-// ListArchivedExecutions calls chronos.WorkflowService.ListArchivedExecutions.
-func (c *workflowServiceClient) ListArchivedExecutions(ctx context.Context, req *connect.Request[chronos.ListArchivedExecutionsRequest]) (*connect.Response[chronos.ListArchivedExecutionsResponse], error) {
-	return c.listArchivedExecutions.CallUnary(ctx, req)
-}
-
-// GetArchivedHistory calls chronos.WorkflowService.GetArchivedHistory.
-func (c *workflowServiceClient) GetArchivedHistory(ctx context.Context, req *connect.Request[chronos.GetArchivedHistoryRequest]) (*connect.Response[chronos.GetArchivedHistoryResponse], error) {
-	return c.getArchivedHistory.CallUnary(ctx, req)
-}
-
-// PollWorkflowVirtualTime calls chronos.WorkflowService.PollWorkflowVirtualTime.
-func (c *workflowServiceClient) PollWorkflowVirtualTime(ctx context.Context, req *connect.Request[chronos.PollWorkflowVirtualTimeRequest]) (*connect.Response[chronos.PollWorkflowVirtualTimeResponse], error) {
-	return c.pollWorkflowVirtualTime.CallUnary(ctx, req)
-}
-
-// CreateActivityRule calls chronos.WorkflowService.CreateActivityRule.
-func (c *workflowServiceClient) CreateActivityRule(ctx context.Context, req *connect.Request[chronos.CreateActivityRuleRequest]) (*connect.Response[chronos.CreateActivityRuleResponse], error) {
-	return c.createActivityRule.CallUnary(ctx, req)
-}
-
-// DescribeActivityRule calls chronos.WorkflowService.DescribeActivityRule.
-func (c *workflowServiceClient) DescribeActivityRule(ctx context.Context, req *connect.Request[chronos.DescribeActivityRuleRequest]) (*connect.Response[chronos.DescribeActivityRuleResponse], error) {
-	return c.describeActivityRule.CallUnary(ctx, req)
-}
-
-// DeleteActivityRule calls chronos.WorkflowService.DeleteActivityRule.
-func (c *workflowServiceClient) DeleteActivityRule(ctx context.Context, req *connect.Request[chronos.DeleteActivityRuleRequest]) (*connect.Response[chronos.DeleteActivityRuleResponse], error) {
-	return c.deleteActivityRule.CallUnary(ctx, req)
-}
-
-// ListActivityRules calls chronos.WorkflowService.ListActivityRules.
-func (c *workflowServiceClient) ListActivityRules(ctx context.Context, req *connect.Request[chronos.ListActivityRulesRequest]) (*connect.Response[chronos.ListActivityRulesResponse], error) {
-	return c.listActivityRules.CallUnary(ctx, req)
-}
-
-// TriggerActivityRule calls chronos.WorkflowService.TriggerActivityRule.
-func (c *workflowServiceClient) TriggerActivityRule(ctx context.Context, req *connect.Request[chronos.TriggerActivityRuleRequest]) (*connect.Response[chronos.TriggerActivityRuleResponse], error) {
-	return c.triggerActivityRule.CallUnary(ctx, req)
+// NewWorkflowServiceClient constructs a client for the chronos.WorkflowService service. Multiple
+// service clients may share a single connect.Client.
+func NewWorkflowServiceClient(client *connect.Client) WorkflowServiceClient {
+	return &workflowServiceClient{client: client}
 }
 
 // WorkflowServiceHandler is an implementation of the chronos.WorkflowService service.
 type WorkflowServiceHandler interface {
-	StartWorkflow(context.Context, *connect.Request[chronos.StartWorkflowRequest]) (*connect.Response[chronos.StartWorkflowResponse], error)
-	ExecuteMultiOperation(context.Context, *connect.Request[chronos.ExecuteMultiOperationRequest]) (*connect.Response[chronos.ExecuteMultiOperationResponse], error)
-	SignalWorkflow(context.Context, *connect.Request[chronos.SignalWorkflowRequest]) (*connect.Response[chronos.SignalWorkflowResponse], error)
-	SignalOrStartWorkflow(context.Context, *connect.Request[chronos.SignalOrStartWorkflowRequest]) (*connect.Response[chronos.SignalOrStartWorkflowResponse], error)
-	QueryWorkflow(context.Context, *connect.Request[chronos.QueryWorkflowRequest]) (*connect.Response[chronos.QueryWorkflowResponse], error)
-	UpdateWorkflow(context.Context, *connect.Request[chronos.UpdateWorkflowRequest]) (*connect.Response[chronos.UpdateWorkflowResponse], error)
-	PollUpdate(context.Context, *connect.Request[chronos.PollUpdateRequest]) (*connect.Response[chronos.PollUpdateResponse], error)
-	CancelWorkflow(context.Context, *connect.Request[chronos.CancelWorkflowRequest]) (*connect.Response[chronos.CancelWorkflowResponse], error)
-	TerminateWorkflow(context.Context, *connect.Request[chronos.TerminateWorkflowRequest]) (*connect.Response[chronos.TerminateWorkflowResponse], error)
-	ResetWorkflow(context.Context, *connect.Request[chronos.ResetWorkflowRequest]) (*connect.Response[chronos.ResetWorkflowResponse], error)
-	DeleteWorkflow(context.Context, *connect.Request[chronos.DeleteWorkflowRequest]) (*connect.Response[chronos.DeleteWorkflowResponse], error)
-	PauseWorkflow(context.Context, *connect.Request[chronos.PauseWorkflowRequest]) (*connect.Response[chronos.PauseWorkflowResponse], error)
-	UnpauseWorkflow(context.Context, *connect.Request[chronos.UnpauseWorkflowRequest]) (*connect.Response[chronos.UnpauseWorkflowResponse], error)
-	UpdateWorkflowOptions(context.Context, *connect.Request[chronos.UpdateWorkflowOptionsRequest]) (*connect.Response[chronos.UpdateWorkflowOptionsResponse], error)
-	DescribeWorkflow(context.Context, *connect.Request[chronos.DescribeWorkflowRequest]) (*connect.Response[chronos.DescribeWorkflowResponse], error)
-	GetHistory(context.Context, *connect.Request[chronos.GetHistoryRequest]) (*connect.Response[chronos.GetHistoryResponse], error)
-	GetHistoryReverse(context.Context, *connect.Request[chronos.GetHistoryReverseRequest]) (*connect.Response[chronos.GetHistoryReverseResponse], error)
-	ListWorkflows(context.Context, *connect.Request[chronos.ListWorkflowsRequest]) (*connect.Response[chronos.ListWorkflowsResponse], error)
-	ScanWorkflows(context.Context, *connect.Request[chronos.ScanWorkflowsRequest]) (*connect.Response[chronos.ScanWorkflowsResponse], error)
-	ListOpenWorkflows(context.Context, *connect.Request[chronos.ListOpenWorkflowsRequest]) (*connect.Response[chronos.ListOpenWorkflowsResponse], error)
-	ListClosedWorkflows(context.Context, *connect.Request[chronos.ListClosedWorkflowsRequest]) (*connect.Response[chronos.ListClosedWorkflowsResponse], error)
-	CountWorkflows(context.Context, *connect.Request[chronos.CountWorkflowsRequest]) (*connect.Response[chronos.CountWorkflowsResponse], error)
-	ListArchivedExecutions(context.Context, *connect.Request[chronos.ListArchivedExecutionsRequest]) (*connect.Response[chronos.ListArchivedExecutionsResponse], error)
-	GetArchivedHistory(context.Context, *connect.Request[chronos.GetArchivedHistoryRequest]) (*connect.Response[chronos.GetArchivedHistoryResponse], error)
-	PollWorkflowVirtualTime(context.Context, *connect.Request[chronos.PollWorkflowVirtualTimeRequest]) (*connect.Response[chronos.PollWorkflowVirtualTimeResponse], error)
-	CreateActivityRule(context.Context, *connect.Request[chronos.CreateActivityRuleRequest]) (*connect.Response[chronos.CreateActivityRuleResponse], error)
-	DescribeActivityRule(context.Context, *connect.Request[chronos.DescribeActivityRuleRequest]) (*connect.Response[chronos.DescribeActivityRuleResponse], error)
-	DeleteActivityRule(context.Context, *connect.Request[chronos.DeleteActivityRuleRequest]) (*connect.Response[chronos.DeleteActivityRuleResponse], error)
-	ListActivityRules(context.Context, *connect.Request[chronos.ListActivityRulesRequest]) (*connect.Response[chronos.ListActivityRulesResponse], error)
-	TriggerActivityRule(context.Context, *connect.Request[chronos.TriggerActivityRuleRequest]) (*connect.Response[chronos.TriggerActivityRuleResponse], error)
+	StartWorkflow(context.Context, *chronos.StartWorkflowRequest) (*chronos.StartWorkflowResponse, error)
+	ExecuteMultiOperation(context.Context, *chronos.ExecuteMultiOperationRequest) (*chronos.ExecuteMultiOperationResponse, error)
+	SignalWorkflow(context.Context, *chronos.SignalWorkflowRequest) (*chronos.SignalWorkflowResponse, error)
+	SignalOrStartWorkflow(context.Context, *chronos.SignalOrStartWorkflowRequest) (*chronos.SignalOrStartWorkflowResponse, error)
+	QueryWorkflow(context.Context, *chronos.QueryWorkflowRequest) (*chronos.QueryWorkflowResponse, error)
+	UpdateWorkflow(context.Context, *chronos.UpdateWorkflowRequest) (*chronos.UpdateWorkflowResponse, error)
+	PollUpdate(context.Context, *chronos.PollUpdateRequest) (*chronos.PollUpdateResponse, error)
+	CancelWorkflow(context.Context, *chronos.CancelWorkflowRequest) (*chronos.CancelWorkflowResponse, error)
+	TerminateWorkflow(context.Context, *chronos.TerminateWorkflowRequest) (*chronos.TerminateWorkflowResponse, error)
+	ResetWorkflow(context.Context, *chronos.ResetWorkflowRequest) (*chronos.ResetWorkflowResponse, error)
+	DeleteWorkflow(context.Context, *chronos.DeleteWorkflowRequest) (*chronos.DeleteWorkflowResponse, error)
+	PauseWorkflow(context.Context, *chronos.PauseWorkflowRequest) (*chronos.PauseWorkflowResponse, error)
+	UnpauseWorkflow(context.Context, *chronos.UnpauseWorkflowRequest) (*chronos.UnpauseWorkflowResponse, error)
+	UpdateWorkflowOptions(context.Context, *chronos.UpdateWorkflowOptionsRequest) (*chronos.UpdateWorkflowOptionsResponse, error)
+	DescribeWorkflow(context.Context, *chronos.DescribeWorkflowRequest) (*chronos.DescribeWorkflowResponse, error)
+	GetHistory(context.Context, *chronos.GetHistoryRequest) (*chronos.GetHistoryResponse, error)
+	GetHistoryReverse(context.Context, *chronos.GetHistoryReverseRequest) (*chronos.GetHistoryReverseResponse, error)
+	ListWorkflows(context.Context, *chronos.ListWorkflowsRequest) (*chronos.ListWorkflowsResponse, error)
+	ScanWorkflows(context.Context, *chronos.ScanWorkflowsRequest) (*chronos.ScanWorkflowsResponse, error)
+	ListOpenWorkflows(context.Context, *chronos.ListOpenWorkflowsRequest) (*chronos.ListOpenWorkflowsResponse, error)
+	ListClosedWorkflows(context.Context, *chronos.ListClosedWorkflowsRequest) (*chronos.ListClosedWorkflowsResponse, error)
+	CountWorkflows(context.Context, *chronos.CountWorkflowsRequest) (*chronos.CountWorkflowsResponse, error)
+	ListArchivedExecutions(context.Context, *chronos.ListArchivedExecutionsRequest) (*chronos.ListArchivedExecutionsResponse, error)
+	GetArchivedHistory(context.Context, *chronos.GetArchivedHistoryRequest) (*chronos.GetArchivedHistoryResponse, error)
+	PollWorkflowVirtualTime(context.Context, *chronos.PollWorkflowVirtualTimeRequest) (*chronos.PollWorkflowVirtualTimeResponse, error)
+	CreateActivityRule(context.Context, *chronos.CreateActivityRuleRequest) (*chronos.CreateActivityRuleResponse, error)
+	DescribeActivityRule(context.Context, *chronos.DescribeActivityRuleRequest) (*chronos.DescribeActivityRuleResponse, error)
+	DeleteActivityRule(context.Context, *chronos.DeleteActivityRuleRequest) (*chronos.DeleteActivityRuleResponse, error)
+	ListActivityRules(context.Context, *chronos.ListActivityRulesRequest) (*chronos.ListActivityRulesResponse, error)
+	TriggerActivityRule(context.Context, *chronos.TriggerActivityRuleRequest) (*chronos.TriggerActivityRuleResponse, error)
 }
 
-// NewWorkflowServiceHandler builds an HTTP handler from the service implementation. It returns the
-// path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewWorkflowServiceHandler(svc WorkflowServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	workflowServiceMethods := chronos.File_chronos_workflow_service_proto.Services().ByName("WorkflowService").Methods()
-	workflowServiceStartWorkflowHandler := connect.NewUnaryHandler(
-		WorkflowServiceStartWorkflowProcedure,
-		svc.StartWorkflow,
-		connect.WithSchema(workflowServiceMethods.ByName("StartWorkflow")),
-		connect.WithHandlerOptions(opts...),
+// RegisterWorkflowServiceHandler registers svc as the chronos.WorkflowService implementation on
+// server.
+func RegisterWorkflowServiceHandler(server *connect.Server, svc WorkflowServiceHandler) {
+	adapter := workflowServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: workflowServiceStartWorkflowSpec(), Handler: adapter.startWorkflow},
+		connect.Method{Spec: workflowServiceExecuteMultiOperationSpec(), Handler: adapter.executeMultiOperation},
+		connect.Method{Spec: workflowServiceSignalWorkflowSpec(), Handler: adapter.signalWorkflow},
+		connect.Method{Spec: workflowServiceSignalOrStartWorkflowSpec(), Handler: adapter.signalOrStartWorkflow},
+		connect.Method{Spec: workflowServiceQueryWorkflowSpec(), Handler: adapter.queryWorkflow},
+		connect.Method{Spec: workflowServiceUpdateWorkflowSpec(), Handler: adapter.updateWorkflow},
+		connect.Method{Spec: workflowServicePollUpdateSpec(), Handler: adapter.pollUpdate},
+		connect.Method{Spec: workflowServiceCancelWorkflowSpec(), Handler: adapter.cancelWorkflow},
+		connect.Method{Spec: workflowServiceTerminateWorkflowSpec(), Handler: adapter.terminateWorkflow},
+		connect.Method{Spec: workflowServiceResetWorkflowSpec(), Handler: adapter.resetWorkflow},
+		connect.Method{Spec: workflowServiceDeleteWorkflowSpec(), Handler: adapter.deleteWorkflow},
+		connect.Method{Spec: workflowServicePauseWorkflowSpec(), Handler: adapter.pauseWorkflow},
+		connect.Method{Spec: workflowServiceUnpauseWorkflowSpec(), Handler: adapter.unpauseWorkflow},
+		connect.Method{Spec: workflowServiceUpdateWorkflowOptionsSpec(), Handler: adapter.updateWorkflowOptions},
+		connect.Method{Spec: workflowServiceDescribeWorkflowSpec(), Handler: adapter.describeWorkflow},
+		connect.Method{Spec: workflowServiceGetHistorySpec(), Handler: adapter.getHistory},
+		connect.Method{Spec: workflowServiceGetHistoryReverseSpec(), Handler: adapter.getHistoryReverse},
+		connect.Method{Spec: workflowServiceListWorkflowsSpec(), Handler: adapter.listWorkflows},
+		connect.Method{Spec: workflowServiceScanWorkflowsSpec(), Handler: adapter.scanWorkflows},
+		connect.Method{Spec: workflowServiceListOpenWorkflowsSpec(), Handler: adapter.listOpenWorkflows},
+		connect.Method{Spec: workflowServiceListClosedWorkflowsSpec(), Handler: adapter.listClosedWorkflows},
+		connect.Method{Spec: workflowServiceCountWorkflowsSpec(), Handler: adapter.countWorkflows},
+		connect.Method{Spec: workflowServiceListArchivedExecutionsSpec(), Handler: adapter.listArchivedExecutions},
+		connect.Method{Spec: workflowServiceGetArchivedHistorySpec(), Handler: adapter.getArchivedHistory},
+		connect.Method{Spec: workflowServicePollWorkflowVirtualTimeSpec(), Handler: adapter.pollWorkflowVirtualTime},
+		connect.Method{Spec: workflowServiceCreateActivityRuleSpec(), Handler: adapter.createActivityRule},
+		connect.Method{Spec: workflowServiceDescribeActivityRuleSpec(), Handler: adapter.describeActivityRule},
+		connect.Method{Spec: workflowServiceDeleteActivityRuleSpec(), Handler: adapter.deleteActivityRule},
+		connect.Method{Spec: workflowServiceListActivityRulesSpec(), Handler: adapter.listActivityRules},
+		connect.Method{Spec: workflowServiceTriggerActivityRuleSpec(), Handler: adapter.triggerActivityRule},
 	)
-	workflowServiceExecuteMultiOperationHandler := connect.NewUnaryHandler(
-		WorkflowServiceExecuteMultiOperationProcedure,
-		svc.ExecuteMultiOperation,
-		connect.WithSchema(workflowServiceMethods.ByName("ExecuteMultiOperation")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceSignalWorkflowHandler := connect.NewUnaryHandler(
-		WorkflowServiceSignalWorkflowProcedure,
-		svc.SignalWorkflow,
-		connect.WithSchema(workflowServiceMethods.ByName("SignalWorkflow")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceSignalOrStartWorkflowHandler := connect.NewUnaryHandler(
-		WorkflowServiceSignalOrStartWorkflowProcedure,
-		svc.SignalOrStartWorkflow,
-		connect.WithSchema(workflowServiceMethods.ByName("SignalOrStartWorkflow")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceQueryWorkflowHandler := connect.NewUnaryHandler(
-		WorkflowServiceQueryWorkflowProcedure,
-		svc.QueryWorkflow,
-		connect.WithSchema(workflowServiceMethods.ByName("QueryWorkflow")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceUpdateWorkflowHandler := connect.NewUnaryHandler(
-		WorkflowServiceUpdateWorkflowProcedure,
-		svc.UpdateWorkflow,
-		connect.WithSchema(workflowServiceMethods.ByName("UpdateWorkflow")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServicePollUpdateHandler := connect.NewUnaryHandler(
-		WorkflowServicePollUpdateProcedure,
-		svc.PollUpdate,
-		connect.WithSchema(workflowServiceMethods.ByName("PollUpdate")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceCancelWorkflowHandler := connect.NewUnaryHandler(
-		WorkflowServiceCancelWorkflowProcedure,
-		svc.CancelWorkflow,
-		connect.WithSchema(workflowServiceMethods.ByName("CancelWorkflow")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceTerminateWorkflowHandler := connect.NewUnaryHandler(
-		WorkflowServiceTerminateWorkflowProcedure,
-		svc.TerminateWorkflow,
-		connect.WithSchema(workflowServiceMethods.ByName("TerminateWorkflow")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceResetWorkflowHandler := connect.NewUnaryHandler(
-		WorkflowServiceResetWorkflowProcedure,
-		svc.ResetWorkflow,
-		connect.WithSchema(workflowServiceMethods.ByName("ResetWorkflow")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceDeleteWorkflowHandler := connect.NewUnaryHandler(
-		WorkflowServiceDeleteWorkflowProcedure,
-		svc.DeleteWorkflow,
-		connect.WithSchema(workflowServiceMethods.ByName("DeleteWorkflow")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServicePauseWorkflowHandler := connect.NewUnaryHandler(
-		WorkflowServicePauseWorkflowProcedure,
-		svc.PauseWorkflow,
-		connect.WithSchema(workflowServiceMethods.ByName("PauseWorkflow")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceUnpauseWorkflowHandler := connect.NewUnaryHandler(
-		WorkflowServiceUnpauseWorkflowProcedure,
-		svc.UnpauseWorkflow,
-		connect.WithSchema(workflowServiceMethods.ByName("UnpauseWorkflow")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceUpdateWorkflowOptionsHandler := connect.NewUnaryHandler(
-		WorkflowServiceUpdateWorkflowOptionsProcedure,
-		svc.UpdateWorkflowOptions,
-		connect.WithSchema(workflowServiceMethods.ByName("UpdateWorkflowOptions")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceDescribeWorkflowHandler := connect.NewUnaryHandler(
-		WorkflowServiceDescribeWorkflowProcedure,
-		svc.DescribeWorkflow,
-		connect.WithSchema(workflowServiceMethods.ByName("DescribeWorkflow")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceGetHistoryHandler := connect.NewUnaryHandler(
-		WorkflowServiceGetHistoryProcedure,
-		svc.GetHistory,
-		connect.WithSchema(workflowServiceMethods.ByName("GetHistory")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceGetHistoryReverseHandler := connect.NewUnaryHandler(
-		WorkflowServiceGetHistoryReverseProcedure,
-		svc.GetHistoryReverse,
-		connect.WithSchema(workflowServiceMethods.ByName("GetHistoryReverse")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceListWorkflowsHandler := connect.NewUnaryHandler(
-		WorkflowServiceListWorkflowsProcedure,
-		svc.ListWorkflows,
-		connect.WithSchema(workflowServiceMethods.ByName("ListWorkflows")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceScanWorkflowsHandler := connect.NewUnaryHandler(
-		WorkflowServiceScanWorkflowsProcedure,
-		svc.ScanWorkflows,
-		connect.WithSchema(workflowServiceMethods.ByName("ScanWorkflows")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceListOpenWorkflowsHandler := connect.NewUnaryHandler(
-		WorkflowServiceListOpenWorkflowsProcedure,
-		svc.ListOpenWorkflows,
-		connect.WithSchema(workflowServiceMethods.ByName("ListOpenWorkflows")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceListClosedWorkflowsHandler := connect.NewUnaryHandler(
-		WorkflowServiceListClosedWorkflowsProcedure,
-		svc.ListClosedWorkflows,
-		connect.WithSchema(workflowServiceMethods.ByName("ListClosedWorkflows")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceCountWorkflowsHandler := connect.NewUnaryHandler(
-		WorkflowServiceCountWorkflowsProcedure,
-		svc.CountWorkflows,
-		connect.WithSchema(workflowServiceMethods.ByName("CountWorkflows")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceListArchivedExecutionsHandler := connect.NewUnaryHandler(
-		WorkflowServiceListArchivedExecutionsProcedure,
-		svc.ListArchivedExecutions,
-		connect.WithSchema(workflowServiceMethods.ByName("ListArchivedExecutions")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceGetArchivedHistoryHandler := connect.NewUnaryHandler(
-		WorkflowServiceGetArchivedHistoryProcedure,
-		svc.GetArchivedHistory,
-		connect.WithSchema(workflowServiceMethods.ByName("GetArchivedHistory")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServicePollWorkflowVirtualTimeHandler := connect.NewUnaryHandler(
-		WorkflowServicePollWorkflowVirtualTimeProcedure,
-		svc.PollWorkflowVirtualTime,
-		connect.WithSchema(workflowServiceMethods.ByName("PollWorkflowVirtualTime")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceCreateActivityRuleHandler := connect.NewUnaryHandler(
-		WorkflowServiceCreateActivityRuleProcedure,
-		svc.CreateActivityRule,
-		connect.WithSchema(workflowServiceMethods.ByName("CreateActivityRule")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceDescribeActivityRuleHandler := connect.NewUnaryHandler(
-		WorkflowServiceDescribeActivityRuleProcedure,
-		svc.DescribeActivityRule,
-		connect.WithSchema(workflowServiceMethods.ByName("DescribeActivityRule")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceDeleteActivityRuleHandler := connect.NewUnaryHandler(
-		WorkflowServiceDeleteActivityRuleProcedure,
-		svc.DeleteActivityRule,
-		connect.WithSchema(workflowServiceMethods.ByName("DeleteActivityRule")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceListActivityRulesHandler := connect.NewUnaryHandler(
-		WorkflowServiceListActivityRulesProcedure,
-		svc.ListActivityRules,
-		connect.WithSchema(workflowServiceMethods.ByName("ListActivityRules")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workflowServiceTriggerActivityRuleHandler := connect.NewUnaryHandler(
-		WorkflowServiceTriggerActivityRuleProcedure,
-		svc.TriggerActivityRule,
-		connect.WithSchema(workflowServiceMethods.ByName("TriggerActivityRule")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/chronos.WorkflowService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case WorkflowServiceStartWorkflowProcedure:
-			workflowServiceStartWorkflowHandler.ServeHTTP(w, r)
-		case WorkflowServiceExecuteMultiOperationProcedure:
-			workflowServiceExecuteMultiOperationHandler.ServeHTTP(w, r)
-		case WorkflowServiceSignalWorkflowProcedure:
-			workflowServiceSignalWorkflowHandler.ServeHTTP(w, r)
-		case WorkflowServiceSignalOrStartWorkflowProcedure:
-			workflowServiceSignalOrStartWorkflowHandler.ServeHTTP(w, r)
-		case WorkflowServiceQueryWorkflowProcedure:
-			workflowServiceQueryWorkflowHandler.ServeHTTP(w, r)
-		case WorkflowServiceUpdateWorkflowProcedure:
-			workflowServiceUpdateWorkflowHandler.ServeHTTP(w, r)
-		case WorkflowServicePollUpdateProcedure:
-			workflowServicePollUpdateHandler.ServeHTTP(w, r)
-		case WorkflowServiceCancelWorkflowProcedure:
-			workflowServiceCancelWorkflowHandler.ServeHTTP(w, r)
-		case WorkflowServiceTerminateWorkflowProcedure:
-			workflowServiceTerminateWorkflowHandler.ServeHTTP(w, r)
-		case WorkflowServiceResetWorkflowProcedure:
-			workflowServiceResetWorkflowHandler.ServeHTTP(w, r)
-		case WorkflowServiceDeleteWorkflowProcedure:
-			workflowServiceDeleteWorkflowHandler.ServeHTTP(w, r)
-		case WorkflowServicePauseWorkflowProcedure:
-			workflowServicePauseWorkflowHandler.ServeHTTP(w, r)
-		case WorkflowServiceUnpauseWorkflowProcedure:
-			workflowServiceUnpauseWorkflowHandler.ServeHTTP(w, r)
-		case WorkflowServiceUpdateWorkflowOptionsProcedure:
-			workflowServiceUpdateWorkflowOptionsHandler.ServeHTTP(w, r)
-		case WorkflowServiceDescribeWorkflowProcedure:
-			workflowServiceDescribeWorkflowHandler.ServeHTTP(w, r)
-		case WorkflowServiceGetHistoryProcedure:
-			workflowServiceGetHistoryHandler.ServeHTTP(w, r)
-		case WorkflowServiceGetHistoryReverseProcedure:
-			workflowServiceGetHistoryReverseHandler.ServeHTTP(w, r)
-		case WorkflowServiceListWorkflowsProcedure:
-			workflowServiceListWorkflowsHandler.ServeHTTP(w, r)
-		case WorkflowServiceScanWorkflowsProcedure:
-			workflowServiceScanWorkflowsHandler.ServeHTTP(w, r)
-		case WorkflowServiceListOpenWorkflowsProcedure:
-			workflowServiceListOpenWorkflowsHandler.ServeHTTP(w, r)
-		case WorkflowServiceListClosedWorkflowsProcedure:
-			workflowServiceListClosedWorkflowsHandler.ServeHTTP(w, r)
-		case WorkflowServiceCountWorkflowsProcedure:
-			workflowServiceCountWorkflowsHandler.ServeHTTP(w, r)
-		case WorkflowServiceListArchivedExecutionsProcedure:
-			workflowServiceListArchivedExecutionsHandler.ServeHTTP(w, r)
-		case WorkflowServiceGetArchivedHistoryProcedure:
-			workflowServiceGetArchivedHistoryHandler.ServeHTTP(w, r)
-		case WorkflowServicePollWorkflowVirtualTimeProcedure:
-			workflowServicePollWorkflowVirtualTimeHandler.ServeHTTP(w, r)
-		case WorkflowServiceCreateActivityRuleProcedure:
-			workflowServiceCreateActivityRuleHandler.ServeHTTP(w, r)
-		case WorkflowServiceDescribeActivityRuleProcedure:
-			workflowServiceDescribeActivityRuleHandler.ServeHTTP(w, r)
-		case WorkflowServiceDeleteActivityRuleProcedure:
-			workflowServiceDeleteActivityRuleHandler.ServeHTTP(w, r)
-		case WorkflowServiceListActivityRulesProcedure:
-			workflowServiceListActivityRulesHandler.ServeHTTP(w, r)
-		case WorkflowServiceTriggerActivityRuleProcedure:
-			workflowServiceTriggerActivityRuleHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedWorkflowServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedWorkflowServiceHandler struct{}
 
-func (UnimplementedWorkflowServiceHandler) StartWorkflow(context.Context, *connect.Request[chronos.StartWorkflowRequest]) (*connect.Response[chronos.StartWorkflowResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.StartWorkflow is not implemented"))
+func (UnimplementedWorkflowServiceHandler) StartWorkflow(context.Context, *chronos.StartWorkflowRequest) (*chronos.StartWorkflowResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.StartWorkflow is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) ExecuteMultiOperation(context.Context, *connect.Request[chronos.ExecuteMultiOperationRequest]) (*connect.Response[chronos.ExecuteMultiOperationResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.ExecuteMultiOperation is not implemented"))
+func (UnimplementedWorkflowServiceHandler) ExecuteMultiOperation(context.Context, *chronos.ExecuteMultiOperationRequest) (*chronos.ExecuteMultiOperationResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.ExecuteMultiOperation is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) SignalWorkflow(context.Context, *connect.Request[chronos.SignalWorkflowRequest]) (*connect.Response[chronos.SignalWorkflowResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.SignalWorkflow is not implemented"))
+func (UnimplementedWorkflowServiceHandler) SignalWorkflow(context.Context, *chronos.SignalWorkflowRequest) (*chronos.SignalWorkflowResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.SignalWorkflow is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) SignalOrStartWorkflow(context.Context, *connect.Request[chronos.SignalOrStartWorkflowRequest]) (*connect.Response[chronos.SignalOrStartWorkflowResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.SignalOrStartWorkflow is not implemented"))
+func (UnimplementedWorkflowServiceHandler) SignalOrStartWorkflow(context.Context, *chronos.SignalOrStartWorkflowRequest) (*chronos.SignalOrStartWorkflowResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.SignalOrStartWorkflow is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) QueryWorkflow(context.Context, *connect.Request[chronos.QueryWorkflowRequest]) (*connect.Response[chronos.QueryWorkflowResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.QueryWorkflow is not implemented"))
+func (UnimplementedWorkflowServiceHandler) QueryWorkflow(context.Context, *chronos.QueryWorkflowRequest) (*chronos.QueryWorkflowResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.QueryWorkflow is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) UpdateWorkflow(context.Context, *connect.Request[chronos.UpdateWorkflowRequest]) (*connect.Response[chronos.UpdateWorkflowResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.UpdateWorkflow is not implemented"))
+func (UnimplementedWorkflowServiceHandler) UpdateWorkflow(context.Context, *chronos.UpdateWorkflowRequest) (*chronos.UpdateWorkflowResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.UpdateWorkflow is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) PollUpdate(context.Context, *connect.Request[chronos.PollUpdateRequest]) (*connect.Response[chronos.PollUpdateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.PollUpdate is not implemented"))
+func (UnimplementedWorkflowServiceHandler) PollUpdate(context.Context, *chronos.PollUpdateRequest) (*chronos.PollUpdateResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.PollUpdate is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) CancelWorkflow(context.Context, *connect.Request[chronos.CancelWorkflowRequest]) (*connect.Response[chronos.CancelWorkflowResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.CancelWorkflow is not implemented"))
+func (UnimplementedWorkflowServiceHandler) CancelWorkflow(context.Context, *chronos.CancelWorkflowRequest) (*chronos.CancelWorkflowResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.CancelWorkflow is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) TerminateWorkflow(context.Context, *connect.Request[chronos.TerminateWorkflowRequest]) (*connect.Response[chronos.TerminateWorkflowResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.TerminateWorkflow is not implemented"))
+func (UnimplementedWorkflowServiceHandler) TerminateWorkflow(context.Context, *chronos.TerminateWorkflowRequest) (*chronos.TerminateWorkflowResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.TerminateWorkflow is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) ResetWorkflow(context.Context, *connect.Request[chronos.ResetWorkflowRequest]) (*connect.Response[chronos.ResetWorkflowResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.ResetWorkflow is not implemented"))
+func (UnimplementedWorkflowServiceHandler) ResetWorkflow(context.Context, *chronos.ResetWorkflowRequest) (*chronos.ResetWorkflowResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.ResetWorkflow is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) DeleteWorkflow(context.Context, *connect.Request[chronos.DeleteWorkflowRequest]) (*connect.Response[chronos.DeleteWorkflowResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.DeleteWorkflow is not implemented"))
+func (UnimplementedWorkflowServiceHandler) DeleteWorkflow(context.Context, *chronos.DeleteWorkflowRequest) (*chronos.DeleteWorkflowResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.DeleteWorkflow is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) PauseWorkflow(context.Context, *connect.Request[chronos.PauseWorkflowRequest]) (*connect.Response[chronos.PauseWorkflowResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.PauseWorkflow is not implemented"))
+func (UnimplementedWorkflowServiceHandler) PauseWorkflow(context.Context, *chronos.PauseWorkflowRequest) (*chronos.PauseWorkflowResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.PauseWorkflow is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) UnpauseWorkflow(context.Context, *connect.Request[chronos.UnpauseWorkflowRequest]) (*connect.Response[chronos.UnpauseWorkflowResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.UnpauseWorkflow is not implemented"))
+func (UnimplementedWorkflowServiceHandler) UnpauseWorkflow(context.Context, *chronos.UnpauseWorkflowRequest) (*chronos.UnpauseWorkflowResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.UnpauseWorkflow is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) UpdateWorkflowOptions(context.Context, *connect.Request[chronos.UpdateWorkflowOptionsRequest]) (*connect.Response[chronos.UpdateWorkflowOptionsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.UpdateWorkflowOptions is not implemented"))
+func (UnimplementedWorkflowServiceHandler) UpdateWorkflowOptions(context.Context, *chronos.UpdateWorkflowOptionsRequest) (*chronos.UpdateWorkflowOptionsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.UpdateWorkflowOptions is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) DescribeWorkflow(context.Context, *connect.Request[chronos.DescribeWorkflowRequest]) (*connect.Response[chronos.DescribeWorkflowResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.DescribeWorkflow is not implemented"))
+func (UnimplementedWorkflowServiceHandler) DescribeWorkflow(context.Context, *chronos.DescribeWorkflowRequest) (*chronos.DescribeWorkflowResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.DescribeWorkflow is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) GetHistory(context.Context, *connect.Request[chronos.GetHistoryRequest]) (*connect.Response[chronos.GetHistoryResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.GetHistory is not implemented"))
+func (UnimplementedWorkflowServiceHandler) GetHistory(context.Context, *chronos.GetHistoryRequest) (*chronos.GetHistoryResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.GetHistory is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) GetHistoryReverse(context.Context, *connect.Request[chronos.GetHistoryReverseRequest]) (*connect.Response[chronos.GetHistoryReverseResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.GetHistoryReverse is not implemented"))
+func (UnimplementedWorkflowServiceHandler) GetHistoryReverse(context.Context, *chronos.GetHistoryReverseRequest) (*chronos.GetHistoryReverseResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.GetHistoryReverse is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) ListWorkflows(context.Context, *connect.Request[chronos.ListWorkflowsRequest]) (*connect.Response[chronos.ListWorkflowsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.ListWorkflows is not implemented"))
+func (UnimplementedWorkflowServiceHandler) ListWorkflows(context.Context, *chronos.ListWorkflowsRequest) (*chronos.ListWorkflowsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.ListWorkflows is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) ScanWorkflows(context.Context, *connect.Request[chronos.ScanWorkflowsRequest]) (*connect.Response[chronos.ScanWorkflowsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.ScanWorkflows is not implemented"))
+func (UnimplementedWorkflowServiceHandler) ScanWorkflows(context.Context, *chronos.ScanWorkflowsRequest) (*chronos.ScanWorkflowsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.ScanWorkflows is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) ListOpenWorkflows(context.Context, *connect.Request[chronos.ListOpenWorkflowsRequest]) (*connect.Response[chronos.ListOpenWorkflowsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.ListOpenWorkflows is not implemented"))
+func (UnimplementedWorkflowServiceHandler) ListOpenWorkflows(context.Context, *chronos.ListOpenWorkflowsRequest) (*chronos.ListOpenWorkflowsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.ListOpenWorkflows is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) ListClosedWorkflows(context.Context, *connect.Request[chronos.ListClosedWorkflowsRequest]) (*connect.Response[chronos.ListClosedWorkflowsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.ListClosedWorkflows is not implemented"))
+func (UnimplementedWorkflowServiceHandler) ListClosedWorkflows(context.Context, *chronos.ListClosedWorkflowsRequest) (*chronos.ListClosedWorkflowsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.ListClosedWorkflows is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) CountWorkflows(context.Context, *connect.Request[chronos.CountWorkflowsRequest]) (*connect.Response[chronos.CountWorkflowsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.CountWorkflows is not implemented"))
+func (UnimplementedWorkflowServiceHandler) CountWorkflows(context.Context, *chronos.CountWorkflowsRequest) (*chronos.CountWorkflowsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.CountWorkflows is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) ListArchivedExecutions(context.Context, *connect.Request[chronos.ListArchivedExecutionsRequest]) (*connect.Response[chronos.ListArchivedExecutionsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.ListArchivedExecutions is not implemented"))
+func (UnimplementedWorkflowServiceHandler) ListArchivedExecutions(context.Context, *chronos.ListArchivedExecutionsRequest) (*chronos.ListArchivedExecutionsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.ListArchivedExecutions is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) GetArchivedHistory(context.Context, *connect.Request[chronos.GetArchivedHistoryRequest]) (*connect.Response[chronos.GetArchivedHistoryResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.GetArchivedHistory is not implemented"))
+func (UnimplementedWorkflowServiceHandler) GetArchivedHistory(context.Context, *chronos.GetArchivedHistoryRequest) (*chronos.GetArchivedHistoryResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.GetArchivedHistory is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) PollWorkflowVirtualTime(context.Context, *connect.Request[chronos.PollWorkflowVirtualTimeRequest]) (*connect.Response[chronos.PollWorkflowVirtualTimeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.PollWorkflowVirtualTime is not implemented"))
+func (UnimplementedWorkflowServiceHandler) PollWorkflowVirtualTime(context.Context, *chronos.PollWorkflowVirtualTimeRequest) (*chronos.PollWorkflowVirtualTimeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.PollWorkflowVirtualTime is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) CreateActivityRule(context.Context, *connect.Request[chronos.CreateActivityRuleRequest]) (*connect.Response[chronos.CreateActivityRuleResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.CreateActivityRule is not implemented"))
+func (UnimplementedWorkflowServiceHandler) CreateActivityRule(context.Context, *chronos.CreateActivityRuleRequest) (*chronos.CreateActivityRuleResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.CreateActivityRule is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) DescribeActivityRule(context.Context, *connect.Request[chronos.DescribeActivityRuleRequest]) (*connect.Response[chronos.DescribeActivityRuleResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.DescribeActivityRule is not implemented"))
+func (UnimplementedWorkflowServiceHandler) DescribeActivityRule(context.Context, *chronos.DescribeActivityRuleRequest) (*chronos.DescribeActivityRuleResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.DescribeActivityRule is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) DeleteActivityRule(context.Context, *connect.Request[chronos.DeleteActivityRuleRequest]) (*connect.Response[chronos.DeleteActivityRuleResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.DeleteActivityRule is not implemented"))
+func (UnimplementedWorkflowServiceHandler) DeleteActivityRule(context.Context, *chronos.DeleteActivityRuleRequest) (*chronos.DeleteActivityRuleResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.DeleteActivityRule is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) ListActivityRules(context.Context, *connect.Request[chronos.ListActivityRulesRequest]) (*connect.Response[chronos.ListActivityRulesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.ListActivityRules is not implemented"))
+func (UnimplementedWorkflowServiceHandler) ListActivityRules(context.Context, *chronos.ListActivityRulesRequest) (*chronos.ListActivityRulesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.ListActivityRules is not implemented")
 }
 
-func (UnimplementedWorkflowServiceHandler) TriggerActivityRule(context.Context, *connect.Request[chronos.TriggerActivityRuleRequest]) (*connect.Response[chronos.TriggerActivityRuleResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkflowService.TriggerActivityRule is not implemented"))
+func (UnimplementedWorkflowServiceHandler) TriggerActivityRule(context.Context, *chronos.TriggerActivityRuleRequest) (*chronos.TriggerActivityRuleResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkflowService.TriggerActivityRule is not implemented")
+}
+
+type workflowServiceClient struct {
+	client *connect.Client
+}
+
+func (c *workflowServiceClient) StartWorkflow(ctx context.Context, req *chronos.StartWorkflowRequest) (*chronos.StartWorkflowResponse, error) {
+	var res chronos.StartWorkflowResponse
+	if err := c.client.CallUnary(ctx, workflowServiceStartWorkflowSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) ExecuteMultiOperation(ctx context.Context, req *chronos.ExecuteMultiOperationRequest) (*chronos.ExecuteMultiOperationResponse, error) {
+	var res chronos.ExecuteMultiOperationResponse
+	if err := c.client.CallUnary(ctx, workflowServiceExecuteMultiOperationSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) SignalWorkflow(ctx context.Context, req *chronos.SignalWorkflowRequest) (*chronos.SignalWorkflowResponse, error) {
+	var res chronos.SignalWorkflowResponse
+	if err := c.client.CallUnary(ctx, workflowServiceSignalWorkflowSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) SignalOrStartWorkflow(ctx context.Context, req *chronos.SignalOrStartWorkflowRequest) (*chronos.SignalOrStartWorkflowResponse, error) {
+	var res chronos.SignalOrStartWorkflowResponse
+	if err := c.client.CallUnary(ctx, workflowServiceSignalOrStartWorkflowSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) QueryWorkflow(ctx context.Context, req *chronos.QueryWorkflowRequest) (*chronos.QueryWorkflowResponse, error) {
+	var res chronos.QueryWorkflowResponse
+	if err := c.client.CallUnary(ctx, workflowServiceQueryWorkflowSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) UpdateWorkflow(ctx context.Context, req *chronos.UpdateWorkflowRequest) (*chronos.UpdateWorkflowResponse, error) {
+	var res chronos.UpdateWorkflowResponse
+	if err := c.client.CallUnary(ctx, workflowServiceUpdateWorkflowSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) PollUpdate(ctx context.Context, req *chronos.PollUpdateRequest) (*chronos.PollUpdateResponse, error) {
+	var res chronos.PollUpdateResponse
+	if err := c.client.CallUnary(ctx, workflowServicePollUpdateSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) CancelWorkflow(ctx context.Context, req *chronos.CancelWorkflowRequest) (*chronos.CancelWorkflowResponse, error) {
+	var res chronos.CancelWorkflowResponse
+	if err := c.client.CallUnary(ctx, workflowServiceCancelWorkflowSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) TerminateWorkflow(ctx context.Context, req *chronos.TerminateWorkflowRequest) (*chronos.TerminateWorkflowResponse, error) {
+	var res chronos.TerminateWorkflowResponse
+	if err := c.client.CallUnary(ctx, workflowServiceTerminateWorkflowSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) ResetWorkflow(ctx context.Context, req *chronos.ResetWorkflowRequest) (*chronos.ResetWorkflowResponse, error) {
+	var res chronos.ResetWorkflowResponse
+	if err := c.client.CallUnary(ctx, workflowServiceResetWorkflowSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) DeleteWorkflow(ctx context.Context, req *chronos.DeleteWorkflowRequest) (*chronos.DeleteWorkflowResponse, error) {
+	var res chronos.DeleteWorkflowResponse
+	if err := c.client.CallUnary(ctx, workflowServiceDeleteWorkflowSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) PauseWorkflow(ctx context.Context, req *chronos.PauseWorkflowRequest) (*chronos.PauseWorkflowResponse, error) {
+	var res chronos.PauseWorkflowResponse
+	if err := c.client.CallUnary(ctx, workflowServicePauseWorkflowSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) UnpauseWorkflow(ctx context.Context, req *chronos.UnpauseWorkflowRequest) (*chronos.UnpauseWorkflowResponse, error) {
+	var res chronos.UnpauseWorkflowResponse
+	if err := c.client.CallUnary(ctx, workflowServiceUnpauseWorkflowSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) UpdateWorkflowOptions(ctx context.Context, req *chronos.UpdateWorkflowOptionsRequest) (*chronos.UpdateWorkflowOptionsResponse, error) {
+	var res chronos.UpdateWorkflowOptionsResponse
+	if err := c.client.CallUnary(ctx, workflowServiceUpdateWorkflowOptionsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) DescribeWorkflow(ctx context.Context, req *chronos.DescribeWorkflowRequest) (*chronos.DescribeWorkflowResponse, error) {
+	var res chronos.DescribeWorkflowResponse
+	if err := c.client.CallUnary(ctx, workflowServiceDescribeWorkflowSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) GetHistory(ctx context.Context, req *chronos.GetHistoryRequest) (*chronos.GetHistoryResponse, error) {
+	var res chronos.GetHistoryResponse
+	if err := c.client.CallUnary(ctx, workflowServiceGetHistorySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) GetHistoryReverse(ctx context.Context, req *chronos.GetHistoryReverseRequest) (*chronos.GetHistoryReverseResponse, error) {
+	var res chronos.GetHistoryReverseResponse
+	if err := c.client.CallUnary(ctx, workflowServiceGetHistoryReverseSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) ListWorkflows(ctx context.Context, req *chronos.ListWorkflowsRequest) (*chronos.ListWorkflowsResponse, error) {
+	var res chronos.ListWorkflowsResponse
+	if err := c.client.CallUnary(ctx, workflowServiceListWorkflowsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) ScanWorkflows(ctx context.Context, req *chronos.ScanWorkflowsRequest) (*chronos.ScanWorkflowsResponse, error) {
+	var res chronos.ScanWorkflowsResponse
+	if err := c.client.CallUnary(ctx, workflowServiceScanWorkflowsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) ListOpenWorkflows(ctx context.Context, req *chronos.ListOpenWorkflowsRequest) (*chronos.ListOpenWorkflowsResponse, error) {
+	var res chronos.ListOpenWorkflowsResponse
+	if err := c.client.CallUnary(ctx, workflowServiceListOpenWorkflowsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) ListClosedWorkflows(ctx context.Context, req *chronos.ListClosedWorkflowsRequest) (*chronos.ListClosedWorkflowsResponse, error) {
+	var res chronos.ListClosedWorkflowsResponse
+	if err := c.client.CallUnary(ctx, workflowServiceListClosedWorkflowsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) CountWorkflows(ctx context.Context, req *chronos.CountWorkflowsRequest) (*chronos.CountWorkflowsResponse, error) {
+	var res chronos.CountWorkflowsResponse
+	if err := c.client.CallUnary(ctx, workflowServiceCountWorkflowsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) ListArchivedExecutions(ctx context.Context, req *chronos.ListArchivedExecutionsRequest) (*chronos.ListArchivedExecutionsResponse, error) {
+	var res chronos.ListArchivedExecutionsResponse
+	if err := c.client.CallUnary(ctx, workflowServiceListArchivedExecutionsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) GetArchivedHistory(ctx context.Context, req *chronos.GetArchivedHistoryRequest) (*chronos.GetArchivedHistoryResponse, error) {
+	var res chronos.GetArchivedHistoryResponse
+	if err := c.client.CallUnary(ctx, workflowServiceGetArchivedHistorySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) PollWorkflowVirtualTime(ctx context.Context, req *chronos.PollWorkflowVirtualTimeRequest) (*chronos.PollWorkflowVirtualTimeResponse, error) {
+	var res chronos.PollWorkflowVirtualTimeResponse
+	if err := c.client.CallUnary(ctx, workflowServicePollWorkflowVirtualTimeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) CreateActivityRule(ctx context.Context, req *chronos.CreateActivityRuleRequest) (*chronos.CreateActivityRuleResponse, error) {
+	var res chronos.CreateActivityRuleResponse
+	if err := c.client.CallUnary(ctx, workflowServiceCreateActivityRuleSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) DescribeActivityRule(ctx context.Context, req *chronos.DescribeActivityRuleRequest) (*chronos.DescribeActivityRuleResponse, error) {
+	var res chronos.DescribeActivityRuleResponse
+	if err := c.client.CallUnary(ctx, workflowServiceDescribeActivityRuleSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) DeleteActivityRule(ctx context.Context, req *chronos.DeleteActivityRuleRequest) (*chronos.DeleteActivityRuleResponse, error) {
+	var res chronos.DeleteActivityRuleResponse
+	if err := c.client.CallUnary(ctx, workflowServiceDeleteActivityRuleSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) ListActivityRules(ctx context.Context, req *chronos.ListActivityRulesRequest) (*chronos.ListActivityRulesResponse, error) {
+	var res chronos.ListActivityRulesResponse
+	if err := c.client.CallUnary(ctx, workflowServiceListActivityRulesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workflowServiceClient) TriggerActivityRule(ctx context.Context, req *chronos.TriggerActivityRuleRequest) (*chronos.TriggerActivityRuleResponse, error) {
+	var res chronos.TriggerActivityRuleResponse
+	if err := c.client.CallUnary(ctx, workflowServiceTriggerActivityRuleSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type workflowServiceHandler struct{ svc WorkflowServiceHandler }
+
+func (h workflowServiceHandler) startWorkflow(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.StartWorkflowRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StartWorkflow(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) executeMultiOperation(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ExecuteMultiOperationRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ExecuteMultiOperation(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) signalWorkflow(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.SignalWorkflowRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SignalWorkflow(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) signalOrStartWorkflow(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.SignalOrStartWorkflowRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SignalOrStartWorkflow(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) queryWorkflow(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.QueryWorkflowRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.QueryWorkflow(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) updateWorkflow(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.UpdateWorkflowRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateWorkflow(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) pollUpdate(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.PollUpdateRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PollUpdate(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) cancelWorkflow(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.CancelWorkflowRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CancelWorkflow(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) terminateWorkflow(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.TerminateWorkflowRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.TerminateWorkflow(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) resetWorkflow(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ResetWorkflowRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ResetWorkflow(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) deleteWorkflow(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DeleteWorkflowRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteWorkflow(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) pauseWorkflow(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.PauseWorkflowRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PauseWorkflow(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) unpauseWorkflow(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.UnpauseWorkflowRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UnpauseWorkflow(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) updateWorkflowOptions(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.UpdateWorkflowOptionsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateWorkflowOptions(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) describeWorkflow(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DescribeWorkflowRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DescribeWorkflow(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) getHistory(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.GetHistoryRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetHistory(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) getHistoryReverse(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.GetHistoryReverseRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetHistoryReverse(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) listWorkflows(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListWorkflowsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListWorkflows(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) scanWorkflows(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ScanWorkflowsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ScanWorkflows(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) listOpenWorkflows(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListOpenWorkflowsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListOpenWorkflows(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) listClosedWorkflows(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListClosedWorkflowsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListClosedWorkflows(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) countWorkflows(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.CountWorkflowsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CountWorkflows(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) listArchivedExecutions(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListArchivedExecutionsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListArchivedExecutions(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) getArchivedHistory(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.GetArchivedHistoryRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetArchivedHistory(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) pollWorkflowVirtualTime(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.PollWorkflowVirtualTimeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PollWorkflowVirtualTime(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) createActivityRule(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.CreateActivityRuleRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateActivityRule(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) describeActivityRule(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DescribeActivityRuleRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DescribeActivityRule(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) deleteActivityRule(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DeleteActivityRuleRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteActivityRule(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) listActivityRules(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListActivityRulesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListActivityRules(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workflowServiceHandler) triggerActivityRule(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.TriggerActivityRuleRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.TriggerActivityRule(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

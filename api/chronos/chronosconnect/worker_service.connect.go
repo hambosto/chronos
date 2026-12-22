@@ -5,801 +5,978 @@
 package chronosconnect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	chronos "github.com/hambosto/chronos/api/chronos"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// WorkerServiceName is the fully-qualified name of the WorkerService service.
 	WorkerServiceName = "chronos.WorkerService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// WorkerServicePollWorkflowTasksProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServicePollWorkflowTasksProcedure is the procedure name of the WorkerService's
 	// PollWorkflowTasks RPC.
 	WorkerServicePollWorkflowTasksProcedure = "/chronos.WorkerService/PollWorkflowTasks"
-	// WorkerServiceCompleteWorkflowTaskProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServiceCompleteWorkflowTaskProcedure is the procedure name of the WorkerService's
 	// CompleteWorkflowTask RPC.
 	WorkerServiceCompleteWorkflowTaskProcedure = "/chronos.WorkerService/CompleteWorkflowTask"
-	// WorkerServiceFailWorkflowTaskProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServiceFailWorkflowTaskProcedure is the procedure name of the WorkerService's
 	// FailWorkflowTask RPC.
 	WorkerServiceFailWorkflowTaskProcedure = "/chronos.WorkerService/FailWorkflowTask"
-	// WorkerServiceCompleteQueryTaskProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServiceCompleteQueryTaskProcedure is the procedure name of the WorkerService's
 	// CompleteQueryTask RPC.
 	WorkerServiceCompleteQueryTaskProcedure = "/chronos.WorkerService/CompleteQueryTask"
-	// WorkerServicePollActivityTasksProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServicePollActivityTasksProcedure is the procedure name of the WorkerService's
 	// PollActivityTasks RPC.
 	WorkerServicePollActivityTasksProcedure = "/chronos.WorkerService/PollActivityTasks"
-	// WorkerServiceRecordHeartbeatProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServiceRecordHeartbeatProcedure is the procedure name of the WorkerService's
 	// RecordHeartbeat RPC.
 	WorkerServiceRecordHeartbeatProcedure = "/chronos.WorkerService/RecordHeartbeat"
-	// WorkerServiceRecordHeartbeatByIdProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServiceRecordHeartbeatByIdProcedure is the procedure name of the WorkerService's
 	// RecordHeartbeatById RPC.
 	WorkerServiceRecordHeartbeatByIdProcedure = "/chronos.WorkerService/RecordHeartbeatById"
-	// WorkerServiceCompleteActivityProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServiceCompleteActivityProcedure is the procedure name of the WorkerService's
 	// CompleteActivity RPC.
 	WorkerServiceCompleteActivityProcedure = "/chronos.WorkerService/CompleteActivity"
-	// WorkerServiceCompleteActivityByIdProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServiceCompleteActivityByIdProcedure is the procedure name of the WorkerService's
 	// CompleteActivityById RPC.
 	WorkerServiceCompleteActivityByIdProcedure = "/chronos.WorkerService/CompleteActivityById"
-	// WorkerServiceFailActivityProcedure is the fully-qualified name of the WorkerService's
-	// FailActivity RPC.
+	// WorkerServiceFailActivityProcedure is the procedure name of the WorkerService's FailActivity RPC.
 	WorkerServiceFailActivityProcedure = "/chronos.WorkerService/FailActivity"
-	// WorkerServiceFailActivityByIdProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServiceFailActivityByIdProcedure is the procedure name of the WorkerService's
 	// FailActivityById RPC.
 	WorkerServiceFailActivityByIdProcedure = "/chronos.WorkerService/FailActivityById"
-	// WorkerServiceCancelActivityProcedure is the fully-qualified name of the WorkerService's
-	// CancelActivity RPC.
+	// WorkerServiceCancelActivityProcedure is the procedure name of the WorkerService's CancelActivity
+	// RPC.
 	WorkerServiceCancelActivityProcedure = "/chronos.WorkerService/CancelActivity"
-	// WorkerServiceCancelActivityByIdProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServiceCancelActivityByIdProcedure is the procedure name of the WorkerService's
 	// CancelActivityById RPC.
 	WorkerServiceCancelActivityByIdProcedure = "/chronos.WorkerService/CancelActivityById"
-	// WorkerServiceResetAffinityQueueProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServiceResetAffinityQueueProcedure is the procedure name of the WorkerService's
 	// ResetAffinityQueue RPC.
 	WorkerServiceResetAffinityQueueProcedure = "/chronos.WorkerService/ResetAffinityQueue"
-	// WorkerServiceShutdownWorkerProcedure is the fully-qualified name of the WorkerService's
-	// ShutdownWorker RPC.
+	// WorkerServiceShutdownWorkerProcedure is the procedure name of the WorkerService's ShutdownWorker
+	// RPC.
 	WorkerServiceShutdownWorkerProcedure = "/chronos.WorkerService/ShutdownWorker"
-	// WorkerServiceRecordWorkerHeartbeatProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServiceRecordWorkerHeartbeatProcedure is the procedure name of the WorkerService's
 	// RecordWorkerHeartbeat RPC.
 	WorkerServiceRecordWorkerHeartbeatProcedure = "/chronos.WorkerService/RecordWorkerHeartbeat"
-	// WorkerServiceListWorkersProcedure is the fully-qualified name of the WorkerService's ListWorkers
-	// RPC.
+	// WorkerServiceListWorkersProcedure is the procedure name of the WorkerService's ListWorkers RPC.
 	WorkerServiceListWorkersProcedure = "/chronos.WorkerService/ListWorkers"
-	// WorkerServiceDescribeWorkerProcedure is the fully-qualified name of the WorkerService's
-	// DescribeWorker RPC.
+	// WorkerServiceDescribeWorkerProcedure is the procedure name of the WorkerService's DescribeWorker
+	// RPC.
 	WorkerServiceDescribeWorkerProcedure = "/chronos.WorkerService/DescribeWorker"
-	// WorkerServiceCountWorkersProcedure is the fully-qualified name of the WorkerService's
-	// CountWorkers RPC.
+	// WorkerServiceCountWorkersProcedure is the procedure name of the WorkerService's CountWorkers RPC.
 	WorkerServiceCountWorkersProcedure = "/chronos.WorkerService/CountWorkers"
-	// WorkerServiceGetWorkerSettingsProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServiceGetWorkerSettingsProcedure is the procedure name of the WorkerService's
 	// GetWorkerSettings RPC.
 	WorkerServiceGetWorkerSettingsProcedure = "/chronos.WorkerService/GetWorkerSettings"
-	// WorkerServiceUpdateWorkerSettingsProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServiceUpdateWorkerSettingsProcedure is the procedure name of the WorkerService's
 	// UpdateWorkerSettings RPC.
 	WorkerServiceUpdateWorkerSettingsProcedure = "/chronos.WorkerService/UpdateWorkerSettings"
-	// WorkerServiceDescribeTaskQueueProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServiceDescribeTaskQueueProcedure is the procedure name of the WorkerService's
 	// DescribeTaskQueue RPC.
 	WorkerServiceDescribeTaskQueueProcedure = "/chronos.WorkerService/DescribeTaskQueue"
-	// WorkerServiceListTaskQueuePartitionsProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServiceListTaskQueuePartitionsProcedure is the procedure name of the WorkerService's
 	// ListTaskQueuePartitions RPC.
 	WorkerServiceListTaskQueuePartitionsProcedure = "/chronos.WorkerService/ListTaskQueuePartitions"
-	// WorkerServiceUpdateTaskQueueConfigProcedure is the fully-qualified name of the WorkerService's
+	// WorkerServiceUpdateTaskQueueConfigProcedure is the procedure name of the WorkerService's
 	// UpdateTaskQueueConfig RPC.
 	WorkerServiceUpdateTaskQueueConfigProcedure = "/chronos.WorkerService/UpdateTaskQueueConfig"
-	// WorkerServiceGetSystemInfoProcedure is the fully-qualified name of the WorkerService's
-	// GetSystemInfo RPC.
+	// WorkerServiceGetSystemInfoProcedure is the procedure name of the WorkerService's GetSystemInfo
+	// RPC.
 	WorkerServiceGetSystemInfoProcedure = "/chronos.WorkerService/GetSystemInfo"
+)
+
+var (
+	workerServicePollWorkflowTasksSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("PollWorkflowTasks"),
+			Procedure:  WorkerServicePollWorkflowTasksProcedure,
+		}
+	})
+	workerServiceCompleteWorkflowTaskSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("CompleteWorkflowTask"),
+			Procedure:  WorkerServiceCompleteWorkflowTaskProcedure,
+		}
+	})
+	workerServiceFailWorkflowTaskSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("FailWorkflowTask"),
+			Procedure:  WorkerServiceFailWorkflowTaskProcedure,
+		}
+	})
+	workerServiceCompleteQueryTaskSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("CompleteQueryTask"),
+			Procedure:  WorkerServiceCompleteQueryTaskProcedure,
+		}
+	})
+	workerServicePollActivityTasksSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("PollActivityTasks"),
+			Procedure:  WorkerServicePollActivityTasksProcedure,
+		}
+	})
+	workerServiceRecordHeartbeatSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("RecordHeartbeat"),
+			Procedure:  WorkerServiceRecordHeartbeatProcedure,
+		}
+	})
+	workerServiceRecordHeartbeatByIdSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("RecordHeartbeatById"),
+			Procedure:  WorkerServiceRecordHeartbeatByIdProcedure,
+		}
+	})
+	workerServiceCompleteActivitySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("CompleteActivity"),
+			Procedure:  WorkerServiceCompleteActivityProcedure,
+		}
+	})
+	workerServiceCompleteActivityByIdSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("CompleteActivityById"),
+			Procedure:  WorkerServiceCompleteActivityByIdProcedure,
+		}
+	})
+	workerServiceFailActivitySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("FailActivity"),
+			Procedure:  WorkerServiceFailActivityProcedure,
+		}
+	})
+	workerServiceFailActivityByIdSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("FailActivityById"),
+			Procedure:  WorkerServiceFailActivityByIdProcedure,
+		}
+	})
+	workerServiceCancelActivitySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("CancelActivity"),
+			Procedure:  WorkerServiceCancelActivityProcedure,
+		}
+	})
+	workerServiceCancelActivityByIdSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("CancelActivityById"),
+			Procedure:  WorkerServiceCancelActivityByIdProcedure,
+		}
+	})
+	workerServiceResetAffinityQueueSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("ResetAffinityQueue"),
+			Procedure:  WorkerServiceResetAffinityQueueProcedure,
+		}
+	})
+	workerServiceShutdownWorkerSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("ShutdownWorker"),
+			Procedure:  WorkerServiceShutdownWorkerProcedure,
+		}
+	})
+	workerServiceRecordWorkerHeartbeatSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("RecordWorkerHeartbeat"),
+			Procedure:  WorkerServiceRecordWorkerHeartbeatProcedure,
+		}
+	})
+	workerServiceListWorkersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("ListWorkers"),
+			Procedure:  WorkerServiceListWorkersProcedure,
+		}
+	})
+	workerServiceDescribeWorkerSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("DescribeWorker"),
+			Procedure:  WorkerServiceDescribeWorkerProcedure,
+		}
+	})
+	workerServiceCountWorkersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("CountWorkers"),
+			Procedure:  WorkerServiceCountWorkersProcedure,
+		}
+	})
+	workerServiceGetWorkerSettingsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("GetWorkerSettings"),
+			Procedure:  WorkerServiceGetWorkerSettingsProcedure,
+		}
+	})
+	workerServiceUpdateWorkerSettingsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("UpdateWorkerSettings"),
+			Procedure:  WorkerServiceUpdateWorkerSettingsProcedure,
+		}
+	})
+	workerServiceDescribeTaskQueueSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("DescribeTaskQueue"),
+			Procedure:  WorkerServiceDescribeTaskQueueProcedure,
+		}
+	})
+	workerServiceListTaskQueuePartitionsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("ListTaskQueuePartitions"),
+			Procedure:  WorkerServiceListTaskQueuePartitionsProcedure,
+		}
+	})
+	workerServiceUpdateTaskQueueConfigSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("UpdateTaskQueueConfig"),
+			Procedure:  WorkerServiceUpdateTaskQueueConfigProcedure,
+		}
+	})
+	workerServiceGetSystemInfoSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("GetSystemInfo"),
+			Procedure:  WorkerServiceGetSystemInfoProcedure,
+		}
+	})
 )
 
 // WorkerServiceClient is a client for the chronos.WorkerService service.
 type WorkerServiceClient interface {
-	PollWorkflowTasks(context.Context, *connect.Request[chronos.PollWorkflowTasksRequest]) (*connect.Response[chronos.PollWorkflowTasksResponse], error)
-	CompleteWorkflowTask(context.Context, *connect.Request[chronos.CompleteWorkflowTaskRequest]) (*connect.Response[chronos.CompleteWorkflowTaskResponse], error)
-	FailWorkflowTask(context.Context, *connect.Request[chronos.FailWorkflowTaskRequest]) (*connect.Response[chronos.FailWorkflowTaskResponse], error)
-	CompleteQueryTask(context.Context, *connect.Request[chronos.CompleteQueryTaskRequest]) (*connect.Response[chronos.CompleteQueryTaskResponse], error)
-	PollActivityTasks(context.Context, *connect.Request[chronos.PollActivityTasksRequest]) (*connect.Response[chronos.PollActivityTasksResponse], error)
-	RecordHeartbeat(context.Context, *connect.Request[chronos.RecordHeartbeatRequest]) (*connect.Response[chronos.RecordHeartbeatResponse], error)
-	RecordHeartbeatById(context.Context, *connect.Request[chronos.RecordHeartbeatByIdRequest]) (*connect.Response[chronos.RecordHeartbeatByIdResponse], error)
-	CompleteActivity(context.Context, *connect.Request[chronos.CompleteActivityRequest]) (*connect.Response[chronos.CompleteActivityResponse], error)
-	CompleteActivityById(context.Context, *connect.Request[chronos.CompleteActivityByIdRequest]) (*connect.Response[chronos.CompleteActivityByIdResponse], error)
-	FailActivity(context.Context, *connect.Request[chronos.FailActivityRequest]) (*connect.Response[chronos.FailActivityResponse], error)
-	FailActivityById(context.Context, *connect.Request[chronos.FailActivityByIdRequest]) (*connect.Response[chronos.FailActivityByIdResponse], error)
-	CancelActivity(context.Context, *connect.Request[chronos.CancelActivityRequest]) (*connect.Response[chronos.CancelActivityResponse], error)
-	CancelActivityById(context.Context, *connect.Request[chronos.CancelActivityByIdRequest]) (*connect.Response[chronos.CancelActivityByIdResponse], error)
-	ResetAffinityQueue(context.Context, *connect.Request[chronos.ResetAffinityQueueRequest]) (*connect.Response[chronos.ResetAffinityQueueResponse], error)
-	ShutdownWorker(context.Context, *connect.Request[chronos.ShutdownWorkerRequest]) (*connect.Response[chronos.ShutdownWorkerResponse], error)
-	RecordWorkerHeartbeat(context.Context, *connect.Request[chronos.RecordWorkerHeartbeatRequest]) (*connect.Response[chronos.RecordWorkerHeartbeatResponse], error)
-	ListWorkers(context.Context, *connect.Request[chronos.ListWorkersRequest]) (*connect.Response[chronos.ListWorkersResponse], error)
-	DescribeWorker(context.Context, *connect.Request[chronos.DescribeWorkerRequest]) (*connect.Response[chronos.DescribeWorkerResponse], error)
-	CountWorkers(context.Context, *connect.Request[chronos.CountWorkersRequest]) (*connect.Response[chronos.CountWorkersResponse], error)
-	GetWorkerSettings(context.Context, *connect.Request[chronos.GetWorkerSettingsRequest]) (*connect.Response[chronos.GetWorkerSettingsResponse], error)
-	UpdateWorkerSettings(context.Context, *connect.Request[chronos.UpdateWorkerSettingsRequest]) (*connect.Response[chronos.UpdateWorkerSettingsResponse], error)
-	DescribeTaskQueue(context.Context, *connect.Request[chronos.DescribeTaskQueueRequest]) (*connect.Response[chronos.DescribeTaskQueueResponse], error)
-	ListTaskQueuePartitions(context.Context, *connect.Request[chronos.ListTaskQueuePartitionsRequest]) (*connect.Response[chronos.ListTaskQueuePartitionsResponse], error)
-	UpdateTaskQueueConfig(context.Context, *connect.Request[chronos.UpdateTaskQueueConfigRequest]) (*connect.Response[chronos.UpdateTaskQueueConfigResponse], error)
-	GetSystemInfo(context.Context, *connect.Request[chronos.GetSystemInfoRequest]) (*connect.Response[chronos.GetSystemInfoResponse], error)
+	PollWorkflowTasks(context.Context, *chronos.PollWorkflowTasksRequest) (*chronos.PollWorkflowTasksResponse, error)
+	CompleteWorkflowTask(context.Context, *chronos.CompleteWorkflowTaskRequest) (*chronos.CompleteWorkflowTaskResponse, error)
+	FailWorkflowTask(context.Context, *chronos.FailWorkflowTaskRequest) (*chronos.FailWorkflowTaskResponse, error)
+	CompleteQueryTask(context.Context, *chronos.CompleteQueryTaskRequest) (*chronos.CompleteQueryTaskResponse, error)
+	PollActivityTasks(context.Context, *chronos.PollActivityTasksRequest) (*chronos.PollActivityTasksResponse, error)
+	RecordHeartbeat(context.Context, *chronos.RecordHeartbeatRequest) (*chronos.RecordHeartbeatResponse, error)
+	RecordHeartbeatById(context.Context, *chronos.RecordHeartbeatByIdRequest) (*chronos.RecordHeartbeatByIdResponse, error)
+	CompleteActivity(context.Context, *chronos.CompleteActivityRequest) (*chronos.CompleteActivityResponse, error)
+	CompleteActivityById(context.Context, *chronos.CompleteActivityByIdRequest) (*chronos.CompleteActivityByIdResponse, error)
+	FailActivity(context.Context, *chronos.FailActivityRequest) (*chronos.FailActivityResponse, error)
+	FailActivityById(context.Context, *chronos.FailActivityByIdRequest) (*chronos.FailActivityByIdResponse, error)
+	CancelActivity(context.Context, *chronos.CancelActivityRequest) (*chronos.CancelActivityResponse, error)
+	CancelActivityById(context.Context, *chronos.CancelActivityByIdRequest) (*chronos.CancelActivityByIdResponse, error)
+	ResetAffinityQueue(context.Context, *chronos.ResetAffinityQueueRequest) (*chronos.ResetAffinityQueueResponse, error)
+	ShutdownWorker(context.Context, *chronos.ShutdownWorkerRequest) (*chronos.ShutdownWorkerResponse, error)
+	RecordWorkerHeartbeat(context.Context, *chronos.RecordWorkerHeartbeatRequest) (*chronos.RecordWorkerHeartbeatResponse, error)
+	ListWorkers(context.Context, *chronos.ListWorkersRequest) (*chronos.ListWorkersResponse, error)
+	DescribeWorker(context.Context, *chronos.DescribeWorkerRequest) (*chronos.DescribeWorkerResponse, error)
+	CountWorkers(context.Context, *chronos.CountWorkersRequest) (*chronos.CountWorkersResponse, error)
+	GetWorkerSettings(context.Context, *chronos.GetWorkerSettingsRequest) (*chronos.GetWorkerSettingsResponse, error)
+	UpdateWorkerSettings(context.Context, *chronos.UpdateWorkerSettingsRequest) (*chronos.UpdateWorkerSettingsResponse, error)
+	DescribeTaskQueue(context.Context, *chronos.DescribeTaskQueueRequest) (*chronos.DescribeTaskQueueResponse, error)
+	ListTaskQueuePartitions(context.Context, *chronos.ListTaskQueuePartitionsRequest) (*chronos.ListTaskQueuePartitionsResponse, error)
+	UpdateTaskQueueConfig(context.Context, *chronos.UpdateTaskQueueConfigRequest) (*chronos.UpdateTaskQueueConfigResponse, error)
+	GetSystemInfo(context.Context, *chronos.GetSystemInfoRequest) (*chronos.GetSystemInfoResponse, error)
 }
 
-// NewWorkerServiceClient constructs a client for the chronos.WorkerService service. By default, it
-// uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and sends
-// uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or
-// connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewWorkerServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) WorkerServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	workerServiceMethods := chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods()
-	return &workerServiceClient{
-		pollWorkflowTasks: connect.NewClient[chronos.PollWorkflowTasksRequest, chronos.PollWorkflowTasksResponse](
-			httpClient,
-			baseURL+WorkerServicePollWorkflowTasksProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("PollWorkflowTasks")),
-			connect.WithClientOptions(opts...),
-		),
-		completeWorkflowTask: connect.NewClient[chronos.CompleteWorkflowTaskRequest, chronos.CompleteWorkflowTaskResponse](
-			httpClient,
-			baseURL+WorkerServiceCompleteWorkflowTaskProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("CompleteWorkflowTask")),
-			connect.WithClientOptions(opts...),
-		),
-		failWorkflowTask: connect.NewClient[chronos.FailWorkflowTaskRequest, chronos.FailWorkflowTaskResponse](
-			httpClient,
-			baseURL+WorkerServiceFailWorkflowTaskProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("FailWorkflowTask")),
-			connect.WithClientOptions(opts...),
-		),
-		completeQueryTask: connect.NewClient[chronos.CompleteQueryTaskRequest, chronos.CompleteQueryTaskResponse](
-			httpClient,
-			baseURL+WorkerServiceCompleteQueryTaskProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("CompleteQueryTask")),
-			connect.WithClientOptions(opts...),
-		),
-		pollActivityTasks: connect.NewClient[chronos.PollActivityTasksRequest, chronos.PollActivityTasksResponse](
-			httpClient,
-			baseURL+WorkerServicePollActivityTasksProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("PollActivityTasks")),
-			connect.WithClientOptions(opts...),
-		),
-		recordHeartbeat: connect.NewClient[chronos.RecordHeartbeatRequest, chronos.RecordHeartbeatResponse](
-			httpClient,
-			baseURL+WorkerServiceRecordHeartbeatProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("RecordHeartbeat")),
-			connect.WithClientOptions(opts...),
-		),
-		recordHeartbeatById: connect.NewClient[chronos.RecordHeartbeatByIdRequest, chronos.RecordHeartbeatByIdResponse](
-			httpClient,
-			baseURL+WorkerServiceRecordHeartbeatByIdProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("RecordHeartbeatById")),
-			connect.WithClientOptions(opts...),
-		),
-		completeActivity: connect.NewClient[chronos.CompleteActivityRequest, chronos.CompleteActivityResponse](
-			httpClient,
-			baseURL+WorkerServiceCompleteActivityProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("CompleteActivity")),
-			connect.WithClientOptions(opts...),
-		),
-		completeActivityById: connect.NewClient[chronos.CompleteActivityByIdRequest, chronos.CompleteActivityByIdResponse](
-			httpClient,
-			baseURL+WorkerServiceCompleteActivityByIdProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("CompleteActivityById")),
-			connect.WithClientOptions(opts...),
-		),
-		failActivity: connect.NewClient[chronos.FailActivityRequest, chronos.FailActivityResponse](
-			httpClient,
-			baseURL+WorkerServiceFailActivityProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("FailActivity")),
-			connect.WithClientOptions(opts...),
-		),
-		failActivityById: connect.NewClient[chronos.FailActivityByIdRequest, chronos.FailActivityByIdResponse](
-			httpClient,
-			baseURL+WorkerServiceFailActivityByIdProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("FailActivityById")),
-			connect.WithClientOptions(opts...),
-		),
-		cancelActivity: connect.NewClient[chronos.CancelActivityRequest, chronos.CancelActivityResponse](
-			httpClient,
-			baseURL+WorkerServiceCancelActivityProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("CancelActivity")),
-			connect.WithClientOptions(opts...),
-		),
-		cancelActivityById: connect.NewClient[chronos.CancelActivityByIdRequest, chronos.CancelActivityByIdResponse](
-			httpClient,
-			baseURL+WorkerServiceCancelActivityByIdProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("CancelActivityById")),
-			connect.WithClientOptions(opts...),
-		),
-		resetAffinityQueue: connect.NewClient[chronos.ResetAffinityQueueRequest, chronos.ResetAffinityQueueResponse](
-			httpClient,
-			baseURL+WorkerServiceResetAffinityQueueProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("ResetAffinityQueue")),
-			connect.WithClientOptions(opts...),
-		),
-		shutdownWorker: connect.NewClient[chronos.ShutdownWorkerRequest, chronos.ShutdownWorkerResponse](
-			httpClient,
-			baseURL+WorkerServiceShutdownWorkerProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("ShutdownWorker")),
-			connect.WithClientOptions(opts...),
-		),
-		recordWorkerHeartbeat: connect.NewClient[chronos.RecordWorkerHeartbeatRequest, chronos.RecordWorkerHeartbeatResponse](
-			httpClient,
-			baseURL+WorkerServiceRecordWorkerHeartbeatProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("RecordWorkerHeartbeat")),
-			connect.WithClientOptions(opts...),
-		),
-		listWorkers: connect.NewClient[chronos.ListWorkersRequest, chronos.ListWorkersResponse](
-			httpClient,
-			baseURL+WorkerServiceListWorkersProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("ListWorkers")),
-			connect.WithClientOptions(opts...),
-		),
-		describeWorker: connect.NewClient[chronos.DescribeWorkerRequest, chronos.DescribeWorkerResponse](
-			httpClient,
-			baseURL+WorkerServiceDescribeWorkerProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("DescribeWorker")),
-			connect.WithClientOptions(opts...),
-		),
-		countWorkers: connect.NewClient[chronos.CountWorkersRequest, chronos.CountWorkersResponse](
-			httpClient,
-			baseURL+WorkerServiceCountWorkersProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("CountWorkers")),
-			connect.WithClientOptions(opts...),
-		),
-		getWorkerSettings: connect.NewClient[chronos.GetWorkerSettingsRequest, chronos.GetWorkerSettingsResponse](
-			httpClient,
-			baseURL+WorkerServiceGetWorkerSettingsProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("GetWorkerSettings")),
-			connect.WithClientOptions(opts...),
-		),
-		updateWorkerSettings: connect.NewClient[chronos.UpdateWorkerSettingsRequest, chronos.UpdateWorkerSettingsResponse](
-			httpClient,
-			baseURL+WorkerServiceUpdateWorkerSettingsProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("UpdateWorkerSettings")),
-			connect.WithClientOptions(opts...),
-		),
-		describeTaskQueue: connect.NewClient[chronos.DescribeTaskQueueRequest, chronos.DescribeTaskQueueResponse](
-			httpClient,
-			baseURL+WorkerServiceDescribeTaskQueueProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("DescribeTaskQueue")),
-			connect.WithClientOptions(opts...),
-		),
-		listTaskQueuePartitions: connect.NewClient[chronos.ListTaskQueuePartitionsRequest, chronos.ListTaskQueuePartitionsResponse](
-			httpClient,
-			baseURL+WorkerServiceListTaskQueuePartitionsProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("ListTaskQueuePartitions")),
-			connect.WithClientOptions(opts...),
-		),
-		updateTaskQueueConfig: connect.NewClient[chronos.UpdateTaskQueueConfigRequest, chronos.UpdateTaskQueueConfigResponse](
-			httpClient,
-			baseURL+WorkerServiceUpdateTaskQueueConfigProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("UpdateTaskQueueConfig")),
-			connect.WithClientOptions(opts...),
-		),
-		getSystemInfo: connect.NewClient[chronos.GetSystemInfoRequest, chronos.GetSystemInfoResponse](
-			httpClient,
-			baseURL+WorkerServiceGetSystemInfoProcedure,
-			connect.WithSchema(workerServiceMethods.ByName("GetSystemInfo")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// workerServiceClient implements WorkerServiceClient.
-type workerServiceClient struct {
-	pollWorkflowTasks       *connect.Client[chronos.PollWorkflowTasksRequest, chronos.PollWorkflowTasksResponse]
-	completeWorkflowTask    *connect.Client[chronos.CompleteWorkflowTaskRequest, chronos.CompleteWorkflowTaskResponse]
-	failWorkflowTask        *connect.Client[chronos.FailWorkflowTaskRequest, chronos.FailWorkflowTaskResponse]
-	completeQueryTask       *connect.Client[chronos.CompleteQueryTaskRequest, chronos.CompleteQueryTaskResponse]
-	pollActivityTasks       *connect.Client[chronos.PollActivityTasksRequest, chronos.PollActivityTasksResponse]
-	recordHeartbeat         *connect.Client[chronos.RecordHeartbeatRequest, chronos.RecordHeartbeatResponse]
-	recordHeartbeatById     *connect.Client[chronos.RecordHeartbeatByIdRequest, chronos.RecordHeartbeatByIdResponse]
-	completeActivity        *connect.Client[chronos.CompleteActivityRequest, chronos.CompleteActivityResponse]
-	completeActivityById    *connect.Client[chronos.CompleteActivityByIdRequest, chronos.CompleteActivityByIdResponse]
-	failActivity            *connect.Client[chronos.FailActivityRequest, chronos.FailActivityResponse]
-	failActivityById        *connect.Client[chronos.FailActivityByIdRequest, chronos.FailActivityByIdResponse]
-	cancelActivity          *connect.Client[chronos.CancelActivityRequest, chronos.CancelActivityResponse]
-	cancelActivityById      *connect.Client[chronos.CancelActivityByIdRequest, chronos.CancelActivityByIdResponse]
-	resetAffinityQueue      *connect.Client[chronos.ResetAffinityQueueRequest, chronos.ResetAffinityQueueResponse]
-	shutdownWorker          *connect.Client[chronos.ShutdownWorkerRequest, chronos.ShutdownWorkerResponse]
-	recordWorkerHeartbeat   *connect.Client[chronos.RecordWorkerHeartbeatRequest, chronos.RecordWorkerHeartbeatResponse]
-	listWorkers             *connect.Client[chronos.ListWorkersRequest, chronos.ListWorkersResponse]
-	describeWorker          *connect.Client[chronos.DescribeWorkerRequest, chronos.DescribeWorkerResponse]
-	countWorkers            *connect.Client[chronos.CountWorkersRequest, chronos.CountWorkersResponse]
-	getWorkerSettings       *connect.Client[chronos.GetWorkerSettingsRequest, chronos.GetWorkerSettingsResponse]
-	updateWorkerSettings    *connect.Client[chronos.UpdateWorkerSettingsRequest, chronos.UpdateWorkerSettingsResponse]
-	describeTaskQueue       *connect.Client[chronos.DescribeTaskQueueRequest, chronos.DescribeTaskQueueResponse]
-	listTaskQueuePartitions *connect.Client[chronos.ListTaskQueuePartitionsRequest, chronos.ListTaskQueuePartitionsResponse]
-	updateTaskQueueConfig   *connect.Client[chronos.UpdateTaskQueueConfigRequest, chronos.UpdateTaskQueueConfigResponse]
-	getSystemInfo           *connect.Client[chronos.GetSystemInfoRequest, chronos.GetSystemInfoResponse]
-}
-
-// PollWorkflowTasks calls chronos.WorkerService.PollWorkflowTasks.
-func (c *workerServiceClient) PollWorkflowTasks(ctx context.Context, req *connect.Request[chronos.PollWorkflowTasksRequest]) (*connect.Response[chronos.PollWorkflowTasksResponse], error) {
-	return c.pollWorkflowTasks.CallUnary(ctx, req)
-}
-
-// CompleteWorkflowTask calls chronos.WorkerService.CompleteWorkflowTask.
-func (c *workerServiceClient) CompleteWorkflowTask(ctx context.Context, req *connect.Request[chronos.CompleteWorkflowTaskRequest]) (*connect.Response[chronos.CompleteWorkflowTaskResponse], error) {
-	return c.completeWorkflowTask.CallUnary(ctx, req)
-}
-
-// FailWorkflowTask calls chronos.WorkerService.FailWorkflowTask.
-func (c *workerServiceClient) FailWorkflowTask(ctx context.Context, req *connect.Request[chronos.FailWorkflowTaskRequest]) (*connect.Response[chronos.FailWorkflowTaskResponse], error) {
-	return c.failWorkflowTask.CallUnary(ctx, req)
-}
-
-// CompleteQueryTask calls chronos.WorkerService.CompleteQueryTask.
-func (c *workerServiceClient) CompleteQueryTask(ctx context.Context, req *connect.Request[chronos.CompleteQueryTaskRequest]) (*connect.Response[chronos.CompleteQueryTaskResponse], error) {
-	return c.completeQueryTask.CallUnary(ctx, req)
-}
-
-// PollActivityTasks calls chronos.WorkerService.PollActivityTasks.
-func (c *workerServiceClient) PollActivityTasks(ctx context.Context, req *connect.Request[chronos.PollActivityTasksRequest]) (*connect.Response[chronos.PollActivityTasksResponse], error) {
-	return c.pollActivityTasks.CallUnary(ctx, req)
-}
-
-// RecordHeartbeat calls chronos.WorkerService.RecordHeartbeat.
-func (c *workerServiceClient) RecordHeartbeat(ctx context.Context, req *connect.Request[chronos.RecordHeartbeatRequest]) (*connect.Response[chronos.RecordHeartbeatResponse], error) {
-	return c.recordHeartbeat.CallUnary(ctx, req)
-}
-
-// RecordHeartbeatById calls chronos.WorkerService.RecordHeartbeatById.
-func (c *workerServiceClient) RecordHeartbeatById(ctx context.Context, req *connect.Request[chronos.RecordHeartbeatByIdRequest]) (*connect.Response[chronos.RecordHeartbeatByIdResponse], error) {
-	return c.recordHeartbeatById.CallUnary(ctx, req)
-}
-
-// CompleteActivity calls chronos.WorkerService.CompleteActivity.
-func (c *workerServiceClient) CompleteActivity(ctx context.Context, req *connect.Request[chronos.CompleteActivityRequest]) (*connect.Response[chronos.CompleteActivityResponse], error) {
-	return c.completeActivity.CallUnary(ctx, req)
-}
-
-// CompleteActivityById calls chronos.WorkerService.CompleteActivityById.
-func (c *workerServiceClient) CompleteActivityById(ctx context.Context, req *connect.Request[chronos.CompleteActivityByIdRequest]) (*connect.Response[chronos.CompleteActivityByIdResponse], error) {
-	return c.completeActivityById.CallUnary(ctx, req)
-}
-
-// FailActivity calls chronos.WorkerService.FailActivity.
-func (c *workerServiceClient) FailActivity(ctx context.Context, req *connect.Request[chronos.FailActivityRequest]) (*connect.Response[chronos.FailActivityResponse], error) {
-	return c.failActivity.CallUnary(ctx, req)
-}
-
-// FailActivityById calls chronos.WorkerService.FailActivityById.
-func (c *workerServiceClient) FailActivityById(ctx context.Context, req *connect.Request[chronos.FailActivityByIdRequest]) (*connect.Response[chronos.FailActivityByIdResponse], error) {
-	return c.failActivityById.CallUnary(ctx, req)
-}
-
-// CancelActivity calls chronos.WorkerService.CancelActivity.
-func (c *workerServiceClient) CancelActivity(ctx context.Context, req *connect.Request[chronos.CancelActivityRequest]) (*connect.Response[chronos.CancelActivityResponse], error) {
-	return c.cancelActivity.CallUnary(ctx, req)
-}
-
-// CancelActivityById calls chronos.WorkerService.CancelActivityById.
-func (c *workerServiceClient) CancelActivityById(ctx context.Context, req *connect.Request[chronos.CancelActivityByIdRequest]) (*connect.Response[chronos.CancelActivityByIdResponse], error) {
-	return c.cancelActivityById.CallUnary(ctx, req)
-}
-
-// ResetAffinityQueue calls chronos.WorkerService.ResetAffinityQueue.
-func (c *workerServiceClient) ResetAffinityQueue(ctx context.Context, req *connect.Request[chronos.ResetAffinityQueueRequest]) (*connect.Response[chronos.ResetAffinityQueueResponse], error) {
-	return c.resetAffinityQueue.CallUnary(ctx, req)
-}
-
-// ShutdownWorker calls chronos.WorkerService.ShutdownWorker.
-func (c *workerServiceClient) ShutdownWorker(ctx context.Context, req *connect.Request[chronos.ShutdownWorkerRequest]) (*connect.Response[chronos.ShutdownWorkerResponse], error) {
-	return c.shutdownWorker.CallUnary(ctx, req)
-}
-
-// RecordWorkerHeartbeat calls chronos.WorkerService.RecordWorkerHeartbeat.
-func (c *workerServiceClient) RecordWorkerHeartbeat(ctx context.Context, req *connect.Request[chronos.RecordWorkerHeartbeatRequest]) (*connect.Response[chronos.RecordWorkerHeartbeatResponse], error) {
-	return c.recordWorkerHeartbeat.CallUnary(ctx, req)
-}
-
-// ListWorkers calls chronos.WorkerService.ListWorkers.
-func (c *workerServiceClient) ListWorkers(ctx context.Context, req *connect.Request[chronos.ListWorkersRequest]) (*connect.Response[chronos.ListWorkersResponse], error) {
-	return c.listWorkers.CallUnary(ctx, req)
-}
-
-// DescribeWorker calls chronos.WorkerService.DescribeWorker.
-func (c *workerServiceClient) DescribeWorker(ctx context.Context, req *connect.Request[chronos.DescribeWorkerRequest]) (*connect.Response[chronos.DescribeWorkerResponse], error) {
-	return c.describeWorker.CallUnary(ctx, req)
-}
-
-// CountWorkers calls chronos.WorkerService.CountWorkers.
-func (c *workerServiceClient) CountWorkers(ctx context.Context, req *connect.Request[chronos.CountWorkersRequest]) (*connect.Response[chronos.CountWorkersResponse], error) {
-	return c.countWorkers.CallUnary(ctx, req)
-}
-
-// GetWorkerSettings calls chronos.WorkerService.GetWorkerSettings.
-func (c *workerServiceClient) GetWorkerSettings(ctx context.Context, req *connect.Request[chronos.GetWorkerSettingsRequest]) (*connect.Response[chronos.GetWorkerSettingsResponse], error) {
-	return c.getWorkerSettings.CallUnary(ctx, req)
-}
-
-// UpdateWorkerSettings calls chronos.WorkerService.UpdateWorkerSettings.
-func (c *workerServiceClient) UpdateWorkerSettings(ctx context.Context, req *connect.Request[chronos.UpdateWorkerSettingsRequest]) (*connect.Response[chronos.UpdateWorkerSettingsResponse], error) {
-	return c.updateWorkerSettings.CallUnary(ctx, req)
-}
-
-// DescribeTaskQueue calls chronos.WorkerService.DescribeTaskQueue.
-func (c *workerServiceClient) DescribeTaskQueue(ctx context.Context, req *connect.Request[chronos.DescribeTaskQueueRequest]) (*connect.Response[chronos.DescribeTaskQueueResponse], error) {
-	return c.describeTaskQueue.CallUnary(ctx, req)
-}
-
-// ListTaskQueuePartitions calls chronos.WorkerService.ListTaskQueuePartitions.
-func (c *workerServiceClient) ListTaskQueuePartitions(ctx context.Context, req *connect.Request[chronos.ListTaskQueuePartitionsRequest]) (*connect.Response[chronos.ListTaskQueuePartitionsResponse], error) {
-	return c.listTaskQueuePartitions.CallUnary(ctx, req)
-}
-
-// UpdateTaskQueueConfig calls chronos.WorkerService.UpdateTaskQueueConfig.
-func (c *workerServiceClient) UpdateTaskQueueConfig(ctx context.Context, req *connect.Request[chronos.UpdateTaskQueueConfigRequest]) (*connect.Response[chronos.UpdateTaskQueueConfigResponse], error) {
-	return c.updateTaskQueueConfig.CallUnary(ctx, req)
-}
-
-// GetSystemInfo calls chronos.WorkerService.GetSystemInfo.
-func (c *workerServiceClient) GetSystemInfo(ctx context.Context, req *connect.Request[chronos.GetSystemInfoRequest]) (*connect.Response[chronos.GetSystemInfoResponse], error) {
-	return c.getSystemInfo.CallUnary(ctx, req)
+// NewWorkerServiceClient constructs a client for the chronos.WorkerService service. Multiple
+// service clients may share a single connect.Client.
+func NewWorkerServiceClient(client *connect.Client) WorkerServiceClient {
+	return &workerServiceClient{client: client}
 }
 
 // WorkerServiceHandler is an implementation of the chronos.WorkerService service.
 type WorkerServiceHandler interface {
-	PollWorkflowTasks(context.Context, *connect.Request[chronos.PollWorkflowTasksRequest]) (*connect.Response[chronos.PollWorkflowTasksResponse], error)
-	CompleteWorkflowTask(context.Context, *connect.Request[chronos.CompleteWorkflowTaskRequest]) (*connect.Response[chronos.CompleteWorkflowTaskResponse], error)
-	FailWorkflowTask(context.Context, *connect.Request[chronos.FailWorkflowTaskRequest]) (*connect.Response[chronos.FailWorkflowTaskResponse], error)
-	CompleteQueryTask(context.Context, *connect.Request[chronos.CompleteQueryTaskRequest]) (*connect.Response[chronos.CompleteQueryTaskResponse], error)
-	PollActivityTasks(context.Context, *connect.Request[chronos.PollActivityTasksRequest]) (*connect.Response[chronos.PollActivityTasksResponse], error)
-	RecordHeartbeat(context.Context, *connect.Request[chronos.RecordHeartbeatRequest]) (*connect.Response[chronos.RecordHeartbeatResponse], error)
-	RecordHeartbeatById(context.Context, *connect.Request[chronos.RecordHeartbeatByIdRequest]) (*connect.Response[chronos.RecordHeartbeatByIdResponse], error)
-	CompleteActivity(context.Context, *connect.Request[chronos.CompleteActivityRequest]) (*connect.Response[chronos.CompleteActivityResponse], error)
-	CompleteActivityById(context.Context, *connect.Request[chronos.CompleteActivityByIdRequest]) (*connect.Response[chronos.CompleteActivityByIdResponse], error)
-	FailActivity(context.Context, *connect.Request[chronos.FailActivityRequest]) (*connect.Response[chronos.FailActivityResponse], error)
-	FailActivityById(context.Context, *connect.Request[chronos.FailActivityByIdRequest]) (*connect.Response[chronos.FailActivityByIdResponse], error)
-	CancelActivity(context.Context, *connect.Request[chronos.CancelActivityRequest]) (*connect.Response[chronos.CancelActivityResponse], error)
-	CancelActivityById(context.Context, *connect.Request[chronos.CancelActivityByIdRequest]) (*connect.Response[chronos.CancelActivityByIdResponse], error)
-	ResetAffinityQueue(context.Context, *connect.Request[chronos.ResetAffinityQueueRequest]) (*connect.Response[chronos.ResetAffinityQueueResponse], error)
-	ShutdownWorker(context.Context, *connect.Request[chronos.ShutdownWorkerRequest]) (*connect.Response[chronos.ShutdownWorkerResponse], error)
-	RecordWorkerHeartbeat(context.Context, *connect.Request[chronos.RecordWorkerHeartbeatRequest]) (*connect.Response[chronos.RecordWorkerHeartbeatResponse], error)
-	ListWorkers(context.Context, *connect.Request[chronos.ListWorkersRequest]) (*connect.Response[chronos.ListWorkersResponse], error)
-	DescribeWorker(context.Context, *connect.Request[chronos.DescribeWorkerRequest]) (*connect.Response[chronos.DescribeWorkerResponse], error)
-	CountWorkers(context.Context, *connect.Request[chronos.CountWorkersRequest]) (*connect.Response[chronos.CountWorkersResponse], error)
-	GetWorkerSettings(context.Context, *connect.Request[chronos.GetWorkerSettingsRequest]) (*connect.Response[chronos.GetWorkerSettingsResponse], error)
-	UpdateWorkerSettings(context.Context, *connect.Request[chronos.UpdateWorkerSettingsRequest]) (*connect.Response[chronos.UpdateWorkerSettingsResponse], error)
-	DescribeTaskQueue(context.Context, *connect.Request[chronos.DescribeTaskQueueRequest]) (*connect.Response[chronos.DescribeTaskQueueResponse], error)
-	ListTaskQueuePartitions(context.Context, *connect.Request[chronos.ListTaskQueuePartitionsRequest]) (*connect.Response[chronos.ListTaskQueuePartitionsResponse], error)
-	UpdateTaskQueueConfig(context.Context, *connect.Request[chronos.UpdateTaskQueueConfigRequest]) (*connect.Response[chronos.UpdateTaskQueueConfigResponse], error)
-	GetSystemInfo(context.Context, *connect.Request[chronos.GetSystemInfoRequest]) (*connect.Response[chronos.GetSystemInfoResponse], error)
+	PollWorkflowTasks(context.Context, *chronos.PollWorkflowTasksRequest) (*chronos.PollWorkflowTasksResponse, error)
+	CompleteWorkflowTask(context.Context, *chronos.CompleteWorkflowTaskRequest) (*chronos.CompleteWorkflowTaskResponse, error)
+	FailWorkflowTask(context.Context, *chronos.FailWorkflowTaskRequest) (*chronos.FailWorkflowTaskResponse, error)
+	CompleteQueryTask(context.Context, *chronos.CompleteQueryTaskRequest) (*chronos.CompleteQueryTaskResponse, error)
+	PollActivityTasks(context.Context, *chronos.PollActivityTasksRequest) (*chronos.PollActivityTasksResponse, error)
+	RecordHeartbeat(context.Context, *chronos.RecordHeartbeatRequest) (*chronos.RecordHeartbeatResponse, error)
+	RecordHeartbeatById(context.Context, *chronos.RecordHeartbeatByIdRequest) (*chronos.RecordHeartbeatByIdResponse, error)
+	CompleteActivity(context.Context, *chronos.CompleteActivityRequest) (*chronos.CompleteActivityResponse, error)
+	CompleteActivityById(context.Context, *chronos.CompleteActivityByIdRequest) (*chronos.CompleteActivityByIdResponse, error)
+	FailActivity(context.Context, *chronos.FailActivityRequest) (*chronos.FailActivityResponse, error)
+	FailActivityById(context.Context, *chronos.FailActivityByIdRequest) (*chronos.FailActivityByIdResponse, error)
+	CancelActivity(context.Context, *chronos.CancelActivityRequest) (*chronos.CancelActivityResponse, error)
+	CancelActivityById(context.Context, *chronos.CancelActivityByIdRequest) (*chronos.CancelActivityByIdResponse, error)
+	ResetAffinityQueue(context.Context, *chronos.ResetAffinityQueueRequest) (*chronos.ResetAffinityQueueResponse, error)
+	ShutdownWorker(context.Context, *chronos.ShutdownWorkerRequest) (*chronos.ShutdownWorkerResponse, error)
+	RecordWorkerHeartbeat(context.Context, *chronos.RecordWorkerHeartbeatRequest) (*chronos.RecordWorkerHeartbeatResponse, error)
+	ListWorkers(context.Context, *chronos.ListWorkersRequest) (*chronos.ListWorkersResponse, error)
+	DescribeWorker(context.Context, *chronos.DescribeWorkerRequest) (*chronos.DescribeWorkerResponse, error)
+	CountWorkers(context.Context, *chronos.CountWorkersRequest) (*chronos.CountWorkersResponse, error)
+	GetWorkerSettings(context.Context, *chronos.GetWorkerSettingsRequest) (*chronos.GetWorkerSettingsResponse, error)
+	UpdateWorkerSettings(context.Context, *chronos.UpdateWorkerSettingsRequest) (*chronos.UpdateWorkerSettingsResponse, error)
+	DescribeTaskQueue(context.Context, *chronos.DescribeTaskQueueRequest) (*chronos.DescribeTaskQueueResponse, error)
+	ListTaskQueuePartitions(context.Context, *chronos.ListTaskQueuePartitionsRequest) (*chronos.ListTaskQueuePartitionsResponse, error)
+	UpdateTaskQueueConfig(context.Context, *chronos.UpdateTaskQueueConfigRequest) (*chronos.UpdateTaskQueueConfigResponse, error)
+	GetSystemInfo(context.Context, *chronos.GetSystemInfoRequest) (*chronos.GetSystemInfoResponse, error)
 }
 
-// NewWorkerServiceHandler builds an HTTP handler from the service implementation. It returns the
-// path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewWorkerServiceHandler(svc WorkerServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	workerServiceMethods := chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods()
-	workerServicePollWorkflowTasksHandler := connect.NewUnaryHandler(
-		WorkerServicePollWorkflowTasksProcedure,
-		svc.PollWorkflowTasks,
-		connect.WithSchema(workerServiceMethods.ByName("PollWorkflowTasks")),
-		connect.WithHandlerOptions(opts...),
+// RegisterWorkerServiceHandler registers svc as the chronos.WorkerService implementation on server.
+func RegisterWorkerServiceHandler(server *connect.Server, svc WorkerServiceHandler) {
+	adapter := workerServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: workerServicePollWorkflowTasksSpec(), Handler: adapter.pollWorkflowTasks},
+		connect.Method{Spec: workerServiceCompleteWorkflowTaskSpec(), Handler: adapter.completeWorkflowTask},
+		connect.Method{Spec: workerServiceFailWorkflowTaskSpec(), Handler: adapter.failWorkflowTask},
+		connect.Method{Spec: workerServiceCompleteQueryTaskSpec(), Handler: adapter.completeQueryTask},
+		connect.Method{Spec: workerServicePollActivityTasksSpec(), Handler: adapter.pollActivityTasks},
+		connect.Method{Spec: workerServiceRecordHeartbeatSpec(), Handler: adapter.recordHeartbeat},
+		connect.Method{Spec: workerServiceRecordHeartbeatByIdSpec(), Handler: adapter.recordHeartbeatById},
+		connect.Method{Spec: workerServiceCompleteActivitySpec(), Handler: adapter.completeActivity},
+		connect.Method{Spec: workerServiceCompleteActivityByIdSpec(), Handler: adapter.completeActivityById},
+		connect.Method{Spec: workerServiceFailActivitySpec(), Handler: adapter.failActivity},
+		connect.Method{Spec: workerServiceFailActivityByIdSpec(), Handler: adapter.failActivityById},
+		connect.Method{Spec: workerServiceCancelActivitySpec(), Handler: adapter.cancelActivity},
+		connect.Method{Spec: workerServiceCancelActivityByIdSpec(), Handler: adapter.cancelActivityById},
+		connect.Method{Spec: workerServiceResetAffinityQueueSpec(), Handler: adapter.resetAffinityQueue},
+		connect.Method{Spec: workerServiceShutdownWorkerSpec(), Handler: adapter.shutdownWorker},
+		connect.Method{Spec: workerServiceRecordWorkerHeartbeatSpec(), Handler: adapter.recordWorkerHeartbeat},
+		connect.Method{Spec: workerServiceListWorkersSpec(), Handler: adapter.listWorkers},
+		connect.Method{Spec: workerServiceDescribeWorkerSpec(), Handler: adapter.describeWorker},
+		connect.Method{Spec: workerServiceCountWorkersSpec(), Handler: adapter.countWorkers},
+		connect.Method{Spec: workerServiceGetWorkerSettingsSpec(), Handler: adapter.getWorkerSettings},
+		connect.Method{Spec: workerServiceUpdateWorkerSettingsSpec(), Handler: adapter.updateWorkerSettings},
+		connect.Method{Spec: workerServiceDescribeTaskQueueSpec(), Handler: adapter.describeTaskQueue},
+		connect.Method{Spec: workerServiceListTaskQueuePartitionsSpec(), Handler: adapter.listTaskQueuePartitions},
+		connect.Method{Spec: workerServiceUpdateTaskQueueConfigSpec(), Handler: adapter.updateTaskQueueConfig},
+		connect.Method{Spec: workerServiceGetSystemInfoSpec(), Handler: adapter.getSystemInfo},
 	)
-	workerServiceCompleteWorkflowTaskHandler := connect.NewUnaryHandler(
-		WorkerServiceCompleteWorkflowTaskProcedure,
-		svc.CompleteWorkflowTask,
-		connect.WithSchema(workerServiceMethods.ByName("CompleteWorkflowTask")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceFailWorkflowTaskHandler := connect.NewUnaryHandler(
-		WorkerServiceFailWorkflowTaskProcedure,
-		svc.FailWorkflowTask,
-		connect.WithSchema(workerServiceMethods.ByName("FailWorkflowTask")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceCompleteQueryTaskHandler := connect.NewUnaryHandler(
-		WorkerServiceCompleteQueryTaskProcedure,
-		svc.CompleteQueryTask,
-		connect.WithSchema(workerServiceMethods.ByName("CompleteQueryTask")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServicePollActivityTasksHandler := connect.NewUnaryHandler(
-		WorkerServicePollActivityTasksProcedure,
-		svc.PollActivityTasks,
-		connect.WithSchema(workerServiceMethods.ByName("PollActivityTasks")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceRecordHeartbeatHandler := connect.NewUnaryHandler(
-		WorkerServiceRecordHeartbeatProcedure,
-		svc.RecordHeartbeat,
-		connect.WithSchema(workerServiceMethods.ByName("RecordHeartbeat")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceRecordHeartbeatByIdHandler := connect.NewUnaryHandler(
-		WorkerServiceRecordHeartbeatByIdProcedure,
-		svc.RecordHeartbeatById,
-		connect.WithSchema(workerServiceMethods.ByName("RecordHeartbeatById")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceCompleteActivityHandler := connect.NewUnaryHandler(
-		WorkerServiceCompleteActivityProcedure,
-		svc.CompleteActivity,
-		connect.WithSchema(workerServiceMethods.ByName("CompleteActivity")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceCompleteActivityByIdHandler := connect.NewUnaryHandler(
-		WorkerServiceCompleteActivityByIdProcedure,
-		svc.CompleteActivityById,
-		connect.WithSchema(workerServiceMethods.ByName("CompleteActivityById")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceFailActivityHandler := connect.NewUnaryHandler(
-		WorkerServiceFailActivityProcedure,
-		svc.FailActivity,
-		connect.WithSchema(workerServiceMethods.ByName("FailActivity")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceFailActivityByIdHandler := connect.NewUnaryHandler(
-		WorkerServiceFailActivityByIdProcedure,
-		svc.FailActivityById,
-		connect.WithSchema(workerServiceMethods.ByName("FailActivityById")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceCancelActivityHandler := connect.NewUnaryHandler(
-		WorkerServiceCancelActivityProcedure,
-		svc.CancelActivity,
-		connect.WithSchema(workerServiceMethods.ByName("CancelActivity")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceCancelActivityByIdHandler := connect.NewUnaryHandler(
-		WorkerServiceCancelActivityByIdProcedure,
-		svc.CancelActivityById,
-		connect.WithSchema(workerServiceMethods.ByName("CancelActivityById")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceResetAffinityQueueHandler := connect.NewUnaryHandler(
-		WorkerServiceResetAffinityQueueProcedure,
-		svc.ResetAffinityQueue,
-		connect.WithSchema(workerServiceMethods.ByName("ResetAffinityQueue")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceShutdownWorkerHandler := connect.NewUnaryHandler(
-		WorkerServiceShutdownWorkerProcedure,
-		svc.ShutdownWorker,
-		connect.WithSchema(workerServiceMethods.ByName("ShutdownWorker")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceRecordWorkerHeartbeatHandler := connect.NewUnaryHandler(
-		WorkerServiceRecordWorkerHeartbeatProcedure,
-		svc.RecordWorkerHeartbeat,
-		connect.WithSchema(workerServiceMethods.ByName("RecordWorkerHeartbeat")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceListWorkersHandler := connect.NewUnaryHandler(
-		WorkerServiceListWorkersProcedure,
-		svc.ListWorkers,
-		connect.WithSchema(workerServiceMethods.ByName("ListWorkers")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceDescribeWorkerHandler := connect.NewUnaryHandler(
-		WorkerServiceDescribeWorkerProcedure,
-		svc.DescribeWorker,
-		connect.WithSchema(workerServiceMethods.ByName("DescribeWorker")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceCountWorkersHandler := connect.NewUnaryHandler(
-		WorkerServiceCountWorkersProcedure,
-		svc.CountWorkers,
-		connect.WithSchema(workerServiceMethods.ByName("CountWorkers")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceGetWorkerSettingsHandler := connect.NewUnaryHandler(
-		WorkerServiceGetWorkerSettingsProcedure,
-		svc.GetWorkerSettings,
-		connect.WithSchema(workerServiceMethods.ByName("GetWorkerSettings")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceUpdateWorkerSettingsHandler := connect.NewUnaryHandler(
-		WorkerServiceUpdateWorkerSettingsProcedure,
-		svc.UpdateWorkerSettings,
-		connect.WithSchema(workerServiceMethods.ByName("UpdateWorkerSettings")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceDescribeTaskQueueHandler := connect.NewUnaryHandler(
-		WorkerServiceDescribeTaskQueueProcedure,
-		svc.DescribeTaskQueue,
-		connect.WithSchema(workerServiceMethods.ByName("DescribeTaskQueue")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceListTaskQueuePartitionsHandler := connect.NewUnaryHandler(
-		WorkerServiceListTaskQueuePartitionsProcedure,
-		svc.ListTaskQueuePartitions,
-		connect.WithSchema(workerServiceMethods.ByName("ListTaskQueuePartitions")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceUpdateTaskQueueConfigHandler := connect.NewUnaryHandler(
-		WorkerServiceUpdateTaskQueueConfigProcedure,
-		svc.UpdateTaskQueueConfig,
-		connect.WithSchema(workerServiceMethods.ByName("UpdateTaskQueueConfig")),
-		connect.WithHandlerOptions(opts...),
-	)
-	workerServiceGetSystemInfoHandler := connect.NewUnaryHandler(
-		WorkerServiceGetSystemInfoProcedure,
-		svc.GetSystemInfo,
-		connect.WithSchema(workerServiceMethods.ByName("GetSystemInfo")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/chronos.WorkerService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case WorkerServicePollWorkflowTasksProcedure:
-			workerServicePollWorkflowTasksHandler.ServeHTTP(w, r)
-		case WorkerServiceCompleteWorkflowTaskProcedure:
-			workerServiceCompleteWorkflowTaskHandler.ServeHTTP(w, r)
-		case WorkerServiceFailWorkflowTaskProcedure:
-			workerServiceFailWorkflowTaskHandler.ServeHTTP(w, r)
-		case WorkerServiceCompleteQueryTaskProcedure:
-			workerServiceCompleteQueryTaskHandler.ServeHTTP(w, r)
-		case WorkerServicePollActivityTasksProcedure:
-			workerServicePollActivityTasksHandler.ServeHTTP(w, r)
-		case WorkerServiceRecordHeartbeatProcedure:
-			workerServiceRecordHeartbeatHandler.ServeHTTP(w, r)
-		case WorkerServiceRecordHeartbeatByIdProcedure:
-			workerServiceRecordHeartbeatByIdHandler.ServeHTTP(w, r)
-		case WorkerServiceCompleteActivityProcedure:
-			workerServiceCompleteActivityHandler.ServeHTTP(w, r)
-		case WorkerServiceCompleteActivityByIdProcedure:
-			workerServiceCompleteActivityByIdHandler.ServeHTTP(w, r)
-		case WorkerServiceFailActivityProcedure:
-			workerServiceFailActivityHandler.ServeHTTP(w, r)
-		case WorkerServiceFailActivityByIdProcedure:
-			workerServiceFailActivityByIdHandler.ServeHTTP(w, r)
-		case WorkerServiceCancelActivityProcedure:
-			workerServiceCancelActivityHandler.ServeHTTP(w, r)
-		case WorkerServiceCancelActivityByIdProcedure:
-			workerServiceCancelActivityByIdHandler.ServeHTTP(w, r)
-		case WorkerServiceResetAffinityQueueProcedure:
-			workerServiceResetAffinityQueueHandler.ServeHTTP(w, r)
-		case WorkerServiceShutdownWorkerProcedure:
-			workerServiceShutdownWorkerHandler.ServeHTTP(w, r)
-		case WorkerServiceRecordWorkerHeartbeatProcedure:
-			workerServiceRecordWorkerHeartbeatHandler.ServeHTTP(w, r)
-		case WorkerServiceListWorkersProcedure:
-			workerServiceListWorkersHandler.ServeHTTP(w, r)
-		case WorkerServiceDescribeWorkerProcedure:
-			workerServiceDescribeWorkerHandler.ServeHTTP(w, r)
-		case WorkerServiceCountWorkersProcedure:
-			workerServiceCountWorkersHandler.ServeHTTP(w, r)
-		case WorkerServiceGetWorkerSettingsProcedure:
-			workerServiceGetWorkerSettingsHandler.ServeHTTP(w, r)
-		case WorkerServiceUpdateWorkerSettingsProcedure:
-			workerServiceUpdateWorkerSettingsHandler.ServeHTTP(w, r)
-		case WorkerServiceDescribeTaskQueueProcedure:
-			workerServiceDescribeTaskQueueHandler.ServeHTTP(w, r)
-		case WorkerServiceListTaskQueuePartitionsProcedure:
-			workerServiceListTaskQueuePartitionsHandler.ServeHTTP(w, r)
-		case WorkerServiceUpdateTaskQueueConfigProcedure:
-			workerServiceUpdateTaskQueueConfigHandler.ServeHTTP(w, r)
-		case WorkerServiceGetSystemInfoProcedure:
-			workerServiceGetSystemInfoHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedWorkerServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedWorkerServiceHandler struct{}
 
-func (UnimplementedWorkerServiceHandler) PollWorkflowTasks(context.Context, *connect.Request[chronos.PollWorkflowTasksRequest]) (*connect.Response[chronos.PollWorkflowTasksResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.PollWorkflowTasks is not implemented"))
+func (UnimplementedWorkerServiceHandler) PollWorkflowTasks(context.Context, *chronos.PollWorkflowTasksRequest) (*chronos.PollWorkflowTasksResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.PollWorkflowTasks is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) CompleteWorkflowTask(context.Context, *connect.Request[chronos.CompleteWorkflowTaskRequest]) (*connect.Response[chronos.CompleteWorkflowTaskResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.CompleteWorkflowTask is not implemented"))
+func (UnimplementedWorkerServiceHandler) CompleteWorkflowTask(context.Context, *chronos.CompleteWorkflowTaskRequest) (*chronos.CompleteWorkflowTaskResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.CompleteWorkflowTask is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) FailWorkflowTask(context.Context, *connect.Request[chronos.FailWorkflowTaskRequest]) (*connect.Response[chronos.FailWorkflowTaskResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.FailWorkflowTask is not implemented"))
+func (UnimplementedWorkerServiceHandler) FailWorkflowTask(context.Context, *chronos.FailWorkflowTaskRequest) (*chronos.FailWorkflowTaskResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.FailWorkflowTask is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) CompleteQueryTask(context.Context, *connect.Request[chronos.CompleteQueryTaskRequest]) (*connect.Response[chronos.CompleteQueryTaskResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.CompleteQueryTask is not implemented"))
+func (UnimplementedWorkerServiceHandler) CompleteQueryTask(context.Context, *chronos.CompleteQueryTaskRequest) (*chronos.CompleteQueryTaskResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.CompleteQueryTask is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) PollActivityTasks(context.Context, *connect.Request[chronos.PollActivityTasksRequest]) (*connect.Response[chronos.PollActivityTasksResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.PollActivityTasks is not implemented"))
+func (UnimplementedWorkerServiceHandler) PollActivityTasks(context.Context, *chronos.PollActivityTasksRequest) (*chronos.PollActivityTasksResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.PollActivityTasks is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) RecordHeartbeat(context.Context, *connect.Request[chronos.RecordHeartbeatRequest]) (*connect.Response[chronos.RecordHeartbeatResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.RecordHeartbeat is not implemented"))
+func (UnimplementedWorkerServiceHandler) RecordHeartbeat(context.Context, *chronos.RecordHeartbeatRequest) (*chronos.RecordHeartbeatResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.RecordHeartbeat is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) RecordHeartbeatById(context.Context, *connect.Request[chronos.RecordHeartbeatByIdRequest]) (*connect.Response[chronos.RecordHeartbeatByIdResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.RecordHeartbeatById is not implemented"))
+func (UnimplementedWorkerServiceHandler) RecordHeartbeatById(context.Context, *chronos.RecordHeartbeatByIdRequest) (*chronos.RecordHeartbeatByIdResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.RecordHeartbeatById is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) CompleteActivity(context.Context, *connect.Request[chronos.CompleteActivityRequest]) (*connect.Response[chronos.CompleteActivityResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.CompleteActivity is not implemented"))
+func (UnimplementedWorkerServiceHandler) CompleteActivity(context.Context, *chronos.CompleteActivityRequest) (*chronos.CompleteActivityResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.CompleteActivity is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) CompleteActivityById(context.Context, *connect.Request[chronos.CompleteActivityByIdRequest]) (*connect.Response[chronos.CompleteActivityByIdResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.CompleteActivityById is not implemented"))
+func (UnimplementedWorkerServiceHandler) CompleteActivityById(context.Context, *chronos.CompleteActivityByIdRequest) (*chronos.CompleteActivityByIdResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.CompleteActivityById is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) FailActivity(context.Context, *connect.Request[chronos.FailActivityRequest]) (*connect.Response[chronos.FailActivityResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.FailActivity is not implemented"))
+func (UnimplementedWorkerServiceHandler) FailActivity(context.Context, *chronos.FailActivityRequest) (*chronos.FailActivityResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.FailActivity is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) FailActivityById(context.Context, *connect.Request[chronos.FailActivityByIdRequest]) (*connect.Response[chronos.FailActivityByIdResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.FailActivityById is not implemented"))
+func (UnimplementedWorkerServiceHandler) FailActivityById(context.Context, *chronos.FailActivityByIdRequest) (*chronos.FailActivityByIdResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.FailActivityById is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) CancelActivity(context.Context, *connect.Request[chronos.CancelActivityRequest]) (*connect.Response[chronos.CancelActivityResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.CancelActivity is not implemented"))
+func (UnimplementedWorkerServiceHandler) CancelActivity(context.Context, *chronos.CancelActivityRequest) (*chronos.CancelActivityResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.CancelActivity is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) CancelActivityById(context.Context, *connect.Request[chronos.CancelActivityByIdRequest]) (*connect.Response[chronos.CancelActivityByIdResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.CancelActivityById is not implemented"))
+func (UnimplementedWorkerServiceHandler) CancelActivityById(context.Context, *chronos.CancelActivityByIdRequest) (*chronos.CancelActivityByIdResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.CancelActivityById is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) ResetAffinityQueue(context.Context, *connect.Request[chronos.ResetAffinityQueueRequest]) (*connect.Response[chronos.ResetAffinityQueueResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.ResetAffinityQueue is not implemented"))
+func (UnimplementedWorkerServiceHandler) ResetAffinityQueue(context.Context, *chronos.ResetAffinityQueueRequest) (*chronos.ResetAffinityQueueResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.ResetAffinityQueue is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) ShutdownWorker(context.Context, *connect.Request[chronos.ShutdownWorkerRequest]) (*connect.Response[chronos.ShutdownWorkerResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.ShutdownWorker is not implemented"))
+func (UnimplementedWorkerServiceHandler) ShutdownWorker(context.Context, *chronos.ShutdownWorkerRequest) (*chronos.ShutdownWorkerResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.ShutdownWorker is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) RecordWorkerHeartbeat(context.Context, *connect.Request[chronos.RecordWorkerHeartbeatRequest]) (*connect.Response[chronos.RecordWorkerHeartbeatResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.RecordWorkerHeartbeat is not implemented"))
+func (UnimplementedWorkerServiceHandler) RecordWorkerHeartbeat(context.Context, *chronos.RecordWorkerHeartbeatRequest) (*chronos.RecordWorkerHeartbeatResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.RecordWorkerHeartbeat is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) ListWorkers(context.Context, *connect.Request[chronos.ListWorkersRequest]) (*connect.Response[chronos.ListWorkersResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.ListWorkers is not implemented"))
+func (UnimplementedWorkerServiceHandler) ListWorkers(context.Context, *chronos.ListWorkersRequest) (*chronos.ListWorkersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.ListWorkers is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) DescribeWorker(context.Context, *connect.Request[chronos.DescribeWorkerRequest]) (*connect.Response[chronos.DescribeWorkerResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.DescribeWorker is not implemented"))
+func (UnimplementedWorkerServiceHandler) DescribeWorker(context.Context, *chronos.DescribeWorkerRequest) (*chronos.DescribeWorkerResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.DescribeWorker is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) CountWorkers(context.Context, *connect.Request[chronos.CountWorkersRequest]) (*connect.Response[chronos.CountWorkersResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.CountWorkers is not implemented"))
+func (UnimplementedWorkerServiceHandler) CountWorkers(context.Context, *chronos.CountWorkersRequest) (*chronos.CountWorkersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.CountWorkers is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) GetWorkerSettings(context.Context, *connect.Request[chronos.GetWorkerSettingsRequest]) (*connect.Response[chronos.GetWorkerSettingsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.GetWorkerSettings is not implemented"))
+func (UnimplementedWorkerServiceHandler) GetWorkerSettings(context.Context, *chronos.GetWorkerSettingsRequest) (*chronos.GetWorkerSettingsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.GetWorkerSettings is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) UpdateWorkerSettings(context.Context, *connect.Request[chronos.UpdateWorkerSettingsRequest]) (*connect.Response[chronos.UpdateWorkerSettingsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.UpdateWorkerSettings is not implemented"))
+func (UnimplementedWorkerServiceHandler) UpdateWorkerSettings(context.Context, *chronos.UpdateWorkerSettingsRequest) (*chronos.UpdateWorkerSettingsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.UpdateWorkerSettings is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) DescribeTaskQueue(context.Context, *connect.Request[chronos.DescribeTaskQueueRequest]) (*connect.Response[chronos.DescribeTaskQueueResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.DescribeTaskQueue is not implemented"))
+func (UnimplementedWorkerServiceHandler) DescribeTaskQueue(context.Context, *chronos.DescribeTaskQueueRequest) (*chronos.DescribeTaskQueueResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.DescribeTaskQueue is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) ListTaskQueuePartitions(context.Context, *connect.Request[chronos.ListTaskQueuePartitionsRequest]) (*connect.Response[chronos.ListTaskQueuePartitionsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.ListTaskQueuePartitions is not implemented"))
+func (UnimplementedWorkerServiceHandler) ListTaskQueuePartitions(context.Context, *chronos.ListTaskQueuePartitionsRequest) (*chronos.ListTaskQueuePartitionsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.ListTaskQueuePartitions is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) UpdateTaskQueueConfig(context.Context, *connect.Request[chronos.UpdateTaskQueueConfigRequest]) (*connect.Response[chronos.UpdateTaskQueueConfigResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.UpdateTaskQueueConfig is not implemented"))
+func (UnimplementedWorkerServiceHandler) UpdateTaskQueueConfig(context.Context, *chronos.UpdateTaskQueueConfigRequest) (*chronos.UpdateTaskQueueConfigResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.UpdateTaskQueueConfig is not implemented")
 }
 
-func (UnimplementedWorkerServiceHandler) GetSystemInfo(context.Context, *connect.Request[chronos.GetSystemInfoRequest]) (*connect.Response[chronos.GetSystemInfoResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.WorkerService.GetSystemInfo is not implemented"))
+func (UnimplementedWorkerServiceHandler) GetSystemInfo(context.Context, *chronos.GetSystemInfoRequest) (*chronos.GetSystemInfoResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.GetSystemInfo is not implemented")
+}
+
+type workerServiceClient struct {
+	client *connect.Client
+}
+
+func (c *workerServiceClient) PollWorkflowTasks(ctx context.Context, req *chronos.PollWorkflowTasksRequest) (*chronos.PollWorkflowTasksResponse, error) {
+	var res chronos.PollWorkflowTasksResponse
+	if err := c.client.CallUnary(ctx, workerServicePollWorkflowTasksSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) CompleteWorkflowTask(ctx context.Context, req *chronos.CompleteWorkflowTaskRequest) (*chronos.CompleteWorkflowTaskResponse, error) {
+	var res chronos.CompleteWorkflowTaskResponse
+	if err := c.client.CallUnary(ctx, workerServiceCompleteWorkflowTaskSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) FailWorkflowTask(ctx context.Context, req *chronos.FailWorkflowTaskRequest) (*chronos.FailWorkflowTaskResponse, error) {
+	var res chronos.FailWorkflowTaskResponse
+	if err := c.client.CallUnary(ctx, workerServiceFailWorkflowTaskSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) CompleteQueryTask(ctx context.Context, req *chronos.CompleteQueryTaskRequest) (*chronos.CompleteQueryTaskResponse, error) {
+	var res chronos.CompleteQueryTaskResponse
+	if err := c.client.CallUnary(ctx, workerServiceCompleteQueryTaskSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) PollActivityTasks(ctx context.Context, req *chronos.PollActivityTasksRequest) (*chronos.PollActivityTasksResponse, error) {
+	var res chronos.PollActivityTasksResponse
+	if err := c.client.CallUnary(ctx, workerServicePollActivityTasksSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) RecordHeartbeat(ctx context.Context, req *chronos.RecordHeartbeatRequest) (*chronos.RecordHeartbeatResponse, error) {
+	var res chronos.RecordHeartbeatResponse
+	if err := c.client.CallUnary(ctx, workerServiceRecordHeartbeatSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) RecordHeartbeatById(ctx context.Context, req *chronos.RecordHeartbeatByIdRequest) (*chronos.RecordHeartbeatByIdResponse, error) {
+	var res chronos.RecordHeartbeatByIdResponse
+	if err := c.client.CallUnary(ctx, workerServiceRecordHeartbeatByIdSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) CompleteActivity(ctx context.Context, req *chronos.CompleteActivityRequest) (*chronos.CompleteActivityResponse, error) {
+	var res chronos.CompleteActivityResponse
+	if err := c.client.CallUnary(ctx, workerServiceCompleteActivitySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) CompleteActivityById(ctx context.Context, req *chronos.CompleteActivityByIdRequest) (*chronos.CompleteActivityByIdResponse, error) {
+	var res chronos.CompleteActivityByIdResponse
+	if err := c.client.CallUnary(ctx, workerServiceCompleteActivityByIdSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) FailActivity(ctx context.Context, req *chronos.FailActivityRequest) (*chronos.FailActivityResponse, error) {
+	var res chronos.FailActivityResponse
+	if err := c.client.CallUnary(ctx, workerServiceFailActivitySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) FailActivityById(ctx context.Context, req *chronos.FailActivityByIdRequest) (*chronos.FailActivityByIdResponse, error) {
+	var res chronos.FailActivityByIdResponse
+	if err := c.client.CallUnary(ctx, workerServiceFailActivityByIdSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) CancelActivity(ctx context.Context, req *chronos.CancelActivityRequest) (*chronos.CancelActivityResponse, error) {
+	var res chronos.CancelActivityResponse
+	if err := c.client.CallUnary(ctx, workerServiceCancelActivitySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) CancelActivityById(ctx context.Context, req *chronos.CancelActivityByIdRequest) (*chronos.CancelActivityByIdResponse, error) {
+	var res chronos.CancelActivityByIdResponse
+	if err := c.client.CallUnary(ctx, workerServiceCancelActivityByIdSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) ResetAffinityQueue(ctx context.Context, req *chronos.ResetAffinityQueueRequest) (*chronos.ResetAffinityQueueResponse, error) {
+	var res chronos.ResetAffinityQueueResponse
+	if err := c.client.CallUnary(ctx, workerServiceResetAffinityQueueSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) ShutdownWorker(ctx context.Context, req *chronos.ShutdownWorkerRequest) (*chronos.ShutdownWorkerResponse, error) {
+	var res chronos.ShutdownWorkerResponse
+	if err := c.client.CallUnary(ctx, workerServiceShutdownWorkerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) RecordWorkerHeartbeat(ctx context.Context, req *chronos.RecordWorkerHeartbeatRequest) (*chronos.RecordWorkerHeartbeatResponse, error) {
+	var res chronos.RecordWorkerHeartbeatResponse
+	if err := c.client.CallUnary(ctx, workerServiceRecordWorkerHeartbeatSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) ListWorkers(ctx context.Context, req *chronos.ListWorkersRequest) (*chronos.ListWorkersResponse, error) {
+	var res chronos.ListWorkersResponse
+	if err := c.client.CallUnary(ctx, workerServiceListWorkersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) DescribeWorker(ctx context.Context, req *chronos.DescribeWorkerRequest) (*chronos.DescribeWorkerResponse, error) {
+	var res chronos.DescribeWorkerResponse
+	if err := c.client.CallUnary(ctx, workerServiceDescribeWorkerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) CountWorkers(ctx context.Context, req *chronos.CountWorkersRequest) (*chronos.CountWorkersResponse, error) {
+	var res chronos.CountWorkersResponse
+	if err := c.client.CallUnary(ctx, workerServiceCountWorkersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) GetWorkerSettings(ctx context.Context, req *chronos.GetWorkerSettingsRequest) (*chronos.GetWorkerSettingsResponse, error) {
+	var res chronos.GetWorkerSettingsResponse
+	if err := c.client.CallUnary(ctx, workerServiceGetWorkerSettingsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) UpdateWorkerSettings(ctx context.Context, req *chronos.UpdateWorkerSettingsRequest) (*chronos.UpdateWorkerSettingsResponse, error) {
+	var res chronos.UpdateWorkerSettingsResponse
+	if err := c.client.CallUnary(ctx, workerServiceUpdateWorkerSettingsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) DescribeTaskQueue(ctx context.Context, req *chronos.DescribeTaskQueueRequest) (*chronos.DescribeTaskQueueResponse, error) {
+	var res chronos.DescribeTaskQueueResponse
+	if err := c.client.CallUnary(ctx, workerServiceDescribeTaskQueueSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) ListTaskQueuePartitions(ctx context.Context, req *chronos.ListTaskQueuePartitionsRequest) (*chronos.ListTaskQueuePartitionsResponse, error) {
+	var res chronos.ListTaskQueuePartitionsResponse
+	if err := c.client.CallUnary(ctx, workerServiceListTaskQueuePartitionsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) UpdateTaskQueueConfig(ctx context.Context, req *chronos.UpdateTaskQueueConfigRequest) (*chronos.UpdateTaskQueueConfigResponse, error) {
+	var res chronos.UpdateTaskQueueConfigResponse
+	if err := c.client.CallUnary(ctx, workerServiceUpdateTaskQueueConfigSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) GetSystemInfo(ctx context.Context, req *chronos.GetSystemInfoRequest) (*chronos.GetSystemInfoResponse, error) {
+	var res chronos.GetSystemInfoResponse
+	if err := c.client.CallUnary(ctx, workerServiceGetSystemInfoSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type workerServiceHandler struct{ svc WorkerServiceHandler }
+
+func (h workerServiceHandler) pollWorkflowTasks(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.PollWorkflowTasksRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PollWorkflowTasks(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) completeWorkflowTask(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.CompleteWorkflowTaskRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CompleteWorkflowTask(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) failWorkflowTask(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.FailWorkflowTaskRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FailWorkflowTask(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) completeQueryTask(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.CompleteQueryTaskRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CompleteQueryTask(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) pollActivityTasks(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.PollActivityTasksRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PollActivityTasks(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) recordHeartbeat(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.RecordHeartbeatRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RecordHeartbeat(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) recordHeartbeatById(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.RecordHeartbeatByIdRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RecordHeartbeatById(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) completeActivity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.CompleteActivityRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CompleteActivity(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) completeActivityById(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.CompleteActivityByIdRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CompleteActivityById(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) failActivity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.FailActivityRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FailActivity(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) failActivityById(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.FailActivityByIdRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FailActivityById(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) cancelActivity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.CancelActivityRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CancelActivity(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) cancelActivityById(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.CancelActivityByIdRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CancelActivityById(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) resetAffinityQueue(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ResetAffinityQueueRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ResetAffinityQueue(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) shutdownWorker(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ShutdownWorkerRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ShutdownWorker(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) recordWorkerHeartbeat(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.RecordWorkerHeartbeatRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RecordWorkerHeartbeat(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) listWorkers(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListWorkersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListWorkers(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) describeWorker(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DescribeWorkerRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DescribeWorker(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) countWorkers(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.CountWorkersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CountWorkers(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) getWorkerSettings(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.GetWorkerSettingsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetWorkerSettings(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) updateWorkerSettings(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.UpdateWorkerSettingsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateWorkerSettings(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) describeTaskQueue(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DescribeTaskQueueRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DescribeTaskQueue(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) listTaskQueuePartitions(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListTaskQueuePartitionsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListTaskQueuePartitions(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) updateTaskQueueConfig(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.UpdateTaskQueueConfigRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateTaskQueueConfig(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) getSystemInfo(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.GetSystemInfoRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSystemInfo(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

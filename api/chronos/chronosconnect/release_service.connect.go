@@ -5,627 +5,757 @@
 package chronosconnect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	chronos "github.com/hambosto/chronos/api/chronos"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// ReleaseServiceName is the fully-qualified name of the ReleaseService service.
 	ReleaseServiceName = "chronos.ReleaseService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// ReleaseServiceCreateReleaseProcedure is the fully-qualified name of the ReleaseService's
-	// CreateRelease RPC.
+	// ReleaseServiceCreateReleaseProcedure is the procedure name of the ReleaseService's CreateRelease
+	// RPC.
 	ReleaseServiceCreateReleaseProcedure = "/chronos.ReleaseService/CreateRelease"
-	// ReleaseServiceListReleasesProcedure is the fully-qualified name of the ReleaseService's
-	// ListReleases RPC.
+	// ReleaseServiceListReleasesProcedure is the procedure name of the ReleaseService's ListReleases
+	// RPC.
 	ReleaseServiceListReleasesProcedure = "/chronos.ReleaseService/ListReleases"
-	// ReleaseServiceDescribeReleaseProcedure is the fully-qualified name of the ReleaseService's
+	// ReleaseServiceDescribeReleaseProcedure is the procedure name of the ReleaseService's
 	// DescribeRelease RPC.
 	ReleaseServiceDescribeReleaseProcedure = "/chronos.ReleaseService/DescribeRelease"
-	// ReleaseServiceDeleteReleaseProcedure is the fully-qualified name of the ReleaseService's
-	// DeleteRelease RPC.
-	ReleaseServiceDeleteReleaseProcedure = "/chronos.ReleaseService/DeleteRelease"
-	// ReleaseServiceCreateBuildProcedure is the fully-qualified name of the ReleaseService's
-	// CreateBuild RPC.
-	ReleaseServiceCreateBuildProcedure = "/chronos.ReleaseService/CreateBuild"
-	// ReleaseServiceListBuildsProcedure is the fully-qualified name of the ReleaseService's ListBuilds
+	// ReleaseServiceDeleteReleaseProcedure is the procedure name of the ReleaseService's DeleteRelease
 	// RPC.
+	ReleaseServiceDeleteReleaseProcedure = "/chronos.ReleaseService/DeleteRelease"
+	// ReleaseServiceCreateBuildProcedure is the procedure name of the ReleaseService's CreateBuild RPC.
+	ReleaseServiceCreateBuildProcedure = "/chronos.ReleaseService/CreateBuild"
+	// ReleaseServiceListBuildsProcedure is the procedure name of the ReleaseService's ListBuilds RPC.
 	ReleaseServiceListBuildsProcedure = "/chronos.ReleaseService/ListBuilds"
-	// ReleaseServiceDescribeBuildProcedure is the fully-qualified name of the ReleaseService's
-	// DescribeBuild RPC.
+	// ReleaseServiceDescribeBuildProcedure is the procedure name of the ReleaseService's DescribeBuild
+	// RPC.
 	ReleaseServiceDescribeBuildProcedure = "/chronos.ReleaseService/DescribeBuild"
-	// ReleaseServiceDeleteBuildProcedure is the fully-qualified name of the ReleaseService's
-	// DeleteBuild RPC.
+	// ReleaseServiceDeleteBuildProcedure is the procedure name of the ReleaseService's DeleteBuild RPC.
 	ReleaseServiceDeleteBuildProcedure = "/chronos.ReleaseService/DeleteBuild"
-	// ReleaseServiceSetCurrentBuildProcedure is the fully-qualified name of the ReleaseService's
+	// ReleaseServiceSetCurrentBuildProcedure is the procedure name of the ReleaseService's
 	// SetCurrentBuild RPC.
 	ReleaseServiceSetCurrentBuildProcedure = "/chronos.ReleaseService/SetCurrentBuild"
-	// ReleaseServiceSetRampingBuildProcedure is the fully-qualified name of the ReleaseService's
+	// ReleaseServiceSetRampingBuildProcedure is the procedure name of the ReleaseService's
 	// SetRampingBuild RPC.
 	ReleaseServiceSetRampingBuildProcedure = "/chronos.ReleaseService/SetRampingBuild"
-	// ReleaseServiceSetReleaseOwnerProcedure is the fully-qualified name of the ReleaseService's
+	// ReleaseServiceSetReleaseOwnerProcedure is the procedure name of the ReleaseService's
 	// SetReleaseOwner RPC.
 	ReleaseServiceSetReleaseOwnerProcedure = "/chronos.ReleaseService/SetReleaseOwner"
-	// ReleaseServiceUpdateBuildMetadataProcedure is the fully-qualified name of the ReleaseService's
+	// ReleaseServiceUpdateBuildMetadataProcedure is the procedure name of the ReleaseService's
 	// UpdateBuildMetadata RPC.
 	ReleaseServiceUpdateBuildMetadataProcedure = "/chronos.ReleaseService/UpdateBuildMetadata"
-	// ReleaseServiceUpdateBuildComputeConfigProcedure is the fully-qualified name of the
-	// ReleaseService's UpdateBuildComputeConfig RPC.
+	// ReleaseServiceUpdateBuildComputeConfigProcedure is the procedure name of the ReleaseService's
+	// UpdateBuildComputeConfig RPC.
 	ReleaseServiceUpdateBuildComputeConfigProcedure = "/chronos.ReleaseService/UpdateBuildComputeConfig"
-	// ReleaseServiceValidateBuildComputeConfigProcedure is the fully-qualified name of the
-	// ReleaseService's ValidateBuildComputeConfig RPC.
+	// ReleaseServiceValidateBuildComputeConfigProcedure is the procedure name of the ReleaseService's
+	// ValidateBuildComputeConfig RPC.
 	ReleaseServiceValidateBuildComputeConfigProcedure = "/chronos.ReleaseService/ValidateBuildComputeConfig"
-	// ReleaseServiceGetBuildReachabilityProcedure is the fully-qualified name of the ReleaseService's
+	// ReleaseServiceGetBuildReachabilityProcedure is the procedure name of the ReleaseService's
 	// GetBuildReachability RPC.
 	ReleaseServiceGetBuildReachabilityProcedure = "/chronos.ReleaseService/GetBuildReachability"
-	// ReleaseServiceGetVersioningRulesProcedure is the fully-qualified name of the ReleaseService's
+	// ReleaseServiceGetVersioningRulesProcedure is the procedure name of the ReleaseService's
 	// GetVersioningRules RPC.
 	ReleaseServiceGetVersioningRulesProcedure = "/chronos.ReleaseService/GetVersioningRules"
-	// ReleaseServiceUpdateVersioningRulesProcedure is the fully-qualified name of the ReleaseService's
+	// ReleaseServiceUpdateVersioningRulesProcedure is the procedure name of the ReleaseService's
 	// UpdateVersioningRules RPC.
 	ReleaseServiceUpdateVersioningRulesProcedure = "/chronos.ReleaseService/UpdateVersioningRules"
-	// ReleaseServiceGetBuildCompatibilityProcedure is the fully-qualified name of the ReleaseService's
+	// ReleaseServiceGetBuildCompatibilityProcedure is the procedure name of the ReleaseService's
 	// GetBuildCompatibility RPC.
 	ReleaseServiceGetBuildCompatibilityProcedure = "/chronos.ReleaseService/GetBuildCompatibility"
-	// ReleaseServiceUpdateBuildCompatibilityProcedure is the fully-qualified name of the
-	// ReleaseService's UpdateBuildCompatibility RPC.
+	// ReleaseServiceUpdateBuildCompatibilityProcedure is the procedure name of the ReleaseService's
+	// UpdateBuildCompatibility RPC.
 	ReleaseServiceUpdateBuildCompatibilityProcedure = "/chronos.ReleaseService/UpdateBuildCompatibility"
+)
+
+var (
+	releaseServiceCreateReleaseSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("CreateRelease"),
+			Procedure:  ReleaseServiceCreateReleaseProcedure,
+		}
+	})
+	releaseServiceListReleasesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("ListReleases"),
+			Procedure:  ReleaseServiceListReleasesProcedure,
+		}
+	})
+	releaseServiceDescribeReleaseSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("DescribeRelease"),
+			Procedure:  ReleaseServiceDescribeReleaseProcedure,
+		}
+	})
+	releaseServiceDeleteReleaseSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("DeleteRelease"),
+			Procedure:  ReleaseServiceDeleteReleaseProcedure,
+		}
+	})
+	releaseServiceCreateBuildSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("CreateBuild"),
+			Procedure:  ReleaseServiceCreateBuildProcedure,
+		}
+	})
+	releaseServiceListBuildsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("ListBuilds"),
+			Procedure:  ReleaseServiceListBuildsProcedure,
+		}
+	})
+	releaseServiceDescribeBuildSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("DescribeBuild"),
+			Procedure:  ReleaseServiceDescribeBuildProcedure,
+		}
+	})
+	releaseServiceDeleteBuildSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("DeleteBuild"),
+			Procedure:  ReleaseServiceDeleteBuildProcedure,
+		}
+	})
+	releaseServiceSetCurrentBuildSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("SetCurrentBuild"),
+			Procedure:  ReleaseServiceSetCurrentBuildProcedure,
+		}
+	})
+	releaseServiceSetRampingBuildSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("SetRampingBuild"),
+			Procedure:  ReleaseServiceSetRampingBuildProcedure,
+		}
+	})
+	releaseServiceSetReleaseOwnerSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("SetReleaseOwner"),
+			Procedure:  ReleaseServiceSetReleaseOwnerProcedure,
+		}
+	})
+	releaseServiceUpdateBuildMetadataSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("UpdateBuildMetadata"),
+			Procedure:  ReleaseServiceUpdateBuildMetadataProcedure,
+		}
+	})
+	releaseServiceUpdateBuildComputeConfigSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("UpdateBuildComputeConfig"),
+			Procedure:  ReleaseServiceUpdateBuildComputeConfigProcedure,
+		}
+	})
+	releaseServiceValidateBuildComputeConfigSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("ValidateBuildComputeConfig"),
+			Procedure:  ReleaseServiceValidateBuildComputeConfigProcedure,
+		}
+	})
+	releaseServiceGetBuildReachabilitySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("GetBuildReachability"),
+			Procedure:  ReleaseServiceGetBuildReachabilityProcedure,
+		}
+	})
+	releaseServiceGetVersioningRulesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("GetVersioningRules"),
+			Procedure:  ReleaseServiceGetVersioningRulesProcedure,
+		}
+	})
+	releaseServiceUpdateVersioningRulesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("UpdateVersioningRules"),
+			Procedure:  ReleaseServiceUpdateVersioningRulesProcedure,
+		}
+	})
+	releaseServiceGetBuildCompatibilitySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("GetBuildCompatibility"),
+			Procedure:  ReleaseServiceGetBuildCompatibilityProcedure,
+		}
+	})
+	releaseServiceUpdateBuildCompatibilitySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods().ByName("UpdateBuildCompatibility"),
+			Procedure:  ReleaseServiceUpdateBuildCompatibilityProcedure,
+		}
+	})
 )
 
 // ReleaseServiceClient is a client for the chronos.ReleaseService service.
 type ReleaseServiceClient interface {
-	CreateRelease(context.Context, *connect.Request[chronos.CreateReleaseRequest]) (*connect.Response[chronos.CreateReleaseResponse], error)
-	ListReleases(context.Context, *connect.Request[chronos.ListReleasesRequest]) (*connect.Response[chronos.ListReleasesResponse], error)
-	DescribeRelease(context.Context, *connect.Request[chronos.DescribeReleaseRequest]) (*connect.Response[chronos.DescribeReleaseResponse], error)
-	DeleteRelease(context.Context, *connect.Request[chronos.DeleteReleaseRequest]) (*connect.Response[chronos.DeleteReleaseResponse], error)
-	CreateBuild(context.Context, *connect.Request[chronos.CreateBuildRequest]) (*connect.Response[chronos.CreateBuildResponse], error)
-	ListBuilds(context.Context, *connect.Request[chronos.ListBuildsRequest]) (*connect.Response[chronos.ListBuildsResponse], error)
-	DescribeBuild(context.Context, *connect.Request[chronos.DescribeBuildRequest]) (*connect.Response[chronos.DescribeBuildResponse], error)
-	DeleteBuild(context.Context, *connect.Request[chronos.DeleteBuildRequest]) (*connect.Response[chronos.DeleteBuildResponse], error)
-	SetCurrentBuild(context.Context, *connect.Request[chronos.SetCurrentBuildRequest]) (*connect.Response[chronos.SetCurrentBuildResponse], error)
-	SetRampingBuild(context.Context, *connect.Request[chronos.SetRampingBuildRequest]) (*connect.Response[chronos.SetRampingBuildResponse], error)
-	SetReleaseOwner(context.Context, *connect.Request[chronos.SetReleaseOwnerRequest]) (*connect.Response[chronos.SetReleaseOwnerResponse], error)
-	UpdateBuildMetadata(context.Context, *connect.Request[chronos.UpdateBuildMetadataRequest]) (*connect.Response[chronos.UpdateBuildMetadataResponse], error)
-	UpdateBuildComputeConfig(context.Context, *connect.Request[chronos.UpdateBuildComputeConfigRequest]) (*connect.Response[chronos.UpdateBuildComputeConfigResponse], error)
-	ValidateBuildComputeConfig(context.Context, *connect.Request[chronos.ValidateBuildComputeConfigRequest]) (*connect.Response[chronos.ValidateBuildComputeConfigResponse], error)
-	GetBuildReachability(context.Context, *connect.Request[chronos.GetBuildReachabilityRequest]) (*connect.Response[chronos.GetBuildReachabilityResponse], error)
-	GetVersioningRules(context.Context, *connect.Request[chronos.GetVersioningRulesRequest]) (*connect.Response[chronos.GetVersioningRulesResponse], error)
-	UpdateVersioningRules(context.Context, *connect.Request[chronos.UpdateVersioningRulesRequest]) (*connect.Response[chronos.UpdateVersioningRulesResponse], error)
-	GetBuildCompatibility(context.Context, *connect.Request[chronos.GetBuildCompatibilityRequest]) (*connect.Response[chronos.GetBuildCompatibilityResponse], error)
-	UpdateBuildCompatibility(context.Context, *connect.Request[chronos.UpdateBuildCompatibilityRequest]) (*connect.Response[chronos.UpdateBuildCompatibilityResponse], error)
+	CreateRelease(context.Context, *chronos.CreateReleaseRequest) (*chronos.CreateReleaseResponse, error)
+	ListReleases(context.Context, *chronos.ListReleasesRequest) (*chronos.ListReleasesResponse, error)
+	DescribeRelease(context.Context, *chronos.DescribeReleaseRequest) (*chronos.DescribeReleaseResponse, error)
+	DeleteRelease(context.Context, *chronos.DeleteReleaseRequest) (*chronos.DeleteReleaseResponse, error)
+	CreateBuild(context.Context, *chronos.CreateBuildRequest) (*chronos.CreateBuildResponse, error)
+	ListBuilds(context.Context, *chronos.ListBuildsRequest) (*chronos.ListBuildsResponse, error)
+	DescribeBuild(context.Context, *chronos.DescribeBuildRequest) (*chronos.DescribeBuildResponse, error)
+	DeleteBuild(context.Context, *chronos.DeleteBuildRequest) (*chronos.DeleteBuildResponse, error)
+	SetCurrentBuild(context.Context, *chronos.SetCurrentBuildRequest) (*chronos.SetCurrentBuildResponse, error)
+	SetRampingBuild(context.Context, *chronos.SetRampingBuildRequest) (*chronos.SetRampingBuildResponse, error)
+	SetReleaseOwner(context.Context, *chronos.SetReleaseOwnerRequest) (*chronos.SetReleaseOwnerResponse, error)
+	UpdateBuildMetadata(context.Context, *chronos.UpdateBuildMetadataRequest) (*chronos.UpdateBuildMetadataResponse, error)
+	UpdateBuildComputeConfig(context.Context, *chronos.UpdateBuildComputeConfigRequest) (*chronos.UpdateBuildComputeConfigResponse, error)
+	ValidateBuildComputeConfig(context.Context, *chronos.ValidateBuildComputeConfigRequest) (*chronos.ValidateBuildComputeConfigResponse, error)
+	GetBuildReachability(context.Context, *chronos.GetBuildReachabilityRequest) (*chronos.GetBuildReachabilityResponse, error)
+	GetVersioningRules(context.Context, *chronos.GetVersioningRulesRequest) (*chronos.GetVersioningRulesResponse, error)
+	UpdateVersioningRules(context.Context, *chronos.UpdateVersioningRulesRequest) (*chronos.UpdateVersioningRulesResponse, error)
+	GetBuildCompatibility(context.Context, *chronos.GetBuildCompatibilityRequest) (*chronos.GetBuildCompatibilityResponse, error)
+	UpdateBuildCompatibility(context.Context, *chronos.UpdateBuildCompatibilityRequest) (*chronos.UpdateBuildCompatibilityResponse, error)
 }
 
-// NewReleaseServiceClient constructs a client for the chronos.ReleaseService service. By default,
-// it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and
-// sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC()
-// or connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewReleaseServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ReleaseServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	releaseServiceMethods := chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods()
-	return &releaseServiceClient{
-		createRelease: connect.NewClient[chronos.CreateReleaseRequest, chronos.CreateReleaseResponse](
-			httpClient,
-			baseURL+ReleaseServiceCreateReleaseProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("CreateRelease")),
-			connect.WithClientOptions(opts...),
-		),
-		listReleases: connect.NewClient[chronos.ListReleasesRequest, chronos.ListReleasesResponse](
-			httpClient,
-			baseURL+ReleaseServiceListReleasesProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("ListReleases")),
-			connect.WithClientOptions(opts...),
-		),
-		describeRelease: connect.NewClient[chronos.DescribeReleaseRequest, chronos.DescribeReleaseResponse](
-			httpClient,
-			baseURL+ReleaseServiceDescribeReleaseProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("DescribeRelease")),
-			connect.WithClientOptions(opts...),
-		),
-		deleteRelease: connect.NewClient[chronos.DeleteReleaseRequest, chronos.DeleteReleaseResponse](
-			httpClient,
-			baseURL+ReleaseServiceDeleteReleaseProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("DeleteRelease")),
-			connect.WithClientOptions(opts...),
-		),
-		createBuild: connect.NewClient[chronos.CreateBuildRequest, chronos.CreateBuildResponse](
-			httpClient,
-			baseURL+ReleaseServiceCreateBuildProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("CreateBuild")),
-			connect.WithClientOptions(opts...),
-		),
-		listBuilds: connect.NewClient[chronos.ListBuildsRequest, chronos.ListBuildsResponse](
-			httpClient,
-			baseURL+ReleaseServiceListBuildsProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("ListBuilds")),
-			connect.WithClientOptions(opts...),
-		),
-		describeBuild: connect.NewClient[chronos.DescribeBuildRequest, chronos.DescribeBuildResponse](
-			httpClient,
-			baseURL+ReleaseServiceDescribeBuildProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("DescribeBuild")),
-			connect.WithClientOptions(opts...),
-		),
-		deleteBuild: connect.NewClient[chronos.DeleteBuildRequest, chronos.DeleteBuildResponse](
-			httpClient,
-			baseURL+ReleaseServiceDeleteBuildProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("DeleteBuild")),
-			connect.WithClientOptions(opts...),
-		),
-		setCurrentBuild: connect.NewClient[chronos.SetCurrentBuildRequest, chronos.SetCurrentBuildResponse](
-			httpClient,
-			baseURL+ReleaseServiceSetCurrentBuildProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("SetCurrentBuild")),
-			connect.WithClientOptions(opts...),
-		),
-		setRampingBuild: connect.NewClient[chronos.SetRampingBuildRequest, chronos.SetRampingBuildResponse](
-			httpClient,
-			baseURL+ReleaseServiceSetRampingBuildProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("SetRampingBuild")),
-			connect.WithClientOptions(opts...),
-		),
-		setReleaseOwner: connect.NewClient[chronos.SetReleaseOwnerRequest, chronos.SetReleaseOwnerResponse](
-			httpClient,
-			baseURL+ReleaseServiceSetReleaseOwnerProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("SetReleaseOwner")),
-			connect.WithClientOptions(opts...),
-		),
-		updateBuildMetadata: connect.NewClient[chronos.UpdateBuildMetadataRequest, chronos.UpdateBuildMetadataResponse](
-			httpClient,
-			baseURL+ReleaseServiceUpdateBuildMetadataProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("UpdateBuildMetadata")),
-			connect.WithClientOptions(opts...),
-		),
-		updateBuildComputeConfig: connect.NewClient[chronos.UpdateBuildComputeConfigRequest, chronos.UpdateBuildComputeConfigResponse](
-			httpClient,
-			baseURL+ReleaseServiceUpdateBuildComputeConfigProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("UpdateBuildComputeConfig")),
-			connect.WithClientOptions(opts...),
-		),
-		validateBuildComputeConfig: connect.NewClient[chronos.ValidateBuildComputeConfigRequest, chronos.ValidateBuildComputeConfigResponse](
-			httpClient,
-			baseURL+ReleaseServiceValidateBuildComputeConfigProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("ValidateBuildComputeConfig")),
-			connect.WithClientOptions(opts...),
-		),
-		getBuildReachability: connect.NewClient[chronos.GetBuildReachabilityRequest, chronos.GetBuildReachabilityResponse](
-			httpClient,
-			baseURL+ReleaseServiceGetBuildReachabilityProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("GetBuildReachability")),
-			connect.WithClientOptions(opts...),
-		),
-		getVersioningRules: connect.NewClient[chronos.GetVersioningRulesRequest, chronos.GetVersioningRulesResponse](
-			httpClient,
-			baseURL+ReleaseServiceGetVersioningRulesProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("GetVersioningRules")),
-			connect.WithClientOptions(opts...),
-		),
-		updateVersioningRules: connect.NewClient[chronos.UpdateVersioningRulesRequest, chronos.UpdateVersioningRulesResponse](
-			httpClient,
-			baseURL+ReleaseServiceUpdateVersioningRulesProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("UpdateVersioningRules")),
-			connect.WithClientOptions(opts...),
-		),
-		getBuildCompatibility: connect.NewClient[chronos.GetBuildCompatibilityRequest, chronos.GetBuildCompatibilityResponse](
-			httpClient,
-			baseURL+ReleaseServiceGetBuildCompatibilityProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("GetBuildCompatibility")),
-			connect.WithClientOptions(opts...),
-		),
-		updateBuildCompatibility: connect.NewClient[chronos.UpdateBuildCompatibilityRequest, chronos.UpdateBuildCompatibilityResponse](
-			httpClient,
-			baseURL+ReleaseServiceUpdateBuildCompatibilityProcedure,
-			connect.WithSchema(releaseServiceMethods.ByName("UpdateBuildCompatibility")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// releaseServiceClient implements ReleaseServiceClient.
-type releaseServiceClient struct {
-	createRelease              *connect.Client[chronos.CreateReleaseRequest, chronos.CreateReleaseResponse]
-	listReleases               *connect.Client[chronos.ListReleasesRequest, chronos.ListReleasesResponse]
-	describeRelease            *connect.Client[chronos.DescribeReleaseRequest, chronos.DescribeReleaseResponse]
-	deleteRelease              *connect.Client[chronos.DeleteReleaseRequest, chronos.DeleteReleaseResponse]
-	createBuild                *connect.Client[chronos.CreateBuildRequest, chronos.CreateBuildResponse]
-	listBuilds                 *connect.Client[chronos.ListBuildsRequest, chronos.ListBuildsResponse]
-	describeBuild              *connect.Client[chronos.DescribeBuildRequest, chronos.DescribeBuildResponse]
-	deleteBuild                *connect.Client[chronos.DeleteBuildRequest, chronos.DeleteBuildResponse]
-	setCurrentBuild            *connect.Client[chronos.SetCurrentBuildRequest, chronos.SetCurrentBuildResponse]
-	setRampingBuild            *connect.Client[chronos.SetRampingBuildRequest, chronos.SetRampingBuildResponse]
-	setReleaseOwner            *connect.Client[chronos.SetReleaseOwnerRequest, chronos.SetReleaseOwnerResponse]
-	updateBuildMetadata        *connect.Client[chronos.UpdateBuildMetadataRequest, chronos.UpdateBuildMetadataResponse]
-	updateBuildComputeConfig   *connect.Client[chronos.UpdateBuildComputeConfigRequest, chronos.UpdateBuildComputeConfigResponse]
-	validateBuildComputeConfig *connect.Client[chronos.ValidateBuildComputeConfigRequest, chronos.ValidateBuildComputeConfigResponse]
-	getBuildReachability       *connect.Client[chronos.GetBuildReachabilityRequest, chronos.GetBuildReachabilityResponse]
-	getVersioningRules         *connect.Client[chronos.GetVersioningRulesRequest, chronos.GetVersioningRulesResponse]
-	updateVersioningRules      *connect.Client[chronos.UpdateVersioningRulesRequest, chronos.UpdateVersioningRulesResponse]
-	getBuildCompatibility      *connect.Client[chronos.GetBuildCompatibilityRequest, chronos.GetBuildCompatibilityResponse]
-	updateBuildCompatibility   *connect.Client[chronos.UpdateBuildCompatibilityRequest, chronos.UpdateBuildCompatibilityResponse]
-}
-
-// CreateRelease calls chronos.ReleaseService.CreateRelease.
-func (c *releaseServiceClient) CreateRelease(ctx context.Context, req *connect.Request[chronos.CreateReleaseRequest]) (*connect.Response[chronos.CreateReleaseResponse], error) {
-	return c.createRelease.CallUnary(ctx, req)
-}
-
-// ListReleases calls chronos.ReleaseService.ListReleases.
-func (c *releaseServiceClient) ListReleases(ctx context.Context, req *connect.Request[chronos.ListReleasesRequest]) (*connect.Response[chronos.ListReleasesResponse], error) {
-	return c.listReleases.CallUnary(ctx, req)
-}
-
-// DescribeRelease calls chronos.ReleaseService.DescribeRelease.
-func (c *releaseServiceClient) DescribeRelease(ctx context.Context, req *connect.Request[chronos.DescribeReleaseRequest]) (*connect.Response[chronos.DescribeReleaseResponse], error) {
-	return c.describeRelease.CallUnary(ctx, req)
-}
-
-// DeleteRelease calls chronos.ReleaseService.DeleteRelease.
-func (c *releaseServiceClient) DeleteRelease(ctx context.Context, req *connect.Request[chronos.DeleteReleaseRequest]) (*connect.Response[chronos.DeleteReleaseResponse], error) {
-	return c.deleteRelease.CallUnary(ctx, req)
-}
-
-// CreateBuild calls chronos.ReleaseService.CreateBuild.
-func (c *releaseServiceClient) CreateBuild(ctx context.Context, req *connect.Request[chronos.CreateBuildRequest]) (*connect.Response[chronos.CreateBuildResponse], error) {
-	return c.createBuild.CallUnary(ctx, req)
-}
-
-// ListBuilds calls chronos.ReleaseService.ListBuilds.
-func (c *releaseServiceClient) ListBuilds(ctx context.Context, req *connect.Request[chronos.ListBuildsRequest]) (*connect.Response[chronos.ListBuildsResponse], error) {
-	return c.listBuilds.CallUnary(ctx, req)
-}
-
-// DescribeBuild calls chronos.ReleaseService.DescribeBuild.
-func (c *releaseServiceClient) DescribeBuild(ctx context.Context, req *connect.Request[chronos.DescribeBuildRequest]) (*connect.Response[chronos.DescribeBuildResponse], error) {
-	return c.describeBuild.CallUnary(ctx, req)
-}
-
-// DeleteBuild calls chronos.ReleaseService.DeleteBuild.
-func (c *releaseServiceClient) DeleteBuild(ctx context.Context, req *connect.Request[chronos.DeleteBuildRequest]) (*connect.Response[chronos.DeleteBuildResponse], error) {
-	return c.deleteBuild.CallUnary(ctx, req)
-}
-
-// SetCurrentBuild calls chronos.ReleaseService.SetCurrentBuild.
-func (c *releaseServiceClient) SetCurrentBuild(ctx context.Context, req *connect.Request[chronos.SetCurrentBuildRequest]) (*connect.Response[chronos.SetCurrentBuildResponse], error) {
-	return c.setCurrentBuild.CallUnary(ctx, req)
-}
-
-// SetRampingBuild calls chronos.ReleaseService.SetRampingBuild.
-func (c *releaseServiceClient) SetRampingBuild(ctx context.Context, req *connect.Request[chronos.SetRampingBuildRequest]) (*connect.Response[chronos.SetRampingBuildResponse], error) {
-	return c.setRampingBuild.CallUnary(ctx, req)
-}
-
-// SetReleaseOwner calls chronos.ReleaseService.SetReleaseOwner.
-func (c *releaseServiceClient) SetReleaseOwner(ctx context.Context, req *connect.Request[chronos.SetReleaseOwnerRequest]) (*connect.Response[chronos.SetReleaseOwnerResponse], error) {
-	return c.setReleaseOwner.CallUnary(ctx, req)
-}
-
-// UpdateBuildMetadata calls chronos.ReleaseService.UpdateBuildMetadata.
-func (c *releaseServiceClient) UpdateBuildMetadata(ctx context.Context, req *connect.Request[chronos.UpdateBuildMetadataRequest]) (*connect.Response[chronos.UpdateBuildMetadataResponse], error) {
-	return c.updateBuildMetadata.CallUnary(ctx, req)
-}
-
-// UpdateBuildComputeConfig calls chronos.ReleaseService.UpdateBuildComputeConfig.
-func (c *releaseServiceClient) UpdateBuildComputeConfig(ctx context.Context, req *connect.Request[chronos.UpdateBuildComputeConfigRequest]) (*connect.Response[chronos.UpdateBuildComputeConfigResponse], error) {
-	return c.updateBuildComputeConfig.CallUnary(ctx, req)
-}
-
-// ValidateBuildComputeConfig calls chronos.ReleaseService.ValidateBuildComputeConfig.
-func (c *releaseServiceClient) ValidateBuildComputeConfig(ctx context.Context, req *connect.Request[chronos.ValidateBuildComputeConfigRequest]) (*connect.Response[chronos.ValidateBuildComputeConfigResponse], error) {
-	return c.validateBuildComputeConfig.CallUnary(ctx, req)
-}
-
-// GetBuildReachability calls chronos.ReleaseService.GetBuildReachability.
-func (c *releaseServiceClient) GetBuildReachability(ctx context.Context, req *connect.Request[chronos.GetBuildReachabilityRequest]) (*connect.Response[chronos.GetBuildReachabilityResponse], error) {
-	return c.getBuildReachability.CallUnary(ctx, req)
-}
-
-// GetVersioningRules calls chronos.ReleaseService.GetVersioningRules.
-func (c *releaseServiceClient) GetVersioningRules(ctx context.Context, req *connect.Request[chronos.GetVersioningRulesRequest]) (*connect.Response[chronos.GetVersioningRulesResponse], error) {
-	return c.getVersioningRules.CallUnary(ctx, req)
-}
-
-// UpdateVersioningRules calls chronos.ReleaseService.UpdateVersioningRules.
-func (c *releaseServiceClient) UpdateVersioningRules(ctx context.Context, req *connect.Request[chronos.UpdateVersioningRulesRequest]) (*connect.Response[chronos.UpdateVersioningRulesResponse], error) {
-	return c.updateVersioningRules.CallUnary(ctx, req)
-}
-
-// GetBuildCompatibility calls chronos.ReleaseService.GetBuildCompatibility.
-func (c *releaseServiceClient) GetBuildCompatibility(ctx context.Context, req *connect.Request[chronos.GetBuildCompatibilityRequest]) (*connect.Response[chronos.GetBuildCompatibilityResponse], error) {
-	return c.getBuildCompatibility.CallUnary(ctx, req)
-}
-
-// UpdateBuildCompatibility calls chronos.ReleaseService.UpdateBuildCompatibility.
-func (c *releaseServiceClient) UpdateBuildCompatibility(ctx context.Context, req *connect.Request[chronos.UpdateBuildCompatibilityRequest]) (*connect.Response[chronos.UpdateBuildCompatibilityResponse], error) {
-	return c.updateBuildCompatibility.CallUnary(ctx, req)
+// NewReleaseServiceClient constructs a client for the chronos.ReleaseService service. Multiple
+// service clients may share a single connect.Client.
+func NewReleaseServiceClient(client *connect.Client) ReleaseServiceClient {
+	return &releaseServiceClient{client: client}
 }
 
 // ReleaseServiceHandler is an implementation of the chronos.ReleaseService service.
 type ReleaseServiceHandler interface {
-	CreateRelease(context.Context, *connect.Request[chronos.CreateReleaseRequest]) (*connect.Response[chronos.CreateReleaseResponse], error)
-	ListReleases(context.Context, *connect.Request[chronos.ListReleasesRequest]) (*connect.Response[chronos.ListReleasesResponse], error)
-	DescribeRelease(context.Context, *connect.Request[chronos.DescribeReleaseRequest]) (*connect.Response[chronos.DescribeReleaseResponse], error)
-	DeleteRelease(context.Context, *connect.Request[chronos.DeleteReleaseRequest]) (*connect.Response[chronos.DeleteReleaseResponse], error)
-	CreateBuild(context.Context, *connect.Request[chronos.CreateBuildRequest]) (*connect.Response[chronos.CreateBuildResponse], error)
-	ListBuilds(context.Context, *connect.Request[chronos.ListBuildsRequest]) (*connect.Response[chronos.ListBuildsResponse], error)
-	DescribeBuild(context.Context, *connect.Request[chronos.DescribeBuildRequest]) (*connect.Response[chronos.DescribeBuildResponse], error)
-	DeleteBuild(context.Context, *connect.Request[chronos.DeleteBuildRequest]) (*connect.Response[chronos.DeleteBuildResponse], error)
-	SetCurrentBuild(context.Context, *connect.Request[chronos.SetCurrentBuildRequest]) (*connect.Response[chronos.SetCurrentBuildResponse], error)
-	SetRampingBuild(context.Context, *connect.Request[chronos.SetRampingBuildRequest]) (*connect.Response[chronos.SetRampingBuildResponse], error)
-	SetReleaseOwner(context.Context, *connect.Request[chronos.SetReleaseOwnerRequest]) (*connect.Response[chronos.SetReleaseOwnerResponse], error)
-	UpdateBuildMetadata(context.Context, *connect.Request[chronos.UpdateBuildMetadataRequest]) (*connect.Response[chronos.UpdateBuildMetadataResponse], error)
-	UpdateBuildComputeConfig(context.Context, *connect.Request[chronos.UpdateBuildComputeConfigRequest]) (*connect.Response[chronos.UpdateBuildComputeConfigResponse], error)
-	ValidateBuildComputeConfig(context.Context, *connect.Request[chronos.ValidateBuildComputeConfigRequest]) (*connect.Response[chronos.ValidateBuildComputeConfigResponse], error)
-	GetBuildReachability(context.Context, *connect.Request[chronos.GetBuildReachabilityRequest]) (*connect.Response[chronos.GetBuildReachabilityResponse], error)
-	GetVersioningRules(context.Context, *connect.Request[chronos.GetVersioningRulesRequest]) (*connect.Response[chronos.GetVersioningRulesResponse], error)
-	UpdateVersioningRules(context.Context, *connect.Request[chronos.UpdateVersioningRulesRequest]) (*connect.Response[chronos.UpdateVersioningRulesResponse], error)
-	GetBuildCompatibility(context.Context, *connect.Request[chronos.GetBuildCompatibilityRequest]) (*connect.Response[chronos.GetBuildCompatibilityResponse], error)
-	UpdateBuildCompatibility(context.Context, *connect.Request[chronos.UpdateBuildCompatibilityRequest]) (*connect.Response[chronos.UpdateBuildCompatibilityResponse], error)
+	CreateRelease(context.Context, *chronos.CreateReleaseRequest) (*chronos.CreateReleaseResponse, error)
+	ListReleases(context.Context, *chronos.ListReleasesRequest) (*chronos.ListReleasesResponse, error)
+	DescribeRelease(context.Context, *chronos.DescribeReleaseRequest) (*chronos.DescribeReleaseResponse, error)
+	DeleteRelease(context.Context, *chronos.DeleteReleaseRequest) (*chronos.DeleteReleaseResponse, error)
+	CreateBuild(context.Context, *chronos.CreateBuildRequest) (*chronos.CreateBuildResponse, error)
+	ListBuilds(context.Context, *chronos.ListBuildsRequest) (*chronos.ListBuildsResponse, error)
+	DescribeBuild(context.Context, *chronos.DescribeBuildRequest) (*chronos.DescribeBuildResponse, error)
+	DeleteBuild(context.Context, *chronos.DeleteBuildRequest) (*chronos.DeleteBuildResponse, error)
+	SetCurrentBuild(context.Context, *chronos.SetCurrentBuildRequest) (*chronos.SetCurrentBuildResponse, error)
+	SetRampingBuild(context.Context, *chronos.SetRampingBuildRequest) (*chronos.SetRampingBuildResponse, error)
+	SetReleaseOwner(context.Context, *chronos.SetReleaseOwnerRequest) (*chronos.SetReleaseOwnerResponse, error)
+	UpdateBuildMetadata(context.Context, *chronos.UpdateBuildMetadataRequest) (*chronos.UpdateBuildMetadataResponse, error)
+	UpdateBuildComputeConfig(context.Context, *chronos.UpdateBuildComputeConfigRequest) (*chronos.UpdateBuildComputeConfigResponse, error)
+	ValidateBuildComputeConfig(context.Context, *chronos.ValidateBuildComputeConfigRequest) (*chronos.ValidateBuildComputeConfigResponse, error)
+	GetBuildReachability(context.Context, *chronos.GetBuildReachabilityRequest) (*chronos.GetBuildReachabilityResponse, error)
+	GetVersioningRules(context.Context, *chronos.GetVersioningRulesRequest) (*chronos.GetVersioningRulesResponse, error)
+	UpdateVersioningRules(context.Context, *chronos.UpdateVersioningRulesRequest) (*chronos.UpdateVersioningRulesResponse, error)
+	GetBuildCompatibility(context.Context, *chronos.GetBuildCompatibilityRequest) (*chronos.GetBuildCompatibilityResponse, error)
+	UpdateBuildCompatibility(context.Context, *chronos.UpdateBuildCompatibilityRequest) (*chronos.UpdateBuildCompatibilityResponse, error)
 }
 
-// NewReleaseServiceHandler builds an HTTP handler from the service implementation. It returns the
-// path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewReleaseServiceHandler(svc ReleaseServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	releaseServiceMethods := chronos.File_chronos_release_service_proto.Services().ByName("ReleaseService").Methods()
-	releaseServiceCreateReleaseHandler := connect.NewUnaryHandler(
-		ReleaseServiceCreateReleaseProcedure,
-		svc.CreateRelease,
-		connect.WithSchema(releaseServiceMethods.ByName("CreateRelease")),
-		connect.WithHandlerOptions(opts...),
+// RegisterReleaseServiceHandler registers svc as the chronos.ReleaseService implementation on
+// server.
+func RegisterReleaseServiceHandler(server *connect.Server, svc ReleaseServiceHandler) {
+	adapter := releaseServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: releaseServiceCreateReleaseSpec(), Handler: adapter.createRelease},
+		connect.Method{Spec: releaseServiceListReleasesSpec(), Handler: adapter.listReleases},
+		connect.Method{Spec: releaseServiceDescribeReleaseSpec(), Handler: adapter.describeRelease},
+		connect.Method{Spec: releaseServiceDeleteReleaseSpec(), Handler: adapter.deleteRelease},
+		connect.Method{Spec: releaseServiceCreateBuildSpec(), Handler: adapter.createBuild},
+		connect.Method{Spec: releaseServiceListBuildsSpec(), Handler: adapter.listBuilds},
+		connect.Method{Spec: releaseServiceDescribeBuildSpec(), Handler: adapter.describeBuild},
+		connect.Method{Spec: releaseServiceDeleteBuildSpec(), Handler: adapter.deleteBuild},
+		connect.Method{Spec: releaseServiceSetCurrentBuildSpec(), Handler: adapter.setCurrentBuild},
+		connect.Method{Spec: releaseServiceSetRampingBuildSpec(), Handler: adapter.setRampingBuild},
+		connect.Method{Spec: releaseServiceSetReleaseOwnerSpec(), Handler: adapter.setReleaseOwner},
+		connect.Method{Spec: releaseServiceUpdateBuildMetadataSpec(), Handler: adapter.updateBuildMetadata},
+		connect.Method{Spec: releaseServiceUpdateBuildComputeConfigSpec(), Handler: adapter.updateBuildComputeConfig},
+		connect.Method{Spec: releaseServiceValidateBuildComputeConfigSpec(), Handler: adapter.validateBuildComputeConfig},
+		connect.Method{Spec: releaseServiceGetBuildReachabilitySpec(), Handler: adapter.getBuildReachability},
+		connect.Method{Spec: releaseServiceGetVersioningRulesSpec(), Handler: adapter.getVersioningRules},
+		connect.Method{Spec: releaseServiceUpdateVersioningRulesSpec(), Handler: adapter.updateVersioningRules},
+		connect.Method{Spec: releaseServiceGetBuildCompatibilitySpec(), Handler: adapter.getBuildCompatibility},
+		connect.Method{Spec: releaseServiceUpdateBuildCompatibilitySpec(), Handler: adapter.updateBuildCompatibility},
 	)
-	releaseServiceListReleasesHandler := connect.NewUnaryHandler(
-		ReleaseServiceListReleasesProcedure,
-		svc.ListReleases,
-		connect.WithSchema(releaseServiceMethods.ByName("ListReleases")),
-		connect.WithHandlerOptions(opts...),
-	)
-	releaseServiceDescribeReleaseHandler := connect.NewUnaryHandler(
-		ReleaseServiceDescribeReleaseProcedure,
-		svc.DescribeRelease,
-		connect.WithSchema(releaseServiceMethods.ByName("DescribeRelease")),
-		connect.WithHandlerOptions(opts...),
-	)
-	releaseServiceDeleteReleaseHandler := connect.NewUnaryHandler(
-		ReleaseServiceDeleteReleaseProcedure,
-		svc.DeleteRelease,
-		connect.WithSchema(releaseServiceMethods.ByName("DeleteRelease")),
-		connect.WithHandlerOptions(opts...),
-	)
-	releaseServiceCreateBuildHandler := connect.NewUnaryHandler(
-		ReleaseServiceCreateBuildProcedure,
-		svc.CreateBuild,
-		connect.WithSchema(releaseServiceMethods.ByName("CreateBuild")),
-		connect.WithHandlerOptions(opts...),
-	)
-	releaseServiceListBuildsHandler := connect.NewUnaryHandler(
-		ReleaseServiceListBuildsProcedure,
-		svc.ListBuilds,
-		connect.WithSchema(releaseServiceMethods.ByName("ListBuilds")),
-		connect.WithHandlerOptions(opts...),
-	)
-	releaseServiceDescribeBuildHandler := connect.NewUnaryHandler(
-		ReleaseServiceDescribeBuildProcedure,
-		svc.DescribeBuild,
-		connect.WithSchema(releaseServiceMethods.ByName("DescribeBuild")),
-		connect.WithHandlerOptions(opts...),
-	)
-	releaseServiceDeleteBuildHandler := connect.NewUnaryHandler(
-		ReleaseServiceDeleteBuildProcedure,
-		svc.DeleteBuild,
-		connect.WithSchema(releaseServiceMethods.ByName("DeleteBuild")),
-		connect.WithHandlerOptions(opts...),
-	)
-	releaseServiceSetCurrentBuildHandler := connect.NewUnaryHandler(
-		ReleaseServiceSetCurrentBuildProcedure,
-		svc.SetCurrentBuild,
-		connect.WithSchema(releaseServiceMethods.ByName("SetCurrentBuild")),
-		connect.WithHandlerOptions(opts...),
-	)
-	releaseServiceSetRampingBuildHandler := connect.NewUnaryHandler(
-		ReleaseServiceSetRampingBuildProcedure,
-		svc.SetRampingBuild,
-		connect.WithSchema(releaseServiceMethods.ByName("SetRampingBuild")),
-		connect.WithHandlerOptions(opts...),
-	)
-	releaseServiceSetReleaseOwnerHandler := connect.NewUnaryHandler(
-		ReleaseServiceSetReleaseOwnerProcedure,
-		svc.SetReleaseOwner,
-		connect.WithSchema(releaseServiceMethods.ByName("SetReleaseOwner")),
-		connect.WithHandlerOptions(opts...),
-	)
-	releaseServiceUpdateBuildMetadataHandler := connect.NewUnaryHandler(
-		ReleaseServiceUpdateBuildMetadataProcedure,
-		svc.UpdateBuildMetadata,
-		connect.WithSchema(releaseServiceMethods.ByName("UpdateBuildMetadata")),
-		connect.WithHandlerOptions(opts...),
-	)
-	releaseServiceUpdateBuildComputeConfigHandler := connect.NewUnaryHandler(
-		ReleaseServiceUpdateBuildComputeConfigProcedure,
-		svc.UpdateBuildComputeConfig,
-		connect.WithSchema(releaseServiceMethods.ByName("UpdateBuildComputeConfig")),
-		connect.WithHandlerOptions(opts...),
-	)
-	releaseServiceValidateBuildComputeConfigHandler := connect.NewUnaryHandler(
-		ReleaseServiceValidateBuildComputeConfigProcedure,
-		svc.ValidateBuildComputeConfig,
-		connect.WithSchema(releaseServiceMethods.ByName("ValidateBuildComputeConfig")),
-		connect.WithHandlerOptions(opts...),
-	)
-	releaseServiceGetBuildReachabilityHandler := connect.NewUnaryHandler(
-		ReleaseServiceGetBuildReachabilityProcedure,
-		svc.GetBuildReachability,
-		connect.WithSchema(releaseServiceMethods.ByName("GetBuildReachability")),
-		connect.WithHandlerOptions(opts...),
-	)
-	releaseServiceGetVersioningRulesHandler := connect.NewUnaryHandler(
-		ReleaseServiceGetVersioningRulesProcedure,
-		svc.GetVersioningRules,
-		connect.WithSchema(releaseServiceMethods.ByName("GetVersioningRules")),
-		connect.WithHandlerOptions(opts...),
-	)
-	releaseServiceUpdateVersioningRulesHandler := connect.NewUnaryHandler(
-		ReleaseServiceUpdateVersioningRulesProcedure,
-		svc.UpdateVersioningRules,
-		connect.WithSchema(releaseServiceMethods.ByName("UpdateVersioningRules")),
-		connect.WithHandlerOptions(opts...),
-	)
-	releaseServiceGetBuildCompatibilityHandler := connect.NewUnaryHandler(
-		ReleaseServiceGetBuildCompatibilityProcedure,
-		svc.GetBuildCompatibility,
-		connect.WithSchema(releaseServiceMethods.ByName("GetBuildCompatibility")),
-		connect.WithHandlerOptions(opts...),
-	)
-	releaseServiceUpdateBuildCompatibilityHandler := connect.NewUnaryHandler(
-		ReleaseServiceUpdateBuildCompatibilityProcedure,
-		svc.UpdateBuildCompatibility,
-		connect.WithSchema(releaseServiceMethods.ByName("UpdateBuildCompatibility")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/chronos.ReleaseService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case ReleaseServiceCreateReleaseProcedure:
-			releaseServiceCreateReleaseHandler.ServeHTTP(w, r)
-		case ReleaseServiceListReleasesProcedure:
-			releaseServiceListReleasesHandler.ServeHTTP(w, r)
-		case ReleaseServiceDescribeReleaseProcedure:
-			releaseServiceDescribeReleaseHandler.ServeHTTP(w, r)
-		case ReleaseServiceDeleteReleaseProcedure:
-			releaseServiceDeleteReleaseHandler.ServeHTTP(w, r)
-		case ReleaseServiceCreateBuildProcedure:
-			releaseServiceCreateBuildHandler.ServeHTTP(w, r)
-		case ReleaseServiceListBuildsProcedure:
-			releaseServiceListBuildsHandler.ServeHTTP(w, r)
-		case ReleaseServiceDescribeBuildProcedure:
-			releaseServiceDescribeBuildHandler.ServeHTTP(w, r)
-		case ReleaseServiceDeleteBuildProcedure:
-			releaseServiceDeleteBuildHandler.ServeHTTP(w, r)
-		case ReleaseServiceSetCurrentBuildProcedure:
-			releaseServiceSetCurrentBuildHandler.ServeHTTP(w, r)
-		case ReleaseServiceSetRampingBuildProcedure:
-			releaseServiceSetRampingBuildHandler.ServeHTTP(w, r)
-		case ReleaseServiceSetReleaseOwnerProcedure:
-			releaseServiceSetReleaseOwnerHandler.ServeHTTP(w, r)
-		case ReleaseServiceUpdateBuildMetadataProcedure:
-			releaseServiceUpdateBuildMetadataHandler.ServeHTTP(w, r)
-		case ReleaseServiceUpdateBuildComputeConfigProcedure:
-			releaseServiceUpdateBuildComputeConfigHandler.ServeHTTP(w, r)
-		case ReleaseServiceValidateBuildComputeConfigProcedure:
-			releaseServiceValidateBuildComputeConfigHandler.ServeHTTP(w, r)
-		case ReleaseServiceGetBuildReachabilityProcedure:
-			releaseServiceGetBuildReachabilityHandler.ServeHTTP(w, r)
-		case ReleaseServiceGetVersioningRulesProcedure:
-			releaseServiceGetVersioningRulesHandler.ServeHTTP(w, r)
-		case ReleaseServiceUpdateVersioningRulesProcedure:
-			releaseServiceUpdateVersioningRulesHandler.ServeHTTP(w, r)
-		case ReleaseServiceGetBuildCompatibilityProcedure:
-			releaseServiceGetBuildCompatibilityHandler.ServeHTTP(w, r)
-		case ReleaseServiceUpdateBuildCompatibilityProcedure:
-			releaseServiceUpdateBuildCompatibilityHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedReleaseServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedReleaseServiceHandler struct{}
 
-func (UnimplementedReleaseServiceHandler) CreateRelease(context.Context, *connect.Request[chronos.CreateReleaseRequest]) (*connect.Response[chronos.CreateReleaseResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.CreateRelease is not implemented"))
+func (UnimplementedReleaseServiceHandler) CreateRelease(context.Context, *chronos.CreateReleaseRequest) (*chronos.CreateReleaseResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.CreateRelease is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) ListReleases(context.Context, *connect.Request[chronos.ListReleasesRequest]) (*connect.Response[chronos.ListReleasesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.ListReleases is not implemented"))
+func (UnimplementedReleaseServiceHandler) ListReleases(context.Context, *chronos.ListReleasesRequest) (*chronos.ListReleasesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.ListReleases is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) DescribeRelease(context.Context, *connect.Request[chronos.DescribeReleaseRequest]) (*connect.Response[chronos.DescribeReleaseResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.DescribeRelease is not implemented"))
+func (UnimplementedReleaseServiceHandler) DescribeRelease(context.Context, *chronos.DescribeReleaseRequest) (*chronos.DescribeReleaseResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.DescribeRelease is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) DeleteRelease(context.Context, *connect.Request[chronos.DeleteReleaseRequest]) (*connect.Response[chronos.DeleteReleaseResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.DeleteRelease is not implemented"))
+func (UnimplementedReleaseServiceHandler) DeleteRelease(context.Context, *chronos.DeleteReleaseRequest) (*chronos.DeleteReleaseResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.DeleteRelease is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) CreateBuild(context.Context, *connect.Request[chronos.CreateBuildRequest]) (*connect.Response[chronos.CreateBuildResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.CreateBuild is not implemented"))
+func (UnimplementedReleaseServiceHandler) CreateBuild(context.Context, *chronos.CreateBuildRequest) (*chronos.CreateBuildResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.CreateBuild is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) ListBuilds(context.Context, *connect.Request[chronos.ListBuildsRequest]) (*connect.Response[chronos.ListBuildsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.ListBuilds is not implemented"))
+func (UnimplementedReleaseServiceHandler) ListBuilds(context.Context, *chronos.ListBuildsRequest) (*chronos.ListBuildsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.ListBuilds is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) DescribeBuild(context.Context, *connect.Request[chronos.DescribeBuildRequest]) (*connect.Response[chronos.DescribeBuildResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.DescribeBuild is not implemented"))
+func (UnimplementedReleaseServiceHandler) DescribeBuild(context.Context, *chronos.DescribeBuildRequest) (*chronos.DescribeBuildResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.DescribeBuild is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) DeleteBuild(context.Context, *connect.Request[chronos.DeleteBuildRequest]) (*connect.Response[chronos.DeleteBuildResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.DeleteBuild is not implemented"))
+func (UnimplementedReleaseServiceHandler) DeleteBuild(context.Context, *chronos.DeleteBuildRequest) (*chronos.DeleteBuildResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.DeleteBuild is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) SetCurrentBuild(context.Context, *connect.Request[chronos.SetCurrentBuildRequest]) (*connect.Response[chronos.SetCurrentBuildResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.SetCurrentBuild is not implemented"))
+func (UnimplementedReleaseServiceHandler) SetCurrentBuild(context.Context, *chronos.SetCurrentBuildRequest) (*chronos.SetCurrentBuildResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.SetCurrentBuild is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) SetRampingBuild(context.Context, *connect.Request[chronos.SetRampingBuildRequest]) (*connect.Response[chronos.SetRampingBuildResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.SetRampingBuild is not implemented"))
+func (UnimplementedReleaseServiceHandler) SetRampingBuild(context.Context, *chronos.SetRampingBuildRequest) (*chronos.SetRampingBuildResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.SetRampingBuild is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) SetReleaseOwner(context.Context, *connect.Request[chronos.SetReleaseOwnerRequest]) (*connect.Response[chronos.SetReleaseOwnerResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.SetReleaseOwner is not implemented"))
+func (UnimplementedReleaseServiceHandler) SetReleaseOwner(context.Context, *chronos.SetReleaseOwnerRequest) (*chronos.SetReleaseOwnerResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.SetReleaseOwner is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) UpdateBuildMetadata(context.Context, *connect.Request[chronos.UpdateBuildMetadataRequest]) (*connect.Response[chronos.UpdateBuildMetadataResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.UpdateBuildMetadata is not implemented"))
+func (UnimplementedReleaseServiceHandler) UpdateBuildMetadata(context.Context, *chronos.UpdateBuildMetadataRequest) (*chronos.UpdateBuildMetadataResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.UpdateBuildMetadata is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) UpdateBuildComputeConfig(context.Context, *connect.Request[chronos.UpdateBuildComputeConfigRequest]) (*connect.Response[chronos.UpdateBuildComputeConfigResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.UpdateBuildComputeConfig is not implemented"))
+func (UnimplementedReleaseServiceHandler) UpdateBuildComputeConfig(context.Context, *chronos.UpdateBuildComputeConfigRequest) (*chronos.UpdateBuildComputeConfigResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.UpdateBuildComputeConfig is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) ValidateBuildComputeConfig(context.Context, *connect.Request[chronos.ValidateBuildComputeConfigRequest]) (*connect.Response[chronos.ValidateBuildComputeConfigResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.ValidateBuildComputeConfig is not implemented"))
+func (UnimplementedReleaseServiceHandler) ValidateBuildComputeConfig(context.Context, *chronos.ValidateBuildComputeConfigRequest) (*chronos.ValidateBuildComputeConfigResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.ValidateBuildComputeConfig is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) GetBuildReachability(context.Context, *connect.Request[chronos.GetBuildReachabilityRequest]) (*connect.Response[chronos.GetBuildReachabilityResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.GetBuildReachability is not implemented"))
+func (UnimplementedReleaseServiceHandler) GetBuildReachability(context.Context, *chronos.GetBuildReachabilityRequest) (*chronos.GetBuildReachabilityResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.GetBuildReachability is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) GetVersioningRules(context.Context, *connect.Request[chronos.GetVersioningRulesRequest]) (*connect.Response[chronos.GetVersioningRulesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.GetVersioningRules is not implemented"))
+func (UnimplementedReleaseServiceHandler) GetVersioningRules(context.Context, *chronos.GetVersioningRulesRequest) (*chronos.GetVersioningRulesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.GetVersioningRules is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) UpdateVersioningRules(context.Context, *connect.Request[chronos.UpdateVersioningRulesRequest]) (*connect.Response[chronos.UpdateVersioningRulesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.UpdateVersioningRules is not implemented"))
+func (UnimplementedReleaseServiceHandler) UpdateVersioningRules(context.Context, *chronos.UpdateVersioningRulesRequest) (*chronos.UpdateVersioningRulesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.UpdateVersioningRules is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) GetBuildCompatibility(context.Context, *connect.Request[chronos.GetBuildCompatibilityRequest]) (*connect.Response[chronos.GetBuildCompatibilityResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.GetBuildCompatibility is not implemented"))
+func (UnimplementedReleaseServiceHandler) GetBuildCompatibility(context.Context, *chronos.GetBuildCompatibilityRequest) (*chronos.GetBuildCompatibilityResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.GetBuildCompatibility is not implemented")
 }
 
-func (UnimplementedReleaseServiceHandler) UpdateBuildCompatibility(context.Context, *connect.Request[chronos.UpdateBuildCompatibilityRequest]) (*connect.Response[chronos.UpdateBuildCompatibilityResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.ReleaseService.UpdateBuildCompatibility is not implemented"))
+func (UnimplementedReleaseServiceHandler) UpdateBuildCompatibility(context.Context, *chronos.UpdateBuildCompatibilityRequest) (*chronos.UpdateBuildCompatibilityResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.ReleaseService.UpdateBuildCompatibility is not implemented")
+}
+
+type releaseServiceClient struct {
+	client *connect.Client
+}
+
+func (c *releaseServiceClient) CreateRelease(ctx context.Context, req *chronos.CreateReleaseRequest) (*chronos.CreateReleaseResponse, error) {
+	var res chronos.CreateReleaseResponse
+	if err := c.client.CallUnary(ctx, releaseServiceCreateReleaseSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) ListReleases(ctx context.Context, req *chronos.ListReleasesRequest) (*chronos.ListReleasesResponse, error) {
+	var res chronos.ListReleasesResponse
+	if err := c.client.CallUnary(ctx, releaseServiceListReleasesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) DescribeRelease(ctx context.Context, req *chronos.DescribeReleaseRequest) (*chronos.DescribeReleaseResponse, error) {
+	var res chronos.DescribeReleaseResponse
+	if err := c.client.CallUnary(ctx, releaseServiceDescribeReleaseSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) DeleteRelease(ctx context.Context, req *chronos.DeleteReleaseRequest) (*chronos.DeleteReleaseResponse, error) {
+	var res chronos.DeleteReleaseResponse
+	if err := c.client.CallUnary(ctx, releaseServiceDeleteReleaseSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) CreateBuild(ctx context.Context, req *chronos.CreateBuildRequest) (*chronos.CreateBuildResponse, error) {
+	var res chronos.CreateBuildResponse
+	if err := c.client.CallUnary(ctx, releaseServiceCreateBuildSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) ListBuilds(ctx context.Context, req *chronos.ListBuildsRequest) (*chronos.ListBuildsResponse, error) {
+	var res chronos.ListBuildsResponse
+	if err := c.client.CallUnary(ctx, releaseServiceListBuildsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) DescribeBuild(ctx context.Context, req *chronos.DescribeBuildRequest) (*chronos.DescribeBuildResponse, error) {
+	var res chronos.DescribeBuildResponse
+	if err := c.client.CallUnary(ctx, releaseServiceDescribeBuildSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) DeleteBuild(ctx context.Context, req *chronos.DeleteBuildRequest) (*chronos.DeleteBuildResponse, error) {
+	var res chronos.DeleteBuildResponse
+	if err := c.client.CallUnary(ctx, releaseServiceDeleteBuildSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) SetCurrentBuild(ctx context.Context, req *chronos.SetCurrentBuildRequest) (*chronos.SetCurrentBuildResponse, error) {
+	var res chronos.SetCurrentBuildResponse
+	if err := c.client.CallUnary(ctx, releaseServiceSetCurrentBuildSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) SetRampingBuild(ctx context.Context, req *chronos.SetRampingBuildRequest) (*chronos.SetRampingBuildResponse, error) {
+	var res chronos.SetRampingBuildResponse
+	if err := c.client.CallUnary(ctx, releaseServiceSetRampingBuildSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) SetReleaseOwner(ctx context.Context, req *chronos.SetReleaseOwnerRequest) (*chronos.SetReleaseOwnerResponse, error) {
+	var res chronos.SetReleaseOwnerResponse
+	if err := c.client.CallUnary(ctx, releaseServiceSetReleaseOwnerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) UpdateBuildMetadata(ctx context.Context, req *chronos.UpdateBuildMetadataRequest) (*chronos.UpdateBuildMetadataResponse, error) {
+	var res chronos.UpdateBuildMetadataResponse
+	if err := c.client.CallUnary(ctx, releaseServiceUpdateBuildMetadataSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) UpdateBuildComputeConfig(ctx context.Context, req *chronos.UpdateBuildComputeConfigRequest) (*chronos.UpdateBuildComputeConfigResponse, error) {
+	var res chronos.UpdateBuildComputeConfigResponse
+	if err := c.client.CallUnary(ctx, releaseServiceUpdateBuildComputeConfigSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) ValidateBuildComputeConfig(ctx context.Context, req *chronos.ValidateBuildComputeConfigRequest) (*chronos.ValidateBuildComputeConfigResponse, error) {
+	var res chronos.ValidateBuildComputeConfigResponse
+	if err := c.client.CallUnary(ctx, releaseServiceValidateBuildComputeConfigSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) GetBuildReachability(ctx context.Context, req *chronos.GetBuildReachabilityRequest) (*chronos.GetBuildReachabilityResponse, error) {
+	var res chronos.GetBuildReachabilityResponse
+	if err := c.client.CallUnary(ctx, releaseServiceGetBuildReachabilitySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) GetVersioningRules(ctx context.Context, req *chronos.GetVersioningRulesRequest) (*chronos.GetVersioningRulesResponse, error) {
+	var res chronos.GetVersioningRulesResponse
+	if err := c.client.CallUnary(ctx, releaseServiceGetVersioningRulesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) UpdateVersioningRules(ctx context.Context, req *chronos.UpdateVersioningRulesRequest) (*chronos.UpdateVersioningRulesResponse, error) {
+	var res chronos.UpdateVersioningRulesResponse
+	if err := c.client.CallUnary(ctx, releaseServiceUpdateVersioningRulesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) GetBuildCompatibility(ctx context.Context, req *chronos.GetBuildCompatibilityRequest) (*chronos.GetBuildCompatibilityResponse, error) {
+	var res chronos.GetBuildCompatibilityResponse
+	if err := c.client.CallUnary(ctx, releaseServiceGetBuildCompatibilitySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *releaseServiceClient) UpdateBuildCompatibility(ctx context.Context, req *chronos.UpdateBuildCompatibilityRequest) (*chronos.UpdateBuildCompatibilityResponse, error) {
+	var res chronos.UpdateBuildCompatibilityResponse
+	if err := c.client.CallUnary(ctx, releaseServiceUpdateBuildCompatibilitySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type releaseServiceHandler struct{ svc ReleaseServiceHandler }
+
+func (h releaseServiceHandler) createRelease(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.CreateReleaseRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateRelease(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) listReleases(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListReleasesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListReleases(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) describeRelease(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DescribeReleaseRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DescribeRelease(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) deleteRelease(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DeleteReleaseRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteRelease(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) createBuild(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.CreateBuildRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateBuild(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) listBuilds(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListBuildsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListBuilds(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) describeBuild(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DescribeBuildRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DescribeBuild(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) deleteBuild(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DeleteBuildRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteBuild(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) setCurrentBuild(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.SetCurrentBuildRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetCurrentBuild(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) setRampingBuild(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.SetRampingBuildRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetRampingBuild(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) setReleaseOwner(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.SetReleaseOwnerRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetReleaseOwner(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) updateBuildMetadata(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.UpdateBuildMetadataRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateBuildMetadata(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) updateBuildComputeConfig(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.UpdateBuildComputeConfigRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateBuildComputeConfig(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) validateBuildComputeConfig(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ValidateBuildComputeConfigRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ValidateBuildComputeConfig(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) getBuildReachability(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.GetBuildReachabilityRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetBuildReachability(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) getVersioningRules(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.GetVersioningRulesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetVersioningRules(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) updateVersioningRules(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.UpdateVersioningRulesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateVersioningRules(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) getBuildCompatibility(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.GetBuildCompatibilityRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetBuildCompatibility(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h releaseServiceHandler) updateBuildCompatibility(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.UpdateBuildCompatibilityRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateBuildCompatibility(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

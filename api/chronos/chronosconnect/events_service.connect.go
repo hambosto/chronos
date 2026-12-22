@@ -5,105 +5,92 @@
 package chronosconnect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	chronos "github.com/hambosto/chronos/api/chronos"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// EventsServiceName is the fully-qualified name of the EventsService service.
 	EventsServiceName = "chronos.EventsService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// EventsServiceWatchEventsProcedure is the fully-qualified name of the EventsService's WatchEvents
-	// RPC.
+	// EventsServiceWatchEventsProcedure is the procedure name of the EventsService's WatchEvents RPC.
 	EventsServiceWatchEventsProcedure = "/chronos.EventsService/WatchEvents"
+)
+
+var (
+	eventsServiceWatchEventsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_events_service_proto.Services().ByName("EventsService").Methods().ByName("WatchEvents"),
+			Procedure:  EventsServiceWatchEventsProcedure,
+		}
+	})
 )
 
 // EventsServiceClient is a client for the chronos.EventsService service.
 type EventsServiceClient interface {
-	WatchEvents(context.Context, *connect.Request[chronos.WatchEventsRequest]) (*connect.Response[chronos.WatchEventsResponse], error)
+	WatchEvents(context.Context, *chronos.WatchEventsRequest) (*chronos.WatchEventsResponse, error)
 }
 
-// NewEventsServiceClient constructs a client for the chronos.EventsService service. By default, it
-// uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and sends
-// uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or
-// connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewEventsServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) EventsServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	eventsServiceMethods := chronos.File_chronos_events_service_proto.Services().ByName("EventsService").Methods()
-	return &eventsServiceClient{
-		watchEvents: connect.NewClient[chronos.WatchEventsRequest, chronos.WatchEventsResponse](
-			httpClient,
-			baseURL+EventsServiceWatchEventsProcedure,
-			connect.WithSchema(eventsServiceMethods.ByName("WatchEvents")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// eventsServiceClient implements EventsServiceClient.
-type eventsServiceClient struct {
-	watchEvents *connect.Client[chronos.WatchEventsRequest, chronos.WatchEventsResponse]
-}
-
-// WatchEvents calls chronos.EventsService.WatchEvents.
-func (c *eventsServiceClient) WatchEvents(ctx context.Context, req *connect.Request[chronos.WatchEventsRequest]) (*connect.Response[chronos.WatchEventsResponse], error) {
-	return c.watchEvents.CallUnary(ctx, req)
+// NewEventsServiceClient constructs a client for the chronos.EventsService service. Multiple
+// service clients may share a single connect.Client.
+func NewEventsServiceClient(client *connect.Client) EventsServiceClient {
+	return &eventsServiceClient{client: client}
 }
 
 // EventsServiceHandler is an implementation of the chronos.EventsService service.
 type EventsServiceHandler interface {
-	WatchEvents(context.Context, *connect.Request[chronos.WatchEventsRequest]) (*connect.Response[chronos.WatchEventsResponse], error)
+	WatchEvents(context.Context, *chronos.WatchEventsRequest) (*chronos.WatchEventsResponse, error)
 }
 
-// NewEventsServiceHandler builds an HTTP handler from the service implementation. It returns the
-// path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewEventsServiceHandler(svc EventsServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	eventsServiceMethods := chronos.File_chronos_events_service_proto.Services().ByName("EventsService").Methods()
-	eventsServiceWatchEventsHandler := connect.NewUnaryHandler(
-		EventsServiceWatchEventsProcedure,
-		svc.WatchEvents,
-		connect.WithSchema(eventsServiceMethods.ByName("WatchEvents")),
-		connect.WithHandlerOptions(opts...),
+// RegisterEventsServiceHandler registers svc as the chronos.EventsService implementation on server.
+func RegisterEventsServiceHandler(server *connect.Server, svc EventsServiceHandler) {
+	adapter := eventsServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: eventsServiceWatchEventsSpec(), Handler: adapter.watchEvents},
 	)
-	return "/chronos.EventsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case EventsServiceWatchEventsProcedure:
-			eventsServiceWatchEventsHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedEventsServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedEventsServiceHandler struct{}
 
-func (UnimplementedEventsServiceHandler) WatchEvents(context.Context, *connect.Request[chronos.WatchEventsRequest]) (*connect.Response[chronos.WatchEventsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.EventsService.WatchEvents is not implemented"))
+func (UnimplementedEventsServiceHandler) WatchEvents(context.Context, *chronos.WatchEventsRequest) (*chronos.WatchEventsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.EventsService.WatchEvents is not implemented")
+}
+
+type eventsServiceClient struct {
+	client *connect.Client
+}
+
+func (c *eventsServiceClient) WatchEvents(ctx context.Context, req *chronos.WatchEventsRequest) (*chronos.WatchEventsResponse, error) {
+	var res chronos.WatchEventsResponse
+	if err := c.client.CallUnary(ctx, eventsServiceWatchEventsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type eventsServiceHandler struct{ svc EventsServiceHandler }
+
+func (h eventsServiceHandler) watchEvents(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.WatchEventsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.WatchEvents(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

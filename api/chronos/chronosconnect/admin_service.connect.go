@@ -5,567 +5,676 @@
 package chronosconnect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	chronos "github.com/hambosto/chronos/api/chronos"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// AdminServiceName is the fully-qualified name of the AdminService service.
 	AdminServiceName = "chronos.AdminService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// AdminServiceAddIndexedAttributesProcedure is the fully-qualified name of the AdminService's
+	// AdminServiceAddIndexedAttributesProcedure is the procedure name of the AdminService's
 	// AddIndexedAttributes RPC.
 	AdminServiceAddIndexedAttributesProcedure = "/chronos.AdminService/AddIndexedAttributes"
-	// AdminServiceRemoveIndexedAttributesProcedure is the fully-qualified name of the AdminService's
+	// AdminServiceRemoveIndexedAttributesProcedure is the procedure name of the AdminService's
 	// RemoveIndexedAttributes RPC.
 	AdminServiceRemoveIndexedAttributesProcedure = "/chronos.AdminService/RemoveIndexedAttributes"
-	// AdminServiceListIndexedAttributesProcedure is the fully-qualified name of the AdminService's
+	// AdminServiceListIndexedAttributesProcedure is the procedure name of the AdminService's
 	// ListIndexedAttributes RPC.
 	AdminServiceListIndexedAttributesProcedure = "/chronos.AdminService/ListIndexedAttributes"
-	// AdminServiceCreateApiKeyProcedure is the fully-qualified name of the AdminService's CreateApiKey
-	// RPC.
+	// AdminServiceCreateApiKeyProcedure is the procedure name of the AdminService's CreateApiKey RPC.
 	AdminServiceCreateApiKeyProcedure = "/chronos.AdminService/CreateApiKey"
-	// AdminServiceListApiKeysProcedure is the fully-qualified name of the AdminService's ListApiKeys
-	// RPC.
+	// AdminServiceListApiKeysProcedure is the procedure name of the AdminService's ListApiKeys RPC.
 	AdminServiceListApiKeysProcedure = "/chronos.AdminService/ListApiKeys"
-	// AdminServiceRevokeApiKeyProcedure is the fully-qualified name of the AdminService's RevokeApiKey
-	// RPC.
+	// AdminServiceRevokeApiKeyProcedure is the procedure name of the AdminService's RevokeApiKey RPC.
 	AdminServiceRevokeApiKeyProcedure = "/chronos.AdminService/RevokeApiKey"
-	// AdminServiceGetClusterInfoProcedure is the fully-qualified name of the AdminService's
-	// GetClusterInfo RPC.
-	AdminServiceGetClusterInfoProcedure = "/chronos.AdminService/GetClusterInfo"
-	// AdminServiceListClustersProcedure is the fully-qualified name of the AdminService's ListClusters
+	// AdminServiceGetClusterInfoProcedure is the procedure name of the AdminService's GetClusterInfo
 	// RPC.
+	AdminServiceGetClusterInfoProcedure = "/chronos.AdminService/GetClusterInfo"
+	// AdminServiceListClustersProcedure is the procedure name of the AdminService's ListClusters RPC.
 	AdminServiceListClustersProcedure = "/chronos.AdminService/ListClusters"
-	// AdminServiceAddOrUpdateRemoteClusterProcedure is the fully-qualified name of the AdminService's
+	// AdminServiceAddOrUpdateRemoteClusterProcedure is the procedure name of the AdminService's
 	// AddOrUpdateRemoteCluster RPC.
 	AdminServiceAddOrUpdateRemoteClusterProcedure = "/chronos.AdminService/AddOrUpdateRemoteCluster"
-	// AdminServiceRemoveRemoteClusterProcedure is the fully-qualified name of the AdminService's
+	// AdminServiceRemoveRemoteClusterProcedure is the procedure name of the AdminService's
 	// RemoveRemoteCluster RPC.
 	AdminServiceRemoveRemoteClusterProcedure = "/chronos.AdminService/RemoveRemoteCluster"
-	// AdminServiceGetReplicationMessagesProcedure is the fully-qualified name of the AdminService's
+	// AdminServiceGetReplicationMessagesProcedure is the procedure name of the AdminService's
 	// GetReplicationMessages RPC.
 	AdminServiceGetReplicationMessagesProcedure = "/chronos.AdminService/GetReplicationMessages"
-	// AdminServiceListOverridesProcedure is the fully-qualified name of the AdminService's
-	// ListOverrides RPC.
+	// AdminServiceListOverridesProcedure is the procedure name of the AdminService's ListOverrides RPC.
 	AdminServiceListOverridesProcedure = "/chronos.AdminService/ListOverrides"
-	// AdminServiceGetOverrideProcedure is the fully-qualified name of the AdminService's GetOverride
-	// RPC.
+	// AdminServiceGetOverrideProcedure is the procedure name of the AdminService's GetOverride RPC.
 	AdminServiceGetOverrideProcedure = "/chronos.AdminService/GetOverride"
-	// AdminServiceSetOverrideProcedure is the fully-qualified name of the AdminService's SetOverride
-	// RPC.
+	// AdminServiceSetOverrideProcedure is the procedure name of the AdminService's SetOverride RPC.
 	AdminServiceSetOverrideProcedure = "/chronos.AdminService/SetOverride"
-	// AdminServiceDeleteOverrideProcedure is the fully-qualified name of the AdminService's
-	// DeleteOverride RPC.
+	// AdminServiceDeleteOverrideProcedure is the procedure name of the AdminService's DeleteOverride
+	// RPC.
 	AdminServiceDeleteOverrideProcedure = "/chronos.AdminService/DeleteOverride"
-	// AdminServiceGetQuotaProcedure is the fully-qualified name of the AdminService's GetQuota RPC.
+	// AdminServiceGetQuotaProcedure is the procedure name of the AdminService's GetQuota RPC.
 	AdminServiceGetQuotaProcedure = "/chronos.AdminService/GetQuota"
-	// AdminServiceSetQuotaProcedure is the fully-qualified name of the AdminService's SetQuota RPC.
+	// AdminServiceSetQuotaProcedure is the procedure name of the AdminService's SetQuota RPC.
 	AdminServiceSetQuotaProcedure = "/chronos.AdminService/SetQuota"
+)
+
+var (
+	adminServiceAddIndexedAttributesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods().ByName("AddIndexedAttributes"),
+			Procedure:  AdminServiceAddIndexedAttributesProcedure,
+		}
+	})
+	adminServiceRemoveIndexedAttributesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods().ByName("RemoveIndexedAttributes"),
+			Procedure:  AdminServiceRemoveIndexedAttributesProcedure,
+		}
+	})
+	adminServiceListIndexedAttributesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods().ByName("ListIndexedAttributes"),
+			Procedure:  AdminServiceListIndexedAttributesProcedure,
+		}
+	})
+	adminServiceCreateApiKeySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods().ByName("CreateApiKey"),
+			Procedure:  AdminServiceCreateApiKeyProcedure,
+		}
+	})
+	adminServiceListApiKeysSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods().ByName("ListApiKeys"),
+			Procedure:  AdminServiceListApiKeysProcedure,
+		}
+	})
+	adminServiceRevokeApiKeySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods().ByName("RevokeApiKey"),
+			Procedure:  AdminServiceRevokeApiKeyProcedure,
+		}
+	})
+	adminServiceGetClusterInfoSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods().ByName("GetClusterInfo"),
+			Procedure:  AdminServiceGetClusterInfoProcedure,
+		}
+	})
+	adminServiceListClustersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods().ByName("ListClusters"),
+			Procedure:  AdminServiceListClustersProcedure,
+		}
+	})
+	adminServiceAddOrUpdateRemoteClusterSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods().ByName("AddOrUpdateRemoteCluster"),
+			Procedure:  AdminServiceAddOrUpdateRemoteClusterProcedure,
+		}
+	})
+	adminServiceRemoveRemoteClusterSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods().ByName("RemoveRemoteCluster"),
+			Procedure:  AdminServiceRemoveRemoteClusterProcedure,
+		}
+	})
+	adminServiceGetReplicationMessagesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods().ByName("GetReplicationMessages"),
+			Procedure:  AdminServiceGetReplicationMessagesProcedure,
+		}
+	})
+	adminServiceListOverridesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods().ByName("ListOverrides"),
+			Procedure:  AdminServiceListOverridesProcedure,
+		}
+	})
+	adminServiceGetOverrideSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods().ByName("GetOverride"),
+			Procedure:  AdminServiceGetOverrideProcedure,
+		}
+	})
+	adminServiceSetOverrideSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods().ByName("SetOverride"),
+			Procedure:  AdminServiceSetOverrideProcedure,
+		}
+	})
+	adminServiceDeleteOverrideSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods().ByName("DeleteOverride"),
+			Procedure:  AdminServiceDeleteOverrideProcedure,
+		}
+	})
+	adminServiceGetQuotaSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods().ByName("GetQuota"),
+			Procedure:  AdminServiceGetQuotaProcedure,
+		}
+	})
+	adminServiceSetQuotaSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods().ByName("SetQuota"),
+			Procedure:  AdminServiceSetQuotaProcedure,
+		}
+	})
 )
 
 // AdminServiceClient is a client for the chronos.AdminService service.
 type AdminServiceClient interface {
-	AddIndexedAttributes(context.Context, *connect.Request[chronos.AddIndexedAttributesRequest]) (*connect.Response[chronos.AddIndexedAttributesResponse], error)
-	RemoveIndexedAttributes(context.Context, *connect.Request[chronos.RemoveIndexedAttributesRequest]) (*connect.Response[chronos.RemoveIndexedAttributesResponse], error)
-	ListIndexedAttributes(context.Context, *connect.Request[chronos.ListIndexedAttributesRequest]) (*connect.Response[chronos.ListIndexedAttributesResponse], error)
-	CreateApiKey(context.Context, *connect.Request[chronos.CreateApiKeyRequest]) (*connect.Response[chronos.CreateApiKeyResponse], error)
-	ListApiKeys(context.Context, *connect.Request[chronos.ListApiKeysRequest]) (*connect.Response[chronos.ListApiKeysResponse], error)
-	RevokeApiKey(context.Context, *connect.Request[chronos.RevokeApiKeyRequest]) (*connect.Response[chronos.RevokeApiKeyResponse], error)
-	GetClusterInfo(context.Context, *connect.Request[chronos.GetClusterInfoRequest]) (*connect.Response[chronos.GetClusterInfoResponse], error)
-	ListClusters(context.Context, *connect.Request[chronos.ListClustersRequest]) (*connect.Response[chronos.ListClustersResponse], error)
-	AddOrUpdateRemoteCluster(context.Context, *connect.Request[chronos.AddOrUpdateRemoteClusterRequest]) (*connect.Response[chronos.AddOrUpdateRemoteClusterResponse], error)
-	RemoveRemoteCluster(context.Context, *connect.Request[chronos.RemoveRemoteClusterRequest]) (*connect.Response[chronos.RemoveRemoteClusterResponse], error)
-	GetReplicationMessages(context.Context, *connect.Request[chronos.GetReplicationMessagesRequest]) (*connect.Response[chronos.GetReplicationMessagesResponse], error)
-	ListOverrides(context.Context, *connect.Request[chronos.ListOverridesRequest]) (*connect.Response[chronos.ListOverridesResponse], error)
-	GetOverride(context.Context, *connect.Request[chronos.GetOverrideRequest]) (*connect.Response[chronos.GetOverrideResponse], error)
-	SetOverride(context.Context, *connect.Request[chronos.SetOverrideRequest]) (*connect.Response[chronos.SetOverrideResponse], error)
-	DeleteOverride(context.Context, *connect.Request[chronos.DeleteOverrideRequest]) (*connect.Response[chronos.DeleteOverrideResponse], error)
-	GetQuota(context.Context, *connect.Request[chronos.GetQuotaRequest]) (*connect.Response[chronos.GetQuotaResponse], error)
-	SetQuota(context.Context, *connect.Request[chronos.SetQuotaRequest]) (*connect.Response[chronos.SetQuotaResponse], error)
+	AddIndexedAttributes(context.Context, *chronos.AddIndexedAttributesRequest) (*chronos.AddIndexedAttributesResponse, error)
+	RemoveIndexedAttributes(context.Context, *chronos.RemoveIndexedAttributesRequest) (*chronos.RemoveIndexedAttributesResponse, error)
+	ListIndexedAttributes(context.Context, *chronos.ListIndexedAttributesRequest) (*chronos.ListIndexedAttributesResponse, error)
+	CreateApiKey(context.Context, *chronos.CreateApiKeyRequest) (*chronos.CreateApiKeyResponse, error)
+	ListApiKeys(context.Context, *chronos.ListApiKeysRequest) (*chronos.ListApiKeysResponse, error)
+	RevokeApiKey(context.Context, *chronos.RevokeApiKeyRequest) (*chronos.RevokeApiKeyResponse, error)
+	GetClusterInfo(context.Context, *chronos.GetClusterInfoRequest) (*chronos.GetClusterInfoResponse, error)
+	ListClusters(context.Context, *chronos.ListClustersRequest) (*chronos.ListClustersResponse, error)
+	AddOrUpdateRemoteCluster(context.Context, *chronos.AddOrUpdateRemoteClusterRequest) (*chronos.AddOrUpdateRemoteClusterResponse, error)
+	RemoveRemoteCluster(context.Context, *chronos.RemoveRemoteClusterRequest) (*chronos.RemoveRemoteClusterResponse, error)
+	GetReplicationMessages(context.Context, *chronos.GetReplicationMessagesRequest) (*chronos.GetReplicationMessagesResponse, error)
+	ListOverrides(context.Context, *chronos.ListOverridesRequest) (*chronos.ListOverridesResponse, error)
+	GetOverride(context.Context, *chronos.GetOverrideRequest) (*chronos.GetOverrideResponse, error)
+	SetOverride(context.Context, *chronos.SetOverrideRequest) (*chronos.SetOverrideResponse, error)
+	DeleteOverride(context.Context, *chronos.DeleteOverrideRequest) (*chronos.DeleteOverrideResponse, error)
+	GetQuota(context.Context, *chronos.GetQuotaRequest) (*chronos.GetQuotaResponse, error)
+	SetQuota(context.Context, *chronos.SetQuotaRequest) (*chronos.SetQuotaResponse, error)
 }
 
-// NewAdminServiceClient constructs a client for the chronos.AdminService service. By default, it
-// uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and sends
-// uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or
-// connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) AdminServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	adminServiceMethods := chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods()
-	return &adminServiceClient{
-		addIndexedAttributes: connect.NewClient[chronos.AddIndexedAttributesRequest, chronos.AddIndexedAttributesResponse](
-			httpClient,
-			baseURL+AdminServiceAddIndexedAttributesProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("AddIndexedAttributes")),
-			connect.WithClientOptions(opts...),
-		),
-		removeIndexedAttributes: connect.NewClient[chronos.RemoveIndexedAttributesRequest, chronos.RemoveIndexedAttributesResponse](
-			httpClient,
-			baseURL+AdminServiceRemoveIndexedAttributesProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("RemoveIndexedAttributes")),
-			connect.WithClientOptions(opts...),
-		),
-		listIndexedAttributes: connect.NewClient[chronos.ListIndexedAttributesRequest, chronos.ListIndexedAttributesResponse](
-			httpClient,
-			baseURL+AdminServiceListIndexedAttributesProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("ListIndexedAttributes")),
-			connect.WithClientOptions(opts...),
-		),
-		createApiKey: connect.NewClient[chronos.CreateApiKeyRequest, chronos.CreateApiKeyResponse](
-			httpClient,
-			baseURL+AdminServiceCreateApiKeyProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("CreateApiKey")),
-			connect.WithClientOptions(opts...),
-		),
-		listApiKeys: connect.NewClient[chronos.ListApiKeysRequest, chronos.ListApiKeysResponse](
-			httpClient,
-			baseURL+AdminServiceListApiKeysProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("ListApiKeys")),
-			connect.WithClientOptions(opts...),
-		),
-		revokeApiKey: connect.NewClient[chronos.RevokeApiKeyRequest, chronos.RevokeApiKeyResponse](
-			httpClient,
-			baseURL+AdminServiceRevokeApiKeyProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("RevokeApiKey")),
-			connect.WithClientOptions(opts...),
-		),
-		getClusterInfo: connect.NewClient[chronos.GetClusterInfoRequest, chronos.GetClusterInfoResponse](
-			httpClient,
-			baseURL+AdminServiceGetClusterInfoProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("GetClusterInfo")),
-			connect.WithClientOptions(opts...),
-		),
-		listClusters: connect.NewClient[chronos.ListClustersRequest, chronos.ListClustersResponse](
-			httpClient,
-			baseURL+AdminServiceListClustersProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("ListClusters")),
-			connect.WithClientOptions(opts...),
-		),
-		addOrUpdateRemoteCluster: connect.NewClient[chronos.AddOrUpdateRemoteClusterRequest, chronos.AddOrUpdateRemoteClusterResponse](
-			httpClient,
-			baseURL+AdminServiceAddOrUpdateRemoteClusterProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("AddOrUpdateRemoteCluster")),
-			connect.WithClientOptions(opts...),
-		),
-		removeRemoteCluster: connect.NewClient[chronos.RemoveRemoteClusterRequest, chronos.RemoveRemoteClusterResponse](
-			httpClient,
-			baseURL+AdminServiceRemoveRemoteClusterProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("RemoveRemoteCluster")),
-			connect.WithClientOptions(opts...),
-		),
-		getReplicationMessages: connect.NewClient[chronos.GetReplicationMessagesRequest, chronos.GetReplicationMessagesResponse](
-			httpClient,
-			baseURL+AdminServiceGetReplicationMessagesProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("GetReplicationMessages")),
-			connect.WithClientOptions(opts...),
-		),
-		listOverrides: connect.NewClient[chronos.ListOverridesRequest, chronos.ListOverridesResponse](
-			httpClient,
-			baseURL+AdminServiceListOverridesProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("ListOverrides")),
-			connect.WithClientOptions(opts...),
-		),
-		getOverride: connect.NewClient[chronos.GetOverrideRequest, chronos.GetOverrideResponse](
-			httpClient,
-			baseURL+AdminServiceGetOverrideProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("GetOverride")),
-			connect.WithClientOptions(opts...),
-		),
-		setOverride: connect.NewClient[chronos.SetOverrideRequest, chronos.SetOverrideResponse](
-			httpClient,
-			baseURL+AdminServiceSetOverrideProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("SetOverride")),
-			connect.WithClientOptions(opts...),
-		),
-		deleteOverride: connect.NewClient[chronos.DeleteOverrideRequest, chronos.DeleteOverrideResponse](
-			httpClient,
-			baseURL+AdminServiceDeleteOverrideProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("DeleteOverride")),
-			connect.WithClientOptions(opts...),
-		),
-		getQuota: connect.NewClient[chronos.GetQuotaRequest, chronos.GetQuotaResponse](
-			httpClient,
-			baseURL+AdminServiceGetQuotaProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("GetQuota")),
-			connect.WithClientOptions(opts...),
-		),
-		setQuota: connect.NewClient[chronos.SetQuotaRequest, chronos.SetQuotaResponse](
-			httpClient,
-			baseURL+AdminServiceSetQuotaProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("SetQuota")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// adminServiceClient implements AdminServiceClient.
-type adminServiceClient struct {
-	addIndexedAttributes     *connect.Client[chronos.AddIndexedAttributesRequest, chronos.AddIndexedAttributesResponse]
-	removeIndexedAttributes  *connect.Client[chronos.RemoveIndexedAttributesRequest, chronos.RemoveIndexedAttributesResponse]
-	listIndexedAttributes    *connect.Client[chronos.ListIndexedAttributesRequest, chronos.ListIndexedAttributesResponse]
-	createApiKey             *connect.Client[chronos.CreateApiKeyRequest, chronos.CreateApiKeyResponse]
-	listApiKeys              *connect.Client[chronos.ListApiKeysRequest, chronos.ListApiKeysResponse]
-	revokeApiKey             *connect.Client[chronos.RevokeApiKeyRequest, chronos.RevokeApiKeyResponse]
-	getClusterInfo           *connect.Client[chronos.GetClusterInfoRequest, chronos.GetClusterInfoResponse]
-	listClusters             *connect.Client[chronos.ListClustersRequest, chronos.ListClustersResponse]
-	addOrUpdateRemoteCluster *connect.Client[chronos.AddOrUpdateRemoteClusterRequest, chronos.AddOrUpdateRemoteClusterResponse]
-	removeRemoteCluster      *connect.Client[chronos.RemoveRemoteClusterRequest, chronos.RemoveRemoteClusterResponse]
-	getReplicationMessages   *connect.Client[chronos.GetReplicationMessagesRequest, chronos.GetReplicationMessagesResponse]
-	listOverrides            *connect.Client[chronos.ListOverridesRequest, chronos.ListOverridesResponse]
-	getOverride              *connect.Client[chronos.GetOverrideRequest, chronos.GetOverrideResponse]
-	setOverride              *connect.Client[chronos.SetOverrideRequest, chronos.SetOverrideResponse]
-	deleteOverride           *connect.Client[chronos.DeleteOverrideRequest, chronos.DeleteOverrideResponse]
-	getQuota                 *connect.Client[chronos.GetQuotaRequest, chronos.GetQuotaResponse]
-	setQuota                 *connect.Client[chronos.SetQuotaRequest, chronos.SetQuotaResponse]
-}
-
-// AddIndexedAttributes calls chronos.AdminService.AddIndexedAttributes.
-func (c *adminServiceClient) AddIndexedAttributes(ctx context.Context, req *connect.Request[chronos.AddIndexedAttributesRequest]) (*connect.Response[chronos.AddIndexedAttributesResponse], error) {
-	return c.addIndexedAttributes.CallUnary(ctx, req)
-}
-
-// RemoveIndexedAttributes calls chronos.AdminService.RemoveIndexedAttributes.
-func (c *adminServiceClient) RemoveIndexedAttributes(ctx context.Context, req *connect.Request[chronos.RemoveIndexedAttributesRequest]) (*connect.Response[chronos.RemoveIndexedAttributesResponse], error) {
-	return c.removeIndexedAttributes.CallUnary(ctx, req)
-}
-
-// ListIndexedAttributes calls chronos.AdminService.ListIndexedAttributes.
-func (c *adminServiceClient) ListIndexedAttributes(ctx context.Context, req *connect.Request[chronos.ListIndexedAttributesRequest]) (*connect.Response[chronos.ListIndexedAttributesResponse], error) {
-	return c.listIndexedAttributes.CallUnary(ctx, req)
-}
-
-// CreateApiKey calls chronos.AdminService.CreateApiKey.
-func (c *adminServiceClient) CreateApiKey(ctx context.Context, req *connect.Request[chronos.CreateApiKeyRequest]) (*connect.Response[chronos.CreateApiKeyResponse], error) {
-	return c.createApiKey.CallUnary(ctx, req)
-}
-
-// ListApiKeys calls chronos.AdminService.ListApiKeys.
-func (c *adminServiceClient) ListApiKeys(ctx context.Context, req *connect.Request[chronos.ListApiKeysRequest]) (*connect.Response[chronos.ListApiKeysResponse], error) {
-	return c.listApiKeys.CallUnary(ctx, req)
-}
-
-// RevokeApiKey calls chronos.AdminService.RevokeApiKey.
-func (c *adminServiceClient) RevokeApiKey(ctx context.Context, req *connect.Request[chronos.RevokeApiKeyRequest]) (*connect.Response[chronos.RevokeApiKeyResponse], error) {
-	return c.revokeApiKey.CallUnary(ctx, req)
-}
-
-// GetClusterInfo calls chronos.AdminService.GetClusterInfo.
-func (c *adminServiceClient) GetClusterInfo(ctx context.Context, req *connect.Request[chronos.GetClusterInfoRequest]) (*connect.Response[chronos.GetClusterInfoResponse], error) {
-	return c.getClusterInfo.CallUnary(ctx, req)
-}
-
-// ListClusters calls chronos.AdminService.ListClusters.
-func (c *adminServiceClient) ListClusters(ctx context.Context, req *connect.Request[chronos.ListClustersRequest]) (*connect.Response[chronos.ListClustersResponse], error) {
-	return c.listClusters.CallUnary(ctx, req)
-}
-
-// AddOrUpdateRemoteCluster calls chronos.AdminService.AddOrUpdateRemoteCluster.
-func (c *adminServiceClient) AddOrUpdateRemoteCluster(ctx context.Context, req *connect.Request[chronos.AddOrUpdateRemoteClusterRequest]) (*connect.Response[chronos.AddOrUpdateRemoteClusterResponse], error) {
-	return c.addOrUpdateRemoteCluster.CallUnary(ctx, req)
-}
-
-// RemoveRemoteCluster calls chronos.AdminService.RemoveRemoteCluster.
-func (c *adminServiceClient) RemoveRemoteCluster(ctx context.Context, req *connect.Request[chronos.RemoveRemoteClusterRequest]) (*connect.Response[chronos.RemoveRemoteClusterResponse], error) {
-	return c.removeRemoteCluster.CallUnary(ctx, req)
-}
-
-// GetReplicationMessages calls chronos.AdminService.GetReplicationMessages.
-func (c *adminServiceClient) GetReplicationMessages(ctx context.Context, req *connect.Request[chronos.GetReplicationMessagesRequest]) (*connect.Response[chronos.GetReplicationMessagesResponse], error) {
-	return c.getReplicationMessages.CallUnary(ctx, req)
-}
-
-// ListOverrides calls chronos.AdminService.ListOverrides.
-func (c *adminServiceClient) ListOverrides(ctx context.Context, req *connect.Request[chronos.ListOverridesRequest]) (*connect.Response[chronos.ListOverridesResponse], error) {
-	return c.listOverrides.CallUnary(ctx, req)
-}
-
-// GetOverride calls chronos.AdminService.GetOverride.
-func (c *adminServiceClient) GetOverride(ctx context.Context, req *connect.Request[chronos.GetOverrideRequest]) (*connect.Response[chronos.GetOverrideResponse], error) {
-	return c.getOverride.CallUnary(ctx, req)
-}
-
-// SetOverride calls chronos.AdminService.SetOverride.
-func (c *adminServiceClient) SetOverride(ctx context.Context, req *connect.Request[chronos.SetOverrideRequest]) (*connect.Response[chronos.SetOverrideResponse], error) {
-	return c.setOverride.CallUnary(ctx, req)
-}
-
-// DeleteOverride calls chronos.AdminService.DeleteOverride.
-func (c *adminServiceClient) DeleteOverride(ctx context.Context, req *connect.Request[chronos.DeleteOverrideRequest]) (*connect.Response[chronos.DeleteOverrideResponse], error) {
-	return c.deleteOverride.CallUnary(ctx, req)
-}
-
-// GetQuota calls chronos.AdminService.GetQuota.
-func (c *adminServiceClient) GetQuota(ctx context.Context, req *connect.Request[chronos.GetQuotaRequest]) (*connect.Response[chronos.GetQuotaResponse], error) {
-	return c.getQuota.CallUnary(ctx, req)
-}
-
-// SetQuota calls chronos.AdminService.SetQuota.
-func (c *adminServiceClient) SetQuota(ctx context.Context, req *connect.Request[chronos.SetQuotaRequest]) (*connect.Response[chronos.SetQuotaResponse], error) {
-	return c.setQuota.CallUnary(ctx, req)
+// NewAdminServiceClient constructs a client for the chronos.AdminService service. Multiple service
+// clients may share a single connect.Client.
+func NewAdminServiceClient(client *connect.Client) AdminServiceClient {
+	return &adminServiceClient{client: client}
 }
 
 // AdminServiceHandler is an implementation of the chronos.AdminService service.
 type AdminServiceHandler interface {
-	AddIndexedAttributes(context.Context, *connect.Request[chronos.AddIndexedAttributesRequest]) (*connect.Response[chronos.AddIndexedAttributesResponse], error)
-	RemoveIndexedAttributes(context.Context, *connect.Request[chronos.RemoveIndexedAttributesRequest]) (*connect.Response[chronos.RemoveIndexedAttributesResponse], error)
-	ListIndexedAttributes(context.Context, *connect.Request[chronos.ListIndexedAttributesRequest]) (*connect.Response[chronos.ListIndexedAttributesResponse], error)
-	CreateApiKey(context.Context, *connect.Request[chronos.CreateApiKeyRequest]) (*connect.Response[chronos.CreateApiKeyResponse], error)
-	ListApiKeys(context.Context, *connect.Request[chronos.ListApiKeysRequest]) (*connect.Response[chronos.ListApiKeysResponse], error)
-	RevokeApiKey(context.Context, *connect.Request[chronos.RevokeApiKeyRequest]) (*connect.Response[chronos.RevokeApiKeyResponse], error)
-	GetClusterInfo(context.Context, *connect.Request[chronos.GetClusterInfoRequest]) (*connect.Response[chronos.GetClusterInfoResponse], error)
-	ListClusters(context.Context, *connect.Request[chronos.ListClustersRequest]) (*connect.Response[chronos.ListClustersResponse], error)
-	AddOrUpdateRemoteCluster(context.Context, *connect.Request[chronos.AddOrUpdateRemoteClusterRequest]) (*connect.Response[chronos.AddOrUpdateRemoteClusterResponse], error)
-	RemoveRemoteCluster(context.Context, *connect.Request[chronos.RemoveRemoteClusterRequest]) (*connect.Response[chronos.RemoveRemoteClusterResponse], error)
-	GetReplicationMessages(context.Context, *connect.Request[chronos.GetReplicationMessagesRequest]) (*connect.Response[chronos.GetReplicationMessagesResponse], error)
-	ListOverrides(context.Context, *connect.Request[chronos.ListOverridesRequest]) (*connect.Response[chronos.ListOverridesResponse], error)
-	GetOverride(context.Context, *connect.Request[chronos.GetOverrideRequest]) (*connect.Response[chronos.GetOverrideResponse], error)
-	SetOverride(context.Context, *connect.Request[chronos.SetOverrideRequest]) (*connect.Response[chronos.SetOverrideResponse], error)
-	DeleteOverride(context.Context, *connect.Request[chronos.DeleteOverrideRequest]) (*connect.Response[chronos.DeleteOverrideResponse], error)
-	GetQuota(context.Context, *connect.Request[chronos.GetQuotaRequest]) (*connect.Response[chronos.GetQuotaResponse], error)
-	SetQuota(context.Context, *connect.Request[chronos.SetQuotaRequest]) (*connect.Response[chronos.SetQuotaResponse], error)
+	AddIndexedAttributes(context.Context, *chronos.AddIndexedAttributesRequest) (*chronos.AddIndexedAttributesResponse, error)
+	RemoveIndexedAttributes(context.Context, *chronos.RemoveIndexedAttributesRequest) (*chronos.RemoveIndexedAttributesResponse, error)
+	ListIndexedAttributes(context.Context, *chronos.ListIndexedAttributesRequest) (*chronos.ListIndexedAttributesResponse, error)
+	CreateApiKey(context.Context, *chronos.CreateApiKeyRequest) (*chronos.CreateApiKeyResponse, error)
+	ListApiKeys(context.Context, *chronos.ListApiKeysRequest) (*chronos.ListApiKeysResponse, error)
+	RevokeApiKey(context.Context, *chronos.RevokeApiKeyRequest) (*chronos.RevokeApiKeyResponse, error)
+	GetClusterInfo(context.Context, *chronos.GetClusterInfoRequest) (*chronos.GetClusterInfoResponse, error)
+	ListClusters(context.Context, *chronos.ListClustersRequest) (*chronos.ListClustersResponse, error)
+	AddOrUpdateRemoteCluster(context.Context, *chronos.AddOrUpdateRemoteClusterRequest) (*chronos.AddOrUpdateRemoteClusterResponse, error)
+	RemoveRemoteCluster(context.Context, *chronos.RemoveRemoteClusterRequest) (*chronos.RemoveRemoteClusterResponse, error)
+	GetReplicationMessages(context.Context, *chronos.GetReplicationMessagesRequest) (*chronos.GetReplicationMessagesResponse, error)
+	ListOverrides(context.Context, *chronos.ListOverridesRequest) (*chronos.ListOverridesResponse, error)
+	GetOverride(context.Context, *chronos.GetOverrideRequest) (*chronos.GetOverrideResponse, error)
+	SetOverride(context.Context, *chronos.SetOverrideRequest) (*chronos.SetOverrideResponse, error)
+	DeleteOverride(context.Context, *chronos.DeleteOverrideRequest) (*chronos.DeleteOverrideResponse, error)
+	GetQuota(context.Context, *chronos.GetQuotaRequest) (*chronos.GetQuotaResponse, error)
+	SetQuota(context.Context, *chronos.SetQuotaRequest) (*chronos.SetQuotaResponse, error)
 }
 
-// NewAdminServiceHandler builds an HTTP handler from the service implementation. It returns the
-// path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	adminServiceMethods := chronos.File_chronos_admin_service_proto.Services().ByName("AdminService").Methods()
-	adminServiceAddIndexedAttributesHandler := connect.NewUnaryHandler(
-		AdminServiceAddIndexedAttributesProcedure,
-		svc.AddIndexedAttributes,
-		connect.WithSchema(adminServiceMethods.ByName("AddIndexedAttributes")),
-		connect.WithHandlerOptions(opts...),
+// RegisterAdminServiceHandler registers svc as the chronos.AdminService implementation on server.
+func RegisterAdminServiceHandler(server *connect.Server, svc AdminServiceHandler) {
+	adapter := adminServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: adminServiceAddIndexedAttributesSpec(), Handler: adapter.addIndexedAttributes},
+		connect.Method{Spec: adminServiceRemoveIndexedAttributesSpec(), Handler: adapter.removeIndexedAttributes},
+		connect.Method{Spec: adminServiceListIndexedAttributesSpec(), Handler: adapter.listIndexedAttributes},
+		connect.Method{Spec: adminServiceCreateApiKeySpec(), Handler: adapter.createApiKey},
+		connect.Method{Spec: adminServiceListApiKeysSpec(), Handler: adapter.listApiKeys},
+		connect.Method{Spec: adminServiceRevokeApiKeySpec(), Handler: adapter.revokeApiKey},
+		connect.Method{Spec: adminServiceGetClusterInfoSpec(), Handler: adapter.getClusterInfo},
+		connect.Method{Spec: adminServiceListClustersSpec(), Handler: adapter.listClusters},
+		connect.Method{Spec: adminServiceAddOrUpdateRemoteClusterSpec(), Handler: adapter.addOrUpdateRemoteCluster},
+		connect.Method{Spec: adminServiceRemoveRemoteClusterSpec(), Handler: adapter.removeRemoteCluster},
+		connect.Method{Spec: adminServiceGetReplicationMessagesSpec(), Handler: adapter.getReplicationMessages},
+		connect.Method{Spec: adminServiceListOverridesSpec(), Handler: adapter.listOverrides},
+		connect.Method{Spec: adminServiceGetOverrideSpec(), Handler: adapter.getOverride},
+		connect.Method{Spec: adminServiceSetOverrideSpec(), Handler: adapter.setOverride},
+		connect.Method{Spec: adminServiceDeleteOverrideSpec(), Handler: adapter.deleteOverride},
+		connect.Method{Spec: adminServiceGetQuotaSpec(), Handler: adapter.getQuota},
+		connect.Method{Spec: adminServiceSetQuotaSpec(), Handler: adapter.setQuota},
 	)
-	adminServiceRemoveIndexedAttributesHandler := connect.NewUnaryHandler(
-		AdminServiceRemoveIndexedAttributesProcedure,
-		svc.RemoveIndexedAttributes,
-		connect.WithSchema(adminServiceMethods.ByName("RemoveIndexedAttributes")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceListIndexedAttributesHandler := connect.NewUnaryHandler(
-		AdminServiceListIndexedAttributesProcedure,
-		svc.ListIndexedAttributes,
-		connect.WithSchema(adminServiceMethods.ByName("ListIndexedAttributes")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceCreateApiKeyHandler := connect.NewUnaryHandler(
-		AdminServiceCreateApiKeyProcedure,
-		svc.CreateApiKey,
-		connect.WithSchema(adminServiceMethods.ByName("CreateApiKey")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceListApiKeysHandler := connect.NewUnaryHandler(
-		AdminServiceListApiKeysProcedure,
-		svc.ListApiKeys,
-		connect.WithSchema(adminServiceMethods.ByName("ListApiKeys")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceRevokeApiKeyHandler := connect.NewUnaryHandler(
-		AdminServiceRevokeApiKeyProcedure,
-		svc.RevokeApiKey,
-		connect.WithSchema(adminServiceMethods.ByName("RevokeApiKey")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceGetClusterInfoHandler := connect.NewUnaryHandler(
-		AdminServiceGetClusterInfoProcedure,
-		svc.GetClusterInfo,
-		connect.WithSchema(adminServiceMethods.ByName("GetClusterInfo")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceListClustersHandler := connect.NewUnaryHandler(
-		AdminServiceListClustersProcedure,
-		svc.ListClusters,
-		connect.WithSchema(adminServiceMethods.ByName("ListClusters")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceAddOrUpdateRemoteClusterHandler := connect.NewUnaryHandler(
-		AdminServiceAddOrUpdateRemoteClusterProcedure,
-		svc.AddOrUpdateRemoteCluster,
-		connect.WithSchema(adminServiceMethods.ByName("AddOrUpdateRemoteCluster")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceRemoveRemoteClusterHandler := connect.NewUnaryHandler(
-		AdminServiceRemoveRemoteClusterProcedure,
-		svc.RemoveRemoteCluster,
-		connect.WithSchema(adminServiceMethods.ByName("RemoveRemoteCluster")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceGetReplicationMessagesHandler := connect.NewUnaryHandler(
-		AdminServiceGetReplicationMessagesProcedure,
-		svc.GetReplicationMessages,
-		connect.WithSchema(adminServiceMethods.ByName("GetReplicationMessages")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceListOverridesHandler := connect.NewUnaryHandler(
-		AdminServiceListOverridesProcedure,
-		svc.ListOverrides,
-		connect.WithSchema(adminServiceMethods.ByName("ListOverrides")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceGetOverrideHandler := connect.NewUnaryHandler(
-		AdminServiceGetOverrideProcedure,
-		svc.GetOverride,
-		connect.WithSchema(adminServiceMethods.ByName("GetOverride")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceSetOverrideHandler := connect.NewUnaryHandler(
-		AdminServiceSetOverrideProcedure,
-		svc.SetOverride,
-		connect.WithSchema(adminServiceMethods.ByName("SetOverride")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceDeleteOverrideHandler := connect.NewUnaryHandler(
-		AdminServiceDeleteOverrideProcedure,
-		svc.DeleteOverride,
-		connect.WithSchema(adminServiceMethods.ByName("DeleteOverride")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceGetQuotaHandler := connect.NewUnaryHandler(
-		AdminServiceGetQuotaProcedure,
-		svc.GetQuota,
-		connect.WithSchema(adminServiceMethods.ByName("GetQuota")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceSetQuotaHandler := connect.NewUnaryHandler(
-		AdminServiceSetQuotaProcedure,
-		svc.SetQuota,
-		connect.WithSchema(adminServiceMethods.ByName("SetQuota")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/chronos.AdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case AdminServiceAddIndexedAttributesProcedure:
-			adminServiceAddIndexedAttributesHandler.ServeHTTP(w, r)
-		case AdminServiceRemoveIndexedAttributesProcedure:
-			adminServiceRemoveIndexedAttributesHandler.ServeHTTP(w, r)
-		case AdminServiceListIndexedAttributesProcedure:
-			adminServiceListIndexedAttributesHandler.ServeHTTP(w, r)
-		case AdminServiceCreateApiKeyProcedure:
-			adminServiceCreateApiKeyHandler.ServeHTTP(w, r)
-		case AdminServiceListApiKeysProcedure:
-			adminServiceListApiKeysHandler.ServeHTTP(w, r)
-		case AdminServiceRevokeApiKeyProcedure:
-			adminServiceRevokeApiKeyHandler.ServeHTTP(w, r)
-		case AdminServiceGetClusterInfoProcedure:
-			adminServiceGetClusterInfoHandler.ServeHTTP(w, r)
-		case AdminServiceListClustersProcedure:
-			adminServiceListClustersHandler.ServeHTTP(w, r)
-		case AdminServiceAddOrUpdateRemoteClusterProcedure:
-			adminServiceAddOrUpdateRemoteClusterHandler.ServeHTTP(w, r)
-		case AdminServiceRemoveRemoteClusterProcedure:
-			adminServiceRemoveRemoteClusterHandler.ServeHTTP(w, r)
-		case AdminServiceGetReplicationMessagesProcedure:
-			adminServiceGetReplicationMessagesHandler.ServeHTTP(w, r)
-		case AdminServiceListOverridesProcedure:
-			adminServiceListOverridesHandler.ServeHTTP(w, r)
-		case AdminServiceGetOverrideProcedure:
-			adminServiceGetOverrideHandler.ServeHTTP(w, r)
-		case AdminServiceSetOverrideProcedure:
-			adminServiceSetOverrideHandler.ServeHTTP(w, r)
-		case AdminServiceDeleteOverrideProcedure:
-			adminServiceDeleteOverrideHandler.ServeHTTP(w, r)
-		case AdminServiceGetQuotaProcedure:
-			adminServiceGetQuotaHandler.ServeHTTP(w, r)
-		case AdminServiceSetQuotaProcedure:
-			adminServiceSetQuotaHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedAdminServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAdminServiceHandler struct{}
 
-func (UnimplementedAdminServiceHandler) AddIndexedAttributes(context.Context, *connect.Request[chronos.AddIndexedAttributesRequest]) (*connect.Response[chronos.AddIndexedAttributesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.AdminService.AddIndexedAttributes is not implemented"))
+func (UnimplementedAdminServiceHandler) AddIndexedAttributes(context.Context, *chronos.AddIndexedAttributesRequest) (*chronos.AddIndexedAttributesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.AdminService.AddIndexedAttributes is not implemented")
 }
 
-func (UnimplementedAdminServiceHandler) RemoveIndexedAttributes(context.Context, *connect.Request[chronos.RemoveIndexedAttributesRequest]) (*connect.Response[chronos.RemoveIndexedAttributesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.AdminService.RemoveIndexedAttributes is not implemented"))
+func (UnimplementedAdminServiceHandler) RemoveIndexedAttributes(context.Context, *chronos.RemoveIndexedAttributesRequest) (*chronos.RemoveIndexedAttributesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.AdminService.RemoveIndexedAttributes is not implemented")
 }
 
-func (UnimplementedAdminServiceHandler) ListIndexedAttributes(context.Context, *connect.Request[chronos.ListIndexedAttributesRequest]) (*connect.Response[chronos.ListIndexedAttributesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.AdminService.ListIndexedAttributes is not implemented"))
+func (UnimplementedAdminServiceHandler) ListIndexedAttributes(context.Context, *chronos.ListIndexedAttributesRequest) (*chronos.ListIndexedAttributesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.AdminService.ListIndexedAttributes is not implemented")
 }
 
-func (UnimplementedAdminServiceHandler) CreateApiKey(context.Context, *connect.Request[chronos.CreateApiKeyRequest]) (*connect.Response[chronos.CreateApiKeyResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.AdminService.CreateApiKey is not implemented"))
+func (UnimplementedAdminServiceHandler) CreateApiKey(context.Context, *chronos.CreateApiKeyRequest) (*chronos.CreateApiKeyResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.AdminService.CreateApiKey is not implemented")
 }
 
-func (UnimplementedAdminServiceHandler) ListApiKeys(context.Context, *connect.Request[chronos.ListApiKeysRequest]) (*connect.Response[chronos.ListApiKeysResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.AdminService.ListApiKeys is not implemented"))
+func (UnimplementedAdminServiceHandler) ListApiKeys(context.Context, *chronos.ListApiKeysRequest) (*chronos.ListApiKeysResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.AdminService.ListApiKeys is not implemented")
 }
 
-func (UnimplementedAdminServiceHandler) RevokeApiKey(context.Context, *connect.Request[chronos.RevokeApiKeyRequest]) (*connect.Response[chronos.RevokeApiKeyResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.AdminService.RevokeApiKey is not implemented"))
+func (UnimplementedAdminServiceHandler) RevokeApiKey(context.Context, *chronos.RevokeApiKeyRequest) (*chronos.RevokeApiKeyResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.AdminService.RevokeApiKey is not implemented")
 }
 
-func (UnimplementedAdminServiceHandler) GetClusterInfo(context.Context, *connect.Request[chronos.GetClusterInfoRequest]) (*connect.Response[chronos.GetClusterInfoResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.AdminService.GetClusterInfo is not implemented"))
+func (UnimplementedAdminServiceHandler) GetClusterInfo(context.Context, *chronos.GetClusterInfoRequest) (*chronos.GetClusterInfoResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.AdminService.GetClusterInfo is not implemented")
 }
 
-func (UnimplementedAdminServiceHandler) ListClusters(context.Context, *connect.Request[chronos.ListClustersRequest]) (*connect.Response[chronos.ListClustersResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.AdminService.ListClusters is not implemented"))
+func (UnimplementedAdminServiceHandler) ListClusters(context.Context, *chronos.ListClustersRequest) (*chronos.ListClustersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.AdminService.ListClusters is not implemented")
 }
 
-func (UnimplementedAdminServiceHandler) AddOrUpdateRemoteCluster(context.Context, *connect.Request[chronos.AddOrUpdateRemoteClusterRequest]) (*connect.Response[chronos.AddOrUpdateRemoteClusterResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.AdminService.AddOrUpdateRemoteCluster is not implemented"))
+func (UnimplementedAdminServiceHandler) AddOrUpdateRemoteCluster(context.Context, *chronos.AddOrUpdateRemoteClusterRequest) (*chronos.AddOrUpdateRemoteClusterResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.AdminService.AddOrUpdateRemoteCluster is not implemented")
 }
 
-func (UnimplementedAdminServiceHandler) RemoveRemoteCluster(context.Context, *connect.Request[chronos.RemoveRemoteClusterRequest]) (*connect.Response[chronos.RemoveRemoteClusterResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.AdminService.RemoveRemoteCluster is not implemented"))
+func (UnimplementedAdminServiceHandler) RemoveRemoteCluster(context.Context, *chronos.RemoveRemoteClusterRequest) (*chronos.RemoveRemoteClusterResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.AdminService.RemoveRemoteCluster is not implemented")
 }
 
-func (UnimplementedAdminServiceHandler) GetReplicationMessages(context.Context, *connect.Request[chronos.GetReplicationMessagesRequest]) (*connect.Response[chronos.GetReplicationMessagesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.AdminService.GetReplicationMessages is not implemented"))
+func (UnimplementedAdminServiceHandler) GetReplicationMessages(context.Context, *chronos.GetReplicationMessagesRequest) (*chronos.GetReplicationMessagesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.AdminService.GetReplicationMessages is not implemented")
 }
 
-func (UnimplementedAdminServiceHandler) ListOverrides(context.Context, *connect.Request[chronos.ListOverridesRequest]) (*connect.Response[chronos.ListOverridesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.AdminService.ListOverrides is not implemented"))
+func (UnimplementedAdminServiceHandler) ListOverrides(context.Context, *chronos.ListOverridesRequest) (*chronos.ListOverridesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.AdminService.ListOverrides is not implemented")
 }
 
-func (UnimplementedAdminServiceHandler) GetOverride(context.Context, *connect.Request[chronos.GetOverrideRequest]) (*connect.Response[chronos.GetOverrideResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.AdminService.GetOverride is not implemented"))
+func (UnimplementedAdminServiceHandler) GetOverride(context.Context, *chronos.GetOverrideRequest) (*chronos.GetOverrideResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.AdminService.GetOverride is not implemented")
 }
 
-func (UnimplementedAdminServiceHandler) SetOverride(context.Context, *connect.Request[chronos.SetOverrideRequest]) (*connect.Response[chronos.SetOverrideResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.AdminService.SetOverride is not implemented"))
+func (UnimplementedAdminServiceHandler) SetOverride(context.Context, *chronos.SetOverrideRequest) (*chronos.SetOverrideResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.AdminService.SetOverride is not implemented")
 }
 
-func (UnimplementedAdminServiceHandler) DeleteOverride(context.Context, *connect.Request[chronos.DeleteOverrideRequest]) (*connect.Response[chronos.DeleteOverrideResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.AdminService.DeleteOverride is not implemented"))
+func (UnimplementedAdminServiceHandler) DeleteOverride(context.Context, *chronos.DeleteOverrideRequest) (*chronos.DeleteOverrideResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.AdminService.DeleteOverride is not implemented")
 }
 
-func (UnimplementedAdminServiceHandler) GetQuota(context.Context, *connect.Request[chronos.GetQuotaRequest]) (*connect.Response[chronos.GetQuotaResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.AdminService.GetQuota is not implemented"))
+func (UnimplementedAdminServiceHandler) GetQuota(context.Context, *chronos.GetQuotaRequest) (*chronos.GetQuotaResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.AdminService.GetQuota is not implemented")
 }
 
-func (UnimplementedAdminServiceHandler) SetQuota(context.Context, *connect.Request[chronos.SetQuotaRequest]) (*connect.Response[chronos.SetQuotaResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chronos.AdminService.SetQuota is not implemented"))
+func (UnimplementedAdminServiceHandler) SetQuota(context.Context, *chronos.SetQuotaRequest) (*chronos.SetQuotaResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.AdminService.SetQuota is not implemented")
+}
+
+type adminServiceClient struct {
+	client *connect.Client
+}
+
+func (c *adminServiceClient) AddIndexedAttributes(ctx context.Context, req *chronos.AddIndexedAttributesRequest) (*chronos.AddIndexedAttributesResponse, error) {
+	var res chronos.AddIndexedAttributesResponse
+	if err := c.client.CallUnary(ctx, adminServiceAddIndexedAttributesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) RemoveIndexedAttributes(ctx context.Context, req *chronos.RemoveIndexedAttributesRequest) (*chronos.RemoveIndexedAttributesResponse, error) {
+	var res chronos.RemoveIndexedAttributesResponse
+	if err := c.client.CallUnary(ctx, adminServiceRemoveIndexedAttributesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) ListIndexedAttributes(ctx context.Context, req *chronos.ListIndexedAttributesRequest) (*chronos.ListIndexedAttributesResponse, error) {
+	var res chronos.ListIndexedAttributesResponse
+	if err := c.client.CallUnary(ctx, adminServiceListIndexedAttributesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) CreateApiKey(ctx context.Context, req *chronos.CreateApiKeyRequest) (*chronos.CreateApiKeyResponse, error) {
+	var res chronos.CreateApiKeyResponse
+	if err := c.client.CallUnary(ctx, adminServiceCreateApiKeySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) ListApiKeys(ctx context.Context, req *chronos.ListApiKeysRequest) (*chronos.ListApiKeysResponse, error) {
+	var res chronos.ListApiKeysResponse
+	if err := c.client.CallUnary(ctx, adminServiceListApiKeysSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) RevokeApiKey(ctx context.Context, req *chronos.RevokeApiKeyRequest) (*chronos.RevokeApiKeyResponse, error) {
+	var res chronos.RevokeApiKeyResponse
+	if err := c.client.CallUnary(ctx, adminServiceRevokeApiKeySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) GetClusterInfo(ctx context.Context, req *chronos.GetClusterInfoRequest) (*chronos.GetClusterInfoResponse, error) {
+	var res chronos.GetClusterInfoResponse
+	if err := c.client.CallUnary(ctx, adminServiceGetClusterInfoSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) ListClusters(ctx context.Context, req *chronos.ListClustersRequest) (*chronos.ListClustersResponse, error) {
+	var res chronos.ListClustersResponse
+	if err := c.client.CallUnary(ctx, adminServiceListClustersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) AddOrUpdateRemoteCluster(ctx context.Context, req *chronos.AddOrUpdateRemoteClusterRequest) (*chronos.AddOrUpdateRemoteClusterResponse, error) {
+	var res chronos.AddOrUpdateRemoteClusterResponse
+	if err := c.client.CallUnary(ctx, adminServiceAddOrUpdateRemoteClusterSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) RemoveRemoteCluster(ctx context.Context, req *chronos.RemoveRemoteClusterRequest) (*chronos.RemoveRemoteClusterResponse, error) {
+	var res chronos.RemoveRemoteClusterResponse
+	if err := c.client.CallUnary(ctx, adminServiceRemoveRemoteClusterSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) GetReplicationMessages(ctx context.Context, req *chronos.GetReplicationMessagesRequest) (*chronos.GetReplicationMessagesResponse, error) {
+	var res chronos.GetReplicationMessagesResponse
+	if err := c.client.CallUnary(ctx, adminServiceGetReplicationMessagesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) ListOverrides(ctx context.Context, req *chronos.ListOverridesRequest) (*chronos.ListOverridesResponse, error) {
+	var res chronos.ListOverridesResponse
+	if err := c.client.CallUnary(ctx, adminServiceListOverridesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) GetOverride(ctx context.Context, req *chronos.GetOverrideRequest) (*chronos.GetOverrideResponse, error) {
+	var res chronos.GetOverrideResponse
+	if err := c.client.CallUnary(ctx, adminServiceGetOverrideSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) SetOverride(ctx context.Context, req *chronos.SetOverrideRequest) (*chronos.SetOverrideResponse, error) {
+	var res chronos.SetOverrideResponse
+	if err := c.client.CallUnary(ctx, adminServiceSetOverrideSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) DeleteOverride(ctx context.Context, req *chronos.DeleteOverrideRequest) (*chronos.DeleteOverrideResponse, error) {
+	var res chronos.DeleteOverrideResponse
+	if err := c.client.CallUnary(ctx, adminServiceDeleteOverrideSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) GetQuota(ctx context.Context, req *chronos.GetQuotaRequest) (*chronos.GetQuotaResponse, error) {
+	var res chronos.GetQuotaResponse
+	if err := c.client.CallUnary(ctx, adminServiceGetQuotaSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) SetQuota(ctx context.Context, req *chronos.SetQuotaRequest) (*chronos.SetQuotaResponse, error) {
+	var res chronos.SetQuotaResponse
+	if err := c.client.CallUnary(ctx, adminServiceSetQuotaSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type adminServiceHandler struct{ svc AdminServiceHandler }
+
+func (h adminServiceHandler) addIndexedAttributes(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.AddIndexedAttributesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AddIndexedAttributes(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) removeIndexedAttributes(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.RemoveIndexedAttributesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RemoveIndexedAttributes(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) listIndexedAttributes(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListIndexedAttributesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListIndexedAttributes(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) createApiKey(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.CreateApiKeyRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateApiKey(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) listApiKeys(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListApiKeysRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListApiKeys(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) revokeApiKey(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.RevokeApiKeyRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RevokeApiKey(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) getClusterInfo(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.GetClusterInfoRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetClusterInfo(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) listClusters(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListClustersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListClusters(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) addOrUpdateRemoteCluster(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.AddOrUpdateRemoteClusterRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AddOrUpdateRemoteCluster(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) removeRemoteCluster(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.RemoveRemoteClusterRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RemoveRemoteCluster(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) getReplicationMessages(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.GetReplicationMessagesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetReplicationMessages(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) listOverrides(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.ListOverridesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListOverrides(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) getOverride(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.GetOverrideRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetOverride(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) setOverride(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.SetOverrideRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetOverride(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) deleteOverride(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.DeleteOverrideRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteOverride(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) getQuota(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.GetQuotaRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetQuota(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) setQuota(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.SetQuotaRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetQuota(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }
