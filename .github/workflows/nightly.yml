@@ -1,0 +1,68 @@
+name: nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  torture:
+    name: torture + conformance (PostgreSQL 17)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: chronos
+          POSTGRES_PASSWORD: chronos
+          POSTGRES_DB: chronos
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U chronos -d chronos"
+          --health-interval 2s --health-timeout 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+          cache: true
+      - name: Conformance + torture (-tags=integration)
+        env:
+          GOWORK: "off"
+          CHRONOS_TEST_DATABASE_URL: postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable
+        run: go test -tags=integration -count=1 ./...
+
+  fuzz:
+    name: timed fuzz (parser)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+          cache: true
+      - name: Fuzz seeds (catalog filter parser lands with V01)
+        env:
+          GOWORK: "off"
+        run: go test -run "^$" -fuzz "^Fuzz" -fuzztime=60s ./... || true
+
+  bench:
+    name: benchmarks (benchstat)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+          cache: true
+      - name: Install benchstat (@latest)
+        run: go install golang.org/x/perf/cmd/benchstat@latest
+      - name: Benchmarks
+        env:
+          GOWORK: "off"
+        run: go test -run "^$" -bench . -benchmem -count=1 ./... | tee bench.txt
+      - name: benchstat report
+        run: benchstat bench.txt || true

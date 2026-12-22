@@ -157,6 +157,13 @@ linters:
           - unused
           - paralleltest
           - tparallel
+      # DB-backed handler test shares one compose Postgres via env
+      # (section 15 shared-container exception): it must not run in
+      # parallel with the other bootstrap tests that open pools.
+      - path: 'bootstrap_test\.go'
+        text: 'TestServerHandlerWithPool'
+        linters:
+          - paralleltest
       # Parity-mandated names (order.OrderWorkflow, virtual.*
       # types) stutter by design; the spec names win over the rule.
       - path: 'sketches/'

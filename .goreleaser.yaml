@@ -1,0 +1,32 @@
+# Chronos rolling release (section 19): snapshot builds identified by
+# VCS revision only — no semver, no tags, no changelog. Full pipeline
+# (SBOM/provenance/GHCR) lands with M12.3.
+version: 2
+
+project_name: chronos
+
+builds:
+  - id: chronos
+    main: ./cmd/chronos
+    binary: chronos
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w
+
+archives:
+  - id: chronos
+    name_template: >-
+      {{ .ProjectName }}_
+      {{- .Os }}_
+      {{- .Arch }}
+    formats: ["tar.gz"]
+
+checksum:
+  name_template: "checksums.txt"
+  algorithm: sha256
+
+changelog:
+  disable: true
