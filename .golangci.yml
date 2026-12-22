@@ -120,6 +120,14 @@ linters:
       - path: 'cmd/chronos/'
         linters:
           - forbidigo
+      # The RPC logging interceptor measures wall-clock elapsed time per
+      # call (transport observability, section 18.9). Domain/workflow
+      # time never comes from the app clock (section 18.6); this site is
+      # the single sanctioned exception, scoped to the log line only.
+      - path: 'gateway_interceptors\.go'
+        text: 'time\.Now'
+        linters:
+          - forbidigo
       # Generated protobuf (api module): exhaustive/errcheck/style cannot be hand-fixed.
       - path: 'chronos/'
         linters:

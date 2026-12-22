@@ -11,7 +11,10 @@ import (
 	"slices"
 	"sync/atomic"
 
+	"connectrpc.com/connect/v2"
+	"github.com/gin-gonic/gin"
 	"github.com/hambosto/chronos/internal/configuration"
+	"github.com/hambosto/chronos/internal/gateway"
 	"github.com/hambosto/chronos/internal/observability"
 	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/pool"
@@ -28,8 +31,9 @@ var ErrDatabaseUnavailable = errors.New("bootstrap: database unavailable")
 // ErrConfigInvalid reports a configuration rejected at startup.
 var ErrConfigInvalid = errors.New("bootstrap: configuration invalid")
 
-// Server is the running composition: the live pool, its HTTP surface
-// (health, readiness, metrics), and the startup state. Only bootstrap
+// Server is the running composition: the live pool, the single HTTP
+// server (Connect RPCs + Gin non-RPC surface + health/readiness/metrics
+// on one mux, section 18a.11), and the startup state. Only bootstrap
 // constructs it (section 17.1); it implements Service so Run supervises
 // the listener. The bootstrap admin key is minted or read here and
 // printed once (section 8); verification and storage land with the
@@ -39,6 +43,7 @@ type Server struct {
 	pool    *pool.Pool
 	metrics http.Handler
 	server  configuration.ServerConfig
+	http    *gateway.Server
 	ready   atomic.Bool
 }
 
@@ -100,12 +105,38 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 		}
 		fmt.Fprintln(os.Stderr, "chronos bootstrap admin key (print once):", base64.StdEncoding.EncodeToString(raw))
 	}
+	gin.SetMode(gin.ReleaseMode)
+	rest := gin.New()
+	rest.Use(gin.CustomRecoveryWithWriter(nil, func(c *gin.Context, recovered any) {
+		logger.Error("http panic recovered", zap.Any("panic", recovered), zap.String("path", c.Request.URL.Path))
+		c.AbortWithStatus(http.StatusInternalServerError)
+	}))
+	metricsHandler := promhttp.HandlerFor(registry, promhttp.HandlerOpts{})
+	rest.GET("/metrics", func(c *gin.Context) {
+		metricsHandler.ServeHTTP(c.Writer, c.Request)
+	})
 	s := &Server{
 		logger:  logger,
 		pool:    p,
-		metrics: promhttp.HandlerFor(registry, promhttp.HandlerOpts{}),
+		metrics: metricsHandler,
 		server:  cfg.Server,
 	}
+	httpServer, err := gateway.NewServer(gateway.Options{
+		Server: cfg.Server,
+		Logger: logger,
+		Interceptors: []connect.ServerInterceptor{
+			gateway.RecoveryInterceptor(logger),
+			gateway.LoggingInterceptor(logger),
+			gateway.AuthInterceptor(),
+		},
+		Ready: s.Ready,
+		Rest:  rest,
+	})
+	if err != nil {
+		_ = p.Close() //nolint:errcheck // cleanup on gateway construction failure
+		return nil, fmt.Errorf("bootstrap: http server: %w", err)
+	}
+	s.http = httpServer
 	s.ready.Store(true)
 	return s, nil
 }
@@ -115,8 +146,8 @@ func (s *Server) Name() string {
 	return "server"
 }
 
-// Run serves the HTTP surface until ctx is cancelled, then shuts down
-// gracefully inside the configured grace bound and closes the pool.
+// Run serves the single HTTP server until ctx is cancelled, then
+// drains inside the configured grace bound and closes the pool.
 func (s *Server) Run(ctx context.Context) error {
 	if ctx == nil {
 		return ErrNilContext
@@ -126,15 +157,9 @@ func (s *Server) Run(ctx context.Context) error {
 			s.logger.Error("close pool", zap.Error(err))
 		}
 	}()
-	httpServer := &http.Server{
-		Addr:              s.server.Addr,
-		Handler:           s.Handler(),
-		ReadHeaderTimeout: s.server.RPCReadHeaderTimeout,
-		IdleTimeout:       s.server.RPCIdleTimeout,
-	}
 	s.logger.Info("chronos server listening", zap.String("addr", s.server.Addr))
 	errCh := make(chan error, 1)
-	go func() { errCh <- httpServer.ListenAndServe() }()
+	go func() { errCh <- s.http.ListenAndServe() }()
 	select {
 	case err := <-errCh:
 		if errors.Is(err, http.ErrServerClosed) {
@@ -142,9 +167,7 @@ func (s *Server) Run(ctx context.Context) error {
 		}
 		return err
 	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.server.ShutdownGrace)
-		defer cancel()
-		if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		if err := s.http.Shutdown(ctx, s.server.ShutdownGrace); err != nil {
 			s.logger.Error("shutdown http server", zap.Error(err))
 			return fmt.Errorf("bootstrap: shutdown: %w", err)
 		}
@@ -152,28 +175,11 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 }
 
-// Handler returns the M0.4 HTTP surface: /health (liveness), /ready
-// (pool ping, 503 until ready), and /metrics (Prometheus exposition on
-// the custom registry). Connect RPCs mount on the same mux at M0.5.
+// Handler returns the composed HTTP surface for tests: the gateway
+// mux (Connect RPCs, /health, /ready) with /metrics mounted by the
+// gateway's Rest slot. Bootstrap tests mount it with httptest.
 func (s *Server) Handler() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	})
-	mux.HandleFunc("GET /ready", func(w http.ResponseWriter, req *http.Request) {
-		if !s.Ready() {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			return
-		}
-		if err := s.pool.Ping(req.Context()); err != nil {
-			s.logger.Error("ready check ping", zap.Error(err))
-			w.WriteHeader(http.StatusServiceUnavailable)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-	})
-	mux.Handle("GET /metrics", s.metrics)
-	return mux
+	return s.http.Handler()
 }
 
 // Ready reports startup readiness (pool open, migrations applied,

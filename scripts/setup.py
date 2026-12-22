@@ -39,7 +39,12 @@ def run(cmd):
 def generate():
     rc = 0
     if (ROOT / "buf.yaml").exists():
+        if (ROOT / "api" / "chronos").exists():
+            import shutil as _shutil
+
+            _shutil.rmtree(ROOT / "api" / "chronos")
         rc |= run(["buf", "generate"])
+        rc |= run([sys.executable, str(ROOT / "scripts" / "generate_api_docs.py")])
     if (ROOT / "sqlc.yaml").exists():
         rc |= run(["sqlc", "generate"])
     if rc == 0:

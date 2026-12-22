@@ -60,6 +60,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 		"internal/bootstrap": {modulePath + "/internal"},
 		// internal/configuration, internal/observability and
 		// internal/persistence import no other internal package.
+		"internal/gateway": {modulePath + "/internal/configuration"},
 		"internal/persistence/pool": {
 			modulePath + "/internal/persistence",
 			modulePath + "/internal/persistence/migrations",
@@ -67,8 +68,15 @@ func TestArchitectureBoundaries(t *testing.T) {
 	}
 	// External module prefixes allowed per package (prefix match).
 	externalAllowed := map[string][]string{
-		"internal/bootstrap":              {"golang.org/x/sync", "github.com/prometheus/client_golang", "go.uber.org/zap"},
-		"internal/configuration":          {"github.com/spf13/viper"},
+		"internal/bootstrap": {
+			"golang.org/x/sync", "github.com/prometheus/client_golang", "go.uber.org/zap",
+			"connectrpc.com/connect", "github.com/gin-gonic/gin",
+		},
+		"internal/configuration": {"github.com/spf13/viper"},
+		"internal/gateway": {
+			"connectrpc.com/connect", "connectrpc.com/grpchealth", "go.uber.org/zap",
+			"github.com/hambosto/chronos/api", "google.golang.org/protobuf",
+		},
 		"internal/observability":          {"github.com/prometheus/client_golang", "go.uber.org/zap"},
 		"internal/persistence":            {"github.com/golang-migrate/migrate", "github.com/jackc/pgx"},
 		"internal/persistence/migrations": {},
@@ -200,6 +208,23 @@ func TestArchitectureBoundaries(t *testing.T) {
 				if !strings.Contains(firstSegment, ".") {
 					continue // standard library always allowed
 				}
+				// The api module is a sibling module: its import path
+				// shares the root module prefix. At M0.5+ only
+				// transport/composition packages may import it
+				// (section 17.2: gateway and bootstrap; sdk stays
+				// server-free until M2.4).
+				if imp == "github.com/hambosto/chronos/api" || strings.HasPrefix(imp, "github.com/hambosto/chronos/api/") {
+					allowed := false
+					for _, prefix := range externalAllowed[dir] {
+						if imp == prefix || strings.HasPrefix(imp, prefix+"/") {
+							allowed = true
+						}
+					}
+					if !allowed {
+						t.Errorf("%s: api import %s not allowed for this package (section 17.2)", dir, imp)
+					}
+					continue
+				}
 				if imp == modulePath || strings.HasPrefix(imp, modulePath+"/") {
 					rest := strings.TrimPrefix(imp, modulePath+"/")
 					switch {
@@ -213,8 +238,8 @@ func TestArchitectureBoundaries(t *testing.T) {
 						if !allowed {
 							t.Errorf("%s: import %s not allowed for this package (section 17.2)", dir, imp)
 						}
-					case strings.HasPrefix(rest, "sdk/"), strings.HasPrefix(rest, "api/"):
-						t.Errorf("%s: root-module packages must not import %s at M0.1", dir, imp)
+					case strings.HasPrefix(rest, "sdk/"):
+						t.Errorf("%s: root-module packages must not import %s (section 17.2)", dir, imp)
 					default:
 						t.Errorf("%s: unexpected in-module import %s", dir, imp)
 					}
