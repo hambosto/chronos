@@ -1,8 +1,6 @@
 package configuration
 
-import (
-	"time"
-)
+import "time"
 
 // Prometheus framework values (section 7.22).
 const (
@@ -35,4 +33,11 @@ type PrometheusConfig struct {
 	Framework   string `mapstructure:"framework"`
 	ListenAddr  string `mapstructure:"listen_addr"`
 	HandlerPath string `mapstructure:"handler_path"`
+}
+
+// LoggingConfig holds structured-logging settings (section 7.22): stdout
+// at info level unless an output file is named.
+type LoggingConfig struct {
+	Level      string `mapstructure:"level"`
+	OutputFile string `mapstructure:"output_file"`
 }
