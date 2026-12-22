@@ -1,6 +1,7 @@
 package architecture_test
 
 import (
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
@@ -40,6 +41,11 @@ func TestArchitectureBoundaries(t *testing.T) {
 	} {
 		expected["internal/"+name] = true
 	}
+	// Persistence layout subpackages (section 17.1): created only by
+	// their owning tasks (migrations/pool at M0.4; sql/, query/ and
+	// repository/ land with M1.1/M1.2 and extend this list then).
+	expected["internal/persistence/migrations"] = true
+	expected["internal/persistence/pool"] = true
 	banned := map[string]bool{
 		"utils": true, "common": true, "helpers": true,
 		"types": true, "interfaces": true, "models": true,
@@ -51,13 +57,24 @@ func TestArchitectureBoundaries(t *testing.T) {
 			modulePath + "/internal/bootstrap",
 			modulePath + "/internal/configuration",
 		},
-		"internal/bootstrap":     {modulePath + "/internal/"},
-		"internal/configuration": {},
+		"internal/bootstrap": {modulePath + "/internal"},
+		// internal/configuration, internal/observability and
+		// internal/persistence import no other internal package.
+		"internal/persistence/pool": {
+			modulePath + "/internal/persistence",
+			modulePath + "/internal/persistence/migrations",
+		},
 	}
 	// External module prefixes allowed per package (prefix match).
 	externalAllowed := map[string][]string{
-		"internal/bootstrap":     {"golang.org/x/sync"},
-		"internal/configuration": {"github.com/spf13/viper"},
+		"internal/bootstrap":              {"golang.org/x/sync", "github.com/prometheus/client_golang", "go.uber.org/zap"},
+		"internal/configuration":          {"github.com/spf13/viper"},
+		"internal/observability":          {"github.com/prometheus/client_golang", "go.uber.org/zap"},
+		"internal/persistence":            {"github.com/golang-migrate/migrate", "github.com/jackc/pgx"},
+		"internal/persistence/migrations": {},
+		"internal/persistence/pool": {
+			"github.com/golang-migrate/migrate", "github.com/jackc/pgx",
+		},
 	}
 
 	packages := map[string][]string{}
@@ -104,31 +121,6 @@ func TestArchitectureBoundaries(t *testing.T) {
 	}
 	sort.Strings(dirs)
 
-	parseImports := func(path string) []string {
-		fset := token.NewFileSet()
-		parsed, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
-		if err != nil {
-			t.Fatalf("parse %s: %v", path, err)
-		}
-		var imports []string
-		for _, spec := range parsed.Imports {
-			unquoted, err := strconv.Unquote(spec.Path.Value)
-			if err != nil {
-				t.Fatalf("import path %s in %s: %v", spec.Path.Value, path, err)
-			}
-			imports = append(imports, unquoted)
-		}
-		return imports
-	}
-	matchesAny := func(importPath string, prefixes []string) bool {
-		for _, prefix := range prefixes {
-			if importPath == prefix || strings.HasPrefix(importPath, prefix+"/") {
-				return true
-			}
-		}
-		return false
-	}
-
 	for _, dir := range dirs {
 		if dir == "cmd" || dir == "internal" || dir == "test" {
 			continue // scan roots themselves are not packages
@@ -158,10 +150,52 @@ func TestArchitectureBoundaries(t *testing.T) {
 			}
 		}
 		for _, f := range files {
+			// Private-helper scan (section 18.2, DECISIONS section 43):
+			// hand-written product code (and test files, section 46)
+			// declares no unexported free functions, no unexported
+			// methods on the owning type used as decomposition steps,
+			// and no assigned helper closures. Only the package main
+			// entry point (func main) is exempt. Inline func literals
+			// used directly as arguments stay allowed; assigned `:=`
+			// closures do not.
+			funcs := token.NewFileSet()
+			parsedFile, err := parser.ParseFile(funcs, f, nil, parser.SkipObjectResolution)
+			if err != nil {
+				t.Fatalf("parse %s: %v", f, err)
+			}
+			for _, decl := range parsedFile.Decls {
+				d, ok := decl.(*ast.FuncDecl)
+				if !ok {
+					continue
+				}
+				if d.Recv == nil {
+					if d.Name.Name != "main" && !d.Name.IsExported() {
+						t.Errorf("%s: unexported free function %q (section 18.2: inline, owning-type method, or documented public API)", f, d.Name.Name)
+					}
+				} else if !d.Name.IsExported() {
+					t.Errorf("%s: unexported method %q (section 18.2: inline or make it exported public API)", f, d.Name.Name)
+				}
+			}
+			ast.Inspect(parsedFile, func(node ast.Node) bool {
+				assign, ok := node.(*ast.AssignStmt)
+				if !ok {
+					return true
+				}
+				for _, expr := range assign.Rhs {
+					if _, isFunc := expr.(*ast.FuncLit); isFunc {
+						t.Errorf("%s: assigned helper closure (section 18.2: inline, owning-type method, or documented public API)", f)
+					}
+				}
+				return true
+			})
 			if strings.HasSuffix(f, "_test.go") {
 				continue
 			}
-			for _, imp := range parseImports(f) {
+			for _, spec := range parsedFile.Imports {
+				imp, err := strconv.Unquote(spec.Path.Value)
+				if err != nil {
+					t.Fatalf("import path %s in %s: %v", spec.Path.Value, f, err)
+				}
 				firstSegment, _, _ := strings.Cut(imp, "/")
 				if !strings.Contains(firstSegment, ".") {
 					continue // standard library always allowed
@@ -170,7 +204,13 @@ func TestArchitectureBoundaries(t *testing.T) {
 					rest := strings.TrimPrefix(imp, modulePath+"/")
 					switch {
 					case strings.HasPrefix(rest, "internal/"):
-						if !matchesAny(imp, internalAllowed[dir]) {
+						allowed := false
+						for _, prefix := range internalAllowed[dir] {
+							if imp == prefix || strings.HasPrefix(imp, prefix+"/") {
+								allowed = true
+							}
+						}
+						if !allowed {
 							t.Errorf("%s: import %s not allowed for this package (section 17.2)", dir, imp)
 						}
 					case strings.HasPrefix(rest, "sdk/"), strings.HasPrefix(rest, "api/"):
@@ -180,7 +220,13 @@ func TestArchitectureBoundaries(t *testing.T) {
 					}
 					continue
 				}
-				if !matchesAny(imp, externalAllowed[dir]) {
+				allowed := false
+				for _, prefix := range externalAllowed[dir] {
+					if imp == prefix || strings.HasPrefix(imp, prefix+"/") {
+						allowed = true
+					}
+				}
+				if !allowed {
 					t.Errorf("%s: external import %s not in the per-package allowlist (section 17.2)", dir, imp)
 				}
 			}

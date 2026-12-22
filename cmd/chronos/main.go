@@ -12,11 +12,14 @@ import (
 
 func main() {
 	cfg, err := configuration.Load(configuration.Options{})
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+	var server *bootstrap.Server
+	if err == nil {
+		server, err = bootstrap.NewServer(context.Background(), cfg)
 	}
-	if err := bootstrap.Run(context.Background(), nil, cfg.Server.ShutdownGrace); err != nil {
+	if err == nil {
+		err = bootstrap.Run(context.Background(), []bootstrap.Service{server}, cfg.Server.ShutdownGrace)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

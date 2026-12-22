@@ -1,0 +1,73 @@
+package observability
+
+import (
+	"errors"
+	"runtime/debug"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+)
+
+// ErrInvalidLevel reports an unknown logging level.
+var ErrInvalidLevel = errors.New("observability: logging level must be debug, info, warn or error")
+
+// BuildInfo is the build-identification gauge (rolling release identifies
+// builds by VCS revision only, section 19).
+var BuildInfo = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+	Name: "chronos_build_info",
+	Help: "Chronos build identification by VCS revision",
+}, []string{"revision"})
+
+// NewLogger builds the server logger: JSON to stdout (info default) or
+// to the named output file. It never touches zap globals and never logs
+// payload bytes, credentials or full DSNs (section 18a.7).
+func NewLogger(level, outputFile string) (*zap.Logger, error) {
+	var lvl zapcore.Level
+	switch level {
+	case "debug":
+		lvl = zapcore.DebugLevel
+	case "info", "":
+		lvl = zapcore.InfoLevel
+	case "warn":
+		lvl = zapcore.WarnLevel
+	case "error":
+		lvl = zapcore.ErrorLevel
+	default:
+		return nil, ErrInvalidLevel
+	}
+	cfg := zap.NewProductionConfig()
+	cfg.Level = zap.NewAtomicLevelAt(lvl)
+	cfg.Encoding = "json"
+	cfg.OutputPaths = []string{"stdout"}
+	cfg.ErrorOutputPaths = []string{"stderr"}
+	if outputFile != "" {
+		cfg.OutputPaths = []string{outputFile}
+		cfg.ErrorOutputPaths = []string{outputFile}
+	}
+	return cfg.Build()
+}
+
+// NewRegistry builds the one custom Prometheus registry (never the
+// default registry; section 2/15).
+func NewRegistry() *prometheus.Registry {
+	return prometheus.NewRegistry()
+}
+
+// RegisterBuildInfo registers the build-info gauge on reg and labels it
+// with the VCS revision from runtime/debug.ReadBuildInfo.
+func RegisterBuildInfo(reg *prometheus.Registry) error {
+	if err := reg.Register(BuildInfo); err != nil {
+		if _, ok := errors.AsType[prometheus.AlreadyRegisteredError](err); !ok {
+			return err
+		}
+		// Already registered on this registry: the label is already set.
+		return nil
+	}
+	revision := "unknown"
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
+		revision = info.Main.Version
+	}
+	BuildInfo.WithLabelValues(revision).Set(1)
+	return nil
+}

@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
@@ -11,14 +12,14 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-var (
-	// ErrInvalidGrace is returned when the shutdown grace bound is not positive.
-	ErrInvalidGrace = errors.New("bootstrap: shutdown grace must be positive")
-	// ErrNilService is returned when the service list contains a nil service.
-	ErrNilService = errors.New("bootstrap: service must not be nil")
-	// ErrNilContext is returned when the context is nil.
-	ErrNilContext = errors.New("bootstrap: context must not be nil")
-)
+// ErrGraceMustBePositive reports a non-positive shutdown grace.
+var ErrGraceMustBePositive = errors.New("bootstrap: grace must be positive")
+
+// ErrNilContext reports a nil context passed to Run.
+var ErrNilContext = errors.New("bootstrap: context must not be nil")
+
+// ErrNilService reports a nil service in the service list.
+var ErrNilService = errors.New("bootstrap: service must not be nil")
 
 // DefaultShutdownGrace is the single drain bound used until configuration
 // lands (M0.3 switches the source to ServerConfig.ShutdownGrace, whose
@@ -34,12 +35,17 @@ type Service interface {
 }
 
 // Run supervises all services under one errgroup until ctx is cancelled
-// (by signal or by the caller) or any service fails. Grace validation
-// runs first; an empty or nil service list then returns nil immediately,
-// even on a cancelled context.
+// (by signal or by the caller) or any service fails. Validation order is
+// fixed: grace first, then the empty/nil list returns nil immediately and
+// deterministically even on a cancelled context, then nil entries, then a
+// nil context. Non-empty runs derive the signal context internally
+// (signal.NotifyContext, buffer 1, section 18.5 ownership) and bound the
+// drain by grace: expiry stops signals and returns a drain error while
+// the errgroup goroutine still owns the join (promoted sketch section
+// 18a.4, RunAll renamed to Run per section 22).
 func Run(ctx context.Context, services []Service, grace time.Duration) error {
 	if grace <= 0 {
-		return ErrInvalidGrace
+		return ErrGraceMustBePositive
 	}
 	if len(services) == 0 {
 		return nil
@@ -54,11 +60,28 @@ func Run(ctx context.Context, services []Service, grace time.Duration) error {
 	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	group, ctx := errgroup.WithContext(ctx)
+	group, groupCtx := errgroup.WithContext(ctx)
 	for _, service := range services {
 		group.Go(func() error {
-			return service.Run(ctx)
+			if err := service.Run(groupCtx); err != nil && !errors.Is(err, context.Canceled) {
+				return fmt.Errorf("%s: %w", service.Name(), err)
+			}
+			return nil
 		})
 	}
-	return group.Wait()
+	// Buffered so the join goroutine never leaks on the timer path.
+	done := make(chan error, 1)
+	go func() { done <- group.Wait() }()
+	timer := time.NewTimer(grace)
+	defer timer.Stop()
+	select {
+	case err := <-done:
+		if err != nil {
+			return fmt.Errorf("run services: %w", err)
+		}
+		return nil
+	case <-timer.C:
+		stop()
+		return fmt.Errorf("run services: drain exceeded %s grace: %w", grace, context.DeadlineExceeded)
+	}
 }
