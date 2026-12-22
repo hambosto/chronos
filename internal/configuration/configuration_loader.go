@@ -21,43 +21,15 @@ type Options struct {
 
 // Load builds the configuration with a per-instance Viper (never the
 // global), registers every default key before decoding so env-only keys
-// bind, rejects shard/membership topology keys, expands the "all" role
-// set, and validates. Errors never contain secret values.
+// bind, rejects shard/membership topology keys (section 7.22; the single
+// accepted shard key is numHistoryShards, whose stored value wins from
+// first run, T22), expands the "all" role set, and validates. Errors
+// never contain secret values (section 18a.7).
 func Load(opts Options) (Config, error) {
 	v := viper.New()
-	opts.registerDefaults(v)
-	v.SetEnvPrefix("CHRONOS")
-	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
-	v.AutomaticEnv()
-	if opts.File != "" {
-		v.SetConfigFile(opts.File)
-		if err := v.ReadInConfig(); err != nil {
-			return Config{}, fmt.Errorf("config: read file: %w", err)
-		}
-	}
-	for key, value := range opts.Overrides {
-		v.Set(key, value)
-	}
-	if err := opts.rejectTopologyKeys(v); err != nil {
-		return Config{}, err
-	}
-	var cfg Config
-	if err := v.UnmarshalExact(&cfg); err != nil {
-		return Config{}, fmt.Errorf("config: decode: %w", err)
-	}
-	if slices.Contains(cfg.Server.Services, RoleAllServices) {
-		cfg.Server.Services = AllRoles()
-	}
-	if err := cfg.Validate(); err != nil {
-		return Config{}, err
-	}
-	return cfg, nil
-}
-
-// registerDefaults pins every leaf key so environment values bind through
-// UnmarshalExact. Defaults follow section 7.22; the DSN default is the
-// local compose development DSN, overridden by env/file in real deployments.
-func (o Options) registerDefaults(v *viper.Viper) {
+	// Register every default key so environment values bind through
+	// UnmarshalExact. Defaults follow section 7.22; the DSN default is the
+	// local compose development DSN, overridden by env/file in deployments.
 	v.SetDefault("server.addr", ":8080")
 	v.SetDefault("server.admin_addr", "")
 	v.SetDefault("server.services", AllRoles())
@@ -107,33 +79,48 @@ func (o Options) registerDefaults(v *viper.Viper) {
 	v.SetDefault("archival.provider", "")
 	v.SetDefault("archival.uri", "")
 	v.SetDefault("dynamic.poll_interval", 10*time.Second)
-}
-
-// rejectTopologyKeys rejects shard/membership topology keys at startup
-// (section 7.22), naming the offending key. The single accepted shard key
-// is numHistoryShards, whose stored value wins from first run (T22).
-func (o Options) rejectTopologyKeys(v *viper.Viper) error {
-	denied := func(key string) bool {
+	v.SetEnvPrefix("CHRONOS")
+	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	v.AutomaticEnv()
+	if opts.File != "" {
+		v.SetConfigFile(opts.File)
+		if err := v.ReadInConfig(); err != nil {
+			return Config{}, fmt.Errorf("config: read file: %w", err)
+		}
+	}
+	for key, value := range opts.Overrides {
+		v.Set(key, value)
+	}
+	for _, key := range v.AllKeys() {
 		lower := strings.ToLower(key)
 		leaf := lower
 		if _, after, found := strings.CutLast(lower, "."); found {
 			leaf = after
 		}
-		if strings.Contains(lower, "membership") {
-			return true
-		}
-		return strings.Contains(lower, "shard") && leaf != "numhistoryshards" && !strings.Contains(lower, "numhistoryshards")
-	}
-	for _, key := range v.AllKeys() {
-		if denied(key) {
-			return fmt.Errorf("%w: %s", ErrUnsupportedTopologyKey, key)
+		if strings.Contains(lower, "membership") ||
+			(strings.Contains(lower, "shard") && leaf != "numhistoryshards" && !strings.Contains(lower, "numhistoryshards")) {
+			return Config{}, fmt.Errorf("%w: %s", ErrUnsupportedTopologyKey, key)
 		}
 	}
 	for _, entry := range os.Environ() {
 		key, _, _ := strings.Cut(entry, "=")
-		if strings.HasPrefix(key, "CHRONOS_") && denied(key) {
-			return fmt.Errorf("%w: %s", ErrUnsupportedTopologyKey, key)
+		if !strings.HasPrefix(key, "CHRONOS_") {
+			continue
+		}
+		lower := strings.ToLower(key)
+		if strings.Contains(lower, "membership") || strings.Contains(lower, "shard") && !strings.Contains(lower, "numhistoryshards") {
+			return Config{}, fmt.Errorf("%w: %s", ErrUnsupportedTopologyKey, key)
 		}
 	}
-	return nil
+	var cfg Config
+	if err := v.UnmarshalExact(&cfg); err != nil {
+		return Config{}, fmt.Errorf("config: decode: %w", err)
+	}
+	if slices.Contains(cfg.Server.Services, RoleAllServices) {
+		cfg.Server.Services = AllRoles()
+	}
+	if err := cfg.Validate(); err != nil {
+		return Config{}, err
+	}
+	return cfg, nil
 }

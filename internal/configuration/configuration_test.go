@@ -146,30 +146,27 @@ func TestValidate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cify := func(mut func(*configuration.Config)) configuration.Config {
-		cfg := base
-		mut(&cfg)
-		return cfg
-	}
 	cases := []struct {
 		name string
-		cfg  configuration.Config
+		mut  func(*configuration.Config)
 		want error
 	}{
-		{"missing addr", cify(func(c *configuration.Config) { c.Server.Addr = "" }), configuration.ErrServerAddrRequired},
-		{"missing dsn", cify(func(c *configuration.Config) { c.Persistence.DSN = "" }), configuration.ErrDSNRequired},
-		{"unpaired tls", cify(func(c *configuration.Config) { c.TLS.Gateway.CertFile = "cert.pem" }), configuration.ErrTLSFilesUnpaired},
-		{"client auth without ca", cify(func(c *configuration.Config) { c.TLS.Internode.RequireClientAuth = true }), configuration.ErrTLSClientAuthInvalid},
-		{"bad archival provider", cify(func(c *configuration.Config) { c.Archival.Provider = "bogus" }), configuration.ErrArchivalInvalid},
-		{"archival without uri", cify(func(c *configuration.Config) { c.Archival.Provider = "filestore" }), configuration.ErrArchivalInvalid},
-		{"empty header name", cify(func(c *configuration.Config) { c.Auth.HeaderName = "" }), configuration.ErrHeaderNameRequired},
-		{"bad cluster increment", cify(func(c *configuration.Config) { c.Cluster.FailoverVersionIncrement = 0 }), configuration.ErrClusterInvalid},
-		{"bad prometheus framework", cify(func(c *configuration.Config) { c.Metrics.Prometheus.Framework = "bogus" }), configuration.ErrInvalidMetrics},
+		{"missing addr", func(c *configuration.Config) { c.Server.Addr = "" }, configuration.ErrServerAddrRequired},
+		{"missing dsn", func(c *configuration.Config) { c.Persistence.DSN = "" }, configuration.ErrDSNRequired},
+		{"unpaired tls", func(c *configuration.Config) { c.TLS.Gateway.CertFile = "cert.pem" }, configuration.ErrTLSFilesUnpaired},
+		{"client auth without ca", func(c *configuration.Config) { c.TLS.Internode.RequireClientAuth = true }, configuration.ErrTLSClientAuthInvalid},
+		{"bad archival provider", func(c *configuration.Config) { c.Archival.Provider = "bogus" }, configuration.ErrArchivalInvalid},
+		{"archival without uri", func(c *configuration.Config) { c.Archival.Provider = "filestore" }, configuration.ErrArchivalInvalid},
+		{"empty header name", func(c *configuration.Config) { c.Auth.HeaderName = "" }, configuration.ErrHeaderNameRequired},
+		{"bad cluster increment", func(c *configuration.Config) { c.Cluster.FailoverVersionIncrement = 0 }, configuration.ErrClusterInvalid},
+		{"bad prometheus framework", func(c *configuration.Config) { c.Metrics.Prometheus.Framework = "bogus" }, configuration.ErrInvalidMetrics},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if err := tc.cfg.Validate(); !errors.Is(err, tc.want) {
+			cfg := base
+			tc.mut(&cfg)
+			if err := cfg.Validate(); !errors.Is(err, tc.want) {
 				t.Errorf("Validate err = %v, want %v", err, tc.want)
 			}
 		})
