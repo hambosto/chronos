@@ -7,10 +7,16 @@ import (
 	"os"
 
 	"github.com/hambosto/chronos/internal/bootstrap"
+	"github.com/hambosto/chronos/internal/configuration"
 )
 
 func main() {
-	if err := bootstrap.Run(context.Background(), nil, bootstrap.DefaultShutdownGrace); err != nil {
+	cfg, err := configuration.Load(configuration.Options{})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if err := bootstrap.Run(context.Background(), nil, cfg.Server.ShutdownGrace); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

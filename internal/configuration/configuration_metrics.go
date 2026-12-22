@@ -1,0 +1,38 @@
+package configuration
+
+import (
+	"time"
+)
+
+// Prometheus framework values (section 7.22).
+const (
+	PrometheusFrameworkTally         = "tally"
+	PrometheusFrameworkOpenTelemetry = "opentelemetry"
+)
+
+// MetricsConfig holds the StatsD and Prometheus provider settings with the
+// global prefix and tag filters (section 7.22). An empty StatsD host or
+// Prometheus listen address disables that provider.
+type MetricsConfig struct {
+	Prefix       string            `mapstructure:"prefix"`
+	Tags         map[string]string `mapstructure:"tags"`
+	ExcludedTags []string          `mapstructure:"excluded_tags"`
+	StatsD       StatsDConfig      `mapstructure:"statsd"`
+	Prometheus   PrometheusConfig  `mapstructure:"prometheus"`
+}
+
+// StatsDConfig holds StatsD sink settings.
+type StatsDConfig struct {
+	Host          string        `mapstructure:"host"`
+	Port          int           `mapstructure:"port"`
+	Prefix        string        `mapstructure:"prefix"`
+	FlushInterval time.Duration `mapstructure:"flush_interval"`
+	FlushBytes    int           `mapstructure:"flush_bytes"`
+}
+
+// PrometheusConfig holds Prometheus exposition settings.
+type PrometheusConfig struct {
+	Framework   string `mapstructure:"framework"`
+	ListenAddr  string `mapstructure:"listen_addr"`
+	HandlerPath string `mapstructure:"handler_path"`
+}

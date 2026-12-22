@@ -47,12 +47,17 @@ func TestArchitectureBoundaries(t *testing.T) {
 	// Internal imports allowed per package (prefix match). Packages not
 	// listed may import no internal package; owning tasks extend this.
 	internalAllowed := map[string][]string{
-		"cmd/chronos":        {modulePath + "/internal/bootstrap"},
-		"internal/bootstrap": {modulePath + "/internal/"},
+		"cmd/chronos": {
+			modulePath + "/internal/bootstrap",
+			modulePath + "/internal/configuration",
+		},
+		"internal/bootstrap":     {modulePath + "/internal/"},
+		"internal/configuration": {},
 	}
 	// External module prefixes allowed per package (prefix match).
 	externalAllowed := map[string][]string{
-		"internal/bootstrap": {"golang.org/x/sync"},
+		"internal/bootstrap":     {"golang.org/x/sync"},
+		"internal/configuration": {"github.com/spf13/viper"},
 	}
 
 	packages := map[string][]string{}
