@@ -1,0 +1,296 @@
+syntax = "proto3";
+
+package chronos;
+
+import "chronos/payload.proto";
+
+// WorkflowService RPC surface (section 8 / Appendix G). Message shapes are
+// additive-only; per-method field detail lands with each service's
+// milestone task.
+
+service WorkflowService {
+  rpc StartWorkflow(StartWorkflowRequest) returns (StartWorkflowResponse);
+  rpc ExecuteMultiOperation(ExecuteMultiOperationRequest) returns (ExecuteMultiOperationResponse);
+  rpc SignalWorkflow(SignalWorkflowRequest) returns (SignalWorkflowResponse);
+  rpc SignalOrStartWorkflow(SignalOrStartWorkflowRequest) returns (SignalOrStartWorkflowResponse);
+  rpc QueryWorkflow(QueryWorkflowRequest) returns (QueryWorkflowResponse);
+  rpc UpdateWorkflow(UpdateWorkflowRequest) returns (UpdateWorkflowResponse);
+  rpc PollUpdate(PollUpdateRequest) returns (PollUpdateResponse);
+  rpc CancelWorkflow(CancelWorkflowRequest) returns (CancelWorkflowResponse);
+  rpc TerminateWorkflow(TerminateWorkflowRequest) returns (TerminateWorkflowResponse);
+  rpc ResetWorkflow(ResetWorkflowRequest) returns (ResetWorkflowResponse);
+  rpc DeleteWorkflow(DeleteWorkflowRequest) returns (DeleteWorkflowResponse);
+  rpc PauseWorkflow(PauseWorkflowRequest) returns (PauseWorkflowResponse);
+  rpc UnpauseWorkflow(UnpauseWorkflowRequest) returns (UnpauseWorkflowResponse);
+  rpc UpdateWorkflowOptions(UpdateWorkflowOptionsRequest) returns (UpdateWorkflowOptionsResponse);
+  rpc DescribeWorkflow(DescribeWorkflowRequest) returns (DescribeWorkflowResponse);
+  rpc GetHistory(GetHistoryRequest) returns (GetHistoryResponse);
+  rpc GetHistoryReverse(GetHistoryReverseRequest) returns (GetHistoryReverseResponse);
+  rpc ListWorkflows(ListWorkflowsRequest) returns (ListWorkflowsResponse);
+  rpc ScanWorkflows(ScanWorkflowsRequest) returns (ScanWorkflowsResponse);
+  rpc ListOpenWorkflows(ListOpenWorkflowsRequest) returns (ListOpenWorkflowsResponse);
+  rpc ListClosedWorkflows(ListClosedWorkflowsRequest) returns (ListClosedWorkflowsResponse);
+  rpc CountWorkflows(CountWorkflowsRequest) returns (CountWorkflowsResponse);
+  rpc ListArchivedExecutions(ListArchivedExecutionsRequest) returns (ListArchivedExecutionsResponse);
+  rpc GetArchivedHistory(GetArchivedHistoryRequest) returns (GetArchivedHistoryResponse);
+  rpc PollWorkflowVirtualTime(PollWorkflowVirtualTimeRequest) returns (PollWorkflowVirtualTimeResponse);
+  rpc CreateActivityRule(CreateActivityRuleRequest) returns (CreateActivityRuleResponse);
+  rpc DescribeActivityRule(DescribeActivityRuleRequest) returns (DescribeActivityRuleResponse);
+  rpc DeleteActivityRule(DeleteActivityRuleRequest) returns (DeleteActivityRuleResponse);
+  rpc ListActivityRules(ListActivityRulesRequest) returns (ListActivityRulesResponse);
+  rpc TriggerActivityRule(TriggerActivityRuleRequest) returns (TriggerActivityRuleResponse);
+}
+
+message StartWorkflowRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string task_queue = 3;
+  string workflow_type = 4;
+  Payload input = 5;
+  string request_id = 6;
+}
+
+message StartWorkflowResponse {
+  string run_id = 1;
+}
+
+message ExecuteMultiOperationRequest {
+  string namespace = 1;
+}
+
+message ExecuteMultiOperationResponse {}
+
+message SignalWorkflowRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string signal_name = 3;
+  Payload input = 4;
+}
+
+message SignalWorkflowResponse {}
+
+message SignalOrStartWorkflowRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string signal_name = 3;
+  Payload input = 4;
+}
+
+message SignalOrStartWorkflowResponse {
+  string run_id = 1;
+}
+
+message QueryWorkflowRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string query_type = 3;
+  Payload input = 4;
+}
+
+message QueryWorkflowResponse {
+  Payload answer = 1;
+}
+
+message UpdateWorkflowRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string update_name = 3;
+  Payload input = 4;
+  string request_id = 5;
+}
+
+message UpdateWorkflowResponse {}
+
+message PollUpdateRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string update_id = 3;
+}
+
+message PollUpdateResponse {}
+
+message CancelWorkflowRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string run_id = 3;
+  string reason = 4;
+}
+
+message CancelWorkflowResponse {}
+
+message TerminateWorkflowRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string run_id = 3;
+  string reason = 4;
+}
+
+message TerminateWorkflowResponse {}
+
+message ResetWorkflowRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string run_id = 3;
+  int64 reset_event_id = 4;
+}
+
+message ResetWorkflowResponse {
+  string run_id = 1;
+}
+
+message DeleteWorkflowRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string run_id = 3;
+}
+
+message DeleteWorkflowResponse {}
+
+message PauseWorkflowRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+}
+
+message PauseWorkflowResponse {}
+
+message UnpauseWorkflowRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+}
+
+message UnpauseWorkflowResponse {}
+
+message UpdateWorkflowOptionsRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+}
+
+message UpdateWorkflowOptionsResponse {}
+
+message DescribeWorkflowRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string run_id = 3;
+}
+
+message DescribeWorkflowResponse {
+  string status = 1;
+}
+
+message GetHistoryRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string run_id = 3;
+  bool skip_archival = 4;
+}
+
+message GetHistoryResponse {
+  repeated Payload events = 1;
+}
+
+message GetHistoryReverseRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string run_id = 3;
+}
+
+message GetHistoryReverseResponse {
+  repeated Payload events = 1;
+}
+
+message ListWorkflowsRequest {
+  string namespace = 1;
+  string filter = 2;
+  string page_token = 3;
+  int32 page_size = 4;
+}
+
+message ListWorkflowsResponse {
+  string next_page_token = 1;
+}
+
+message ScanWorkflowsRequest {
+  string namespace = 1;
+  string filter = 2;
+}
+
+message ScanWorkflowsResponse {}
+
+message ListOpenWorkflowsRequest {
+  string namespace = 1;
+}
+
+message ListOpenWorkflowsResponse {}
+
+message ListClosedWorkflowsRequest {
+  string namespace = 1;
+}
+
+message ListClosedWorkflowsResponse {}
+
+message CountWorkflowsRequest {
+  string namespace = 1;
+  string filter = 2;
+}
+
+message CountWorkflowsResponse {
+  int64 count = 1;
+}
+
+message ListArchivedExecutionsRequest {
+  string namespace = 1;
+}
+
+message ListArchivedExecutionsResponse {}
+
+message GetArchivedHistoryRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string run_id = 3;
+}
+
+message GetArchivedHistoryResponse {
+  repeated Payload events = 1;
+}
+
+message PollWorkflowVirtualTimeRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+}
+
+message PollWorkflowVirtualTimeResponse {}
+
+message CreateActivityRuleRequest {
+  string namespace = 1;
+}
+
+message CreateActivityRuleResponse {}
+
+message DescribeActivityRuleRequest {
+  string namespace = 1;
+  string rule_id = 2;
+}
+
+message DescribeActivityRuleResponse {}
+
+message DeleteActivityRuleRequest {
+  string namespace = 1;
+  string rule_id = 2;
+}
+
+message DeleteActivityRuleResponse {}
+
+message ListActivityRulesRequest {
+  string namespace = 1;
+}
+
+message ListActivityRulesResponse {}
+
+message TriggerActivityRuleRequest {
+  string namespace = 1;
+  string rule_id = 2;
+}
+
+message TriggerActivityRuleResponse {}
+
+// WorkerService messages.

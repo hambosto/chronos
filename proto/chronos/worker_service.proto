@@ -1,0 +1,221 @@
+syntax = "proto3";
+
+package chronos;
+
+import "chronos/payload.proto";
+
+// WorkerService RPC surface (section 8 / Appendix G). Message shapes are
+// additive-only; per-method field detail lands with each service's
+// milestone task.
+
+service WorkerService {
+  rpc PollWorkflowTasks(PollWorkflowTasksRequest) returns (PollWorkflowTasksResponse);
+  rpc CompleteWorkflowTask(CompleteWorkflowTaskRequest) returns (CompleteWorkflowTaskResponse);
+  rpc FailWorkflowTask(FailWorkflowTaskRequest) returns (FailWorkflowTaskResponse);
+  rpc CompleteQueryTask(CompleteQueryTaskRequest) returns (CompleteQueryTaskResponse);
+  rpc PollActivityTasks(PollActivityTasksRequest) returns (PollActivityTasksResponse);
+  rpc RecordHeartbeat(RecordHeartbeatRequest) returns (RecordHeartbeatResponse);
+  rpc RecordHeartbeatById(RecordHeartbeatByIdRequest) returns (RecordHeartbeatByIdResponse);
+  rpc CompleteActivity(CompleteActivityRequest) returns (CompleteActivityResponse);
+  rpc CompleteActivityById(CompleteActivityByIdRequest) returns (CompleteActivityByIdResponse);
+  rpc FailActivity(FailActivityRequest) returns (FailActivityResponse);
+  rpc FailActivityById(FailActivityByIdRequest) returns (FailActivityByIdResponse);
+  rpc CancelActivity(CancelActivityRequest) returns (CancelActivityResponse);
+  rpc CancelActivityById(CancelActivityByIdRequest) returns (CancelActivityByIdResponse);
+  rpc ResetAffinityQueue(ResetAffinityQueueRequest) returns (ResetAffinityQueueResponse);
+  rpc ShutdownWorker(ShutdownWorkerRequest) returns (ShutdownWorkerResponse);
+  rpc RecordWorkerHeartbeat(RecordWorkerHeartbeatRequest) returns (RecordWorkerHeartbeatResponse);
+  rpc ListWorkers(ListWorkersRequest) returns (ListWorkersResponse);
+  rpc DescribeWorker(DescribeWorkerRequest) returns (DescribeWorkerResponse);
+  rpc CountWorkers(CountWorkersRequest) returns (CountWorkersResponse);
+  rpc GetWorkerSettings(GetWorkerSettingsRequest) returns (GetWorkerSettingsResponse);
+  rpc UpdateWorkerSettings(UpdateWorkerSettingsRequest) returns (UpdateWorkerSettingsResponse);
+  rpc DescribeTaskQueue(DescribeTaskQueueRequest) returns (DescribeTaskQueueResponse);
+  rpc ListTaskQueuePartitions(ListTaskQueuePartitionsRequest) returns (ListTaskQueuePartitionsResponse);
+  rpc UpdateTaskQueueConfig(UpdateTaskQueueConfigRequest) returns (UpdateTaskQueueConfigResponse);
+  rpc GetSystemInfo(GetSystemInfoRequest) returns (GetSystemInfoResponse);
+}
+
+message PollWorkflowTasksRequest {
+  string namespace = 1;
+  string queue = 2;
+  string worker_identity = 3;
+}
+
+message PollWorkflowTasksResponse {}
+
+message CompleteWorkflowTaskRequest {
+  bytes task_token = 1;
+  repeated Payload commands = 2;
+}
+
+message CompleteWorkflowTaskResponse {}
+
+message FailWorkflowTaskRequest {
+  bytes task_token = 1;
+  string cause = 2;
+}
+
+message FailWorkflowTaskResponse {}
+
+message CompleteQueryTaskRequest {
+  bytes task_token = 1;
+  Payload answer = 2;
+}
+
+message CompleteQueryTaskResponse {}
+
+message PollActivityTasksRequest {
+  string namespace = 1;
+  string queue = 2;
+  string worker_identity = 3;
+}
+
+message PollActivityTasksResponse {}
+
+message RecordHeartbeatRequest {
+  bytes task_token = 1;
+  Payload details = 2;
+}
+
+message RecordHeartbeatResponse {}
+
+message RecordHeartbeatByIdRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string activity_id = 3;
+  Payload details = 4;
+}
+
+message RecordHeartbeatByIdResponse {}
+
+message CompleteActivityRequest {
+  bytes task_token = 1;
+  Payload result = 2;
+}
+
+message CompleteActivityResponse {}
+
+message CompleteActivityByIdRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string activity_id = 3;
+  Payload result = 4;
+}
+
+message CompleteActivityByIdResponse {}
+
+message FailActivityRequest {
+  bytes task_token = 1;
+  string failure_type = 2;
+}
+
+message FailActivityResponse {}
+
+message FailActivityByIdRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string activity_id = 3;
+  string failure_type = 4;
+}
+
+message FailActivityByIdResponse {}
+
+message CancelActivityRequest {
+  bytes task_token = 1;
+}
+
+message CancelActivityResponse {}
+
+message CancelActivityByIdRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string activity_id = 3;
+}
+
+message CancelActivityByIdResponse {}
+
+message ResetAffinityQueueRequest {
+  string namespace = 1;
+  string queue = 2;
+}
+
+message ResetAffinityQueueResponse {}
+
+message ShutdownWorkerRequest {
+  string namespace = 1;
+  string worker_identity = 2;
+}
+
+message ShutdownWorkerResponse {}
+
+message RecordWorkerHeartbeatRequest {
+  string namespace = 1;
+  string worker_identity = 2;
+}
+
+message RecordWorkerHeartbeatResponse {}
+
+message ListWorkersRequest {
+  string namespace = 1;
+}
+
+message ListWorkersResponse {}
+
+message DescribeWorkerRequest {
+  string namespace = 1;
+  string worker_identity = 2;
+}
+
+message DescribeWorkerResponse {}
+
+message CountWorkersRequest {
+  string namespace = 1;
+}
+
+message CountWorkersResponse {
+  int64 count = 1;
+}
+
+message GetWorkerSettingsRequest {
+  string namespace = 1;
+  string worker_identity = 2;
+}
+
+message GetWorkerSettingsResponse {}
+
+message UpdateWorkerSettingsRequest {
+  string namespace = 1;
+  string worker_identity = 2;
+}
+
+message UpdateWorkerSettingsResponse {}
+
+message DescribeTaskQueueRequest {
+  string namespace = 1;
+  string queue = 2;
+}
+
+message DescribeTaskQueueResponse {}
+
+message ListTaskQueuePartitionsRequest {
+  string namespace = 1;
+  string queue = 2;
+}
+
+message ListTaskQueuePartitionsResponse {}
+
+message UpdateTaskQueueConfigRequest {
+  string namespace = 1;
+  string queue = 2;
+}
+
+message UpdateTaskQueueConfigResponse {}
+
+message GetSystemInfoRequest {
+  string namespace = 1;
+}
+
+message GetSystemInfoResponse {}
+
+// ActivityService messages.

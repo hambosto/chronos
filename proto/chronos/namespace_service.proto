@@ -1,0 +1,85 @@
+syntax = "proto3";
+
+package chronos;
+
+// NamespaceService RPC surface (section 8 / Appendix G). Message shapes are
+// additive-only; per-method field detail lands with each service's
+// milestone task.
+
+service NamespaceService {
+  rpc RegisterNamespace(RegisterNamespaceRequest) returns (RegisterNamespaceResponse);
+  rpc DescribeNamespace(DescribeNamespaceRequest) returns (DescribeNamespaceResponse);
+  rpc ListNamespaces(ListNamespacesRequest) returns (ListNamespacesResponse);
+  rpc UpdateNamespace(UpdateNamespaceRequest) returns (UpdateNamespaceResponse);
+  rpc DeprecateNamespace(DeprecateNamespaceRequest) returns (DeprecateNamespaceResponse);
+  rpc DeleteNamespace(DeleteNamespaceRequest) returns (DeleteNamespaceResponse);
+  rpc FailoverNamespace(FailoverNamespaceRequest) returns (FailoverNamespaceResponse);
+  rpc SoftDeleteNamespace(SoftDeleteNamespaceRequest) returns (SoftDeleteNamespaceResponse);
+  rpc RestoreNamespace(RestoreNamespaceRequest) returns (RestoreNamespaceResponse);
+  rpc DescribeNamespaceRestore(DescribeNamespaceRestoreRequest) returns (DescribeNamespaceRestoreResponse);
+}
+
+message RegisterNamespaceRequest {
+  string name = 1;
+  string description = 2;
+}
+
+message RegisterNamespaceResponse {
+  string id = 1;
+}
+
+message DescribeNamespaceRequest {
+  string name = 1;
+  string id = 2;
+}
+
+message DescribeNamespaceResponse {}
+
+message ListNamespacesRequest {}
+
+message ListNamespacesResponse {}
+
+message UpdateNamespaceRequest {
+  string name = 1;
+}
+
+message UpdateNamespaceResponse {}
+
+message DeprecateNamespaceRequest {
+  string name = 1;
+}
+
+message DeprecateNamespaceResponse {}
+
+message DeleteNamespaceRequest {
+  string name = 1;
+}
+
+message DeleteNamespaceResponse {}
+
+message FailoverNamespaceRequest {
+  string name = 1;
+  string target_cluster = 2;
+}
+
+message FailoverNamespaceResponse {}
+
+message SoftDeleteNamespaceRequest {
+  string name = 1;
+}
+
+message SoftDeleteNamespaceResponse {}
+
+message RestoreNamespaceRequest {
+  string name = 1;
+}
+
+message RestoreNamespaceResponse {}
+
+message DescribeNamespaceRestoreRequest {
+  string name = 1;
+}
+
+message DescribeNamespaceRestoreResponse {}
+
+// ReleaseService messages.

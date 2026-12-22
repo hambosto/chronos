@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package chronos;
+
+// ApprovalService RPC surface (section 8 / Appendix G). Message shapes are
+// additive-only; per-method field detail lands with each service's
+// milestone task.
+
+service ApprovalService {
+  rpc ListApprovals(ListApprovalsRequest) returns (ListApprovalsResponse);
+  rpc GetApproval(GetApprovalRequest) returns (GetApprovalResponse);
+  rpc DecideApproval(DecideApprovalRequest) returns (DecideApprovalResponse);
+}
+
+message ListApprovalsRequest {
+  string namespace = 1;
+}
+
+message ListApprovalsResponse {}
+
+message GetApprovalRequest {
+  string namespace = 1;
+  string approval_id = 2;
+}
+
+message GetApprovalResponse {}
+
+message DecideApprovalRequest {
+  string namespace = 1;
+  string approval_id = 2;
+  string decision = 3;
+}
+
+message DecideApprovalResponse {}
+
+// TriggerService messages.

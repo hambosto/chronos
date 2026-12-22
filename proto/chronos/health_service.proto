@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package chronos;
+
+// HealthService RPC surface (section 8 / Appendix G). Message shapes are
+// additive-only; per-method field detail lands with each service's
+// milestone task.
+
+service HealthService {
+  rpc Check(CheckRequest) returns (CheckResponse);
+}
+
+message CheckRequest {
+  string service = 1;
+}
+
+message CheckResponse {
+  int32 status = 1;
+}
+
+// WorkflowService messages (payload shapes land per owning milestone).

@@ -1,0 +1,14 @@
+version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+  # Rolling release (section 19): the package is unversioned
+  # ("chronos", never "chronos.v1"), so the version-suffix rule is
+  # excepted by design.
+  except:
+    - PACKAGE_VERSION_SUFFIX
+breaking:
+  use:
+    - FILE

@@ -1,0 +1,18 @@
+version: v2
+managed:
+  enabled: true
+  override:
+    # Every proto file gets go_package = <prefix>/<package>; with
+    # paths=source_relative the output lands in api/chronos/.
+    # No go_package option lives in the .proto sources (section 17.3).
+    - file_option: go_package_prefix
+      value: github.com/hambosto/chronos/api
+plugins:
+  - remote: buf.build/protocolbuffers/go
+    out: api
+    opt: paths=source_relative
+  - remote: buf.build/connectrpc/go
+    out: api
+    opt: paths=source_relative
+inputs:
+  - directory: proto

@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package chronos;
+
+// ScheduleService RPC surface (section 8 / Appendix G). Message shapes are
+// additive-only; per-method field detail lands with each service's
+// milestone task.
+
+service ScheduleService {
+  rpc CreateSchedule(CreateScheduleRequest) returns (CreateScheduleResponse);
+  rpc DescribeSchedule(DescribeScheduleRequest) returns (DescribeScheduleResponse);
+  rpc UpdateSchedule(UpdateScheduleRequest) returns (UpdateScheduleResponse);
+  rpc PatchSchedule(PatchScheduleRequest) returns (PatchScheduleResponse);
+  rpc ListScheduleMatchingTimes(ListScheduleMatchingTimesRequest) returns (ListScheduleMatchingTimesResponse);
+  rpc DeleteSchedule(DeleteScheduleRequest) returns (DeleteScheduleResponse);
+  rpc ListSchedules(ListSchedulesRequest) returns (ListSchedulesResponse);
+  rpc CountSchedules(CountSchedulesRequest) returns (CountSchedulesResponse);
+}
+
+message CreateScheduleRequest {
+  string namespace = 1;
+  string schedule_id = 2;
+}
+
+message CreateScheduleResponse {}
+
+message DescribeScheduleRequest {
+  string namespace = 1;
+  string schedule_id = 2;
+}
+
+message DescribeScheduleResponse {}
+
+message UpdateScheduleRequest {
+  string namespace = 1;
+  string schedule_id = 2;
+}
+
+message UpdateScheduleResponse {}
+
+message PatchScheduleRequest {
+  string namespace = 1;
+  string schedule_id = 2;
+}
+
+message PatchScheduleResponse {}
+
+message ListScheduleMatchingTimesRequest {
+  string namespace = 1;
+  string schedule_id = 2;
+}
+
+message ListScheduleMatchingTimesResponse {}
+
+message DeleteScheduleRequest {
+  string namespace = 1;
+  string schedule_id = 2;
+}
+
+message DeleteScheduleResponse {}
+
+message ListSchedulesRequest {
+  string namespace = 1;
+}
+
+message ListSchedulesResponse {}
+
+message CountSchedulesRequest {
+  string namespace = 1;
+}
+
+message CountSchedulesResponse {
+  int64 count = 1;
+}
+
+// NamespaceService messages.

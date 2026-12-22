@@ -1,0 +1,136 @@
+syntax = "proto3";
+
+package chronos;
+
+import "chronos/payload.proto";
+
+// ActivityService RPC surface (section 8 / Appendix G). Message shapes are
+// additive-only; per-method field detail lands with each service's
+// milestone task.
+
+service ActivityService {
+  rpc PauseActivity(PauseActivityRequest) returns (PauseActivityResponse);
+  rpc UnpauseActivity(UnpauseActivityRequest) returns (UnpauseActivityResponse);
+  rpc ResetActivity(ResetActivityRequest) returns (ResetActivityResponse);
+  rpc UpdateActivityOptions(UpdateActivityOptionsRequest) returns (UpdateActivityOptionsResponse);
+  rpc StartActivity(StartActivityRequest) returns (StartActivityResponse);
+  rpc ExecuteActivity(ExecuteActivityRequest) returns (ExecuteActivityResponse);
+  rpc DescribeActivity(DescribeActivityRequest) returns (DescribeActivityResponse);
+  rpc PollActivityResult(PollActivityResultRequest) returns (PollActivityResultResponse);
+  rpc ListActivities(ListActivitiesRequest) returns (ListActivitiesResponse);
+  rpc CountActivities(CountActivitiesRequest) returns (CountActivitiesResponse);
+  rpc CancelActivity(ActivityServiceCancelActivityRequest) returns (ActivityServiceCancelActivityResponse);
+  rpc TerminateActivity(TerminateActivityRequest) returns (TerminateActivityResponse);
+  rpc DeleteActivity(DeleteActivityRequest) returns (DeleteActivityResponse);
+}
+
+message PauseActivityRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string activity_id = 3;
+}
+
+message PauseActivityResponse {}
+
+message UnpauseActivityRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string activity_id = 3;
+}
+
+message UnpauseActivityResponse {}
+
+message ResetActivityRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string activity_id = 3;
+}
+
+message ResetActivityResponse {}
+
+message UpdateActivityOptionsRequest {
+  string namespace = 1;
+  string workflow_id = 2;
+  string activity_id = 3;
+}
+
+message UpdateActivityOptionsResponse {}
+
+message StartActivityRequest {
+  string namespace = 1;
+  string activity_id = 2;
+  string task_queue = 3;
+  string activity_type = 4;
+  Payload input = 5;
+}
+
+message StartActivityResponse {
+  string run_id = 1;
+}
+
+message ExecuteActivityRequest {
+  string namespace = 1;
+  string activity_id = 2;
+  string task_queue = 3;
+  string activity_type = 4;
+  Payload input = 5;
+}
+
+message ExecuteActivityResponse {
+  Payload result = 1;
+}
+
+message DescribeActivityRequest {
+  string namespace = 1;
+  string activity_id = 2;
+  string run_id = 3;
+}
+
+message DescribeActivityResponse {}
+
+message PollActivityResultRequest {
+  string namespace = 1;
+  string activity_id = 2;
+  string run_id = 3;
+}
+
+message PollActivityResultResponse {}
+
+message ListActivitiesRequest {
+  string namespace = 1;
+  string filter = 2;
+}
+
+message ListActivitiesResponse {}
+
+message CountActivitiesRequest {
+  string namespace = 1;
+  string filter = 2;
+}
+
+message CountActivitiesResponse {
+  int64 count = 1;
+}
+
+message ActivityServiceCancelActivityRequest {
+  string namespace = 1;
+  string activity_id = 2;
+}
+
+message ActivityServiceCancelActivityResponse {}
+
+message TerminateActivityRequest {
+  string namespace = 1;
+  string activity_id = 2;
+}
+
+message TerminateActivityResponse {}
+
+message DeleteActivityRequest {
+  string namespace = 1;
+  string activity_id = 2;
+}
+
+message DeleteActivityResponse {}
+
+// ScheduleService messages.

@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package chronos;
+
+// TriggerService RPC surface (section 8 / Appendix G). Message shapes are
+// additive-only; per-method field detail lands with each service's
+// milestone task.
+
+service TriggerService {
+  rpc CreateTrigger(CreateTriggerRequest) returns (CreateTriggerResponse);
+  rpc ListTriggers(ListTriggersRequest) returns (ListTriggersResponse);
+  rpc DeleteTrigger(DeleteTriggerRequest) returns (DeleteTriggerResponse);
+  rpc ListDeliveries(ListDeliveriesRequest) returns (ListDeliveriesResponse);
+}
+
+message CreateTriggerRequest {
+  string namespace = 1;
+  string name = 2;
+}
+
+message CreateTriggerResponse {}
+
+message ListTriggersRequest {
+  string namespace = 1;
+}
+
+message ListTriggersResponse {}
+
+message DeleteTriggerRequest {
+  string namespace = 1;
+  string name = 2;
+}
+
+message DeleteTriggerResponse {}
+
+message ListDeliveriesRequest {
+  string namespace = 1;
+  string trigger_id = 2;
+}
+
+message ListDeliveriesResponse {}
+
+// DefinitionService messages.

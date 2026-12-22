@@ -1,0 +1,174 @@
+syntax = "proto3";
+
+package chronos;
+
+// ReleaseService RPC surface (section 8 / Appendix G). Message shapes are
+// additive-only; per-method field detail lands with each service's
+// milestone task.
+
+service ReleaseService {
+  rpc CreateRelease(CreateReleaseRequest) returns (CreateReleaseResponse);
+  rpc ListReleases(ListReleasesRequest) returns (ListReleasesResponse);
+  rpc DescribeRelease(DescribeReleaseRequest) returns (DescribeReleaseResponse);
+  rpc DeleteRelease(DeleteReleaseRequest) returns (DeleteReleaseResponse);
+  rpc CreateBuild(CreateBuildRequest) returns (CreateBuildResponse);
+  rpc ListBuilds(ListBuildsRequest) returns (ListBuildsResponse);
+  rpc DescribeBuild(DescribeBuildRequest) returns (DescribeBuildResponse);
+  rpc DeleteBuild(DeleteBuildRequest) returns (DeleteBuildResponse);
+  rpc SetCurrentBuild(SetCurrentBuildRequest) returns (SetCurrentBuildResponse);
+  rpc SetRampingBuild(SetRampingBuildRequest) returns (SetRampingBuildResponse);
+  rpc SetReleaseOwner(SetReleaseOwnerRequest) returns (SetReleaseOwnerResponse);
+  rpc UpdateBuildMetadata(UpdateBuildMetadataRequest) returns (UpdateBuildMetadataResponse);
+  rpc UpdateBuildComputeConfig(UpdateBuildComputeConfigRequest) returns (UpdateBuildComputeConfigResponse);
+  rpc ValidateBuildComputeConfig(ValidateBuildComputeConfigRequest) returns (ValidateBuildComputeConfigResponse);
+  rpc GetBuildReachability(GetBuildReachabilityRequest) returns (GetBuildReachabilityResponse);
+  rpc GetVersioningRules(GetVersioningRulesRequest) returns (GetVersioningRulesResponse);
+  rpc UpdateVersioningRules(UpdateVersioningRulesRequest) returns (UpdateVersioningRulesResponse);
+  rpc GetBuildCompatibility(GetBuildCompatibilityRequest) returns (GetBuildCompatibilityResponse);
+  rpc UpdateBuildCompatibility(UpdateBuildCompatibilityRequest) returns (UpdateBuildCompatibilityResponse);
+}
+
+message CreateReleaseRequest {
+  string namespace = 1;
+  string name = 2;
+}
+
+message CreateReleaseResponse {}
+
+message ListReleasesRequest {
+  string namespace = 1;
+}
+
+message ListReleasesResponse {}
+
+message DescribeReleaseRequest {
+  string namespace = 1;
+  string name = 2;
+}
+
+message DescribeReleaseResponse {}
+
+message DeleteReleaseRequest {
+  string namespace = 1;
+  string name = 2;
+}
+
+message DeleteReleaseResponse {}
+
+message CreateBuildRequest {
+  string namespace = 1;
+  string release = 2;
+  string build_id = 3;
+}
+
+message CreateBuildResponse {}
+
+message ListBuildsRequest {
+  string namespace = 1;
+  string release = 2;
+}
+
+message ListBuildsResponse {}
+
+message DescribeBuildRequest {
+  string namespace = 1;
+  string release = 2;
+  string build_id = 3;
+}
+
+message DescribeBuildResponse {}
+
+message DeleteBuildRequest {
+  string namespace = 1;
+  string release = 2;
+  string build_id = 3;
+}
+
+message DeleteBuildResponse {}
+
+message SetCurrentBuildRequest {
+  string namespace = 1;
+  string release = 2;
+  string build_id = 3;
+}
+
+message SetCurrentBuildResponse {}
+
+message SetRampingBuildRequest {
+  string namespace = 1;
+  string release = 2;
+  string build_id = 3;
+  int32 percentage = 4;
+}
+
+message SetRampingBuildResponse {}
+
+message SetReleaseOwnerRequest {
+  string namespace = 1;
+  string release = 2;
+  string owner = 3;
+}
+
+message SetReleaseOwnerResponse {}
+
+message UpdateBuildMetadataRequest {
+  string namespace = 1;
+  string release = 2;
+  string build_id = 3;
+}
+
+message UpdateBuildMetadataResponse {}
+
+message UpdateBuildComputeConfigRequest {
+  string namespace = 1;
+  string release = 2;
+  string build_id = 3;
+}
+
+message UpdateBuildComputeConfigResponse {}
+
+message ValidateBuildComputeConfigRequest {
+  string namespace = 1;
+  string release = 2;
+  string build_id = 3;
+}
+
+message ValidateBuildComputeConfigResponse {}
+
+message GetBuildReachabilityRequest {
+  string namespace = 1;
+  string release = 2;
+  string build_id = 3;
+}
+
+message GetBuildReachabilityResponse {}
+
+message GetVersioningRulesRequest {
+  string namespace = 1;
+  string task_queue = 2;
+}
+
+message GetVersioningRulesResponse {}
+
+message UpdateVersioningRulesRequest {
+  string namespace = 1;
+  string task_queue = 2;
+}
+
+message UpdateVersioningRulesResponse {}
+
+message GetBuildCompatibilityRequest {
+  string namespace = 1;
+  string task_queue = 2;
+}
+
+message GetBuildCompatibilityResponse {}
+
+message UpdateBuildCompatibilityRequest {
+  string namespace = 1;
+  string task_queue = 2;
+}
+
+message UpdateBuildCompatibilityResponse {}
+
+// BridgeService messages.

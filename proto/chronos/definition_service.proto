@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package chronos;
+
+// DefinitionService RPC surface (section 8 / Appendix G). Message shapes are
+// additive-only; per-method field detail lands with each service's
+// milestone task.
+
+service DefinitionService {
+  rpc ApplyDefinition(ApplyDefinitionRequest) returns (ApplyDefinitionResponse);
+  rpc ListDefinitions(ListDefinitionsRequest) returns (ListDefinitionsResponse);
+  rpc DeleteDefinition(DeleteDefinitionRequest) returns (DeleteDefinitionResponse);
+  rpc ApplyConfig(ApplyConfigRequest) returns (ApplyConfigResponse);
+}
+
+message ApplyDefinitionRequest {
+  string namespace = 1;
+  string name = 2;
+  string document = 3;
+}
+
+message ApplyDefinitionResponse {}
+
+message ListDefinitionsRequest {
+  string namespace = 1;
+}
+
+message ListDefinitionsResponse {}
+
+message DeleteDefinitionRequest {
+  string namespace = 1;
+  string name = 2;
+}
+
+message DeleteDefinitionResponse {}
+
+message ApplyConfigRequest {
+  string namespace = 1;
+  string document = 2;
+}
+
+message ApplyConfigResponse {}
+
+// EventsService messages.

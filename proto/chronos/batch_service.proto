@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package chronos;
+
+// BatchService RPC surface (section 8 / Appendix G). Message shapes are
+// additive-only; per-method field detail lands with each service's
+// milestone task.
+
+service BatchService {
+  rpc StartBatch(StartBatchRequest) returns (StartBatchResponse);
+  rpc StopBatch(StopBatchRequest) returns (StopBatchResponse);
+  rpc DescribeBatch(DescribeBatchRequest) returns (DescribeBatchResponse);
+  rpc ListBatches(ListBatchesRequest) returns (ListBatchesResponse);
+}
+
+message StartBatchRequest {
+  string namespace = 1;
+  string operation = 2;
+  string filter = 3;
+}
+
+message StartBatchResponse {}
+
+message StopBatchRequest {
+  string namespace = 1;
+  string batch_id = 2;
+}
+
+message StopBatchResponse {}
+
+message DescribeBatchRequest {
+  string namespace = 1;
+  string batch_id = 2;
+}
+
+message DescribeBatchResponse {}
+
+message ListBatchesRequest {
+  string namespace = 1;
+}
+
+message ListBatchesResponse {}
+
+// AdminService messages.

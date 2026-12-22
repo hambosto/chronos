@@ -1,0 +1,34 @@
+syntax = "proto3";
+
+package chronos;
+
+// Shared value types: the opaque payload carried inside workflow
+// inputs, activity results and history events (section 2), plus the
+// typed error details attached with connect.Error.WithDetail
+// (section 8, Appendix D.6).
+
+message Payload {
+  map<string, string> metadata = 1;
+  bytes data = 2;
+}
+
+// Typed error details attached with connect.Error.WithDetail
+// (section 8, Appendix D.6).
+
+message WorkflowExecutionAlreadyStartedFailure {
+  string message = 1;
+  string workflow_id = 2;
+}
+
+message NamespaceNotFoundFailure {
+  string namespace = 1;
+}
+
+message QueryFailedFailure {
+  string message = 1;
+}
+
+message ResourceExhaustedFailure {
+  string cause = 1;
+  string message = 2;
+}

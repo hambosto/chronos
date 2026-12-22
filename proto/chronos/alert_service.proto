@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package chronos;
+
+// AlertService RPC surface (section 8 / Appendix G). Message shapes are
+// additive-only; per-method field detail lands with each service's
+// milestone task.
+
+service AlertService {
+  rpc ListAlertRules(ListAlertRulesRequest) returns (ListAlertRulesResponse);
+  rpc GetAlertRule(GetAlertRuleRequest) returns (GetAlertRuleResponse);
+  rpc SetAlertRule(SetAlertRuleRequest) returns (SetAlertRuleResponse);
+  rpc DeleteAlertRule(DeleteAlertRuleRequest) returns (DeleteAlertRuleResponse);
+  rpc ListAlertEvents(ListAlertEventsRequest) returns (ListAlertEventsResponse);
+}
+
+message ListAlertRulesRequest {
+  string namespace = 1;
+}
+
+message ListAlertRulesResponse {}
+
+message GetAlertRuleRequest {
+  string namespace = 1;
+  string name = 2;
+}
+
+message GetAlertRuleResponse {}
+
+message SetAlertRuleRequest {
+  string namespace = 1;
+  string name = 2;
+}
+
+message SetAlertRuleResponse {}
+
+message DeleteAlertRuleRequest {
+  string namespace = 1;
+  string name = 2;
+}
+
+message DeleteAlertRuleResponse {}
+
+message ListAlertEventsRequest {
+  string namespace = 1;
+}
+
+message ListAlertEventsResponse {}
+
+// JobsService messages.

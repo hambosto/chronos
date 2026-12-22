@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package chronos;
+
+// EventsService RPC surface (section 8 / Appendix G). Message shapes are
+// additive-only; per-method field detail lands with each service's
+// milestone task.
+
+service EventsService {
+  rpc WatchEvents(WatchEventsRequest) returns (WatchEventsResponse);
+}
+
+message WatchEventsRequest {
+  string namespace = 1;
+}
+
+message WatchEventsResponse {}

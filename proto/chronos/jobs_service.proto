@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package chronos;
+
+import "chronos/payload.proto";
+
+// JobsService RPC surface (section 8 / Appendix G). Message shapes are
+// additive-only; per-method field detail lands with each service's
+// milestone task.
+
+service JobsService {
+  rpc EnqueueJob(EnqueueJobRequest) returns (EnqueueJobResponse);
+  rpc EnqueueJobs(EnqueueJobsRequest) returns (EnqueueJobsResponse);
+  rpc PollJobs(PollJobsRequest) returns (PollJobsResponse);
+  rpc AckJob(AckJobRequest) returns (AckJobResponse);
+  rpc FailJob(FailJobRequest) returns (FailJobResponse);
+  rpc HeartbeatJob(HeartbeatJobRequest) returns (HeartbeatJobResponse);
+  rpc GetJob(GetJobRequest) returns (GetJobResponse);
+  rpc ListJobs(ListJobsRequest) returns (ListJobsResponse);
+  rpc CancelJob(CancelJobRequest) returns (CancelJobResponse);
+  rpc RetryJob(RetryJobRequest) returns (RetryJobResponse);
+  rpc QueueAdmin(QueueAdminRequest) returns (QueueAdminResponse);
+}
+
+message EnqueueJobRequest {
+  string namespace = 1;
+  string queue = 2;
+  string name = 3;
+  Payload input = 4;
+}
+
+message EnqueueJobResponse {
+  string job_id = 1;
+}
+
+message EnqueueJobsRequest {
+  string namespace = 1;
+  string queue = 2;
+  repeated Payload inputs = 3;
+}
+
+message EnqueueJobsResponse {
+  repeated string job_ids = 1;
+}
+
+message PollJobsRequest {
+  string namespace = 1;
+  string queue = 2;
+}
+
+message PollJobsResponse {}
+
+message AckJobRequest {
+  string namespace = 1;
+  string job_id = 2;
+}
+
+message AckJobResponse {}
+
+message FailJobRequest {
+  string namespace = 1;
+  string job_id = 2;
+  string failure_type = 3;
+}
+
+message FailJobResponse {}
+
+message HeartbeatJobRequest {
+  string namespace = 1;
+  string job_id = 2;
+}
+
+message HeartbeatJobResponse {}
+
+message GetJobRequest {
+  string namespace = 1;
+  string job_id = 2;
+}
+
+message GetJobResponse {}
+
+message ListJobsRequest {
+  string namespace = 1;
+  string queue = 2;
+}
+
+message ListJobsResponse {}
+
+message CancelJobRequest {
+  string namespace = 1;
+  string job_id = 2;
+}
+
+message CancelJobResponse {}
+
+message RetryJobRequest {
+  string namespace = 1;
+  string job_id = 2;
+}
+
+message RetryJobResponse {}
+
+message QueueAdminRequest {
+  string namespace = 1;
+  string queue = 2;
+}
+
+message QueueAdminResponse {}
+
+// ApprovalService messages.

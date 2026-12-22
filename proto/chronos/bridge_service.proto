@@ -1,0 +1,158 @@
+syntax = "proto3";
+
+package chronos;
+
+import "chronos/payload.proto";
+
+// BridgeService RPC surface (section 8 / Appendix G). Message shapes are
+// additive-only; per-method field detail lands with each service's
+// milestone task.
+
+service BridgeService {
+  rpc CreateBridgeEndpoint(CreateBridgeEndpointRequest) returns (CreateBridgeEndpointResponse);
+  rpc UpdateBridgeEndpoint(UpdateBridgeEndpointRequest) returns (UpdateBridgeEndpointResponse);
+  rpc DeleteBridgeEndpoint(DeleteBridgeEndpointRequest) returns (DeleteBridgeEndpointResponse);
+  rpc GetBridgeEndpoint(GetBridgeEndpointRequest) returns (GetBridgeEndpointResponse);
+  rpc ListBridgeEndpoints(ListBridgeEndpointsRequest) returns (ListBridgeEndpointsResponse);
+  rpc PollBridgeTasks(PollBridgeTasksRequest) returns (PollBridgeTasksResponse);
+  rpc CompleteBridgeTask(CompleteBridgeTaskRequest) returns (CompleteBridgeTaskResponse);
+  rpc FailBridgeTask(FailBridgeTaskRequest) returns (FailBridgeTaskResponse);
+  rpc StartBridgeCall(StartBridgeCallRequest) returns (StartBridgeCallResponse);
+  rpc DescribeBridgeCall(DescribeBridgeCallRequest) returns (DescribeBridgeCallResponse);
+  rpc PollBridgeCallResult(PollBridgeCallResultRequest) returns (PollBridgeCallResultResponse);
+  rpc ListBridgeCalls(ListBridgeCallsRequest) returns (ListBridgeCallsResponse);
+  rpc CountBridgeCalls(CountBridgeCallsRequest) returns (CountBridgeCallsResponse);
+  rpc RequestCancelBridgeCall(RequestCancelBridgeCallRequest) returns (RequestCancelBridgeCallResponse);
+  rpc CancelBridgeCall(CancelBridgeCallRequest) returns (CancelBridgeCallResponse);
+  rpc TerminateBridgeCall(TerminateBridgeCallRequest) returns (TerminateBridgeCallResponse);
+  rpc DeleteBridgeCall(DeleteBridgeCallRequest) returns (DeleteBridgeCallResponse);
+}
+
+message CreateBridgeEndpointRequest {
+  string namespace = 1;
+  string name = 2;
+}
+
+message CreateBridgeEndpointResponse {}
+
+message UpdateBridgeEndpointRequest {
+  string namespace = 1;
+  string name = 2;
+}
+
+message UpdateBridgeEndpointResponse {}
+
+message DeleteBridgeEndpointRequest {
+  string namespace = 1;
+  string name = 2;
+}
+
+message DeleteBridgeEndpointResponse {}
+
+message GetBridgeEndpointRequest {
+  string namespace = 1;
+  string name = 2;
+}
+
+message GetBridgeEndpointResponse {}
+
+message ListBridgeEndpointsRequest {
+  string namespace = 1;
+}
+
+message ListBridgeEndpointsResponse {}
+
+message PollBridgeTasksRequest {
+  string namespace = 1;
+  string queue = 2;
+}
+
+message PollBridgeTasksResponse {}
+
+message CompleteBridgeTaskRequest {
+  bytes task_token = 1;
+  Payload result = 2;
+}
+
+message CompleteBridgeTaskResponse {}
+
+message FailBridgeTaskRequest {
+  bytes task_token = 1;
+  string failure_type = 2;
+}
+
+message FailBridgeTaskResponse {}
+
+message StartBridgeCallRequest {
+  string namespace = 1;
+  string endpoint = 2;
+  string call_id = 3;
+  Payload input = 4;
+}
+
+message StartBridgeCallResponse {
+  string run_id = 1;
+}
+
+message DescribeBridgeCallRequest {
+  string namespace = 1;
+  string call_id = 2;
+  string run_id = 3;
+}
+
+message DescribeBridgeCallResponse {}
+
+message PollBridgeCallResultRequest {
+  string namespace = 1;
+  string call_id = 2;
+  string run_id = 3;
+}
+
+message PollBridgeCallResultResponse {}
+
+message ListBridgeCallsRequest {
+  string namespace = 1;
+  string filter = 2;
+}
+
+message ListBridgeCallsResponse {}
+
+message CountBridgeCallsRequest {
+  string namespace = 1;
+  string filter = 2;
+}
+
+message CountBridgeCallsResponse {
+  int64 count = 1;
+}
+
+message RequestCancelBridgeCallRequest {
+  string namespace = 1;
+  string call_id = 2;
+}
+
+message RequestCancelBridgeCallResponse {}
+
+message CancelBridgeCallRequest {
+  string namespace = 1;
+  string call_id = 2;
+}
+
+message CancelBridgeCallResponse {}
+
+message TerminateBridgeCallRequest {
+  string namespace = 1;
+  string call_id = 2;
+  string reason = 3;
+}
+
+message TerminateBridgeCallResponse {}
+
+message DeleteBridgeCallRequest {
+  string namespace = 1;
+  string call_id = 2;
+}
+
+message DeleteBridgeCallResponse {}
+
+// BatchService messages.
