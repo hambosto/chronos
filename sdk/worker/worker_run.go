@@ -11,6 +11,7 @@ import (
 
 	"github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/converter"
+	"github.com/hambosto/chronos/sdk/internal/coroutine"
 	"github.com/hambosto/chronos/sdk/workflow"
 	"go.uber.org/zap"
 )
@@ -102,18 +103,42 @@ func (w *Worker) executeTask(ctx context.Context, task client.Task) error {
 		return fmt.Errorf("worker: %w: %s", ErrWorkflowNotRegistered, wfType)
 	}
 	now := startedTime(task.History)
-	wctx := workflow.NewExecutionContext(ctx, workflow.Info{
-		WorkflowExecutionID: task.WorkflowID,
-		WorkflowType:        wfType,
-		TaskQueue:           w.taskQueue,
-	}, now)
 	var decodedInput any
 	if len(input.Data) > 0 {
 		if err := w.client.Converter().FromPayload(input, &decodedInput); err != nil {
 			return fmt.Errorf("worker: decode input: %w", err)
 		}
 	}
-	result, err := fn(wctx, decodedInput)
+	// Run through the deterministic scheduler (M2.5): primitives
+	// park on the dispatcher; a panic becomes a task failure,
+	// never a worker crash (section 7.2.6).
+	sched := workflow.NewScheduler(workflow.ExecutionInfo{
+		WorkflowID:   task.WorkflowID,
+		WorkflowType: wfType,
+		TaskQueue:    w.taskQueue,
+	}, now)
+	var result any
+	var runErr error
+	sched.Spawn(func(wctx workflow.Context) {
+		result, runErr = fn(wctx, decodedInput)
+	})
+	if err := sched.Run(ctx); err != nil {
+		var panicErr *coroutine.PanicError
+		if errors.As(err, &panicErr) {
+			failure, ferr := w.clientFailure(fmt.Errorf("workflow panic: %v", panicErr.Value))
+			if ferr != nil {
+				return ferr
+			}
+			command := client.Command{Kind: "FailWorkflow", Failure: failure}
+			if cerr := w.client.FailWorkflowTask(ctx, task.Token, "WorkerUnhandledFailure"); cerr != nil {
+				return fmt.Errorf("worker: fail panicked task: %w", cerr)
+			}
+			_ = command
+			return nil
+		}
+		return fmt.Errorf("worker: scheduler: %w", err)
+	}
+	err := runErr
 	if err != nil {
 		failure, ferr := w.clientFailure(err)
 		if ferr != nil {

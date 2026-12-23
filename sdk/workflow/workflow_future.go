@@ -1,0 +1,217 @@
+package workflow
+
+import (
+	"errors"
+	"sync"
+
+	"github.com/hambosto/chronos/sdk/internal/coroutine"
+)
+
+// ErrSettableClosed reports setting a closed future.
+var ErrSettableClosed = errors.New("workflow: future already set")
+
+// ApplicationError is the workflow application-failure carrier
+// (section 18a.2: fields unexported, constructor-only, category
+// zero maps to Normal).
+type ApplicationError struct {
+	message      string
+	errType      string
+	nonRetryable bool
+	category     ApplicationErrorCategory
+	cause        error
+}
+
+// ApplicationErrorCategory classifies an ApplicationError.
+type ApplicationErrorCategory int
+
+const (
+	// ApplicationErrorUnknown is the zero value (maps to Normal).
+	ApplicationErrorUnknown ApplicationErrorCategory = iota
+	// ApplicationErrorNormal is the default category.
+	ApplicationErrorNormal
+	// ApplicationErrorExpected marks expected business failures.
+	ApplicationErrorExpected
+)
+
+// NewApplicationError builds an ApplicationError. The Unknown
+// category maps to Normal (section 18a.2).
+func NewApplicationError(message, errType string, nonRetryable bool) *ApplicationError {
+	return &ApplicationError{
+		message: message, errType: errType, nonRetryable: nonRetryable,
+		category: ApplicationErrorNormal,
+	}
+}
+
+// Error returns the application error message.
+func (e *ApplicationError) Error() string {
+	if e.errType != "" {
+		return e.errType + ": " + e.message
+	}
+	return e.message
+}
+
+// Type returns the application error type name.
+func (e *ApplicationError) Type() string { return e.errType }
+
+// IsNonRetryable reports whether retry must not happen.
+func (e *ApplicationError) IsNonRetryable() bool { return e.nonRetryable }
+
+// Category returns the error category.
+func (e *ApplicationError) Category() ApplicationErrorCategory { return e.category }
+
+// Unwrap returns the underlying cause when present.
+func (e *ApplicationError) Unwrap() error { return e.cause }
+
+// Future is one in-flight async result of type T (section
+// 18a.8: erased storage, typed at Get; Get parks, never blocks
+// on a real channel).
+type Future[T any] struct {
+	mu      sync.Mutex
+	value   any
+	err     error
+	set     bool
+	waiters []int
+	wake    func(id int)
+}
+
+// Get blocks by parking until the result is set, then returns
+// the typed value: a stored error passes through, a nil value
+// yields the zero T, and a type mismatch yields a TypeMismatch
+// ApplicationError (never a panic, section 18a.8).
+func (f *Future[T]) Get(ctx Context) (T, error) {
+	var zero T
+	scope, ok := scopeOf(ctx)
+	if !ok {
+		return zero, ErrNoScheduler
+	}
+	for {
+		f.mu.Lock()
+		if f.set {
+			value := f.value
+			setErr := f.err
+			f.mu.Unlock()
+			if setErr != nil {
+				return zero, setErr
+			}
+			if value == nil {
+				return zero, nil
+			}
+			typed, isTyped := value.(T)
+			if !isTyped {
+				return zero, NewApplicationError("activity result type mismatch", "TypeMismatch", true)
+			}
+			return typed, nil
+		}
+		f.waiters = append(f.waiters, scope.scope.ID())
+		f.mu.Unlock()
+		if err := scope.scope.Park(); err != nil {
+			return zero, err
+		}
+	}
+}
+
+// SettableFuture is the producing side of a Future.
+type SettableFuture[T any] struct {
+	future *Future[T]
+}
+
+// NewSettableFuture creates a settable future pair.
+func NewSettableFuture[T any]() (*Future[T], *SettableFuture[T]) {
+	future := &Future[T]{}
+	return future, &SettableFuture[T]{future: future}
+}
+
+// Set resolves the future with a value (second Set errors).
+func (s *SettableFuture[T]) Set(value T) error {
+	return s.resolve(value, nil)
+}
+
+// SetError resolves the future with an error.
+func (s *SettableFuture[T]) SetError(err error) error {
+	return s.resolve(nil, err)
+}
+
+func (s *SettableFuture[T]) resolve(value any, err error) error {
+	f := s.future
+	f.mu.Lock()
+	if f.set {
+		f.mu.Unlock()
+		return ErrSettableClosed
+	}
+	f.set = true
+	f.value = value
+	f.err = err
+	waiters := f.waiters
+	f.waiters = nil
+	wake := f.wake
+	f.mu.Unlock()
+	if wake != nil {
+		for _, id := range waiters {
+			wake(id)
+		}
+	}
+	return nil
+}
+
+// SetWake installs the scheduler wake callback (runtime wiring).
+func (f *Future[T]) SetWake(wake func(id int)) {
+	f.mu.Lock()
+	f.wake = wake
+	f.mu.Unlock()
+}
+
+// Selector picks the first ready branch deterministically
+// (section 7.3): branches are tried in slice order; the first
+// ready branch's case runs, others stay pending for later
+// selects. M2.5 core covers futures/channels via Ready checks;
+// timer branches land M4.1.
+type Selector struct {
+	cases []func() bool
+}
+
+// NewSelector builds a selector over branch-ready predicates.
+func NewSelector(cases ...func() bool) *Selector {
+	return &Selector{cases: cases}
+}
+
+// Select parks until some branch is ready, then runs the first
+// ready branch (deterministic slice order) and returns its index.
+func (s *Selector) Select(ctx Context) (int, error) {
+	scope, ok := scopeOf(ctx)
+	if !ok {
+		return -1, ErrNoScheduler
+	}
+	for {
+		for index, ready := range s.cases {
+			if ready() {
+				return index, nil
+			}
+		}
+		if err := scope.scope.Park(); err != nil {
+			return -1, err
+		}
+	}
+}
+
+// GoFuture launches fn on a spawned coroutine and returns a
+// future for its result (deterministic child execution). The
+// caller wires the future's wake to the scheduler (tests and
+// the M2.6 runtime do); until then Get parks until Set wakes it.
+func GoFuture[T any](ctx Context, fn func(Context) (T, error)) *Future[T] {
+	future, settable := NewSettableFuture[T]()
+	scope, ok := scopeOf(ctx)
+	if !ok {
+		_ = settable.SetError(ErrNoScheduler)
+		return future
+	}
+	parent := scope
+	scope.scope.Spawn(func(inner coroutine.Scope) {
+		result, err := fn(&schedulerScope{scope: inner, now: parent.now, info: parent.info})
+		if err != nil {
+			_ = settable.SetError(err)
+			return
+		}
+		_ = settable.Set(result)
+	})
+	return future
+}

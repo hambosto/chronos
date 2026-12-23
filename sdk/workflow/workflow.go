@@ -27,14 +27,7 @@ type Context interface {
 }
 
 // Info identifies the executing workflow (section 7.3).
-type Info struct {
-	// WorkflowExecutionID is the workflow ID.
-	WorkflowExecutionID string
-	// WorkflowType is the registered workflow name.
-	WorkflowType string
-	// TaskQueue is the queue the task arrived on.
-	TaskQueue string
-}
+type Info = ExecutionInfo
 
 // ExecutionContext is the M2.4 fresh-task context: cancellation
 // rides the worker's task context; Now is the task's started
@@ -71,4 +64,4 @@ func (c ExecutionContext) Value(key any) any { return c.ctx.Value(key) }
 func (c ExecutionContext) Now() time.Time { return c.now }
 
 // Info returns the executing workflow identity.
-func (c ExecutionContext) Info() Info { return c.info }
+func (c ExecutionContext) Info() ExecutionInfo { return c.info }
