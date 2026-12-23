@@ -75,6 +75,26 @@ CREATE TABLE queue_tasks (
 CREATE INDEX queue_tasks_claim ON queue_tasks (namespace_id, queue, kind, priority DESC, vtime, visible_at, id);
 
 -- Timers: user timers, activity and workflow timeouts, retries, start delay, retention
+CREATE TABLE task_queue_pollers (
+  namespace_id uuid NOT NULL, queue text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('workflow', 'activity', 'bridge')),
+  identity text NOT NULL,
+  last_poll_at timestamptz NOT NULL, last_access_at timestamptz NOT NULL,
+  PRIMARY KEY (namespace_id, queue, kind, identity)
+); -- Q02 describe core (M2.3): poll liveness stamped from the
+   -- Transact DB timestamp; pollers older than 5 minutes are
+   -- expired at read time (DECISIONS §65). No foreign keys (§6).
+
+CREATE TABLE queue_events (
+  id bigserial PRIMARY KEY, namespace_id uuid NOT NULL, queue text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('workflow', 'activity', 'bridge')),
+  event text NOT NULL CHECK (event IN ('add', 'dispatch', 'delete')),
+  at timestamptz NOT NULL DEFAULT now()
+) WITH (fillfactor = 80, autovacuum_vacuum_scale_factor = 0.05, autovacuum_analyze_scale_factor = 0.02);
+CREATE INDEX queue_events_window ON queue_events (namespace_id, queue, kind, at);
+-- Q02 30-second rate fold: start/claim/reschedule record
+-- add/dispatch events inside their state-change transactions.
+
 CREATE TABLE timer_tasks (
   id bigserial PRIMARY KEY, namespace_id uuid NOT NULL, workflow_id text NOT NULL, run_id uuid NOT NULL,
   kind text NOT NULL, fire_at timestamptz NOT NULL, event_id bigint, attempt int, version bigint NOT NULL DEFAULT 0, payload jsonb

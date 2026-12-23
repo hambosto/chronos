@@ -55,7 +55,7 @@ func (s *Service) AppendEvents(ctx context.Context, in AppendRequest) error {
 			}
 			return fmt.Errorf("execution: lock execution: %w", err)
 		}
-		if row.State == "closed" {
+		if row.State == StateClosed {
 			return ErrExecutionClosed
 		}
 		nextID := row.NextEventID
@@ -110,13 +110,7 @@ func (s *Service) AppendEvents(ctx context.Context, in AppendRequest) error {
 		if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDbVersion: row.DbVersion - 1}); err != nil {
 			return err
 		}
-		catalog, err := tx.LockCatalog(ctx, CatalogKey{NamespaceID: in.NamespaceID, RunID: in.RunID})
-		if err != nil {
-			return fmt.Errorf("execution: lock catalog: %w", err)
-		}
-		catalog.HistoryLength = &historyLen
-		catalog.HistorySizeBytes = &historyBytes
-		return tx.UpdateCatalog(ctx, catalog)
+		return s.SyncCatalog(ctx, tx, CatalogKey{NamespaceID: in.NamespaceID, RunID: in.RunID}, historyLen, historyBytes, "", nil)
 	})
 }
 
@@ -188,7 +182,7 @@ func (s *Service) VerifyMutableState(ctx context.Context, in VerifyRequest) erro
 			// Buffered signals fold into the signals list in
 			// arrival order (section 7.2.5), matching the fold
 			// completion persists; verify must reproduce it (I2).
-			if event.Type == "Signaled" {
+			if event.Type == EventSignaled {
 				if v, ok := attrs["name"]; ok {
 					signals, signalsOK := state["signals"].([]any)
 					if !signalsOK {

@@ -8,6 +8,40 @@ import (
 	"github.com/hambosto/chronos/internal/persistence"
 )
 
+// Execution states/statuses (section 6 CHECK enums; one spelling
+// per value, owned here — never scatter raw literals).
+const (
+	StateRunning = "running"
+	StateClosed  = "closed"
+
+	StatusRunning    = "running"
+	StatusCompleted  = "completed"
+	StatusFailed     = "failed"
+	StatusCanceled   = "canceled"
+	StatusTerminated = "terminated"
+	StatusTimedOut   = "timed_out"
+
+	KindWorkflow = "workflow"
+	KindActivity = "activity"
+	KindBridge   = "bridge"
+)
+
+// Event types (Appendix C; produced/consumed by name here and in
+// the wire handlers — one spelling per type).
+const (
+	EventExecutionStarted           = "ExecutionStarted"
+	EventWorkflowTaskScheduled      = "WorkflowTaskScheduled"
+	EventWorkflowTaskStarted        = "WorkflowTaskStarted"
+	EventWorkflowTaskCompleted      = "WorkflowTaskCompleted"
+	EventWorkflowTaskFailed         = "WorkflowTaskFailed"
+	EventWorkflowTaskTimedOut       = "WorkflowTaskTimedOut"
+	EventWorkflowExecutionCompleted = "WorkflowExecutionCompleted"
+	EventWorkflowExecutionFailed    = "WorkflowExecutionFailed"
+	EventWorkflowExecutionCanceled  = "WorkflowExecutionCanceled"
+	EventExecutionTerminated        = "ExecutionTerminated"
+	EventSignaled                   = "Signaled"
+)
+
 // Persistence is the execution slice's one-method transaction port
 // (section 18.2: consumer-declared, narrow). The composition root
 // wires it over the repository bundle; execution imports no driver,

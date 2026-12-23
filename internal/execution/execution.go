@@ -170,7 +170,7 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 		// reads the authoritative pointer.
 		if err := tx.ClaimCurrent(ctx, Current{
 			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
-			State: "running", Status: "running",
+			State: StateRunning, Status: StatusRunning,
 		}); err != nil {
 			return fmt.Errorf("execution: claim current: %w", err)
 		}
@@ -193,7 +193,7 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 			if err != nil {
 				return fmt.Errorf("execution: lock current execution: %w", err)
 			}
-			if currentExec.State == "running" {
+			if currentExec.State == StateRunning {
 				// Dedupe recheck under the current lock: a concurrent
 				// start that committed while we waited is the same
 				// transport retry, not a conflict.
@@ -214,7 +214,7 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 				switch {
 				case terminate:
 					if err := s.Terminate(ctx, tx, TerminateRequest{
-						Execution: currentExec, Status: "terminated", Reason: "replaced by start",
+						Execution: currentExec, Status: StatusTerminated, Reason: "replaced by start",
 					}); err != nil {
 						return err
 					}
@@ -291,8 +291,8 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 		now := tx.Now()
 		if err := tx.InsertExecution(ctx, Execution{
 			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
-			Kind: "workflow", WorkflowType: req.WorkflowType, TaskQueue: req.TaskQueue,
-			State: "running", Status: "running", Paused: false,
+			Kind: KindWorkflow, WorkflowType: req.WorkflowType, TaskQueue: req.TaskQueue,
+			State: StateRunning, Status: StatusRunning, Paused: false,
 			NextEventID: 3, DbVersion: 1,
 			ExecutionTimeoutS: execTimeoutPtr, RunTimeoutS: runTimeoutPtr, TaskTimeoutS: taskTimeout,
 			Attempt: 1, FirstRunID: req.RunID, Annotations: annotationsJSON,
@@ -304,31 +304,31 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 		}
 		if err := tx.UpsertCurrent(ctx, Current{
 			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
-			State: "running", Status: "running",
+			State: StateRunning, Status: StatusRunning,
 		}); err != nil {
 			return err
 		}
 		if err := tx.AppendEvents(ctx, []persistence.Event{
 			{
 				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
-				EventID: 1, Type: "ExecutionStarted", Timestamp: now, Data: startedData,
+				EventID: 1, Type: EventExecutionStarted, Timestamp: now, Data: startedData,
 			},
 			{
 				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
-				EventID: 2, Type: "WorkflowTaskScheduled", Timestamp: now, Data: []byte("{}"),
+				EventID: 2, Type: EventWorkflowTaskScheduled, Timestamp: now, Data: []byte("{}"),
 			},
 		}); err != nil {
 			return err
 		}
 		if err := tx.InsertQueueTask(ctx, QueueTask{
-			NamespaceID: req.NamespaceID, Queue: req.TaskQueue, Kind: "workflow",
+			NamespaceID: req.NamespaceID, Queue: req.TaskQueue, Kind: KindWorkflow,
 			WorkflowID: req.WorkflowID, RunID: req.RunID, ScheduledEventID: 2,
 			Attempt: 1, Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
 		}); err != nil {
 			return err
 		}
 		if err := tx.RecordQueueEvent(ctx, QueueEvent{
-			NamespaceID: req.NamespaceID, Queue: req.TaskQueue, Kind: "workflow",
+			NamespaceID: req.NamespaceID, Queue: req.TaskQueue, Kind: KindWorkflow,
 			Event: "add", At: now,
 		}); err != nil {
 			return err
@@ -356,8 +356,8 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 		transitions := int64(1)
 		if err := tx.InsertCatalog(ctx, Catalog{
 			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
-			Kind: "workflow", WorkflowType: req.WorkflowType,
-			Status: "running", TaskQueue: req.TaskQueue, Paused: false,
+			Kind: KindWorkflow, WorkflowType: req.WorkflowType,
+			Status: StatusRunning, TaskQueue: req.TaskQueue, Paused: false,
 			StartTime: now, Annotations: annotationsJSON, IndexedAttributes: indexedJSON,
 			HistoryLength: &historyLength, HistorySizeBytes: &historySize,
 			StateTransitionCount: &transitions,

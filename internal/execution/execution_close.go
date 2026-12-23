@@ -42,7 +42,7 @@ func (s *Service) Terminate(ctx context.Context, tx Tx, in TerminateRequest) err
 		return fmt.Errorf("execution: terminated data: %w", err)
 	}
 	row := in.Execution
-	row.State = "closed"
+	row.State = StateClosed
 	row.Status = in.Status
 	row.CloseTime = &now
 	row.NextEventID++
@@ -51,7 +51,7 @@ func (s *Service) Terminate(ctx context.Context, tx Tx, in TerminateRequest) err
 	row.DbVersion++
 	if err := tx.AppendEvents(ctx, []persistence.Event{{
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-		EventID: in.Execution.NextEventID, Type: "ExecutionTerminated",
+		EventID: in.Execution.NextEventID, Type: EventExecutionTerminated,
 		Timestamp: now, Data: reasonData,
 	}}); err != nil {
 		return err
@@ -110,7 +110,7 @@ func (s *Service) Terminate(ctx context.Context, tx Tx, in TerminateRequest) err
 	if current.RunID == row.RunID {
 		return tx.UpsertCurrent(ctx, Current{
 			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-			State: "closed", Status: in.Status,
+			State: StateClosed, Status: in.Status,
 		})
 	}
 	return nil

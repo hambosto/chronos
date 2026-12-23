@@ -3,19 +3,14 @@
 package conformance_test
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/hambosto/chronos/internal/administration"
-	"github.com/hambosto/chronos/internal/bootstrap"
-	"github.com/hambosto/chronos/internal/configuration"
 	"github.com/hambosto/chronos/internal/dispatch"
 	"github.com/hambosto/chronos/internal/execution"
 )
@@ -27,40 +22,14 @@ import (
 // reschedule with later-starting-timeout extension after attempt
 // 3, and stale token/db_version/attempt rejections.
 func TestConformance_M22_complete(t *testing.T) {
-	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
-	}
-	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
-		"persistence.dsn": dsn,
-		"server.addr":     ":0",
-		"logging.level":   "error",
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-	defer cancel()
-	server, err := bootstrap.NewServer(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := server.Close(); err != nil {
-			t.Errorf("close server: %v", err)
-		}
-	}()
-	admin := server.Administration()
+	h := NewHarness(t, "")
+	ctx := h.Context()
+	server := h.Server()
 	engine := server.Engine()
 	dispatcher := server.Dispatcher()
-	suffix := time.Now().Format("150405.000000")
-	nsName := "wft-ns-" + suffix
-	nsID, err := admin.RegisterNamespace(ctx, administration.RegisterRequest{
-		Name: nsName, RetentionSeconds: 259200,
-	})
-	if err != nil {
-		t.Fatalf("register namespace: %v", err)
-	}
+	nsName := h.Namespace()
+	nsID := h.NamespaceID()
+
 	// Empty completion reschedules immediately; buffered events
 	// seeded during the outstanding task flush after
 	// WorkflowTaskCompleted in arrival order (§65 mechanism),
@@ -318,7 +287,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	// immediately (fresh task attempt, immediate reschedule,
 	// §7.2.6); the persisted timeout extension lives on the
 	// in-flight task record, not a poll delay.
-	pool, err := pgxpool.New(ctx, dsn)
+	pool, err := pgxpool.New(ctx, h.DSN())
 	if err != nil {
 		t.Fatal(err)
 	}

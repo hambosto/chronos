@@ -3,17 +3,12 @@
 package conformance_test
 
 import (
-	"context"
-	"os"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/hambosto/chronos/internal/administration"
-	"github.com/hambosto/chronos/internal/bootstrap"
-	"github.com/hambosto/chronos/internal/configuration"
 	"github.com/hambosto/chronos/internal/dispatch"
 	"github.com/hambosto/chronos/internal/execution"
 )
@@ -25,40 +20,14 @@ import (
 // add/dispatch/backlog-increase rates, kind separation, and the
 // optional report flags' base behavior.
 func TestConformance_Q02_describe(t *testing.T) {
-	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
-	}
-	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
-		"persistence.dsn": dsn,
-		"server.addr":     ":0",
-		"logging.level":   "error",
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-	defer cancel()
-	server, err := bootstrap.NewServer(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := server.Close(); err != nil {
-			t.Errorf("close server: %v", err)
-		}
-	}()
-	admin := server.Administration()
+	h := NewHarness(t, "")
+	ctx := h.Context()
+	server := h.Server()
 	engine := server.Engine()
 	dispatcher := server.Dispatcher()
-	suffix := time.Now().Format("150405.000000")
-	nsName := "tq-ns-" + suffix
-	nsID, err := admin.RegisterNamespace(ctx, administration.RegisterRequest{
-		Name: nsName, RetentionSeconds: 259200,
-	})
-	if err != nil {
-		t.Fatalf("register namespace: %v", err)
-	}
+	nsName := h.Namespace()
+	nsID := h.NamespaceID()
+
 	// Three starts enqueue three workflow tasks; one poll claims
 	// one and records the poller.
 	for _, id := range []string{"wf-tq-1", "wf-tq-2", "wf-tq-3"} {
@@ -129,7 +98,7 @@ func TestConformance_Q02_describe(t *testing.T) {
 	// Expiry: age worker-a's stamp past 5 minutes (DB now() is the
 	// judge, DECISIONS section 65) and describe again — the stale
 	// poller disappears while a fresh one stays.
-	pool, err := pgxpool.New(ctx, dsn)
+	pool, err := pgxpool.New(ctx, h.DSN())
 	if err != nil {
 		t.Fatal(err)
 	}

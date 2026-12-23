@@ -275,6 +275,15 @@ func (q *Queries) InsertTimerTask(ctx context.Context, arg InsertTimerTaskParams
 	return err
 }
 
+const listenChronosTasks = `-- name: ListenChronosTasks :exec
+LISTEN chronos_tasks
+`
+
+func (q *Queries) ListenChronosTasks(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, listenChronosTasks)
+	return err
+}
+
 const notifyChronosTasks = `-- name: NotifyChronosTasks :exec
 SELECT pg_notify('chronos_tasks', $1)
 `

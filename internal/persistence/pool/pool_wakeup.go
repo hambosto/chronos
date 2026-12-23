@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/hambosto/chronos/internal/persistence/query"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -53,7 +54,7 @@ func NewWakeup(ctx context.Context, pool *pgxpool.Pool) (*Wakeup, error) {
 		for {
 			conn, err := pool.Acquire(ctx)
 			if err == nil {
-				if _, err = conn.Exec(ctx, "LISTEN chronos_tasks"); err == nil {
+				if err = query.New(conn.Conn()).ListenChronosTasks(ctx); err == nil {
 					for {
 						if _, err = conn.Conn().WaitForNotification(ctx); err != nil {
 							break

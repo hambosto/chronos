@@ -71,8 +71,9 @@ func TestArchitectureBoundaries(t *testing.T) {
 		// internal/configuration, internal/observability and
 		// internal/persistence import no other internal package.
 		// Gateway handlers are adapters: they import core slice types
-		// and the shared persistence contracts (section 18.1 inward
-		// dependencies).
+		// and the shared persistence contracts (Event, sentinels;
+		// DECISIONS §66 narrows the section 17.2 gateway row to
+		// contracts-only — repositories/query/pool stay banned).
 		"internal/gateway": {
 			modulePath + "/internal/configuration",
 			modulePath + "/internal/administration",

@@ -3,10 +3,8 @@
 package conformance_test
 
 import (
-	"context"
 	"errors"
 	"fmt"
-	"os"
 	"sync"
 	"testing"
 	"time"
@@ -14,9 +12,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/hambosto/chronos/internal/administration"
-	"github.com/hambosto/chronos/internal/bootstrap"
-	"github.com/hambosto/chronos/internal/configuration"
 	"github.com/hambosto/chronos/internal/dispatch"
 	"github.com/hambosto/chronos/internal/execution"
 )
@@ -28,43 +23,16 @@ import (
 // dropped without blocking the poll, empty polls time out, and 50
 // concurrent pollers claim 50 tasks exactly once.
 func TestConformance_Q01_poll(t *testing.T) {
-	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
-	}
-	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
-		"persistence.dsn": dsn,
-		"server.addr":     ":0",
-		"logging.level":   "error",
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-	defer cancel()
-	server, err := bootstrap.NewServer(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := server.Close(); err != nil {
-			t.Errorf("close server: %v", err)
-		}
-	}()
-	admin := server.Administration()
+	h := NewHarness(t, "")
+	ctx := h.Context()
+	server := h.Server()
 	engine := server.Engine()
 	dispatcher := server.Dispatcher()
 	if dispatcher == nil {
 		t.Fatal("server has no dispatch service")
 	}
-	suffix := time.Now().Format("150405.000000")
-	nsName := "poll-ns-" + suffix
-	nsID, err := admin.RegisterNamespace(ctx, administration.RegisterRequest{
-		Name: nsName, RetentionSeconds: 259200,
-	})
-	if err != nil {
-		t.Fatalf("register namespace: %v", err)
-	}
+	nsName := h.Namespace()
+	nsID := h.NamespaceID()
 	// One poll claims the task: token fields, Started appended,
 	// history delivered dense through the started event.
 	runID, err := engine.StartWorkflow(ctx, execution.StartRequest{
@@ -129,7 +97,7 @@ func TestConformance_Q01_poll(t *testing.T) {
 
 	// Stale queue rows (unknown run) are dropped inside the claim
 	// loop; the poll still delivers the next real task.
-	pool, err := pgxpool.New(ctx, dsn)
+	pool, err := pgxpool.New(ctx, h.DSN())
 	if err != nil {
 		t.Fatal(err)
 	}

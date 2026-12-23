@@ -3,18 +3,12 @@
 package conformance_test
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"math/rand"
-	"os"
 	"testing"
-	"time"
 	"uuid"
 
-	"github.com/hambosto/chronos/internal/administration"
-	"github.com/hambosto/chronos/internal/bootstrap"
-	"github.com/hambosto/chronos/internal/configuration"
 	"github.com/hambosto/chronos/internal/execution"
 )
 
@@ -22,38 +16,11 @@ import (
 // mutable-state rebuild equality, and closed-execution immutability
 // (M1.7).
 func TestConformance_I1I2I7_history(t *testing.T) {
-	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
-	}
-	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
-		"persistence.dsn": dsn,
-		"server.addr":     ":0",
-		"logging.level":   "error",
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	server, err := bootstrap.NewServer(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := server.Close(); err != nil {
-			t.Errorf("close server: %v", err)
-		}
-	}()
-	now := time.Now() // unique-suffix timestamp only; stamps come from DB (DECISIONS section 62)
-	suffix := now.Format("150405.000000")
-	nsName := "hist-ns-" + suffix
-	nsID, err := server.Administration().RegisterNamespace(ctx, administration.RegisterRequest{
-		Name: nsName, RetentionSeconds: 259200,
-	})
-	if err != nil {
-		t.Fatalf("register: %v", err)
-	}
+	h := NewHarness(t, "")
+	ctx := h.Context()
+	server := h.Server()
+	nsName := h.Namespace()
+	nsID := h.NamespaceID()
 	engine := server.Engine()
 	runID := uuid.NewV7()
 

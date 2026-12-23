@@ -8,15 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
-	"github.com/hambosto/chronos/internal/administration"
-	"github.com/hambosto/chronos/internal/authentication"
-	"github.com/hambosto/chronos/internal/bootstrap"
-	"github.com/hambosto/chronos/internal/configuration"
 	sdkclient "github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/worker"
 	"github.com/hambosto/chronos/sdk/workflow"
@@ -29,10 +24,6 @@ import (
 // changed code (result/type) is detected as non-determinism
 // naming the event (section 7.3).
 func TestConformance_W03_T05_replay(t *testing.T) {
-	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
-	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -41,42 +32,12 @@ func TestConformance_W03_T05_replay(t *testing.T) {
 	if err := listener.Close(); err != nil {
 		t.Fatalf("close probe listener: %v", err)
 	}
-	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
-		"persistence.dsn": dsn,
-		"server.addr":     addr,
-		"logging.level":   "error",
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	server, err := bootstrap.NewServer(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := server.Close(); err != nil {
-			t.Errorf("close server: %v", err)
-		}
-	}()
+	h := NewHarness(t, addr)
+	ctx := h.Context()
+	server := h.Server()
+	nsName := h.Namespace()
+	plaintext := h.Plaintext()
 	go func() { _ = server.Run(ctx) }()
-	admin := server.Administration()
-	suffix := time.Now().Format("150405.000000")
-	nsName := "replay-ns-" + suffix
-	if _, err := admin.RegisterNamespace(ctx, administration.RegisterRequest{
-		Name: nsName, RetentionSeconds: 259200,
-	}); err != nil {
-		t.Fatalf("register namespace: %v", err)
-	}
-	auth := server.Authentication()
-	_, plaintext, err := auth.Mint(ctx, authentication.MintRequest{
-		Name: "replay-test-" + suffix, Role: authentication.RoleAdmin,
-		Namespaces: []string{nsName},
-	})
-	if err != nil {
-		t.Fatalf("mint api key: %v", err)
-	}
 	for i := 0; i < 50; i++ {
 		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
 		if dialErr == nil {

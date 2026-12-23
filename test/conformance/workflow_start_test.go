@@ -3,17 +3,11 @@
 package conformance_test
 
 import (
-	"context"
 	"errors"
-	"os"
 	"sync"
 	"testing"
-	"time"
 	"uuid"
 
-	"github.com/hambosto/chronos/internal/administration"
-	"github.com/hambosto/chronos/internal/bootstrap"
-	"github.com/hambosto/chronos/internal/configuration"
 	"github.com/hambosto/chronos/internal/execution"
 )
 
@@ -22,43 +16,16 @@ import (
 // matrix against running and retained closed executions, concurrent
 // same-ID races, and retained-only reuse (M1.6).
 func TestConformance_W01_W02_start(t *testing.T) {
-	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
-	}
-	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
-		"persistence.dsn": dsn,
-		"server.addr":     ":0",
-		"logging.level":   "error",
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	server, err := bootstrap.NewServer(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := server.Close(); err != nil {
-			t.Errorf("close server: %v", err)
-		}
-	}()
-	admin := server.Administration()
+	h := NewHarness(t, "")
+	ctx := h.Context()
+	server := h.Server()
 	engine := server.Engine()
 	if engine == nil {
 		t.Fatal("server has no execution service")
 	}
-	now := time.Now() // unique-suffix timestamp only; stamps come from DB (DECISIONS section 62)
-	suffix := now.Format("150405.000000")
-	nsName := "start-ns-" + suffix
-	nsID, err := admin.RegisterNamespace(ctx, administration.RegisterRequest{
-		Name: nsName, RetentionSeconds: 259200,
-	})
-	if err != nil {
-		t.Fatalf("register namespace: %v", err)
-	}
+	nsName := h.Namespace()
+	nsID := h.NamespaceID()
+	suffix := h.Suffix()
 	base := execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "order-1",
 		WorkflowType: "Order", TaskQueue: "orders",

@@ -58,3 +58,6 @@ WHERE namespace_id = sqlc.arg(namespace_id)
 
 -- name: NotifyChronosTasks :exec
 SELECT pg_notify('chronos_tasks', sqlc.arg(payload));
+
+-- name: ListenChronosTasks :exec
+LISTEN chronos_tasks;

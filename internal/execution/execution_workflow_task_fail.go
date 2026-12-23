@@ -97,7 +97,7 @@ func (s *Service) TimeoutWorkflowTask(ctx context.Context, in TimeoutRequest) er
 			return err
 		}
 		if state.ScheduledEventID != decoded.ScheduledEventID ||
-			state.Attempt != decoded.Attempt || row.State != "running" {
+			state.Attempt != decoded.Attempt || row.State != StateRunning {
 			return ErrStaleToken
 		}
 		return s.RescheduleWorkflowTask(ctx, tx, row, state, "WorkflowTaskTimedOut", "")
@@ -158,7 +158,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 		},
 		{
 			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-			EventID: scheduledID, Type: "WorkflowTaskScheduled",
+			EventID: scheduledID, Type: EventWorkflowTaskScheduled,
 			Timestamp: now, Data: []byte(`{}`),
 		},
 	}
@@ -166,7 +166,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 		return err
 	}
 	if err := tx.InsertQueueTask(ctx, QueueTask{
-		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: "workflow",
+		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: scheduledID, Attempt: state.Attempt + 1,
 		Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
@@ -174,7 +174,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 		return err
 	}
 	if err := tx.RecordQueueEvent(ctx, QueueEvent{
-		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: "workflow",
+		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		Event: "add", At: now,
 	}); err != nil {
 		return err
@@ -203,22 +203,9 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 	}); err != nil {
 		return err
 	}
-	catalog, err := tx.LockCatalog(ctx, CatalogKey{
+	if err := s.SyncCatalog(ctx, tx, CatalogKey{
 		NamespaceID: row.NamespaceID, RunID: row.RunID,
-	})
-	if err != nil {
-		return fmt.Errorf("execution: lock catalog: %w", err)
-	}
-	historyLen := row.HistoryLength
-	historySize := row.HistoryBytes
-	catalog.HistoryLength = &historyLen
-	catalog.HistorySizeBytes = &historySize
-	transitions := int64(1)
-	if catalog.StateTransitionCount != nil {
-		transitions = *catalog.StateTransitionCount + 1
-	}
-	catalog.StateTransitionCount = &transitions
-	if err := tx.UpdateCatalog(ctx, catalog); err != nil {
+	}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 		return err
 	}
 	return tx.NotifyTasks(ctx, row.TaskQueue)

@@ -88,7 +88,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 				return fmt.Errorf("execution: decode mutable state: %w", err)
 			}
 			_, inFlight := mutable["workflow_task"]
-			stale := row.State != "running" || row.Paused || inFlight
+			stale := row.State != StateRunning || row.Paused || inFlight
 			if !stale {
 				scheduled, err := tx.HistoryEvents(ctx, HistoryQuery{
 					NamespaceID: claimed.NamespaceID, WorkflowID: claimed.WorkflowID,
@@ -120,7 +120,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 			}
 			if err := tx.AppendEvents(ctx, []persistence.Event{{
 				NamespaceID: claimed.NamespaceID, WorkflowID: claimed.WorkflowID,
-				RunID: claimed.RunID, EventID: startedID, Type: "WorkflowTaskStarted",
+				RunID: claimed.RunID, EventID: startedID, Type: EventWorkflowTaskStarted,
 				Timestamp: now, Data: startedData,
 			}}); err != nil {
 				return err
@@ -129,7 +129,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 				return fmt.Errorf("execution: delete claimed task: %w", err)
 			}
 			if err := tx.RecordQueueEvent(ctx, QueueEvent{
-				NamespaceID: claimed.NamespaceID, Queue: in.Queue, Kind: "workflow",
+				NamespaceID: claimed.NamespaceID, Queue: in.Queue, Kind: KindWorkflow,
 				Event: "dispatch", At: now,
 			}); err != nil {
 				return err
@@ -165,22 +165,9 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 			}); err != nil {
 				return err
 			}
-			catalog, err := tx.LockCatalog(ctx, CatalogKey{
+			if err := s.SyncCatalog(ctx, tx, CatalogKey{
 				NamespaceID: claimed.NamespaceID, RunID: claimed.RunID,
-			})
-			if err != nil {
-				return fmt.Errorf("execution: lock catalog: %w", err)
-			}
-			historyLen := row.HistoryLength
-			historySize := row.HistoryBytes
-			catalog.HistoryLength = &historyLen
-			catalog.HistorySizeBytes = &historySize
-			transitions := int64(1)
-			if catalog.StateTransitionCount != nil {
-				transitions = *catalog.StateTransitionCount + 1
-			}
-			catalog.StateTransitionCount = &transitions
-			if err := tx.UpdateCatalog(ctx, catalog); err != nil {
+			}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 				return err
 			}
 			// Delivery snapshot: dense history through the started

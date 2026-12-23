@@ -7,14 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"os"
 	"testing"
 	"time"
 
-	"github.com/hambosto/chronos/internal/administration"
-	"github.com/hambosto/chronos/internal/authentication"
-	"github.com/hambosto/chronos/internal/bootstrap"
-	"github.com/hambosto/chronos/internal/configuration"
 	"github.com/hambosto/chronos/internal/dispatch"
 	sdkclient "github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/worker"
@@ -27,10 +22,6 @@ import (
 // the handle, and typed error translation. Full deterministic
 // replay/commands land M2.5/M2.6.
 func TestConformance_T05_sdk_core(t *testing.T) {
-	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
-	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -39,44 +30,15 @@ func TestConformance_T05_sdk_core(t *testing.T) {
 	if err := listener.Close(); err != nil {
 		t.Fatalf("close probe listener: %v", err)
 	}
-	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
-		"persistence.dsn": dsn,
-		"server.addr":     addr,
-		"logging.level":   "error",
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	server, err := bootstrap.NewServer(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := server.Close(); err != nil {
-			t.Errorf("close server: %v", err)
-		}
-	}()
+	h := NewHarness(t, addr)
+	ctx := h.Context()
+	server := h.Server()
+	nsName := h.Namespace()
+	nsID := h.NamespaceID()
+	plaintext := h.Plaintext()
+	suffix := h.Suffix()
 	runErr := make(chan error, 1)
 	go func() { runErr <- server.Run(ctx) }()
-	admin := server.Administration()
-	suffix := time.Now().Format("150405.000000")
-	nsName := "sdk-ns-" + suffix
-	nsID, err := admin.RegisterNamespace(ctx, administration.RegisterRequest{
-		Name: nsName, RetentionSeconds: 259200,
-	})
-	if err != nil {
-		t.Fatalf("register namespace: %v", err)
-	}
-	auth := server.Authentication()
-	_, plaintext, err := auth.Mint(ctx, authentication.MintRequest{
-		Name: "sdk-test-" + suffix, Role: authentication.RoleAdmin,
-		Namespaces: []string{nsName},
-	})
-	if err != nil {
-		t.Fatalf("mint api key: %v", err)
-	}
 	// Wait for the HTTP listener (Run starts it in a goroutine).
 	for i := 0; i < 50; i++ {
 		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)

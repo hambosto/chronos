@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/hambosto/chronos/internal/persistence"
 )
@@ -91,18 +92,18 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		for _, command := range in.Commands {
 			switch command.Kind {
 			case "CompleteWorkflow":
-				terminal = "completed"
+				terminal = StatusCompleted
 			case "FailWorkflow":
-				terminal = "failed"
+				terminal = StatusFailed
 			case "CancelWorkflow":
-				terminal = "canceled"
+				terminal = StatusCanceled
 			default:
 				return fmt.Errorf("execution: %w: %s", ErrInvalidCommand, command.Kind)
 			}
 		}
 		batch := []persistence.Event{{
 			NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
-			RunID: decoded.RunID, EventID: row.NextEventID, Type: "WorkflowTaskCompleted",
+			RunID: decoded.RunID, EventID: row.NextEventID, Type: EventWorkflowTaskCompleted,
 			Timestamp: now,
 			Data:      []byte(`{"scheduled_event_id":` + json.Number(fmt.Sprint(decoded.ScheduledEventID)).String() + `}`),
 		}}
@@ -126,7 +127,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			if err != nil {
 				return fmt.Errorf("execution: buffered data: %w", err)
 			}
-			if eventType == "Signaled" {
+			if eventType == EventSignaled {
 				var signalData map[string]any
 				if jsonErr := json.Unmarshal(data, &signalData); jsonErr == nil {
 					if name, nameOK := signalData["name"].(string); nameOK {
@@ -156,7 +157,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 				}
 				batch = append(batch, persistence.Event{
 					NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
-					RunID: decoded.RunID, EventID: nextID, Type: "WorkflowExecutionCompleted",
+					RunID: decoded.RunID, EventID: nextID, Type: EventWorkflowExecutionCompleted,
 					Timestamp: now, Data: data,
 				})
 				nextID++
@@ -169,7 +170,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 				}
 				batch = append(batch, persistence.Event{
 					NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
-					RunID: decoded.RunID, EventID: nextID, Type: "WorkflowExecutionFailed",
+					RunID: decoded.RunID, EventID: nextID, Type: EventWorkflowExecutionFailed,
 					Timestamp: now, Data: data,
 				})
 				nextID++
@@ -178,7 +179,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			case "CancelWorkflow":
 				batch = append(batch, persistence.Event{
 					NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
-					RunID: decoded.RunID, EventID: nextID, Type: "WorkflowExecutionCanceled",
+					RunID: decoded.RunID, EventID: nextID, Type: EventWorkflowExecutionCanceled,
 					Timestamp: now, Data: []byte(`{}`),
 				})
 				nextID++
@@ -190,7 +191,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		if terminal == "" {
 			batch = append(batch, persistence.Event{
 				NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
-				RunID: decoded.RunID, EventID: nextID, Type: "WorkflowTaskScheduled",
+				RunID: decoded.RunID, EventID: nextID, Type: EventWorkflowTaskScheduled,
 				Timestamp: now, Data: []byte(`{}`),
 			})
 			scheduledID := nextID
@@ -198,7 +199,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			historyLen++
 			historyBytes += 2
 			if err := tx.InsertQueueTask(ctx, QueueTask{
-				NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: "workflow",
+				NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 				WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
 				ScheduledEventID: scheduledID, Attempt: state.Attempt + 1,
 				Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
@@ -206,7 +207,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 				return err
 			}
 			if err := tx.RecordQueueEvent(ctx, QueueEvent{
-				NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: "workflow",
+				NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 				Event: "add", At: now,
 			}); err != nil {
 				return err
@@ -221,7 +222,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		row.HistoryLength = historyLen
 		row.HistoryBytes = historyBytes
 		if closeStatus != "" {
-			row.State = "closed"
+			row.State = StateClosed
 			row.Status = closeStatus
 			row.CloseTime = &now
 		}
@@ -247,24 +248,13 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		}); err != nil {
 			return err
 		}
-		catalog, err := tx.LockCatalog(ctx, CatalogKey{
-			NamespaceID: decoded.NamespaceID, RunID: decoded.RunID,
-		})
-		if err != nil {
-			return fmt.Errorf("execution: lock catalog: %w", err)
-		}
-		catalog.HistoryLength = &historyLen
-		catalog.HistorySizeBytes = &historyBytes
-		transitions := int64(1)
-		if catalog.StateTransitionCount != nil {
-			transitions = *catalog.StateTransitionCount + 1
-		}
-		catalog.StateTransitionCount = &transitions
+		var closeTimePtr *time.Time
 		if closeStatus != "" {
-			catalog.Status = closeStatus
-			catalog.CloseTime = &now
+			closeTimePtr = &now
 		}
-		if err := tx.UpdateCatalog(ctx, catalog); err != nil {
+		if err := s.SyncCatalog(ctx, tx, CatalogKey{
+			NamespaceID: decoded.NamespaceID, RunID: decoded.RunID,
+		}, historyLen, historyBytes, closeStatus, closeTimePtr); err != nil {
 			return err
 		}
 		if closeStatus != "" {
@@ -284,7 +274,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			if err == nil && current.RunID == decoded.RunID {
 				if err := tx.UpsertCurrent(ctx, Current{
 					NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
-					RunID: decoded.RunID, State: "closed", Status: closeStatus,
+					RunID: decoded.RunID, State: StateClosed, Status: closeStatus,
 				}); err != nil {
 					return err
 				}
