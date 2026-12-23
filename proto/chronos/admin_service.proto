@@ -46,6 +46,8 @@ message CreateApiKeyRequest {
   string name = 1;
   string role = 2;
   repeated string namespaces = 3;
+  // ttl_seconds <= 0 means no expiry.
+  int64 ttl_seconds = 4;
 }
 
 message CreateApiKeyResponse {

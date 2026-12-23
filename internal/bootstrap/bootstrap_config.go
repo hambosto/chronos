@@ -77,12 +77,13 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 	if err := observability.RegisterBuildInfo(registry); err != nil {
 		return nil, fmt.Errorf("bootstrap: metrics: %w", err)
 	}
-	p, err := pool.Open(ctx, cfg.Persistence.DSN,
-		cfg.Persistence.MaxConns,
-		cfg.Persistence.MinConns,
-		cfg.Persistence.MaxConnLifetime,
-		cfg.Persistence.MaxConnIdleTime,
-		cfg.Persistence.PingTimeout)
+	p, err := pool.Open(ctx, pool.Options{
+		DSN: cfg.Persistence.DSN, MaxConns: cfg.Persistence.MaxConns,
+		MinConns:        cfg.Persistence.MinConns,
+		MaxConnLifetime: cfg.Persistence.MaxConnLifetime,
+		MaxConnIdleTime: cfg.Persistence.MaxConnIdleTime,
+		PingTimeout:     cfg.Persistence.PingTimeout,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrDatabaseUnavailable, err)
 	}
@@ -101,22 +102,24 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 		metricsHandler.ServeHTTP(c.Writer, c.Request)
 	})
 	bundle := repository.New(p.PGX())
-	authService := authentication.New(bundle)
+	authService := authentication.New(AuthenticationTransactor{Bundle: bundle})
 	// Seed the bootstrap admin key on first start (section 8): when no
 	// keys exist, mint one admin key scoped to every namespace. The
 	// plaintext comes from CHRONOS_BOOTSTRAP_ADMIN_KEY when set,
 	// otherwise it is minted and printed once to stderr.
-	if err := SeedBootstrapAdminKey(ctx, authService, bundle); err != nil {
+	if err := SeedBootstrapAdminKey(ctx, authService); err != nil {
 		_ = p.Close() //nolint:errcheck // cleanup on seed failure
 		return nil, fmt.Errorf("bootstrap: admin key: %w", err)
 	}
+	adminService := administration.New(AdministrationTransactor{Bundle: bundle})
+	engineService := execution.New(ExecutionTransactor{Bundle: bundle})
 	s := &Server{
 		logger:  logger,
 		pool:    p,
 		bundle:  bundle,
-		admin:   administration.New(bundle),
+		admin:   adminService,
 		auth:    authService,
-		engine:  execution.New(ExecutionStore{Bundle: bundle}),
+		engine:  engineService,
 		metrics: metricsHandler,
 		server:  cfg.Server,
 	}
@@ -127,9 +130,12 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 			gateway.RecoveryInterceptor(logger),
 			gateway.LoggingInterceptor(logger),
 		},
-		Verifier: VerifierAdapter{Svc: authService},
-		Ready:    s.Ready,
-		Rest:     rest,
+		Verifier:         VerifierAdapter{Svc: authService},
+		WorkflowHandler:  gateway.WorkflowHandler{Engine: engineService, Admin: adminService, Logger: logger},
+		NamespaceHandler: gateway.NamespaceHandler{Admin: adminService},
+		AdminHandler:     gateway.AdminHandler{Auth: authService},
+		Ready:            s.Ready,
+		Rest:             rest,
 	})
 	if err != nil {
 		_ = p.Close() //nolint:errcheck // cleanup on gateway construction failure
@@ -185,12 +191,6 @@ func (s *Server) Handler() http.Handler {
 // selection validated).
 func (s *Server) Ready() bool {
 	return s.ready.Load()
-}
-
-// Bundle returns the repository bundle (the single transaction site,
-// section 18a.6) for handler wiring by later milestones.
-func (s *Server) Bundle() *repository.Bundle {
-	return s.bundle
 }
 
 // Administration returns the namespace administration service.

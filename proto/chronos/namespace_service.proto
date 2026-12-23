@@ -22,12 +22,15 @@ service NamespaceService {
 message RegisterNamespaceRequest {
   string name = 1;
   string description = 2;
+  // retention_days is deprecated: prefer retention_seconds (Appendix A
+  // specifies hours). When both are set, retention_seconds wins.
   int64 retention_days = 3;
   bool is_global = 4;
   string active_cluster = 5;
   repeated string clusters = 6;
   map<string, string> data = 7;
   string email = 8;
+  int64 retention_seconds = 9;
 }
 
 message RegisterNamespaceResponse {
@@ -44,6 +47,8 @@ message NamespaceInfo {
   string id = 1;
   string name = 2;
   string state = 3;
+  // retention_days is derived (seconds / 86400); retention_seconds is
+  // canonical (Appendix A).
   int64 retention_days = 4;
   string description = 5;
   bool is_global = 6;
@@ -51,6 +56,7 @@ message NamespaceInfo {
   repeated string clusters = 8;
   map<string, string> data = 9;
   string email = 10;
+  int64 retention_seconds = 11;
 }
 
 message DescribeNamespaceResponse {

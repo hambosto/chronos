@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -56,18 +57,75 @@ type VerifiedKey struct {
 	Namespaces []string
 }
 
+// HasSystemRole reports whether the key scopes to every namespace.
+func (k VerifiedKey) HasSystemRole() bool {
+	return slices.Contains(k.Namespaces, "chronos-system")
+}
+
+// Allows reports whether the key may act in namespace for the named
+// permission (read/write/worker/admin hierarchy, section 7.13).
+// Chronos API-key roles (reader/writer/operator/admin/worker) and
+// reference permissions (read/write/worker/admin) are both accepted;
+// operator ranks between writer and admin.
+func (k VerifiedKey) Allows(namespace, permission string) bool {
+	rank := map[string]int{
+		"reader": 0, "read": 0,
+		"writer": 1, "write": 1,
+		"worker":   2,
+		"operator": 3,
+		"admin":    4,
+	}
+	got, isRanked := rank[k.Role]
+	want, wantRanked := rank[permission]
+	roleOK := (isRanked && wantRanked && got >= want) || (!isRanked && k.Role == permission)
+	if !roleOK {
+		return false
+	}
+	if len(k.Namespaces) == 0 || k.HasSystemRole() {
+		return true
+	}
+	return slices.Contains(k.Namespaces, namespace)
+}
+
+// RequireNamespace reports whether the key may act in namespace for
+// permission, as a connect error at the gateway boundary.
+func (k VerifiedKey) RequireNamespace(namespace, permission string) error {
+	if !k.Allows(namespace, permission) {
+		return connect.NewError(connect.CodePermissionDenied, "forbidden")
+	}
+	return nil
+}
+
+// RequireSystem reports whether the key carries the system role
+// (cluster-scoped APIs, section 7.13), as a connect error.
+func (k VerifiedKey) RequireSystem(permission string) error {
+	if permission == "read" {
+		if !k.HasSystemRole() && len(k.Namespaces) != 0 {
+			return connect.NewError(connect.CodePermissionDenied, "forbidden")
+		}
+		return nil
+	}
+	if !k.HasSystemRole() {
+		return connect.NewError(connect.CodePermissionDenied, "forbidden")
+	}
+	return nil
+}
+
 // Options configures NewServer. Interceptors are passed to the Connect
 // server in argument order (recovery -> logging/metrics -> authn ->
 // authz -> ratelimit; the first wraps outermost, section 18.8). Ready
 // gates /ready and the health handler. Rest (the Gin engine) serves
 // the non-RPC surface on the same mux.
 type Options struct {
-	Server       configuration.ServerConfig
-	Logger       *zap.Logger
-	Interceptors []connect.ServerInterceptor
-	Verifier     Verifier
-	Ready        func() bool
-	Rest         http.Handler
+	Server           configuration.ServerConfig
+	Logger           *zap.Logger
+	Interceptors     []connect.ServerInterceptor
+	Verifier         Verifier
+	WorkflowHandler  WorkflowHandler
+	NamespaceHandler NamespaceHandler
+	AdminHandler     AdminHandler
+	Ready            func() bool
+	Rest             http.Handler
 }
 
 // Server is the single HTTP server: Connect RPCs, UI, SSE, admin and
@@ -99,6 +157,15 @@ func NewServer(opts Options) (*Server, error) {
 	}
 	connectServer := connect.NewServer(interceptors...)
 	chronosconnect.RegisterHealthServiceHandler(connectServer, HealthHandler{Ready: opts.Ready})
+	if opts.WorkflowHandler.Engine != nil {
+		chronosconnect.RegisterWorkflowServiceHandler(connectServer, opts.WorkflowHandler)
+	}
+	if opts.NamespaceHandler.Admin != nil {
+		chronosconnect.RegisterNamespaceServiceHandler(connectServer, opts.NamespaceHandler)
+	}
+	if opts.AdminHandler.Auth != nil {
+		chronosconnect.RegisterAdminServiceHandler(connectServer, opts.AdminHandler)
+	}
 	checker := grpchealth.NewStaticChecker(chronosconnect.HealthServiceName)
 	grpchealth.Register(connectServer, checker)
 	connecthttp.Mount(mux, connectServer, connecthttp.WithReadMaxBytes(opts.Server.MaxMessageBytes))

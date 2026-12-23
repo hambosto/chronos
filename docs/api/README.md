@@ -5,7 +5,7 @@ Generated from `proto/chronos/` by `scripts/generate_api_docs.py` (run via `make
 | Proto | Services | Messages |
 | --- | --- | --- |
 | [activity_service](activity_service.md) | 1 | 26 |
-| [admin_service](admin_service.md) | 1 | 34 |
+| [admin_service](admin_service.md) | 1 | 35 |
 | [alert_service](alert_service.md) | 1 | 10 |
 | [approval_service](approval_service.md) | 1 | 6 |
 | [batch_service](batch_service.md) | 1 | 8 |
@@ -14,7 +14,7 @@ Generated from `proto/chronos/` by `scripts/generate_api_docs.py` (run via `make
 | [events_service](events_service.md) | 1 | 2 |
 | [health_service](health_service.md) | 1 | 2 |
 | [jobs_service](jobs_service.md) | 1 | 22 |
-| [namespace_service](namespace_service.md) | 1 | 20 |
+| [namespace_service](namespace_service.md) | 1 | 21 |
 | [payload](payload.md) | 0 | 5 |
 | [release_service](release_service.md) | 1 | 38 |
 | [schedule_service](schedule_service.md) | 1 | 16 |

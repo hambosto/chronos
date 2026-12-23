@@ -81,3 +81,10 @@ func AuthInterceptorWithVerifier(v Verifier) connect.ServerInterceptor {
 // context values use typed keys only, section 18.3). Downstream
 // authorization reads it back when handlers land authorization.
 type VerifiedKeyContextKey struct{}
+
+// VerifiedKeyFromContext returns the verified identity attached by
+// AuthInterceptorWithVerifier, if any.
+func VerifiedKeyFromContext(ctx context.Context) (VerifiedKey, bool) {
+	key, ok := ctx.Value(VerifiedKeyContextKey{}).(VerifiedKey)
+	return key, ok
+}

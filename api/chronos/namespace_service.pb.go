@@ -22,17 +22,20 @@ const (
 )
 
 type RegisterNamespaceRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	RetentionDays int64                  `protobuf:"varint,3,opt,name=retention_days,json=retentionDays,proto3" json:"retention_days,omitempty"`
-	IsGlobal      bool                   `protobuf:"varint,4,opt,name=is_global,json=isGlobal,proto3" json:"is_global,omitempty"`
-	ActiveCluster string                 `protobuf:"bytes,5,opt,name=active_cluster,json=activeCluster,proto3" json:"active_cluster,omitempty"`
-	Clusters      []string               `protobuf:"bytes,6,rep,name=clusters,proto3" json:"clusters,omitempty"`
-	Data          map[string]string      `protobuf:"bytes,7,rep,name=data,proto3" json:"data,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	Email         string                 `protobuf:"bytes,8,opt,name=email,proto3" json:"email,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Name        string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Description string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	// retention_days is deprecated: prefer retention_seconds (Appendix A
+	// specifies hours). When both are set, retention_seconds wins.
+	RetentionDays    int64             `protobuf:"varint,3,opt,name=retention_days,json=retentionDays,proto3" json:"retention_days,omitempty"`
+	IsGlobal         bool              `protobuf:"varint,4,opt,name=is_global,json=isGlobal,proto3" json:"is_global,omitempty"`
+	ActiveCluster    string            `protobuf:"bytes,5,opt,name=active_cluster,json=activeCluster,proto3" json:"active_cluster,omitempty"`
+	Clusters         []string          `protobuf:"bytes,6,rep,name=clusters,proto3" json:"clusters,omitempty"`
+	Data             map[string]string `protobuf:"bytes,7,rep,name=data,proto3" json:"data,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Email            string            `protobuf:"bytes,8,opt,name=email,proto3" json:"email,omitempty"`
+	RetentionSeconds int64             `protobuf:"varint,9,opt,name=retention_seconds,json=retentionSeconds,proto3" json:"retention_seconds,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *RegisterNamespaceRequest) Reset() {
@@ -119,6 +122,13 @@ func (x *RegisterNamespaceRequest) GetEmail() string {
 		return x.Email
 	}
 	return ""
+}
+
+func (x *RegisterNamespaceRequest) GetRetentionSeconds() int64 {
+	if x != nil {
+		return x.RetentionSeconds
+	}
+	return 0
 }
 
 type RegisterNamespaceResponse struct {
@@ -226,19 +236,22 @@ func (x *DescribeNamespaceRequest) GetId() string {
 }
 
 type NamespaceInfo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	State         string                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
-	RetentionDays int64                  `protobuf:"varint,4,opt,name=retention_days,json=retentionDays,proto3" json:"retention_days,omitempty"`
-	Description   string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
-	IsGlobal      bool                   `protobuf:"varint,6,opt,name=is_global,json=isGlobal,proto3" json:"is_global,omitempty"`
-	ActiveCluster string                 `protobuf:"bytes,7,opt,name=active_cluster,json=activeCluster,proto3" json:"active_cluster,omitempty"`
-	Clusters      []string               `protobuf:"bytes,8,rep,name=clusters,proto3" json:"clusters,omitempty"`
-	Data          map[string]string      `protobuf:"bytes,9,rep,name=data,proto3" json:"data,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	Email         string                 `protobuf:"bytes,10,opt,name=email,proto3" json:"email,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	State string                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	// retention_days is derived (seconds / 86400); retention_seconds is
+	// canonical (Appendix A).
+	RetentionDays    int64             `protobuf:"varint,4,opt,name=retention_days,json=retentionDays,proto3" json:"retention_days,omitempty"`
+	Description      string            `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	IsGlobal         bool              `protobuf:"varint,6,opt,name=is_global,json=isGlobal,proto3" json:"is_global,omitempty"`
+	ActiveCluster    string            `protobuf:"bytes,7,opt,name=active_cluster,json=activeCluster,proto3" json:"active_cluster,omitempty"`
+	Clusters         []string          `protobuf:"bytes,8,rep,name=clusters,proto3" json:"clusters,omitempty"`
+	Data             map[string]string `protobuf:"bytes,9,rep,name=data,proto3" json:"data,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Email            string            `protobuf:"bytes,10,opt,name=email,proto3" json:"email,omitempty"`
+	RetentionSeconds int64             `protobuf:"varint,11,opt,name=retention_seconds,json=retentionSeconds,proto3" json:"retention_seconds,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *NamespaceInfo) Reset() {
@@ -339,6 +352,13 @@ func (x *NamespaceInfo) GetEmail() string {
 		return x.Email
 	}
 	return ""
+}
+
+func (x *NamespaceInfo) GetRetentionSeconds() int64 {
+	if x != nil {
+		return x.RetentionSeconds
+	}
+	return 0
 }
 
 type DescribeNamespaceResponse struct {
@@ -1125,7 +1145,7 @@ var File_chronos_namespace_service_proto protoreflect.FileDescriptor
 
 const file_chronos_namespace_service_proto_rawDesc = "" +
 	"\n" +
-	"\x1fchronos/namespace_service.proto\x12\achronos\"\xe7\x02\n" +
+	"\x1fchronos/namespace_service.proto\x12\achronos\"\x94\x03\n" +
 	"\x18RegisterNamespaceRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12%\n" +
@@ -1134,7 +1154,8 @@ const file_chronos_namespace_service_proto_rawDesc = "" +
 	"\x0eactive_cluster\x18\x05 \x01(\tR\ractiveCluster\x12\x1a\n" +
 	"\bclusters\x18\x06 \x03(\tR\bclusters\x12?\n" +
 	"\x04data\x18\a \x03(\v2+.chronos.RegisterNamespaceRequest.DataEntryR\x04data\x12\x14\n" +
-	"\x05email\x18\b \x01(\tR\x05email\x1a7\n" +
+	"\x05email\x18\b \x01(\tR\x05email\x12+\n" +
+	"\x11retention_seconds\x18\t \x01(\x03R\x10retentionSeconds\x1a7\n" +
 	"\tDataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"?\n" +
@@ -1143,7 +1164,7 @@ const file_chronos_namespace_service_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\">\n" +
 	"\x18DescribeNamespaceRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x0e\n" +
-	"\x02id\x18\x02 \x01(\tR\x02id\"\xf7\x02\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"\xa4\x03\n" +
 	"\rNamespaceInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -1155,7 +1176,8 @@ const file_chronos_namespace_service_proto_rawDesc = "" +
 	"\bclusters\x18\b \x03(\tR\bclusters\x124\n" +
 	"\x04data\x18\t \x03(\v2 .chronos.NamespaceInfo.DataEntryR\x04data\x12\x14\n" +
 	"\x05email\x18\n" +
-	" \x01(\tR\x05email\x1a7\n" +
+	" \x01(\tR\x05email\x12+\n" +
+	"\x11retention_seconds\x18\v \x01(\x03R\x10retentionSeconds\x1a7\n" +
 	"\tDataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"Z\n" +
