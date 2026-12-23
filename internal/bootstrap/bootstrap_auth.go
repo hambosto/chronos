@@ -9,13 +9,13 @@ import (
 
 	"github.com/hambosto/chronos/internal/authentication"
 	"github.com/hambosto/chronos/internal/gateway"
+	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/repository"
 )
 
 // VerifierAdapter adapts authentication.Service to the gateway's
-// consumer-declared Verifier port (section 17.1: bootstrap is the only
-// concrete-wiring site). Exported per section 18.2's public-structs-
-// only rule — no private named struct types.
+// consumer-declared Verifier port (section 17.1: bootstrap is the
+// only concrete-wiring site).
 type VerifierAdapter struct {
 	Svc *authentication.Service
 }
@@ -29,11 +29,29 @@ func (a VerifierAdapter) Verify(ctx context.Context, plaintext string) (gateway.
 	return gateway.VerifiedKey{Name: key.Name, Role: key.Role, Namespaces: key.Namespaces}, nil
 }
 
+// AuthenticationTransactor adapts the repository bundle to the
+// authentication slice's one-method Persistence port.
+type AuthenticationTransactor struct {
+	Bundle *repository.Bundle
+}
+
+// Transact runs fn inside one bundle transaction, handing it the
+// authentication Tx surface the bundle implements.
+func (a AuthenticationTransactor) Transact(ctx context.Context, fn func(context.Context, authentication.Tx) error) error {
+	return a.Bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
+		repos, ok := tx.(repository.Repositories)
+		if !ok {
+			return fmt.Errorf("bootstrap: %w", ErrWrongTx)
+		}
+		return fn(ctx, repos)
+	})
+}
+
 // SeedBootstrapAdminKey mints the system admin key on first start when
 // no keys exist (section 8). Plaintext comes from
 // CHRONOS_BOOTSTRAP_ADMIN_KEY when set, otherwise it is minted and
 // printed once to stderr.
-func SeedBootstrapAdminKey(ctx context.Context, svc *authentication.Service, bundle *repository.Bundle) error {
+func SeedBootstrapAdminKey(ctx context.Context, svc *authentication.Service) error {
 	if ctx == nil {
 		return ErrNilContext
 	}
@@ -53,7 +71,9 @@ func SeedBootstrapAdminKey(ctx context.Context, svc *authentication.Service, bun
 		envKey = base64.RawURLEncoding.EncodeToString(raw)
 		fmt.Fprintln(os.Stderr, "chronos bootstrap admin key (print once):", envKey)
 	}
-	_, _, err = svc.MintWithPlaintext(ctx, "bootstrap-admin", authentication.RoleAdmin,
-		[]string{authentication.SystemNamespace}, envKey)
+	_, _, err = svc.MintWithPlaintext(ctx, authentication.MintPlaintextRequest{
+		Name: "bootstrap-admin", Role: authentication.RoleAdmin,
+		Namespaces: []string{authentication.SystemNamespace}, Plaintext: envKey,
+	})
 	return err
 }

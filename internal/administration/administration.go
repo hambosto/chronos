@@ -2,16 +2,11 @@ package administration
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"uuid"
 
 	"github.com/ccoveille/go-safecast/v2"
-	"github.com/hambosto/chronos/internal/persistence"
-	"github.com/hambosto/chronos/internal/persistence/query"
-	"github.com/hambosto/chronos/internal/persistence/repository"
-	"github.com/hambosto/chronos/internal/persistence/repository/namespace"
 	"github.com/hambosto/chronos/internal/settings"
 )
 
@@ -30,74 +25,90 @@ var ErrDeleteNotConfirmed = errors.New("administration: namespace delete require
 // ErrNilContext reports a nil context (section 18.3).
 var ErrNilContext = errors.New("administration: context must not be nil")
 
-// ErrWrongTx reports a transaction function handed a non-bundle Tx.
-// The bundle always supplies repository.Repositories; anything else
-// is a wiring bug in bootstrap.
-var ErrWrongTx = errors.New("administration: wrong transaction type")
+// ErrInvalidName reports an empty or over-long namespace name.
+var ErrInvalidName = errors.New("administration: invalid namespace name")
+
+// Retention bounds (Appendix A): default 72h, minimum 1h local / 24h global.
+const (
+	DefaultRetentionSeconds   = 72 * 60 * 60
+	MinRetentionLocalSeconds  = 60 * 60
+	MinRetentionGlobalSeconds = 24 * 60 * 60
+)
 
 // Namespace is the administration view of a namespace row.
 type Namespace struct {
-	ID            uuid.UUID
-	Name          string
-	State         string
-	RetentionDays int64
-	Description   string
-	IsGlobal      bool
-	ActiveCluster string
-	Data          map[string]string
+	ID               uuid.UUID
+	Name             string
+	State            string
+	RetentionSeconds int64
+	Description      string
+	IsGlobal         bool
+	ActiveCluster    string
+	Data             map[string]string
+}
+
+// RegisterRequest carries one namespace registration. RetentionSeconds
+// 0 means the Appendix A default (72h).
+type RegisterRequest struct {
+	Name             string
+	Description      string
+	RetentionSeconds int64
+	IsGlobal         bool
+	ActiveCluster    string
+	Data             map[string]string
 }
 
 // Service is the namespace administration service (section 17.1). It
-// holds no state beyond the bundle; every operation is one
-// Bundle.Transact call at a caller-supplied database timestamp
-// (section 18.6: no wall-clock reads in domain code).
+// holds no state beyond its persistence port; every operation is one
+// transaction stamped by the database (section 18.6).
 type Service struct {
-	bundle *repository.Bundle
+	persistence Persistence
 }
 
-// New constructs the administration service over the bundle.
-func New(bundle *repository.Bundle) *Service {
-	return &Service{bundle: bundle}
+// New constructs the administration service over its persistence port.
+func New(persistence Persistence) *Service {
+	return &Service{persistence: persistence}
 }
 
 // RegisterNamespace creates a namespace with a UUIDv7 id minted here
-// (section 18.6: IDs at the edges). Retention 0 is rejected.
-func (s *Service) RegisterNamespace(ctx context.Context, name string, retentionDays int64, isGlobal bool, activeCluster string, data map[string]string) (uuid.UUID, error) {
+// (section 18.6: IDs at the edges). Retention 0 selects the 72h
+// default; explicit values below the local/global floors are rejected.
+func (s *Service) RegisterNamespace(ctx context.Context, in RegisterRequest) (uuid.UUID, error) {
 	if ctx == nil {
 		return uuid.UUID{}, ErrNilContext
 	}
-	if retentionDays <= 0 {
+	if in.Name == "" {
+		return uuid.UUID{}, ErrInvalidName
+	}
+	if verdict := settings.Defaults().CheckIdentifier(len(in.Name)); verdict.Level == settings.LevelError {
+		return uuid.UUID{}, fmt.Errorf("administration: %s: %w", verdict.Cause, ErrInvalidName)
+	}
+	retention := in.RetentionSeconds
+	if retention == 0 {
+		retention = DefaultRetentionSeconds
+	}
+	if retention < 0 {
 		return uuid.UUID{}, ErrInvalidRetention
 	}
-	if verdict := settings.Defaults().CheckIdentifier(len(name)); verdict.Level == settings.LevelError {
-		return uuid.UUID{}, fmt.Errorf("administration: %s: %w", verdict.Cause, ErrInvalidRetention)
+	minimum := int64(MinRetentionLocalSeconds)
+	if in.IsGlobal {
+		minimum = MinRetentionGlobalSeconds
 	}
-	retention, err := safecast.Convert[int32](retentionDays)
-	if err != nil {
+	if retention < minimum {
+		return uuid.UUID{}, ErrInvalidRetention
+	}
+	if _, err := safecast.Convert[int64](retention); err != nil {
 		return uuid.UUID{}, fmt.Errorf("administration: retention overflow: %w", err)
 	}
 	id := uuid.NewV7()
-	var dataJSON []byte
-	if data != nil {
-		var err error
-		dataJSON, err = json.Marshal(data)
-		if err != nil {
-			return uuid.UUID{}, fmt.Errorf("administration: marshal data: %w", err)
-		}
+	ns := Namespace{
+		ID: id, Name: in.Name, State: "registered",
+		RetentionSeconds: retention, Description: in.Description,
+		IsGlobal: in.IsGlobal, ActiveCluster: in.ActiveCluster,
+		Data: in.Data,
 	}
-	err = s.bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
-		repos, ok := tx.(repository.Repositories)
-		if !ok {
-			return fmt.Errorf("administration: %w", ErrWrongTx)
-		}
-		if !ok {
-			return fmt.Errorf("administration: %w", ErrWrongTx)
-		}
-		return repos.Namespaces.Insert(ctx, namespace.InsertParams{
-			ID: id, Name: name, RetentionDays: retention,
-			IsGlobal: isGlobal, ActiveCluster: activeCluster,
-			Data: dataJSON, Now: repos.Now(),
-		})
+	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+		return tx.InsertNamespace(ctx, InsertNamespace{Namespace: ns, CreatedAt: tx.Now()})
 	})
 	if err != nil {
 		return uuid.UUID{}, err
@@ -105,38 +116,22 @@ func (s *Service) RegisterNamespace(ctx context.Context, name string, retentionD
 	return id, nil
 }
 
-// DescribeNamespace returns one namespace by name.
+// DescribeNamespace returns one namespace by name; deleted namespaces
+// do not describe.
 func (s *Service) DescribeNamespace(ctx context.Context, name string) (Namespace, error) {
 	if ctx == nil {
 		return Namespace{}, ErrNilContext
 	}
 	var out Namespace
-	err := s.bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
-		repos, ok := tx.(repository.Repositories)
-		if !ok {
-			return fmt.Errorf("administration: %w", ErrWrongTx)
+	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+		row, err := tx.NamespaceByName(ctx, name)
+		if err != nil {
+			return err
 		}
-		row, err := repos.Namespaces.GetByName(ctx, name)
-		if err != nil || row.State == "deleted" {
+		if row.State == "deleted" {
 			return ErrNamespaceNotFound
 		}
-		out = Namespace{
-			ID: row.ID, Name: row.Name, State: row.State,
-			RetentionDays: int64(row.RetentionDays),
-			IsGlobal:      row.IsGlobal,
-		}
-		if row.Description != nil {
-			out.Description = *row.Description
-		}
-		if row.ActiveCluster != nil {
-			out.ActiveCluster = *row.ActiveCluster
-		}
-		if row.Archival != nil {
-			// archival is the JSONB data map carrier in this slice.
-			if err := json.Unmarshal(row.Archival, &out.Data); err != nil {
-				return fmt.Errorf("administration: decode data: %w", err)
-			}
-		}
+		out = row
 		return nil
 	})
 	if err != nil {
@@ -154,22 +149,12 @@ func (s *Service) ListNamespaces(ctx context.Context, prefix string, limit int32
 		limit = 100
 	}
 	var out []Namespace
-	err := s.bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
-		repos, ok := tx.(repository.Repositories)
-		if !ok {
-			return fmt.Errorf("administration: %w", ErrWrongTx)
-		}
-		rows, err := repos.Namespaces.List(ctx, prefix, 0, limit)
+	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+		rows, err := tx.ListNamespaces(ctx, ListNamespacesQuery{Prefix: prefix, Limit: limit})
 		if err != nil {
-			return fmt.Errorf("administration: list namespaces: %w", err)
+			return err
 		}
-		out = make([]Namespace, 0, len(rows))
-		for _, row := range rows {
-			out = append(out, Namespace{
-				ID: row.ID, Name: row.Name, State: row.State,
-				RetentionDays: int64(row.RetentionDays),
-			})
-		}
+		out = rows
 		return nil
 	})
 	if err != nil {
@@ -178,60 +163,46 @@ func (s *Service) ListNamespaces(ctx context.Context, prefix string, limit int32
 	return out, nil
 }
 
-// UpdateNamespace updates the description by name.
+// UpdateNamespace updates the description by name; deleted namespaces
+// cannot be updated.
 func (s *Service) UpdateNamespace(ctx context.Context, name, description string) error {
 	if ctx == nil {
 		return ErrNilContext
 	}
-	return s.bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
-		repos, ok := tx.(repository.Repositories)
-		if !ok {
-			return fmt.Errorf("administration: %w", ErrWrongTx)
-		}
-		row, err := repos.Namespaces.GetByName(ctx, name)
+	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+		row, err := tx.NamespaceByName(ctx, name)
 		if err != nil {
+			return err
+		}
+		if row.State == "deleted" {
 			return ErrNamespaceNotFound
 		}
-		return repos.Namespaces.Update(ctx, query.UpdateNamespaceParams{
-			RetentionDays: row.RetentionDays, Description: &description,
-			IsGlobal: row.IsGlobal, ActiveCluster: row.ActiveCluster,
-			Archival: row.Archival, State: row.State,
-			RestoreRecord:                 row.RestoreRecord,
-			CapabilityOverrides:           row.CapabilityOverrides,
-			CustomIndexedAttributeAliases: row.CustomIndexedAttributeAliases,
-			ID:                            row.ID,
-		})
+		row.Description = description
+		return tx.UpdateNamespace(ctx, row)
 	})
 }
 
-// DeprecateNamespace marks a namespace deprecated.
+// DeprecateNamespace marks a namespace deprecated; deleted namespaces
+// cannot be deprecated.
 func (s *Service) DeprecateNamespace(ctx context.Context, name string) error {
 	if ctx == nil {
 		return ErrNilContext
 	}
-	return s.bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
-		repos, ok := tx.(repository.Repositories)
-		if !ok {
-			return fmt.Errorf("administration: %w", ErrWrongTx)
-		}
-		row, err := repos.Namespaces.GetByName(ctx, name)
+	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+		row, err := tx.NamespaceByName(ctx, name)
 		if err != nil {
+			return err
+		}
+		if row.State == "deleted" {
 			return ErrNamespaceNotFound
 		}
-		return repos.Namespaces.Update(ctx, query.UpdateNamespaceParams{
-			RetentionDays: row.RetentionDays, Description: row.Description,
-			IsGlobal: row.IsGlobal, ActiveCluster: row.ActiveCluster,
-			Archival: row.Archival, State: "deprecated",
-			RestoreRecord:                 row.RestoreRecord,
-			CapabilityOverrides:           row.CapabilityOverrides,
-			CustomIndexedAttributeAliases: row.CustomIndexedAttributeAliases,
-			ID:                            row.ID,
-		})
+		row.State = "deprecated"
+		return tx.UpdateNamespace(ctx, row)
 	})
 }
 
 // DeleteNamespace marks a namespace deleted (async purge is a
-// background job; confirm=true is required, DECISIONS §58 A2).
+// background job; confirm=true is required, DECISIONS section 58 A2).
 // Re-deleting a deleting namespace is idempotent success.
 func (s *Service) DeleteNamespace(ctx context.Context, name string, confirm bool) error {
 	if ctx == nil {
@@ -240,26 +211,15 @@ func (s *Service) DeleteNamespace(ctx context.Context, name string, confirm bool
 	if !confirm {
 		return ErrDeleteNotConfirmed
 	}
-	return s.bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
-		repos, ok := tx.(repository.Repositories)
-		if !ok {
-			return fmt.Errorf("administration: %w", ErrWrongTx)
-		}
-		row, err := repos.Namespaces.GetByName(ctx, name)
+	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+		row, err := tx.NamespaceByName(ctx, name)
 		if err != nil {
-			return ErrNamespaceNotFound
+			return err
 		}
 		if row.State == "deleted" {
 			return nil
 		}
-		return repos.Namespaces.Update(ctx, query.UpdateNamespaceParams{
-			RetentionDays: row.RetentionDays, Description: row.Description,
-			IsGlobal: row.IsGlobal, ActiveCluster: row.ActiveCluster,
-			Archival: row.Archival, State: "deleted",
-			RestoreRecord:                 row.RestoreRecord,
-			CapabilityOverrides:           row.CapabilityOverrides,
-			CustomIndexedAttributeAliases: row.CustomIndexedAttributeAliases,
-			ID:                            row.ID,
-		})
+		row.State = "deleted"
+		return tx.UpdateNamespace(ctx, row)
 	})
 }
