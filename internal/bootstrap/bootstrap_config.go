@@ -16,7 +16,6 @@ import (
 	"github.com/hambosto/chronos/internal/configuration"
 	"github.com/hambosto/chronos/internal/gateway"
 	"github.com/hambosto/chronos/internal/observability"
-	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/pool"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.uber.org/zap"
@@ -51,8 +50,8 @@ type Server struct {
 // roles, builds the logger and metrics registry, opens the PostgreSQL
 // pool, applies pending migrations, and handles the bootstrap admin key
 // (CHRONOS_BOOTSTRAP_ADMIN_KEY when set, otherwise minted and printed
-// once to stderr). The two-store selection is PostgreSQL for both
-// stores (DECISIONS section 21/53).
+// once to stderr). Both stores are PostgreSQL in the same database
+// (DECISIONS section 21/56/57); the pool below is the only datastore.
 func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 	if ctx == nil {
 		return nil, ErrNilContext
@@ -64,17 +63,6 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 		if role != configuration.RoleAllServices && !slices.Contains(configuration.AllRoles(), role) {
 			return nil, fmt.Errorf("%w: %q", ErrInvalidRole, role)
 		}
-	}
-	stores := persistence.Config{
-		DefaultStore: "default",
-		CatalogStore: "catalog",
-		Datastores: map[string]persistence.StoreConfig{
-			"default": {Name: "default", DatabaseName: "chronos"},
-			"catalog": {Name: "catalog", DatabaseName: "chronos"},
-		},
-	}
-	if err := stores.Validate(); err != nil {
-		return nil, err
 	}
 	logger, err := observability.NewLogger(cfg.Logging.Level, cfg.Logging.OutputFile)
 	if err != nil {
