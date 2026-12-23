@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	chronos "github.com/hambosto/chronos/api/chronos"
@@ -13,7 +14,7 @@ import (
 // returns a zero Task with nil error after the server timeout;
 // callers loop.
 func (c *Client) PollWorkflowTask(ctx context.Context, queue, identity string, timeout time.Duration) (Task, error) {
-	callCtx, cancel, err := c.callCtx(ctx)
+	callCtx, cancel, err := c.CallContext(ctx)
 	if err != nil {
 		return Task{}, err
 	}
@@ -21,7 +22,7 @@ func (c *Client) PollWorkflowTask(ctx context.Context, queue, identity string, t
 	if identity == "" {
 		return Task{}, ErrIdentityRequired
 	}
-	_, workerClient := c.clients()
+	_, workerClient := c.Clients()
 	resp, err := workerClient.PollWorkflowTasks(callCtx, &chronos.PollWorkflowTasksRequest{
 		Namespace:      c.opts.Namespace,
 		Queue:          queue,
@@ -29,17 +30,21 @@ func (c *Client) PollWorkflowTask(ctx context.Context, queue, identity string, t
 		TimeoutSeconds: int64(timeout / time.Second),
 	})
 	if err != nil {
-		return Task{}, translate(err)
+		return Task{}, c.TranslateError(err)
 	}
 	if len(resp.GetTaskToken()) == 0 {
 		return Task{}, nil
 	}
 	history := make([]HistoryEvent, 0, len(resp.GetHistoryEvents()))
 	for _, payload := range resp.GetHistoryEvents() {
+		eventID, parseErr := strconv.ParseInt(payload.GetMetadata()["event_id"], 10, 64)
+		if parseErr != nil {
+			eventID = 0
+		}
 		history = append(history, HistoryEvent{
 			Type:    payload.GetMetadata()["event_type"],
-			EventID: parseEventID(payload.GetMetadata()["event_id"]),
-			Data:    payloadToSDK(payload),
+			EventID: eventID,
+			Data:    converter.Payload{Metadata: payload.GetMetadata(), Data: payload.GetData()},
 		})
 	}
 	return Task{
@@ -56,7 +61,7 @@ func (c *Client) PollWorkflowTask(ctx context.Context, queue, identity string, t
 
 // CompleteWorkflowTask applies one completion (I4/I6).
 func (c *Client) CompleteWorkflowTask(ctx context.Context, token []byte, commands []Command) error {
-	callCtx, cancel, err := c.callCtx(ctx)
+	callCtx, cancel, err := c.CallContext(ctx)
 	if err != nil {
 		return err
 	}
@@ -65,46 +70,46 @@ func (c *Client) CompleteWorkflowTask(ctx context.Context, token []byte, command
 	for _, command := range commands {
 		wireCommands = append(wireCommands, &chronos.WorkflowTaskCommand{
 			Kind:    command.Kind,
-			Result:  payloadToWire(command.Result),
-			Failure: payloadToWire(command.Failure),
+			Result:  &chronos.Payload{Metadata: command.Result.Metadata, Data: command.Result.Data},
+			Failure: &chronos.Payload{Metadata: command.Failure.Metadata, Data: command.Failure.Data},
 		})
 	}
-	_, workerClient := c.clients()
+	_, workerClient := c.Clients()
 	_, err = workerClient.CompleteWorkflowTask(callCtx, &chronos.CompleteWorkflowTaskRequest{
 		TaskToken: token, Commands: wireCommands,
 	})
 	if err != nil {
-		return translate(err)
+		return c.TranslateError(err)
 	}
 	return nil
 }
 
 // FailWorkflowTask records a task failure (section 7.2.6).
 func (c *Client) FailWorkflowTask(ctx context.Context, token []byte, cause string) error {
-	callCtx, cancel, err := c.callCtx(ctx)
+	callCtx, cancel, err := c.CallContext(ctx)
 	if err != nil {
 		return err
 	}
 	defer cancel()
-	_, workerClient := c.clients()
+	_, workerClient := c.Clients()
 	_, err = workerClient.FailWorkflowTask(callCtx, &chronos.FailWorkflowTaskRequest{
 		TaskToken: token, Cause: cause,
 	})
-	return translate(err)
+	return c.TranslateError(err)
 }
 
 // TimeoutWorkflowTask records a task timeout (section 7.2.6).
 func (c *Client) TimeoutWorkflowTask(ctx context.Context, token []byte) error {
-	callCtx, cancel, err := c.callCtx(ctx)
+	callCtx, cancel, err := c.CallContext(ctx)
 	if err != nil {
 		return err
 	}
 	defer cancel()
-	_, workerClient := c.clients()
+	_, workerClient := c.Clients()
 	_, err = workerClient.TimeoutWorkflowTask(callCtx, &chronos.TimeoutWorkflowTaskRequest{
 		TaskToken: token,
 	})
-	return translate(err)
+	return c.TranslateError(err)
 }
 
 // Task is one delivered workflow task (section 7.2 step 2).
@@ -137,12 +142,4 @@ type Command struct {
 	Result converter.Payload
 	// Failure carries the FailWorkflow failure payload.
 	Failure converter.Payload
-}
-
-// payloadToSDK bridges wire payloads to converter payloads.
-func payloadToSDK(p *chronos.Payload) converter.Payload {
-	if p == nil {
-		return converter.Payload{}
-	}
-	return converter.Payload{Metadata: p.GetMetadata(), Data: p.GetData()}
 }

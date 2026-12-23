@@ -96,8 +96,8 @@ func (w *Worker) RegisterWorkflow(name string, fn WorkflowFunc) error {
 // TaskQueue returns the worker's queue.
 func (w *Worker) TaskQueue() string { return w.taskQueue }
 
-// identity returns the poll identity (options win, then client).
-func (w *Worker) identity() string {
+// Identity returns the poll identity (options win, then client).
+func (w *Worker) Identity() string {
 	if w.opts.Identity != "" {
 		return w.opts.Identity
 	}
@@ -107,8 +107,8 @@ func (w *Worker) identity() string {
 	return "worker"
 }
 
-// workflowFn resolves a registered function by type name.
-func (w *Worker) workflowFn(name string) (WorkflowFunc, bool) {
+// WorkflowFuncFor resolves a registered function by type name.
+func (w *Worker) WorkflowFuncFor(name string) (WorkflowFunc, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	fn, ok := w.workflows[name]

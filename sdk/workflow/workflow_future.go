@@ -80,7 +80,7 @@ type Future[T any] struct {
 // ApplicationError (never a panic, section 18a.8).
 func (f *Future[T]) Get(ctx Context) (T, error) {
 	var zero T
-	scope, ok := scopeOf(ctx)
+	scope, ok := ctx.(*SchedulerScope)
 	if !ok {
 		return zero, ErrNoScheduler
 	}
@@ -123,15 +123,42 @@ func NewSettableFuture[T any]() (*Future[T], *SettableFuture[T]) {
 
 // Set resolves the future with a value (second Set errors).
 func (s *SettableFuture[T]) Set(value T) error {
-	return s.resolve(value, nil)
+	return s.Resolve(value, nil)
 }
 
 // SetError resolves the future with an error.
 func (s *SettableFuture[T]) SetError(err error) error {
-	return s.resolve(nil, err)
+	return s.Resolve(nil, err)
 }
 
-func (s *SettableFuture[T]) resolve(value any, err error) error {
+// ResolveFirst resolves the future with a value or error on the
+// sole-setter path (GoFuture): the first resolver wins and later
+// resolutions are no-ops, so the spawning coroutine needs no
+// error handling. Public Set/SetError keep checked semantics.
+func (s *SettableFuture[T]) ResolveFirst(value any, err error) {
+	f := s.future
+	f.mu.Lock()
+	if f.set {
+		f.mu.Unlock()
+		return
+	}
+	f.set = true
+	f.value = value
+	f.err = err
+	waiters := f.waiters
+	f.waiters = nil
+	wake := f.wake
+	f.mu.Unlock()
+	if wake != nil {
+		for _, id := range waiters {
+			wake(id)
+		}
+	}
+}
+
+// Resolve resolves the future with a value or error; a second
+// resolution returns ErrSettableClosed.
+func (s *SettableFuture[T]) Resolve(value any, err error) error {
 	f := s.future
 	f.mu.Lock()
 	if f.set {
@@ -177,7 +204,7 @@ func NewSelector(cases ...func() bool) *Selector {
 // Select parks until some branch is ready, then runs the first
 // ready branch (deterministic slice order) and returns its index.
 func (s *Selector) Select(ctx Context) (int, error) {
-	scope, ok := scopeOf(ctx)
+	scope, ok := ctx.(*SchedulerScope)
 	if !ok {
 		return -1, ErrNoScheduler
 	}
@@ -199,25 +226,17 @@ func (s *Selector) Select(ctx Context) (int, error) {
 // the M2.6 runtime do); until then Get parks until Set wakes it.
 func GoFuture[T any](ctx Context, fn func(Context) (T, error)) *Future[T] {
 	future, settable := NewSettableFuture[T]()
-	scope, ok := scopeOf(ctx)
+	scope, ok := ctx.(*SchedulerScope)
 	if !ok {
-		if err := settable.SetError(ErrNoScheduler); err != nil {
-			panic(err)
-		}
+		// No dispatcher owns this call: resolve with the
+		// no-scheduler error so Get fails typed, never parks.
+		settable.ResolveFirst(nil, ErrNoScheduler)
 		return future
 	}
 	parent := scope
 	scope.scope.Spawn(func(inner coroutine.Scope) {
-		result, err := fn(&schedulerScope{scope: inner, now: parent.now, info: parent.info})
-		if err != nil {
-			if setErr := settable.SetError(err); setErr != nil {
-				panic(setErr)
-			}
-			return
-		}
-		if setErr := settable.Set(result); setErr != nil {
-			panic(setErr)
-		}
+		result, err := fn(&SchedulerScope{scope: inner, now: parent.now, info: parent.info})
+		settable.ResolveFirst(result, err)
 	})
 	return future
 }

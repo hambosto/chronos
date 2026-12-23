@@ -63,9 +63,9 @@ type TimeoutRequest struct {
 	Token []byte
 }
 
-// workflowTaskState is the decoded in-flight task record in mutable
+// WorkflowTaskState is the decoded in-flight task record in mutable
 // state (claim writes it; complete/fail/timeout consume it).
-type workflowTaskState struct {
+type WorkflowTaskState struct {
 	ScheduledEventID int64   `json:"scheduled_event_id"`
 	StartedEventID   int64   `json:"started_event_id"`
 	Attempt          int32   `json:"attempt"`
@@ -461,22 +461,22 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, in BufferRequest)
 // LockedWorkflowTask decodes the in-flight record from a locked
 // execution row's mutable state. Missing record is ErrStaleToken:
 // no outstanding task means no token can be valid (I3/I6).
-func (s *Service) LockedWorkflowTask(row Execution) (workflowTaskState, error) {
+func (s *Service) LockedWorkflowTask(row Execution) (WorkflowTaskState, error) {
 	var mutable map[string]any
 	if err := json.Unmarshal(row.MutableState, &mutable); err != nil {
-		return workflowTaskState{}, fmt.Errorf("execution: decode mutable state: %w", err)
+		return WorkflowTaskState{}, fmt.Errorf("execution: decode mutable state: %w", err)
 	}
 	raw, ok := mutable["workflow_task"]
 	if !ok {
-		return workflowTaskState{}, ErrStaleToken
+		return WorkflowTaskState{}, ErrStaleToken
 	}
 	data, err := json.Marshal(raw)
 	if err != nil {
-		return workflowTaskState{}, fmt.Errorf("execution: workflow task state: %w", err)
+		return WorkflowTaskState{}, fmt.Errorf("execution: workflow task state: %w", err)
 	}
-	var state workflowTaskState
+	var state WorkflowTaskState
 	if err := json.Unmarshal(data, &state); err != nil {
-		return workflowTaskState{}, fmt.Errorf("execution: workflow task state: %w", err)
+		return WorkflowTaskState{}, fmt.Errorf("execution: workflow task state: %w", err)
 	}
 	return state, nil
 }
@@ -485,7 +485,7 @@ func (s *Service) LockedWorkflowTask(row Execution) (workflowTaskState, error) {
 // recorded when present), schedules the next task at attempt+1,
 // clears the in-flight record, and notifies pollers — all inside
 // the caller's transaction (section 7.2.6).
-func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Execution, state workflowTaskState, eventType, cause string) error {
+func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Execution, state WorkflowTaskState, eventType, cause string) error {
 	now := tx.Now()
 	var mutable map[string]any
 	if err := json.Unmarshal(row.MutableState, &mutable); err != nil {

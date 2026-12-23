@@ -90,31 +90,39 @@ func (c JSONConverter) ToFailure(v any) (Payload, error) {
 		return Payload{Metadata: map[string]string{"encoding": "json"}, Data: []byte("null")}, nil
 	}
 	if err, ok := v.(error); ok {
-		attrs := map[string]any{"message": err.Error()}
-		return Payload{Metadata: map[string]string{"encoding": "json"}, Data: mustJSON(attrs)}, nil
+		data, marshalErr := json.Marshal(map[string]any{"message": err.Error()})
+		if marshalErr != nil {
+			return Payload{}, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, marshalErr)
+		}
+		return Payload{Metadata: map[string]string{"encoding": "json"}, Data: data}, nil
 	}
-	return Payload{Metadata: map[string]string{"encoding": "json"}, Data: mustJSON(map[string]any{"value": v})}, nil
+	data, err := json.Marshal(map[string]any{"value": v})
+	if err != nil {
+		return Payload{}, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
+	}
+	return Payload{Metadata: map[string]string{"encoding": "json"}, Data: data}, nil
 }
 
-// FromFailure decodes a failure Payload into a generic error value
-// carrying the recorded message.
+// FailureError is a decoded recorded failure (section 9):
+// callers match it with errors.As instead of string compares.
+type FailureError struct {
+	// Message is the recorded failure message.
+	Message string
+}
+
+// Error returns the recorded failure message.
+func (e *FailureError) Error() string { return e.Message }
+
+// FromFailure decodes a failure Payload into a *FailureError
+// carrying the recorded message (or the raw attributes when no
+// message was recorded).
 func (c JSONConverter) FromFailure(p Payload) (any, error) {
 	var attrs map[string]any
 	if err := json.Unmarshal(p.Data, &attrs); err != nil {
 		return nil, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
 	}
 	if message, ok := attrs["message"].(string); ok {
-		return errors.New(message), nil
+		return &FailureError{Message: message}, nil
 	}
 	return attrs, nil
-}
-
-// mustJSON marshals best-effort for failure attribute shapes the
-// caller already validated as JSON-safe values.
-func mustJSON(v any) []byte {
-	data, err := json.Marshal(v)
-	if err != nil {
-		return []byte("{}")
-	}
-	return data
 }

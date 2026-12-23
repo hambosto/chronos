@@ -12,51 +12,45 @@ import (
 // execution (no dispatcher owns the coroutine).
 var ErrNoScheduler = errors.New("workflow: no scheduler")
 
-// schedulerScope adapts a coroutine.Scope to the workflow Context
+// SchedulerScope adapts a coroutine.Scope to the workflow Context
 // surface (section 9.7). Workflow code never sees coroutine types.
-type schedulerScope struct {
+type SchedulerScope struct {
 	scope coroutine.Scope
 	now   time.Time
 	info  ExecutionInfo
 }
 
 // Done returns the teardown channel.
-func (s *schedulerScope) Done() <-chan struct{} { return s.scope.Done() }
+func (s *SchedulerScope) Done() <-chan struct{} { return s.scope.Done() }
 
 // Err returns the teardown cause.
-func (s *schedulerScope) Err() error { return s.scope.Err() }
+func (s *SchedulerScope) Err() error { return s.scope.Err() }
 
 // Deadline returns no deadline (timer deadlines are scheduler
 // events, M4.1).
-func (s *schedulerScope) Deadline() (time.Time, bool) { return time.Time{}, false }
+func (s *SchedulerScope) Deadline() (time.Time, bool) { return time.Time{}, false }
 
 // Value returns nil (scheduler values land with replay, M2.6).
-func (s *schedulerScope) Value(key any) any { return nil }
+func (s *SchedulerScope) Value(key any) any { return nil }
 
 // Now returns the execution's deterministic time.
-func (s *schedulerScope) Now() time.Time { return s.now }
-
-// scopeOf extracts the dispatcher scope from a workflow context.
-func scopeOf(ctx Context) (*schedulerScope, bool) {
-	scope, ok := ctx.(*schedulerScope)
-	return scope, ok
-}
+func (s *SchedulerScope) Now() time.Time { return s.now }
 
 // Go launches a deterministic coroutine on the workflow scheduler.
 func Go(ctx Context, fn func(Context)) {
-	scope, ok := scopeOf(ctx)
+	scope, ok := ctx.(*SchedulerScope)
 	if !ok || scope.scope == nil {
 		return
 	}
 	parent := scope
 	scope.scope.Spawn(func(inner coroutine.Scope) {
-		fn(&schedulerScope{scope: inner, now: parent.now, info: parent.info})
+		fn(&SchedulerScope{scope: inner, now: parent.now, info: parent.info})
 	})
 }
 
 // Now returns deterministic workflow time (event timestamps).
 func Now(ctx Context) time.Time {
-	if scope, ok := scopeOf(ctx); ok {
+	if scope, ok := ctx.(*SchedulerScope); ok {
 		return scope.now
 	}
 	return time.Time{}
@@ -64,7 +58,7 @@ func Now(ctx Context) time.Time {
 
 // GetInfo returns the current workflow info.
 func GetInfo(ctx Context) ExecutionInfo {
-	if scope, ok := scopeOf(ctx); ok {
+	if scope, ok := ctx.(*SchedulerScope); ok {
 		return scope.info
 	}
 	return ExecutionInfo{}
@@ -86,19 +80,20 @@ type ExecutionInfo struct {
 
 // Yield cooperatively yields to other ready coroutines.
 func Yield(ctx Context) {
-	if scope, ok := scopeOf(ctx); ok && scope.scope != nil {
+	if scope, ok := ctx.(*SchedulerScope); ok && scope.scope != nil {
 		scope.scope.Yield()
 	}
 }
 
 // Sleep parks the current coroutine until a timer wake (timer
-// rows land M4.1; M2.5 proves park mechanics with wakes).
-func Sleep(ctx Context, d time.Duration) {
-	if scope, ok := scopeOf(ctx); ok && scope.scope != nil {
+// rows land M4.1; M2.5 proves park mechanics with wakes). A park
+// error means the task is being torn down: the coroutine exits
+// without further work, so Sleep simply returns.
+func Sleep(ctx Context, _ time.Duration) {
+	if scope, ok := ctx.(*SchedulerScope); ok && scope.scope != nil {
 		if err := scope.scope.Park(); err != nil {
-			panic(err)
+			return // teardown: the coroutine exits without waking
 		}
-		_ = d
 	}
 }
 
@@ -124,7 +119,7 @@ func (s *Scheduler) Spawn(fn func(Context)) {
 	info := s.info
 	now := s.now
 	s.sched.Spawn(func(inner coroutine.Scope) {
-		fn(&schedulerScope{scope: inner, now: now, info: info})
+		fn(&SchedulerScope{scope: inner, now: now, info: info})
 	})
 }
 

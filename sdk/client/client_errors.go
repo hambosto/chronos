@@ -1,7 +1,6 @@
 package client
 
 import (
-	"context"
 	"errors"
 )
 
@@ -140,12 +139,6 @@ func (e *ChildWorkflowError) Unwrap() error { return e.Cause }
 
 // IsCanceled reports whether err is a CanceledError.
 func IsCanceled(err error) bool {
-	var canceled *CanceledError
-	return errors.As(err, &canceled)
-}
-
-// isContextError reports ctx cancellation/deadline errors so the
-// error translator preserves them under ServerError.Unwrap.
-func isContextError(err error) bool {
-	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+	_, ok := errors.AsType[*CanceledError](err)
+	return ok
 }

@@ -74,15 +74,15 @@ type Event struct {
 	PanicValue any
 }
 
-// parked is one coroutine slot (dispatcher-owned while parked).
-type parked struct {
+// Parked is one coroutine slot (dispatcher-owned while parked).
+type Parked struct {
 	id     int
 	resume chan struct{}
-	scope  *scope
+	scope  *Runner
 }
 
-// scope is the Scope implementation bound to one coroutine.
-type scope struct {
+// Runner is the Scope implementation bound to one coroutine.
+type Runner struct {
 	sched  *Scheduler
 	id     int
 	resume chan struct{}
@@ -90,10 +90,10 @@ type scope struct {
 }
 
 // Done returns the teardown channel.
-func (c *scope) Done() <-chan struct{} { return c.done }
+func (c *Runner) Done() <-chan struct{} { return c.done }
 
 // Err returns ErrSchedulerStopped after teardown begins.
-func (c *scope) Err() error {
+func (c *Runner) Err() error {
 	select {
 	case <-c.done:
 		return ErrSchedulerStopped
@@ -103,11 +103,11 @@ func (c *scope) Err() error {
 }
 
 // ID returns the coroutine index.
-func (c *scope) ID() int { return c.id }
+func (c *Runner) ID() int { return c.id }
 
 // Park sends EventParked then blocks on the private resume
 // channel or teardown — never on a real channel/mutex.
-func (c *scope) Park() error {
+func (c *Runner) Park() error {
 	select {
 	case c.sched.events <- Event{Kind: EventParked, ID: c.id}:
 	case <-c.done:
@@ -122,7 +122,7 @@ func (c *scope) Park() error {
 }
 
 // Yield sends EventYield then blocks until resumed or torn down.
-func (c *scope) Yield() {
+func (c *Runner) Yield() {
 	select {
 	case c.sched.events <- Event{Kind: EventYield, ID: c.id}:
 	case <-c.done:
@@ -137,7 +137,7 @@ func (c *scope) Yield() {
 // Spawn queues a new coroutine on the dispatcher. The spawner
 // parks after sending (like Yield), preserving the one-event-
 // per-resume invariant the dispatcher relies on.
-func (c *scope) Spawn(fn Coroutine) {
+func (c *Runner) Spawn(fn Coroutine) {
 	select {
 	case c.sched.events <- Event{Kind: EventSpawn, ID: c.id, Spawn: fn}:
 	case <-c.done:
@@ -158,7 +158,7 @@ type Scheduler struct {
 	events     chan Event
 	wake       chan int
 	done       chan struct{}
-	parkedList []parked
+	parkedList []Parked
 	nextID     int
 	wg         sync.WaitGroup
 }
@@ -197,9 +197,9 @@ func (s *Scheduler) Run(ctx context.Context) error {
 	if ctx == nil {
 		return ErrSchedulerStopped
 	}
-	ready := make([]parked, 0, len(s.coroutines))
+	ready := make([]Parked, 0, len(s.coroutines))
 	for _, fn := range s.coroutines {
-		ready = append(ready, s.start(fn))
+		ready = append(ready, s.Start(fn))
 	}
 	s.coroutines = nil
 	var panicErr error
@@ -214,9 +214,9 @@ func (s *Scheduler) Run(ctx context.Context) error {
 			// Blocked: wait for a wake or cancellation.
 			select {
 			case id := <-s.wake:
-				ready = append(ready, s.takeParked(id)...)
+				ready = append(ready, s.TakeParked(id)...)
 			case <-ctx.Done():
-				s.teardown(ready)
+				s.Teardown(ready)
 				return ctx.Err()
 			}
 			continue
@@ -228,7 +228,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 		select {
 		case current.resume <- struct{}{}:
 		case <-ctx.Done():
-			s.teardown(append([]parked{current}, ready...))
+			s.Teardown(append([]Parked{current}, ready...))
 			return ctx.Err()
 		}
 		select {
@@ -240,7 +240,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 				s.parkedList = append(s.parkedList, current)
 			case EventSpawn:
 				total++
-				ready = append(ready, s.start(event.Spawn))
+				ready = append(ready, s.Start(event.Spawn))
 				ready = append(ready, current)
 			case EventFinished:
 				finished++
@@ -251,24 +251,24 @@ func (s *Scheduler) Run(ctx context.Context) error {
 				finished++
 			}
 		case <-ctx.Done():
-			s.teardown(append([]parked{current}, ready...))
+			s.Teardown(append([]Parked{current}, ready...))
 			return ctx.Err()
 		}
 		if panicErr != nil {
 			running = false
 		}
 	}
-	s.teardown(ready)
+	s.Teardown(ready)
 	s.wg.Wait()
 	return panicErr
 }
 
-// start launches one coroutine goroutine parked on its resume
+// Start launches one coroutine goroutine parked on its resume
 // channel until the dispatcher resumes it.
-func (s *Scheduler) start(fn Coroutine) parked {
+func (s *Scheduler) Start(fn Coroutine) Parked {
 	id := s.nextID
 	s.nextID++
-	sc := &scope{
+	sc := &Runner{
 		sched:  s,
 		id:     id,
 		resume: make(chan struct{}),
@@ -297,23 +297,23 @@ func (s *Scheduler) start(fn Coroutine) parked {
 		}
 		fn(sc)
 	})
-	return parked{id: id, resume: sc.resume, scope: sc}
+	return Parked{id: id, resume: sc.resume, scope: sc}
 }
 
-// takeParked removes one parked coroutine by ID (dispatcher-only).
-func (s *Scheduler) takeParked(id int) []parked {
+// TakeParked removes one parked coroutine by ID (dispatcher-only).
+func (s *Scheduler) TakeParked(id int) []Parked {
 	for index, entry := range s.parkedList {
 		if entry.id == id {
 			s.parkedList = append(s.parkedList[:index], s.parkedList[index+1:]...)
-			return []parked{entry}
+			return []Parked{entry}
 		}
 	}
 	return nil
 }
 
-// teardown closes the done channel and resumes every survivor so
+// Teardown closes the done channel and resumes every survivor so
 // parked coroutines observe teardown and exit (joined by Run).
-func (s *Scheduler) teardown(ready []parked) {
+func (s *Scheduler) Teardown(ready []Parked) {
 	select {
 	case <-s.done:
 	default:

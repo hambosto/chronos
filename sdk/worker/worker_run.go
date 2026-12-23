@@ -58,7 +58,7 @@ func (w *Worker) Run(ctx context.Context) error {
 		if pollTimeout <= 0 {
 			pollTimeout = 60 * time.Second
 		}
-		task, err := w.client.PollWorkflowTask(runCtx, w.taskQueue, w.identity(), pollTimeout)
+		task, err := w.client.PollWorkflowTask(runCtx, w.taskQueue, w.Identity(), pollTimeout)
 		if err != nil {
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				return err
@@ -68,7 +68,7 @@ func (w *Worker) Run(ctx context.Context) error {
 		if len(task.Token) == 0 {
 			continue // empty poll: loop and poll again (or exit on ctx)
 		}
-		if err := w.executeTask(ctx, task); err != nil {
+		if err := w.ExecuteTask(ctx, task); err != nil {
 			w.logger.Error("workflow task execution failed",
 				zap.String("workflow_id", task.WorkflowID),
 				zap.String("run_id", task.RunID),
@@ -79,18 +79,43 @@ func (w *Worker) Run(ctx context.Context) error {
 	}
 }
 
-// executeTask runs one delivered workflow task (M2.4 fresh
+// ExecuteTask runs one delivered workflow task (M2.4 fresh
 // execution; replay lands M2.5/M2.6).
-func (w *Worker) executeTask(ctx context.Context, task client.Task) error {
-	wfType, input := decodeStarted(task.History)
+func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
+	// Decode (workflow_type, input) from the ExecutionStarted
+	// event in delivered history.
+	var input converter.Payload
+	wfType := ""
+	for _, event := range task.History {
+		if event.Type != "ExecutionStarted" {
+			continue
+		}
+		var attrs map[string]any
+		if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+			continue
+		}
+		if text, typeOK := attrs["workflow_type"].(string); typeOK {
+			wfType = text
+		}
+		if wfType == "" {
+			wfType = "unknown"
+		}
+		input.Metadata = map[string]string{"encoding": "json"}
+		if raw, err := json.Marshal(attrs["input"]); err == nil {
+			input.Data = raw
+		} else {
+			input.Data = []byte("null")
+		}
+		break
+	}
 	if wfType == "" {
 		wfType = task.WorkflowID
 	}
-	fn, ok := w.workflowFn(wfType)
+	fn, ok := w.WorkflowFuncFor(wfType)
 	if !ok {
 		// Alternate lookup by workflow ID (clients start with
 		// WorkflowType equal to the function name in M2.4 tests).
-		if alt, altOK := w.workflowFn(task.WorkflowID); altOK {
+		if alt, altOK := w.WorkflowFuncFor(task.WorkflowID); altOK {
 			fn = alt
 			ok = true
 		}
@@ -102,7 +127,25 @@ func (w *Worker) executeTask(ctx context.Context, task client.Task) error {
 		}
 		return fmt.Errorf("worker: %w: %s", ErrWorkflowNotRegistered, wfType)
 	}
-	now := startedTime(task.History)
+	// Task clock seed: the WorkflowTaskStarted event's delivery
+	// timestamp (epoch-ns metadata); zero when absent. Workflow
+	// time is event-carried, never the wall clock (section 18.6).
+	now := time.Time{}
+	for _, event := range task.History {
+		if event.Type == "WorkflowTaskStarted" {
+			if text, timeOK := event.Data.Metadata["event_time_ns"]; timeOK {
+				nanos := int64(0)
+				for _, ch := range text {
+					if ch < '0' || ch > '9' {
+						break
+					}
+					nanos = nanos*10 + int64(ch-'0')
+				}
+				now = time.Unix(0, nanos).UTC()
+			}
+			break
+		}
+	}
 	var decodedInput any
 	if len(input.Data) > 0 {
 		if err := w.client.Converter().FromPayload(input, &decodedInput); err != nil {
@@ -143,7 +186,15 @@ func (w *Worker) executeTask(ctx context.Context, task client.Task) error {
 	}
 	err := runErr
 	if err != nil {
-		failure, ferr := w.clientFailure(err)
+		// Convert through the failure converter for the
+		// FailWorkflow command payload.
+		failureConv, convOK := w.client.Converter().(interface {
+			ToFailure(v any) (converter.Payload, error)
+		})
+		if !convOK {
+			return fmt.Errorf("worker: converter lacks failure support")
+		}
+		failure, ferr := failureConv.ToFailure(err)
 		if ferr != nil {
 			return ferr
 		}
@@ -162,69 +213,6 @@ func (w *Worker) executeTask(ctx context.Context, task client.Task) error {
 		return fmt.Errorf("worker: complete: %w", cerr)
 	}
 	return nil
-}
-
-// clientFailure converts err through the client's failure
-// converter for the FailWorkflow command.
-func (w *Worker) clientFailure(err error) (converter.Payload, error) {
-	type failureConverter interface {
-		ToFailure(v any) (converter.Payload, error)
-	}
-	conv, ok := w.client.Converter().(failureConverter)
-	if !ok {
-		return converter.Payload{}, fmt.Errorf("worker: converter lacks failure support")
-	}
-	return conv.ToFailure(err)
-}
-
-// decodeStarted extracts (workflow_type, input) from the
-// ExecutionStarted event in delivered history.
-func decodeStarted(history []client.HistoryEvent) (string, converter.Payload) {
-	for _, event := range history {
-		if event.Type != "ExecutionStarted" {
-			continue
-		}
-		var attrs map[string]any
-		if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
-			continue
-		}
-		wfType, typeOK := attrs["workflow_type"].(string)
-		if !typeOK || wfType == "" {
-			wfType = "unknown"
-		}
-		var input converter.Payload
-		input.Metadata = map[string]string{"encoding": "json"}
-		if raw, err := json.Marshal(attrs["input"]); err == nil {
-			input.Data = raw
-		} else {
-			input.Data = []byte("null")
-		}
-		return wfType, input
-	}
-	return "", converter.Payload{}
-}
-
-// startedTime returns the task's event-carried start time from
-// the WorkflowTaskStarted event's delivery metadata (epoch-ns).
-// Zero when the delivery carried no timestamp (replay supplies
-// recorded times; fresh execution never reads the wall clock,
-// section 18.6).
-func startedTime(history []client.HistoryEvent) time.Time {
-	for _, event := range history {
-		if event.Type == "WorkflowTaskStarted" {
-			if text, ok := event.Data.Metadata["event_time_ns"]; ok {
-				nanos := int64(0)
-				for _, ch := range text {
-					if ch < '0' || ch > '9' {
-						break
-					}
-					nanos = nanos*10 + int64(ch-'0')
-				}
-				return time.Unix(0, nanos).UTC()
-			}
-		}
-	}
-	return time.Time{}
 }
 
 // Stop gracefully stops the worker. It is idempotent and safe to

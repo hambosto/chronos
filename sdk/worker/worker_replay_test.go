@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +14,10 @@ import (
 	"github.com/hambosto/chronos/sdk/workflow"
 	"go.uber.org/goleak"
 )
+
+// errKaboom is the recorded-failure test error (section 18.4:
+// sentinels at file top, never inline errors.New).
+var errKaboom = errors.New("kaboom")
 
 // TestMain verifies no goroutines leak (section 18a.9).
 func TestMain(m *testing.M) {
@@ -67,7 +72,7 @@ func TestReplayNonDeterminism(t *testing.T) {
 	if !errors.Is(err, worker.ErrNonDeterminism) {
 		t.Fatalf("replay err = %v, want ErrNonDeterminism", err)
 	}
-	if got := err.Error(); got == "" || !contains(got, "WorkflowExecutionCompleted") {
+	if got := err.Error(); got == "" || !strings.Contains(got, "WorkflowExecutionCompleted") {
 		t.Errorf("err = %q, want named event", got)
 	}
 }
@@ -92,7 +97,7 @@ func TestReplayFailureMatch(t *testing.T) {
 	t.Parallel()
 	replayer := worker.NewWorkflowReplayer()
 	if err := replayer.RegisterWorkflow("Boom", func(ctx workflow.Context, input any) (any, error) {
-		return nil, errors.New("kaboom")
+		return nil, errKaboom
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -112,13 +117,4 @@ func TestReplayFailureMatch(t *testing.T) {
 	if err := json.Unmarshal(history, &doc); err != nil {
 		t.Fatalf("decode history: %v", err)
 	}
-}
-
-func contains(text, sub string) bool {
-	for i := 0; i+len(sub) <= len(text); i++ {
-		if text[i:i+len(sub)] == sub {
-			return true
-		}
-	}
-	return false
 }

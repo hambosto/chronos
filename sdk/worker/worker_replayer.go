@@ -108,7 +108,7 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 		}
 		return 0
 	})
-	replay := &replayRun{
+	replay := &ReplayRun{
 		events: document.Events,
 		cursor: 0,
 	}
@@ -143,23 +143,23 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 		// A workflow error that matches a recorded failure
 		// event is deterministic replay; anything else is a
 		// mismatch against the recorded outcome.
-		return replay.checkTerminal(fmt.Sprintf("workflow returned error: %v", runErr))
+		return replay.CheckTerminal(fmt.Sprintf("workflow returned error: %v", runErr))
 	}
-	return replay.checkComplete(result)
+	return replay.CheckComplete(result)
 }
 
-// replayRun tracks the command-matching cursor over recorded
+// ReplayRun tracks the command-matching cursor over recorded
 // events (section 7.3: match each produced command against the
 // next command-producing event in history).
-type replayRun struct {
+type ReplayRun struct {
 	events []ReplayEvent
 	cursor int
 }
 
-// nextCommandEvent advances past non-command events (task
+// NextCommandEvent advances past non-command events (task
 // lifecycle, started) and returns the next command-producing
 // event, or nil at the recording end.
-func (r *replayRun) nextCommandEvent() *ReplayEvent {
+func (r *ReplayRun) NextCommandEvent() *ReplayEvent {
 	for r.cursor < len(r.events) {
 		event := &r.events[r.cursor]
 		r.cursor++
@@ -173,11 +173,11 @@ func (r *replayRun) nextCommandEvent() *ReplayEvent {
 	return nil
 }
 
-// checkComplete verifies the workflow's successful return
+// CheckComplete verifies the workflow's successful return
 // matched a recorded completion with the same result (or the
 // recording ended at the task boundary first).
-func (r *replayRun) checkComplete(result any) error {
-	event := r.nextCommandEvent()
+func (r *ReplayRun) CheckComplete(result any) error {
+	event := r.NextCommandEvent()
 	if event == nil {
 		return nil // matched the task boundary; nothing more recorded
 	}
@@ -205,10 +205,10 @@ func (r *replayRun) checkComplete(result any) error {
 	return nil
 }
 
-// checkTerminal verifies a workflow error matched a recorded
+// CheckTerminal verifies a workflow error matched a recorded
 // failure outcome.
-func (r *replayRun) checkTerminal(detail string) error {
-	event := r.nextCommandEvent()
+func (r *ReplayRun) CheckTerminal(detail string) error {
+	event := r.NextCommandEvent()
 	if event == nil {
 		return fmt.Errorf("worker: %s: %w", detail, ErrHistoryExhausted)
 	}

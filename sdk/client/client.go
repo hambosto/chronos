@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -76,12 +77,12 @@ func (c *Client) Close() error {
 	return nil
 }
 
-// clients lazily builds the generated Connect clients over one
+// Clients lazily builds the generated Connect clients over one
 // HTTP client carrying auth/identity headers (section 9: lazy
 // construction, no I/O at New).
-func (c *Client) clients() (chronosconnect.WorkflowServiceClient, chronosconnect.WorkerServiceClient) {
+func (c *Client) Clients() (chronosconnect.WorkflowServiceClient, chronosconnect.WorkerServiceClient) {
 	c.once.Do(func() {
-		transport := &headerTransport{
+		transport := &HeaderTransport{
 			base: http.DefaultTransport,
 			opts: c.opts,
 		}
@@ -94,8 +95,8 @@ func (c *Client) clients() (chronosconnect.WorkflowServiceClient, chronosconnect
 	return c.workflow, c.worker
 }
 
-// callCtx applies the configured RPC timeout cap.
-func (c *Client) callCtx(ctx context.Context) (context.Context, context.CancelFunc, error) {
+// CallContext applies the configured RPC timeout cap.
+func (c *Client) CallContext(ctx context.Context) (context.Context, context.CancelFunc, error) {
 	if ctx == nil {
 		return nil, nil, ErrContextRequired
 	}
@@ -113,11 +114,11 @@ func (c *Client) callCtx(ctx context.Context) (context.Context, context.CancelFu
 	return cancelCtx, cancel, nil
 }
 
-// translate maps wire errors to SDK sentinels/types (section 9):
+// TranslateError maps wire errors to SDK sentinels/types (section 9):
 // precondition+stale detail become ErrStaleTaskToken, already-
 // exists becomes ErrWorkflowAlreadyStarted, and everything else
 // becomes ServerError preserving ctx causes.
-func translate(err error) error {
+func (c *Client) TranslateError(err error) error {
 	if err == nil {
 		return nil
 	}
@@ -146,21 +147,24 @@ func translate(err error) error {
 			return &ServerError{Code: connectErr.Code().String(), Detail: connectErr.Message(), Cause: err}
 		}
 	}
-	if isContextError(err) {
+	// Context errors keep their identity under ServerError.Unwrap
+	// (section 9.7: context.Canceled/DeadlineExceeded stay
+	// detectable through the wrapper).
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return &ServerError{Code: "canceled", Detail: err.Error(), Cause: err}
 	}
 	return &ServerError{Code: "unknown", Detail: err.Error(), Cause: err}
 }
 
-// headerTransport injects bearer/identity/custom headers on every
+// HeaderTransport injects bearer/identity/custom headers on every
 // request (no header is ever dropped silently).
-type headerTransport struct {
+type HeaderTransport struct {
 	base http.RoundTripper
 	opts Options
 }
 
 // RoundTrip clones the request and stamps the configured headers.
-func (t *headerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+func (t *HeaderTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	cloned := req.Clone(req.Context())
 	if t.opts.APIKey != "" {
 		cloned.Header.Set("Authorization", "Bearer "+t.opts.APIKey)
@@ -266,7 +270,7 @@ func (h *WorkflowHandle) Get(ctx context.Context, out any) error {
 // start itself is synchronous (the server round-trip completes
 // before returning); the handle's Get observes completion.
 func (c *Client) ExecuteWorkflow(ctx context.Context, opts WorkflowOptions) (*WorkflowHandle, error) {
-	callCtx, cancel, err := c.callCtx(ctx)
+	callCtx, cancel, err := c.CallContext(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -274,23 +278,33 @@ func (c *Client) ExecuteWorkflow(ctx context.Context, opts WorkflowOptions) (*Wo
 	if opts.ID == "" || opts.TaskQueue == "" {
 		return nil, fmt.Errorf("client: workflow id and task queue are required: %w", ErrServer)
 	}
-	input, err := c.argsPayload(opts.Args)
+	// Marshal args into the single input payload the engine
+	// stores (first arg as-is, multiple wrapped).
+	var input converter.Payload
+	switch len(opts.Args) {
+	case 0:
+		input, err = c.opts.PayloadConverter.ToPayload(nil)
+	case 1:
+		input, err = c.opts.PayloadConverter.ToPayload(opts.Args[0])
+	default:
+		input, err = c.opts.PayloadConverter.ToPayload(opts.Args)
+	}
 	if err != nil {
 		return nil, err
 	}
-	workflowClient, _ := c.clients()
+	workflowClient, _ := c.Clients()
 	resp, err := workflowClient.StartWorkflow(callCtx, &chronos.StartWorkflowRequest{
 		Namespace:          c.opts.Namespace,
 		WorkflowId:         opts.ID,
 		TaskQueue:          opts.TaskQueue,
 		WorkflowType:       opts.WorkflowType,
-		Input:              payloadToWire(input),
+		Input:              &chronos.Payload{Metadata: input.Metadata, Data: input.Data},
 		RequestId:          opts.RequestID,
 		Identity:           c.opts.Identity,
 		TaskTimeoutSeconds: int64(opts.TaskTimeout / time.Second),
 	})
 	if err != nil {
-		return nil, translate(err)
+		return nil, c.TranslateError(err)
 	}
 	return &WorkflowHandle{client: c, id: opts.ID, runID: resp.GetRunId()}, nil
 }
@@ -303,12 +317,12 @@ func (c *Client) Workflow(ctx context.Context, workflowID string) *WorkflowHandl
 
 // DescribeWorkflow returns the SDK description of one execution.
 func (c *Client) DescribeWorkflow(ctx context.Context, workflowID string) (WorkflowExecutionDescription, error) {
-	callCtx, cancel, err := c.callCtx(ctx)
+	callCtx, cancel, err := c.CallContext(ctx)
 	if err != nil {
 		return WorkflowExecutionDescription{}, err
 	}
 	defer cancel()
-	workflowClient, _ := c.clients()
+	workflowClient, _ := c.Clients()
 	// Run ID is unknown here; describe by workflow ID resolves
 	// the current run server-side via the empty run_id handling
 	// in the gateway (M2.4: current-run lookup).
@@ -316,7 +330,7 @@ func (c *Client) DescribeWorkflow(ctx context.Context, workflowID string) (Workf
 		Namespace: c.opts.Namespace, WorkflowId: workflowID,
 	})
 	if err != nil {
-		return WorkflowExecutionDescription{}, translate(err)
+		return WorkflowExecutionDescription{}, c.TranslateError(err)
 	}
 	return WorkflowExecutionDescription{
 		ID: workflowID, Status: resp.GetStatus(),
@@ -326,53 +340,29 @@ func (c *Client) DescribeWorkflow(ctx context.Context, workflowID string) (Workf
 
 // GetHistory returns one execution's dense history as SDK events.
 func (c *Client) GetHistory(ctx context.Context, workflowID string) ([]HistoryEvent, error) {
-	callCtx, cancel, err := c.callCtx(ctx)
+	callCtx, cancel, err := c.CallContext(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer cancel()
-	workflowClient, _ := c.clients()
+	workflowClient, _ := c.Clients()
 	resp, err := workflowClient.GetHistory(callCtx, &chronos.GetHistoryRequest{
 		Namespace: c.opts.Namespace, WorkflowId: workflowID,
 	})
 	if err != nil {
-		return nil, translate(err)
+		return nil, c.TranslateError(err)
 	}
 	events := make([]HistoryEvent, 0, len(resp.GetEvents()))
 	for _, payload := range resp.GetEvents() {
+		eventID, parseErr := strconv.ParseInt(payload.GetMetadata()["event_id"], 10, 64)
+		if parseErr != nil {
+			eventID = 0
+		}
 		events = append(events, HistoryEvent{
 			Type:    payload.GetMetadata()["event_type"],
-			EventID: parseEventID(payload.GetMetadata()["event_id"]),
+			EventID: eventID,
 			Data:    converter.Payload{Metadata: payload.GetMetadata(), Data: payload.GetData()},
 		})
 	}
 	return events, nil
-}
-
-// argsPayload marshals workflow args into the single input payload
-// the engine stores (first arg as-is, multiple wrapped).
-func (c *Client) argsPayload(args []any) (converter.Payload, error) {
-	if len(args) == 0 {
-		return c.opts.PayloadConverter.ToPayload(nil)
-	}
-	if len(args) == 1 {
-		return c.opts.PayloadConverter.ToPayload(args[0])
-	}
-	return c.opts.PayloadConverter.ToPayload(args)
-}
-
-// payload helpers bridge converter/chonos payloads.
-func payloadToWire(p converter.Payload) *chronos.Payload {
-	return &chronos.Payload{Metadata: p.Metadata, Data: p.Data}
-}
-
-func parseEventID(text string) int64 {
-	var id int64
-	for _, ch := range text {
-		if ch < '0' || ch > '9' {
-			break
-		}
-		id = id*10 + int64(ch-'0')
-	}
-	return id
 }

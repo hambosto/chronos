@@ -20,6 +20,10 @@ import (
 	"go.uber.org/goleak"
 )
 
+// errWrongTx reports a transaction function handed a non-bundle Tx
+// in tests (section 18.4: sentinel at file top).
+var errWrongTx = errors.New("wrong tx type")
+
 // TestMain ensures the integration-test database (testcontainers
 // when the compose DSN is unset, DECISIONS section 58 A5), runs the
 // suite, verifies no goroutines leak (section 18a.9; pgxpool's
@@ -75,7 +79,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 	err = bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
-			return errors.New("wrong tx type")
+			return errWrongTx
 		}
 		if err := repos.Namespaces.Insert(ctx, namespaceRepo.InsertParams{
 			ID: nsID, Name: "ns-" + nsID.String(), RetentionSeconds: 259200,
@@ -104,7 +108,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 				err := bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 					repos, ok := tx.(repository.Repositories)
 					if !ok {
-						return errors.New("wrong tx type")
+						return errWrongTx
 					}
 					row, err := repos.LockExecution(ctx, key)
 					if err != nil {
@@ -135,7 +139,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 	err = bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
-			return errors.New("wrong tx type")
+			return errWrongTx
 		}
 		row, err := repos.ExecutionSnapshot(ctx, key)
 		if err != nil {

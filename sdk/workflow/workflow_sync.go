@@ -30,7 +30,7 @@ func (m *Mutex) SetWake(wake func(id int)) {
 
 // Lock acquires the mutex, parking while held.
 func (m *Mutex) Lock(ctx Context) error {
-	scope, ok := scopeOf(ctx)
+	scope, ok := ctx.(*SchedulerScope)
 	if !ok {
 		return ErrNoScheduler
 	}
@@ -108,7 +108,7 @@ func (w *WaitGroup) Done() { w.Add(-1) }
 
 // Wait parks until the counter reaches zero.
 func (w *WaitGroup) Wait(ctx Context) error {
-	scope, ok := scopeOf(ctx)
+	scope, ok := ctx.(*SchedulerScope)
 	if !ok {
 		return ErrNoScheduler
 	}
