@@ -2,6 +2,7 @@ package configuration_test
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,7 +14,9 @@ import (
 
 func TestLoadDefaults(t *testing.T) {
 	t.Parallel()
-	cfg, err := configuration.Load(configuration.Options{})
+	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
+		"persistence.dsn": "postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable",
+	}})
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -29,7 +32,12 @@ func TestLoadDefaults(t *testing.T) {
 		}
 	}
 	if cfg.Persistence.DSN == "" {
-		t.Error("persistence dsn default must be non-empty (dev DSN)")
+		t.Error("explicit dsn override must apply")
+	}
+	// No DSN default exists (secret via env/file only, section 18.9):
+	// loading without one fails validation.
+	if _, err := configuration.Load(configuration.Options{}); !errors.Is(err, configuration.ErrDSNRequired) {
+		t.Errorf("load without dsn err = %v, want ErrDSNRequired", err)
 	}
 	if cfg.Auth.HeaderName != "authorization" {
 		t.Errorf("auth header = %q, want authorization", cfg.Auth.HeaderName)
@@ -100,7 +108,9 @@ func TestLoadInvalidValues(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := configuration.Load(configuration.Options{Overrides: tc.overrides})
+			overrides := map[string]any{"persistence.dsn": "postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable"}
+			maps.Copy(overrides, tc.overrides)
+			_, err := configuration.Load(configuration.Options{Overrides: overrides})
 			if !errors.Is(err, tc.want) {
 				t.Errorf("Load err = %v, want %v", err, tc.want)
 			}
@@ -142,7 +152,9 @@ func TestLoadNoSecretInErrors(t *testing.T) {
 
 func TestValidate(t *testing.T) {
 	t.Parallel()
-	base, err := configuration.Load(configuration.Options{})
+	base, err := configuration.Load(configuration.Options{Overrides: map[string]any{
+		"persistence.dsn": "postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable",
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

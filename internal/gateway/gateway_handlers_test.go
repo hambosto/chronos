@@ -129,7 +129,7 @@ func TestWorkflowHandlerContracts(t *testing.T) {
 
 func TestNamespaceAndAdminHandlerContracts(t *testing.T) {
 	t.Parallel()
-	nsHandler := gateway.NamespaceHandler{Admin: fakeNamespaceAdmin{}}
+	nsHandler := gateway.NamespaceHandler{Admin: FakeNamespaceAdmin{}}
 	sysCtx := context.WithValue(context.Background(), gateway.VerifiedKeyContextKey{},
 		gateway.VerifiedKey{Name: "sys", Role: "admin", Namespaces: []string{authentication.SystemNamespace}})
 	resp, err := nsHandler.RegisterNamespace(sysCtx, &chronos.RegisterNamespaceRequest{
@@ -162,30 +162,30 @@ func TestNamespaceAndAdminHandlerContracts(t *testing.T) {
 	}
 }
 
-// fakeNamespaceAdmin is the hand-written test fake for the namespace
+// FakeNamespaceAdmin is the hand-written test fake for the namespace
 // port (section 18a.10).
-type fakeNamespaceAdmin struct{}
+type FakeNamespaceAdmin struct{}
 
 // RegisterNamespace returns a fixed ID.
-func (f fakeNamespaceAdmin) RegisterNamespace(_ context.Context, in administration.RegisterRequest) (uuid.UUID, error) {
+func (f FakeNamespaceAdmin) RegisterNamespace(_ context.Context, in administration.RegisterRequest) (uuid.UUID, error) {
 	return uuid.NewV7(), nil
 }
 
 // DescribeNamespace returns a fixed namespace.
-func (f fakeNamespaceAdmin) DescribeNamespace(_ context.Context, name string) (administration.Namespace, error) {
+func (f FakeNamespaceAdmin) DescribeNamespace(_ context.Context, name string) (administration.Namespace, error) {
 	return administration.Namespace{ID: uuid.NewV7(), Name: name, State: "registered"}, nil
 }
 
 // ListNamespaces returns an empty list.
-func (f fakeNamespaceAdmin) ListNamespaces(_ context.Context, _ string, _ int32) ([]administration.Namespace, error) {
+func (f FakeNamespaceAdmin) ListNamespaces(_ context.Context, _ string, _ int32) ([]administration.Namespace, error) {
 	return []administration.Namespace{}, nil
 }
 
 // UpdateNamespace succeeds.
-func (f fakeNamespaceAdmin) UpdateNamespace(_ context.Context, _, _ string) error { return nil }
+func (f FakeNamespaceAdmin) UpdateNamespace(_ context.Context, _, _ string) error { return nil }
 
 // DeprecateNamespace succeeds.
-func (f fakeNamespaceAdmin) DeprecateNamespace(_ context.Context, _ string) error { return nil }
+func (f FakeNamespaceAdmin) DeprecateNamespace(_ context.Context, _ string) error { return nil }
 
 // DeleteNamespace succeeds.
-func (f fakeNamespaceAdmin) DeleteNamespace(_ context.Context, _ string, _ bool) error { return nil }
+func (f FakeNamespaceAdmin) DeleteNamespace(_ context.Context, _ string, _ bool) error { return nil }

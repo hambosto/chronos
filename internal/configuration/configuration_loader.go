@@ -28,8 +28,9 @@ type Options struct {
 func Load(opts Options) (Config, error) {
 	v := viper.New()
 	// Register every default key so environment values bind through
-	// UnmarshalExact. Defaults follow section 7.22; the DSN default is the
-	// local compose development DSN, overridden by env/file in deployments.
+	// UnmarshalExact. Defaults follow section 7.22. The DSN carries a
+	// secret: it has no default and must come from env or file
+	// (section 18.9) — an empty DSN fails validation at startup.
 	v.SetDefault("server.addr", ":8080")
 	v.SetDefault("server.admin_addr", "")
 	v.SetDefault("server.services", AllRoles())
@@ -38,7 +39,7 @@ func Load(opts Options) (Config, error) {
 	v.SetDefault("server.max_message_bytes", 16<<20)
 	v.SetDefault("server.max_stream_bytes", int64(64<<20))
 	v.SetDefault("server.shutdown_grace", 30*time.Second)
-	v.SetDefault("persistence.dsn", "postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable")
+	v.SetDefault("persistence.dsn", "")
 	v.SetDefault("persistence.max_conns", int32(20))
 	v.SetDefault("persistence.min_conns", int32(2))
 	v.SetDefault("persistence.min_idle_conns", int32(0))

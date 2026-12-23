@@ -154,7 +154,10 @@ func (s *Service) Mint(ctx context.Context, in MintRequest) (Key, string, error)
 		return Key{}, "", fmt.Errorf("authentication: mint key: %w", err)
 	}
 	plaintext := base64.RawURLEncoding.EncodeToString(raw)
-	key, err := s.Store(ctx, in.Name, in.Role, in.Namespaces, plaintext, in.TTLSeconds)
+	key, err := s.Store(ctx, MintPlaintextRequest{
+		Name: in.Name, Role: in.Role, Namespaces: in.Namespaces,
+		Plaintext: plaintext, TTLSeconds: in.TTLSeconds,
+	})
 	if err != nil {
 		return Key{}, "", err
 	}
@@ -175,37 +178,40 @@ func (s *Service) MintWithPlaintext(ctx context.Context, in MintPlaintextRequest
 	if len(in.Plaintext) < MinPlaintextLength {
 		return Key{}, "", ErrInvalidKey
 	}
-	key, err := s.Store(ctx, in.Name, in.Role, in.Namespaces, in.Plaintext, in.TTLSeconds)
+	key, err := s.Store(ctx, in)
 	if err != nil {
 		return Key{}, "", err
 	}
 	return key, in.Plaintext, nil
 }
 
-// Store hashes plaintext and inserts the row; expiry derives from
-// the transaction timestamp (section 18.6).
-func (s *Service) Store(ctx context.Context, name, role string, namespaces []string, plaintext string, ttlSeconds int64) (Key, error) {
-	prefix := plaintext
+// Store hashes the request plaintext and inserts the row; expiry
+// derives from the transaction timestamp (section 18.6).
+func (s *Service) Store(ctx context.Context, in MintPlaintextRequest) (Key, error) {
+	prefix := in.Plaintext
 	if len(prefix) > 8 {
 		prefix = prefix[:8]
 	}
 	id := uuid.NewV7()
 	var expiresAt *time.Time
 	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		if ttlSeconds != 0 {
-			at := tx.Now().Add(time.Duration(ttlSeconds) * time.Second)
+		if in.TTLSeconds != 0 {
+			at := tx.Now().Add(time.Duration(in.TTLSeconds) * time.Second)
 			expiresAt = &at
 		}
 		return tx.InsertKey(ctx, StoredKey{
-			ID: id, Name: name, KeyHash: HashKey(plaintext), Prefix: prefix,
-			Role: role, Namespaces: namespaces, ExpiresAt: expiresAt,
+			ID: id, Name: in.Name, KeyHash: HashKey(in.Plaintext), Prefix: prefix,
+			Role: in.Role, Namespaces: in.Namespaces, ExpiresAt: expiresAt,
 			CreatedAt: tx.Now(),
 		})
 	})
 	if err != nil {
 		return Key{}, err
 	}
-	return Key{ID: id, Name: name, Role: role, Namespaces: namespaces, Prefix: prefix, ExpiresAt: expiresAt}, nil
+	return Key{
+		ID: id, Name: in.Name, Role: in.Role, Namespaces: in.Namespaces,
+		Prefix: prefix, ExpiresAt: expiresAt,
+	}, nil
 }
 
 // Verify checks a presented Bearer plaintext in constant time against

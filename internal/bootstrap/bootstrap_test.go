@@ -79,7 +79,9 @@ func TestRunServiceLifecycle(t *testing.T) {
 
 func TestNewServerInvalidConfig(t *testing.T) {
 	t.Parallel()
-	cfg, err := configuration.Load(configuration.Options{})
+	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
+		"persistence.dsn": "postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable",
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +93,9 @@ func TestNewServerInvalidConfig(t *testing.T) {
 
 func TestNewServerInvalidRole(t *testing.T) {
 	t.Parallel()
-	cfg, err := configuration.Load(configuration.Options{})
+	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
+		"persistence.dsn": "postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable",
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +109,9 @@ func TestNewServerInvalidRole(t *testing.T) {
 
 func TestNewServerUnreachableDB(t *testing.T) {
 	t.Parallel()
-	cfg, err := configuration.Load(configuration.Options{})
+	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
+		"persistence.dsn": "postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable",
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

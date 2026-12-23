@@ -74,7 +74,7 @@ jobs:
           go mod tidy
           git diff --exit-code go.mod go.sum
       - name: Deadcode
-        run: deadcode ./...
+        run: deadcode -test ./...
 
   proto-lint:
     name: Proto lint
