@@ -13,6 +13,36 @@ type Key struct {
 	RunID       uuid.UUID
 }
 
+// CurrentKey identifies the current-execution pointer row.
+type CurrentKey struct {
+	NamespaceID uuid.UUID
+	WorkflowID  string
+}
+
+// Current is the current-execution pointer for one workflow ID.
+type Current struct {
+	NamespaceID uuid.UUID
+	WorkflowID  string
+	RunID       uuid.UUID
+	State       string
+	Status      string
+}
+
+// Execution is the execution state carried across the port
+// (promoted impl shape; the full column set lives in the impl
+// execution_port.go — the sketch carries the identity fields the
+// Tx surface below names).
+type Execution struct {
+	NamespaceID  uuid.UUID
+	WorkflowID   string
+	RunID        uuid.UUID
+	Kind         string
+	WorkflowType string
+	TaskQueue    string
+	State        string
+	Status       string
+}
+
 // Tx is the transaction-scoped surface handed to transition
 // functions. The persistence adapter for this slice supplies a Tx
 // bound to the open transaction (WithTx binding, section 18a.6);
