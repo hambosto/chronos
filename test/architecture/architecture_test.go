@@ -55,6 +55,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 	expected["internal/persistence/repository/history"] = true
 	expected["internal/persistence/repository/namespace"] = true
 	expected["internal/persistence/repository/queue"] = true
+	expected["test/testdb"] = true
 	banned := map[string]bool{
 		"utils": true, "common": true, "helpers": true,
 		"types": true, "interfaces": true, "models": true,
@@ -69,28 +70,40 @@ func TestArchitectureBoundaries(t *testing.T) {
 		"internal/bootstrap": {modulePath + "/internal"},
 		// internal/configuration, internal/observability and
 		// internal/persistence import no other internal package.
-		"internal/gateway": {modulePath + "/internal/configuration"},
-		"internal/administration": {
+		// Gateway handlers are adapters: they import core slice types
+		// and the shared persistence contracts (section 18.1 inward
+		// dependencies).
+		"internal/gateway": {
+			modulePath + "/internal/configuration",
+			modulePath + "/internal/administration",
+			modulePath + "/internal/authentication",
+			modulePath + "/internal/execution",
 			modulePath + "/internal/persistence",
-			modulePath + "/internal/persistence/query",
-			modulePath + "/internal/persistence/repository",
-			modulePath + "/internal/persistence/repository/namespace",
 			modulePath + "/internal/settings",
 		},
-		"internal/authentication": {
-			modulePath + "/internal/persistence",
-			modulePath + "/internal/persistence/query",
-			modulePath + "/internal/persistence/repository",
+		"internal/administration": {
+			modulePath + "/internal/settings",
 		},
+		"internal/authentication": {},
 		"internal/persistence/pool": {
 			modulePath + "/internal/persistence",
 			modulePath + "/internal/persistence/migrations",
 		},
-		"internal/persistence/repository": {modulePath + "/internal/persistence"},
+		// The bundle implements each slice's Tx surface (section
+		// 18a.6): adapters import core slices, never the reverse.
+		"internal/persistence/repository": {
+			modulePath + "/internal/administration",
+			modulePath + "/internal/authentication",
+			modulePath + "/internal/execution",
+			modulePath + "/internal/persistence",
+		},
 		"internal/persistence/repository/apikey": {
+			modulePath + "/internal/persistence",
 			modulePath + "/internal/persistence/query",
 		},
 		"internal/persistence/repository/catalog": {
+			modulePath + "/internal/execution",
+			modulePath + "/internal/persistence",
 			modulePath + "/internal/persistence/query",
 		},
 		"internal/execution": {
@@ -98,6 +111,8 @@ func TestArchitectureBoundaries(t *testing.T) {
 			modulePath + "/internal/settings",
 		},
 		"internal/persistence/repository/execution": {
+			modulePath + "/internal/execution",
+			modulePath + "/internal/persistence",
 			modulePath + "/internal/persistence/query",
 		},
 		"internal/persistence/repository/history": {
@@ -105,9 +120,11 @@ func TestArchitectureBoundaries(t *testing.T) {
 			modulePath + "/internal/persistence/query",
 		},
 		"internal/persistence/repository/namespace": {
+			modulePath + "/internal/persistence",
 			modulePath + "/internal/persistence/query",
 		},
 		"internal/persistence/repository/queue": {
+			modulePath + "/internal/execution",
 			modulePath + "/internal/persistence",
 			modulePath + "/internal/persistence/query",
 		},
@@ -124,8 +141,8 @@ func TestArchitectureBoundaries(t *testing.T) {
 			"connectrpc.com/connect", "connectrpc.com/grpchealth", "go.uber.org/zap",
 			"github.com/hambosto/chronos/api", "google.golang.org/protobuf",
 		},
-		"internal/administration":         {"github.com/ccoveille/go-safecast"},
-		"internal/authentication":         {"github.com/jackc/pgx"},
+		"internal/administration":         {"github.com/ccoveille/go-safecast", "uuid"},
+		"internal/authentication":         {},
 		"internal/observability":          {"github.com/prometheus/client_golang", "go.uber.org/zap"},
 		"internal/persistence":            {"github.com/golang-migrate/migrate", "github.com/jackc/pgx"},
 		"internal/persistence/migrations": {},
@@ -158,6 +175,9 @@ func TestArchitectureBoundaries(t *testing.T) {
 		},
 		"internal/persistence/repository/queue": {
 			"github.com/ccoveille/go-safecast", "github.com/jackc/pgx",
+		},
+		"test/testdb": {
+			"github.com/testcontainers/testcontainers-go",
 		},
 	}
 

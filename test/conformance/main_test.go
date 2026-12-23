@@ -1,0 +1,33 @@
+//go:build integration
+
+package conformance_test
+
+import (
+	"fmt"
+	"os"
+	"testing"
+
+	"github.com/hambosto/chronos/test/testdb"
+	"go.uber.org/goleak"
+)
+
+// TestMain starts one postgres:17-alpine container for the package
+// when CHRONOS_TEST_DATABASE_URL is unset (DECISIONS section 58 A5),
+// runs the suite, terminates the container, verifies no goroutines
+// leak, and exits. The compose DSN fast path keeps the container
+// when the env var is set. Exact-function ignores cover pgxpool's
+// health check and testcontainers' own session goroutines.
+func TestMain(m *testing.M) {
+	cleanup := testdb.EnsureDSN()
+	code := m.Run()
+	cleanup()
+	if leaks := goleak.Find(
+		goleak.IgnoreAnyFunction("github.com/jackc/pgx/v5/pgxpool.(*Pool).backgroundHealthCheck"),
+		goleak.IgnoreAnyFunction("github.com/Microsoft/go-winio.ioCompletionProcessor"),
+		goleak.IgnoreAnyFunction("github.com/testcontainers/testcontainers-go.(*Reaper).connect.func1"),
+	); leaks != nil {
+		fmt.Fprintf(os.Stderr, "goroutine leaks: %v\n", leaks)
+		code = 1
+	}
+	os.Exit(code)
+}

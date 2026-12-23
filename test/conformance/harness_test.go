@@ -25,7 +25,7 @@ func TestConformance_Harness_health(t *testing.T) {
 	// env, so no t.Parallel.
 	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("CHRONOS_TEST_DATABASE_URL not set")
+		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
 	}
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
 		"persistence.dsn": dsn,
@@ -43,8 +43,10 @@ func TestConformance_Harness_health(t *testing.T) {
 	}
 	// The verifier is live (M1.4): mint a real key for the header.
 	now := time.Now() // unique-suffix timestamp only; stamps come from DB (DECISIONS section 62)
-	_, plain, err := server.Authentication().Mint(ctx, "harness-"+now.Format("150405.000000000"),
-		authentication.RoleAdmin, []string{authentication.SystemNamespace})
+	_, plain, err := server.Authentication().Mint(ctx, authentication.MintRequest{
+		Name: "harness-" + now.Format("150405.000000000"),
+		Role: authentication.RoleAdmin, Namespaces: []string{authentication.SystemNamespace},
+	})
 	if err != nil {
 		t.Fatalf("mint key: %v", err)
 	}

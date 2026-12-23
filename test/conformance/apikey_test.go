@@ -4,6 +4,7 @@ package conformance_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"testing"
 	"time"
@@ -14,11 +15,12 @@ import (
 )
 
 // TestConformance_N02_apikeys proves the API-key model: mint/verify,
-// role+namespace matrix, revoked rejection, system-role keys (M1.4).
+// the full role+namespace matrix, revoked/expired rejection,
+// system-role keys, and case-insensitive Bearer parsing (M1.4).
 func TestConformance_N02_apikeys(t *testing.T) {
 	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("CHRONOS_TEST_DATABASE_URL not set")
+		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
 	}
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
 		"persistence.dsn": dsn,
@@ -41,7 +43,9 @@ func TestConformance_N02_apikeys(t *testing.T) {
 	now := time.Now() // unique-suffix timestamp only; stamps come from DB (DECISIONS section 62)
 	suffix := now.Format("150405.000000")
 
-	readerKey, readerPlain, err := auth.Mint(ctx, "reader-"+suffix, authentication.RoleReader, []string{"team-a"})
+	readerKey, readerPlain, err := auth.Mint(ctx, authentication.MintRequest{
+		Name: "reader-" + suffix, Role: authentication.RoleReader, Namespaces: []string{"team-a"},
+	})
 	if err != nil {
 		t.Fatalf("mint reader: %v", err)
 	}
@@ -52,18 +56,48 @@ func TestConformance_N02_apikeys(t *testing.T) {
 	if verified.Name != readerKey.Name || verified.Role != authentication.RoleReader {
 		t.Errorf("verified = %+v", verified)
 	}
-	// Role/namespace matrix.
+	// Case-insensitive Bearer scheme verifies too.
+	if _, err := auth.Verify(ctx, "bearer "+readerPlain); err != nil {
+		t.Errorf("lowercase bearer verify: %v", err)
+	}
+	// Role/namespace matrix (section 7.13 hierarchy).
+	matrix := []struct {
+		keyRole, wantRole string
+		allowed           bool
+	}{
+		{authentication.RoleReader, authentication.RoleReader, true},
+		{authentication.RoleReader, authentication.RoleWriter, false},
+		{authentication.RoleWriter, authentication.RoleReader, true},
+		{authentication.RoleWriter, authentication.RoleWriter, true},
+		{authentication.RoleWriter, authentication.RoleOperator, false},
+		{authentication.RoleOperator, authentication.RoleWriter, true},
+		{authentication.RoleOperator, authentication.RoleAdmin, false},
+		{authentication.RoleAdmin, authentication.RoleOperator, true},
+		{authentication.RoleAdmin, authentication.RoleAdmin, true},
+		{authentication.RoleWorker, authentication.RoleWorker, true},
+		{authentication.RoleWorker, authentication.RoleReader, false},
+		{authentication.RoleReader, authentication.RoleWorker, false},
+	}
+	for _, tc := range matrix {
+		key := authentication.Key{Role: tc.keyRole, Namespaces: []string{"team-a"}}
+		if got := key.Allows("team-a", tc.wantRole); got != tc.allowed {
+			t.Errorf("%s allows %s = %v, want %v", tc.keyRole, tc.wantRole, got, tc.allowed)
+		}
+		if key.Allows("team-b", tc.wantRole) {
+			t.Errorf("%s scoped to team-a must not allow team-b/%s", tc.keyRole, tc.wantRole)
+		}
+	}
 	if !verified.Allows("team-a", authentication.RoleReader) {
 		t.Error("reader must allow reader in team-a")
-	}
-	if verified.Allows("team-a", authentication.RoleWriter) {
-		t.Error("reader must not allow writer")
 	}
 	if verified.Allows("team-b", authentication.RoleReader) {
 		t.Error("team-a scoped key must not allow team-b")
 	}
-	// System key allows every namespace.
-	_, sysPlain, err := auth.Mint(ctx, "sys-"+suffix, authentication.RoleAdmin, []string{authentication.SystemNamespace})
+	// System key allows every namespace and reports the system role.
+	_, sysPlain, err := auth.Mint(ctx, authentication.MintRequest{
+		Name: "sys-" + suffix, Role: authentication.RoleAdmin,
+		Namespaces: []string{authentication.SystemNamespace},
+	})
 	if err != nil {
 		t.Fatalf("mint system: %v", err)
 	}
@@ -77,20 +111,37 @@ func TestConformance_N02_apikeys(t *testing.T) {
 	if !sysKey.HasSystemRole() {
 		t.Error("system key must report system role")
 	}
-	// Revoked keys are rejected.
+	// Expired keys are rejected: negative TTL mints already-expired.
+	_, expiredPlain, err := auth.Mint(ctx, authentication.MintRequest{
+		Name: "expired-" + suffix, Role: authentication.RoleReader,
+		Namespaces: []string{"team-a"}, TTLSeconds: -3600,
+	})
+	if err != nil {
+		t.Fatalf("mint expired: %v", err)
+	}
+	if _, err := auth.Verify(ctx, expiredPlain); !errors.Is(err, authentication.ErrKeyExpired) {
+		t.Errorf("expired err = %v, want ErrKeyExpired", err)
+	}
+	// Revoked keys are rejected with the revoked sentinel.
 	if err := auth.Revoke(ctx, readerKey.Name); err != nil {
 		t.Fatalf("revoke: %v", err)
 	}
-	if _, err := auth.Verify(ctx, readerPlain); err == nil {
-		t.Error("revoked key must not verify")
+	if _, err := auth.Verify(ctx, readerPlain); !errors.Is(err, authentication.ErrKeyRevoked) {
+		t.Errorf("revoked err = %v, want ErrKeyRevoked", err)
 	}
-	// Wrong plaintext is rejected.
-	if _, err := auth.Verify(ctx, "not-a-real-key"); err == nil {
-		t.Error("bogus key must not verify")
+	// Wrong plaintext is rejected with the invalid sentinel.
+	if _, err := auth.Verify(ctx, "not-a-real-key"); !errors.Is(err, authentication.ErrInvalidKey) {
+		t.Errorf("bogus err = %v, want ErrInvalidKey", err)
 	}
 	// Invalid role is rejected at mint.
-	if _, _, err := auth.Mint(ctx, "bad-"+suffix, "superuser", nil); err == nil {
-		t.Error("invalid role must be rejected")
+	if _, _, err := auth.Mint(ctx, authentication.MintRequest{Name: "bad-" + suffix, Role: "superuser"}); !errors.Is(err, authentication.ErrInvalidRole) {
+		t.Errorf("invalid role err = %v, want ErrInvalidRole", err)
+	}
+	// Short caller-supplied plaintext is rejected at mint.
+	if _, _, err := auth.MintWithPlaintext(ctx, authentication.MintPlaintextRequest{
+		Name: "short-" + suffix, Role: authentication.RoleAdmin, Plaintext: "short",
+	}); !errors.Is(err, authentication.ErrInvalidKey) {
+		t.Errorf("short plaintext err = %v, want ErrInvalidKey", err)
 	}
 	// Bootstrap admin key exists on first start (section 8).
 	keys, err := auth.List(ctx)

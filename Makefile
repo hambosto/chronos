@@ -26,7 +26,7 @@ lint:
 	python scripts/check-naming.py
 
 deadcode:
-	deadcode ./...
+	deadcode -test ./...
 
 tools:
 	python scripts/setup.py

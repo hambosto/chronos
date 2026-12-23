@@ -3,6 +3,7 @@ package bootstrap_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,15 +15,31 @@ import (
 	"github.com/hambosto/chronos/internal/authentication"
 	"github.com/hambosto/chronos/internal/bootstrap"
 	"github.com/hambosto/chronos/internal/configuration"
+	"github.com/hambosto/chronos/test/testdb"
 	"go.uber.org/goleak"
 )
 
-// TestMain verifies no goroutines leak from bootstrap tests (section
-// 18a.9: every goroutine has an owner). pgxpool's backgroundHealthCheck
-// is the one exact-function ignore (it exits only on pool Close).
+// TestMain ensures the integration-test database (testcontainers
+// when the compose DSN is unset, DECISIONS section 58 A5), runs the
+// suite, verifies no goroutines leak (section 18a.9; pgxpool's
+// backgroundHealthCheck is the one exact-function ignore), and exits.
 func TestMain(m *testing.M) {
-	goleak.VerifyTestMain(m,
-		goleak.IgnoreAnyFunction("github.com/jackc/pgx/v5/pgxpool.(*Pool).backgroundHealthCheck"))
+	cleanup := testdb.EnsureDSN()
+	code := m.Run()
+	cleanup()
+	if leaks := goleak.Find(
+
+		goleak.IgnoreAnyFunction("github.com/jackc/pgx/v5/pgxpool.(*Pool).backgroundHealthCheck"),
+
+		goleak.IgnoreAnyFunction("github.com/Microsoft/go-winio.ioCompletionProcessor"),
+
+		goleak.IgnoreAnyFunction("github.com/testcontainers/testcontainers-go.(*Reaper).connect.func1"),
+	); leaks != nil {
+
+		fmt.Fprintf(os.Stderr, "goroutine leaks: %v\n", leaks)
+		code = 1
+	}
+	os.Exit(code)
 }
 
 func TestRunValidation(t *testing.T) {
@@ -110,7 +127,7 @@ func TestServerHandlerWithPool(t *testing.T) {
 	// (section 15 shared-container exception).
 	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("CHRONOS_TEST_DATABASE_URL not set")
+		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
 	}
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
 		"persistence.dsn": dsn,
@@ -128,8 +145,10 @@ func TestServerHandlerWithPool(t *testing.T) {
 	}
 	// The verifier is live (M1.4): mint a real key for the header.
 	now := time.Now() // unique-suffix timestamp only; stamps come from DB (DECISIONS section 62)
-	_, plain, err := server.Authentication().Mint(ctx, "bootstrap-"+now.Format("150405.000000000"),
-		authentication.RoleAdmin, []string{authentication.SystemNamespace})
+	_, plain, err := server.Authentication().Mint(ctx, authentication.MintRequest{
+		Name: "bootstrap-" + now.Format("150405.000000000"),
+		Role: authentication.RoleAdmin, Namespaces: []string{authentication.SystemNamespace},
+	})
 	if err != nil {
 		t.Fatalf("mint key: %v", err)
 	}
