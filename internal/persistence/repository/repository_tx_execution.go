@@ -117,6 +117,11 @@ func (r Repositories) InsertQueueTask(ctx context.Context, in execution.QueueTas
 	return r.TaskQueues.InsertRow(ctx, in)
 }
 
+// DeleteQueueTaskByScheduled deletes one scheduled workflow queue row.
+func (r Repositories) DeleteQueueTaskByScheduled(ctx context.Context, in execution.Key, scheduledEventID int64) error {
+	return r.TaskQueues.DeleteByScheduled(ctx, in, scheduledEventID)
+}
+
 // DeleteQueueTasksForRun deletes pending queue tasks for one run.
 func (r Repositories) DeleteQueueTasksForRun(ctx context.Context, in execution.Key) error {
 	return r.TaskQueues.DeleteForRun(ctx, in)

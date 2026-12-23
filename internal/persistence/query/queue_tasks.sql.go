@@ -89,6 +89,35 @@ func (q *Queries) DeleteQueueTask(ctx context.Context, id int64) (int64, error) 
 	return result.RowsAffected(), nil
 }
 
+const deleteQueueTaskByScheduled = `-- name: DeleteQueueTaskByScheduled :execrows
+DELETE FROM queue_tasks
+WHERE namespace_id = $1
+  AND workflow_id = $2
+  AND run_id = $3
+  AND scheduled_event_id = $4
+  AND kind = 'workflow'
+`
+
+type DeleteQueueTaskByScheduledParams struct {
+	NamespaceID      uuid.UUID
+	WorkflowID       string
+	RunID            uuid.UUID
+	ScheduledEventID int64
+}
+
+func (q *Queries) DeleteQueueTaskByScheduled(ctx context.Context, arg DeleteQueueTaskByScheduledParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteQueueTaskByScheduled,
+		arg.NamespaceID,
+		arg.WorkflowID,
+		arg.RunID,
+		arg.ScheduledEventID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteQueueTasksForRun = `-- name: DeleteQueueTasksForRun :execrows
 DELETE FROM queue_tasks
 WHERE namespace_id = $1

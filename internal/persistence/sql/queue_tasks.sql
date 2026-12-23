@@ -26,6 +26,14 @@ LIMIT sqlc.arg(limit_count);
 -- name: DeleteQueueTask :execrows
 DELETE FROM queue_tasks WHERE id = sqlc.arg(id);
 
+-- name: DeleteQueueTaskByScheduled :execrows
+DELETE FROM queue_tasks
+WHERE namespace_id = sqlc.arg(namespace_id)
+  AND workflow_id = sqlc.arg(workflow_id)
+  AND run_id = sqlc.arg(run_id)
+  AND scheduled_event_id = sqlc.arg(scheduled_event_id)
+  AND kind = 'workflow';
+
 -- name: DeleteQueueTasksForRun :execrows
 DELETE FROM queue_tasks
 WHERE namespace_id = sqlc.arg(namespace_id)

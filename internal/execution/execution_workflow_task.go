@@ -31,14 +31,15 @@ type ClaimRequest struct {
 // the just-appended WorkflowTaskStarted (full history; affinity
 // partial delivery is Q03, Tier 2).
 type ClaimedTask struct {
-	Token            []byte
-	NamespaceID      uuid.UUID
-	WorkflowID       string
-	RunID            uuid.UUID
-	ScheduledEventID int64
-	StartedEventID   int64
-	Attempt          int32
-	History          []persistence.Event
+	Token              []byte
+	NamespaceID        uuid.UUID
+	WorkflowID         string
+	RunID              uuid.UUID
+	ScheduledEventID   int64
+	StartedEventID     int64
+	Attempt            int32
+	TaskTimeoutSeconds int32
+	History            []persistence.Event
 }
 
 // ClaimWorkflowTask runs claim attempts until one valid task is
@@ -144,6 +145,9 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 				"started_event_id":   startedID,
 				"attempt":            attempt,
 				"db_version":         row.DbVersion,
+				"timeout_seconds": ClaimedTask{
+					Attempt: attempt, TaskTimeoutSeconds: row.TaskTimeoutS,
+				}.StartedTimeout().Seconds(),
 			}
 			encoded, err := json.Marshal(mutable)
 			if err != nil {
@@ -202,14 +206,15 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 				return err
 			}
 			out = ClaimedTask{
-				Token:            token,
-				NamespaceID:      claimed.NamespaceID,
-				WorkflowID:       claimed.WorkflowID,
-				RunID:            claimed.RunID,
-				ScheduledEventID: claimed.ScheduledEventID,
-				StartedEventID:   startedID,
-				Attempt:          attempt,
-				History:          history,
+				Token:              token,
+				NamespaceID:        claimed.NamespaceID,
+				WorkflowID:         claimed.WorkflowID,
+				RunID:              claimed.RunID,
+				ScheduledEventID:   claimed.ScheduledEventID,
+				StartedEventID:     startedID,
+				Attempt:            attempt,
+				TaskTimeoutSeconds: row.TaskTimeoutS,
+				History:            history,
 			}
 			return nil
 		}

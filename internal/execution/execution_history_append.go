@@ -185,6 +185,18 @@ func (s *Service) VerifyMutableState(ctx context.Context, in VerifyRequest) erro
 					state["headers"] = v
 				}
 			}
+			// Buffered signals fold into the signals list in
+			// arrival order (section 7.2.5), matching the fold
+			// completion persists; verify must reproduce it (I2).
+			if event.Type == "Signaled" {
+				if v, ok := attrs["name"]; ok {
+					signals, signalsOK := state["signals"].([]any)
+					if !signalsOK {
+						signals = []any{}
+					}
+					state["signals"] = append(signals, v)
+				}
+			}
 			folded = append(folded, map[string]any{"id": event.EventID, "type": event.Type})
 		}
 		state["events"] = folded

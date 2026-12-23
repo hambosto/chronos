@@ -61,6 +61,9 @@ type Tx interface {
 	InsertQueueTask(ctx context.Context, in QueueTask) error
 	// DeleteQueueTasksForRun deletes pending queue tasks for one run.
 	DeleteQueueTasksForRun(ctx context.Context, in Key) error
+	// DeleteQueueTaskByScheduled deletes one scheduled workflow task
+	// row (fail/timeout reschedule replaces it).
+	DeleteQueueTaskByScheduled(ctx context.Context, in Key, scheduledEventID int64) error
 	// InsertTimer inserts one timer task.
 	InsertTimer(ctx context.Context, in Timer) error
 	// DeleteTimersForRun deletes timer tasks for one run.
