@@ -32,6 +32,8 @@ type Tx interface {
 	ClaimCurrent(ctx context.Context, in Current) error
 	// LockCurrent locks the current-execution row for update.
 	LockCurrent(ctx context.Context, in CurrentKey) (Current, error)
+	// CurrentRun resolves the current run ID for one workflow ID.
+	CurrentRun(ctx context.Context, in CurrentKey) (Current, error)
 	// LockExecution locks one execution row for update.
 	LockExecution(ctx context.Context, in Key) (Execution, error)
 	// LockClosedExecutions locks retained closed executions, newest first.

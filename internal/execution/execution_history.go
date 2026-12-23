@@ -38,12 +38,22 @@ type HistoryRequest struct {
 }
 
 // GetHistory returns dense history events (I1) from fromEventID.
+// An empty RunID resolves the current run (SDK history-by-ID).
 func (s *Service) GetHistory(ctx context.Context, in HistoryRequest) ([]persistence.Event, error) {
 	if ctx == nil {
 		return nil, persistence.ErrNilContext
 	}
 	var out []persistence.Event
 	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+		if in.RunID == (uuid.UUID{}) {
+			current, cerr := tx.CurrentRun(ctx, CurrentKey{
+				NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID,
+			})
+			if cerr != nil {
+				return fmt.Errorf("execution: current run: %w", cerr)
+			}
+			in.RunID = current.RunID
+		}
 		events, err := tx.HistoryEvents(ctx, HistoryQuery(in))
 		if err != nil {
 			return fmt.Errorf("execution: history: %w", err)
@@ -57,13 +67,26 @@ func (s *Service) GetHistory(ctx context.Context, in HistoryRequest) ([]persiste
 	return out, nil
 }
 
-// DescribeWorkflow returns the execution summary.
+// DescribeWorkflow returns the execution summary. An empty
+// RunID resolves the current run (SDK describe-by-ID surface).
 func (s *Service) DescribeWorkflow(ctx context.Context, in DescribeRequest) (Description, error) {
 	if ctx == nil {
 		return Description{}, persistence.ErrNilContext
 	}
 	var out Description
 	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+		if in.RunID == (uuid.UUID{}) {
+			current, cerr := tx.CurrentRun(ctx, CurrentKey{
+				NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID,
+			})
+			if cerr != nil {
+				if errors.Is(cerr, persistence.ErrNoRows) {
+					return ErrExecutionNotFound
+				}
+				return fmt.Errorf("execution: current run: %w", cerr)
+			}
+			in.RunID = current.RunID
+		}
 		row, err := tx.ExecutionSnapshot(ctx, Key(in))
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {

@@ -94,9 +94,13 @@ func (h WorkflowHandler) DescribeWorkflow(ctx context.Context, req *chronos.Desc
 	if err != nil {
 		return nil, AdminError(err)
 	}
-	runID, err := uuid.Parse(req.GetRunId())
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+	var runID uuid.UUID
+	if req.GetRunId() != "" {
+		parsed, parseErr := uuid.Parse(req.GetRunId())
+		if parseErr != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+		}
+		runID = parsed
 	}
 	desc, err := h.Engine.DescribeWorkflow(ctx, execution.DescribeRequest{
 		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
@@ -120,9 +124,13 @@ func (h WorkflowHandler) GetHistory(ctx context.Context, req *chronos.GetHistory
 	if err != nil {
 		return nil, AdminError(err)
 	}
-	runID, err := uuid.Parse(req.GetRunId())
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+	var runID uuid.UUID
+	if req.GetRunId() != "" {
+		parsed, parseErr := uuid.Parse(req.GetRunId())
+		if parseErr != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+		}
+		runID = parsed
 	}
 	events, err := h.Engine.GetHistory(ctx, execution.HistoryRequest{
 		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,

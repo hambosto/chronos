@@ -140,6 +140,7 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 		},
 		Verifier:         VerifierAdapter{Svc: authService},
 		WorkflowHandler:  gateway.WorkflowHandler{Engine: engineService, Admin: adminService, Logger: logger},
+		WorkerHandler:    gateway.WorkerHandler{Worker: WorkerAdapter{Dispatcher: dispatcherService, Engine: engineService}, Admin: adminService},
 		NamespaceHandler: gateway.NamespaceHandler{Admin: adminService},
 		AdminHandler:     gateway.AdminHandler{Auth: authService},
 		Ready:            s.Ready,

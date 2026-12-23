@@ -124,6 +124,7 @@ type Options struct {
 	WorkflowHandler  WorkflowHandler
 	NamespaceHandler NamespaceHandler
 	AdminHandler     AdminHandler
+	WorkerHandler    WorkerHandler
 	Ready            func() bool
 	Rest             http.Handler
 }
@@ -165,6 +166,9 @@ func NewServer(opts Options) (*Server, error) {
 	}
 	if opts.AdminHandler.Auth != nil {
 		chronosconnect.RegisterAdminServiceHandler(connectServer, opts.AdminHandler)
+	}
+	if opts.WorkerHandler.Worker != nil {
+		chronosconnect.RegisterWorkerServiceHandler(connectServer, opts.WorkerHandler)
 	}
 	checker := grpchealth.NewStaticChecker(chronosconnect.HealthServiceName)
 	grpchealth.Register(connectServer, checker)

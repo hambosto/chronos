@@ -8,7 +8,8 @@ require (
 	github.com/ccoveille/go-safecast/v2 v2.1.1
 	github.com/gin-gonic/gin v1.12.0
 	github.com/golang-migrate/migrate/v4 v4.20.1
-	github.com/hambosto/chronos/api v0.0.0-00010101000000-000000000000
+	github.com/hambosto/chronos/api v0.0.0
+	github.com/hambosto/chronos/sdk v0.0.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/spf13/viper v1.21.0
@@ -118,3 +119,5 @@ require (
 )
 
 replace github.com/hambosto/chronos/api => ./api
+
+replace github.com/hambosto/chronos/sdk => ./sdk

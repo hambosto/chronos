@@ -33,6 +33,9 @@ const (
 	// WorkerServiceFailWorkflowTaskProcedure is the procedure name of the WorkerService's
 	// FailWorkflowTask RPC.
 	WorkerServiceFailWorkflowTaskProcedure = "/chronos.WorkerService/FailWorkflowTask"
+	// WorkerServiceTimeoutWorkflowTaskProcedure is the procedure name of the WorkerService's
+	// TimeoutWorkflowTask RPC.
+	WorkerServiceTimeoutWorkflowTaskProcedure = "/chronos.WorkerService/TimeoutWorkflowTask"
 	// WorkerServiceCompleteQueryTaskProcedure is the procedure name of the WorkerService's
 	// CompleteQueryTask RPC.
 	WorkerServiceCompleteQueryTaskProcedure = "/chronos.WorkerService/CompleteQueryTask"
@@ -118,6 +121,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("FailWorkflowTask"),
 			Procedure:  WorkerServiceFailWorkflowTaskProcedure,
+		}
+	})
+	workerServiceTimeoutWorkflowTaskSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     chronos.File_chronos_worker_service_proto.Services().ByName("WorkerService").Methods().ByName("TimeoutWorkflowTask"),
+			Procedure:  WorkerServiceTimeoutWorkflowTaskProcedure,
 		}
 	})
 	workerServiceCompleteQueryTaskSpec = sync.OnceValue(func() connect.Spec {
@@ -281,6 +291,7 @@ type WorkerServiceClient interface {
 	PollWorkflowTasks(context.Context, *chronos.PollWorkflowTasksRequest) (*chronos.PollWorkflowTasksResponse, error)
 	CompleteWorkflowTask(context.Context, *chronos.CompleteWorkflowTaskRequest) (*chronos.CompleteWorkflowTaskResponse, error)
 	FailWorkflowTask(context.Context, *chronos.FailWorkflowTaskRequest) (*chronos.FailWorkflowTaskResponse, error)
+	TimeoutWorkflowTask(context.Context, *chronos.TimeoutWorkflowTaskRequest) (*chronos.TimeoutWorkflowTaskResponse, error)
 	CompleteQueryTask(context.Context, *chronos.CompleteQueryTaskRequest) (*chronos.CompleteQueryTaskResponse, error)
 	PollActivityTasks(context.Context, *chronos.PollActivityTasksRequest) (*chronos.PollActivityTasksResponse, error)
 	RecordHeartbeat(context.Context, *chronos.RecordHeartbeatRequest) (*chronos.RecordHeartbeatResponse, error)
@@ -316,6 +327,7 @@ type WorkerServiceHandler interface {
 	PollWorkflowTasks(context.Context, *chronos.PollWorkflowTasksRequest) (*chronos.PollWorkflowTasksResponse, error)
 	CompleteWorkflowTask(context.Context, *chronos.CompleteWorkflowTaskRequest) (*chronos.CompleteWorkflowTaskResponse, error)
 	FailWorkflowTask(context.Context, *chronos.FailWorkflowTaskRequest) (*chronos.FailWorkflowTaskResponse, error)
+	TimeoutWorkflowTask(context.Context, *chronos.TimeoutWorkflowTaskRequest) (*chronos.TimeoutWorkflowTaskResponse, error)
 	CompleteQueryTask(context.Context, *chronos.CompleteQueryTaskRequest) (*chronos.CompleteQueryTaskResponse, error)
 	PollActivityTasks(context.Context, *chronos.PollActivityTasksRequest) (*chronos.PollActivityTasksResponse, error)
 	RecordHeartbeat(context.Context, *chronos.RecordHeartbeatRequest) (*chronos.RecordHeartbeatResponse, error)
@@ -347,6 +359,7 @@ func RegisterWorkerServiceHandler(server *connect.Server, svc WorkerServiceHandl
 		connect.Method{Spec: workerServicePollWorkflowTasksSpec(), Handler: adapter.pollWorkflowTasks},
 		connect.Method{Spec: workerServiceCompleteWorkflowTaskSpec(), Handler: adapter.completeWorkflowTask},
 		connect.Method{Spec: workerServiceFailWorkflowTaskSpec(), Handler: adapter.failWorkflowTask},
+		connect.Method{Spec: workerServiceTimeoutWorkflowTaskSpec(), Handler: adapter.timeoutWorkflowTask},
 		connect.Method{Spec: workerServiceCompleteQueryTaskSpec(), Handler: adapter.completeQueryTask},
 		connect.Method{Spec: workerServicePollActivityTasksSpec(), Handler: adapter.pollActivityTasks},
 		connect.Method{Spec: workerServiceRecordHeartbeatSpec(), Handler: adapter.recordHeartbeat},
@@ -385,6 +398,10 @@ func (UnimplementedWorkerServiceHandler) CompleteWorkflowTask(context.Context, *
 
 func (UnimplementedWorkerServiceHandler) FailWorkflowTask(context.Context, *chronos.FailWorkflowTaskRequest) (*chronos.FailWorkflowTaskResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.FailWorkflowTask is not implemented")
+}
+
+func (UnimplementedWorkerServiceHandler) TimeoutWorkflowTask(context.Context, *chronos.TimeoutWorkflowTaskRequest) (*chronos.TimeoutWorkflowTaskResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "chronos.WorkerService.TimeoutWorkflowTask is not implemented")
 }
 
 func (UnimplementedWorkerServiceHandler) CompleteQueryTask(context.Context, *chronos.CompleteQueryTaskRequest) (*chronos.CompleteQueryTaskResponse, error) {
@@ -498,6 +515,14 @@ func (c *workerServiceClient) CompleteWorkflowTask(ctx context.Context, req *chr
 func (c *workerServiceClient) FailWorkflowTask(ctx context.Context, req *chronos.FailWorkflowTaskRequest) (*chronos.FailWorkflowTaskResponse, error) {
 	var res chronos.FailWorkflowTaskResponse
 	if err := c.client.CallUnary(ctx, workerServiceFailWorkflowTaskSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workerServiceClient) TimeoutWorkflowTask(ctx context.Context, req *chronos.TimeoutWorkflowTaskRequest) (*chronos.TimeoutWorkflowTaskResponse, error) {
+	var res chronos.TimeoutWorkflowTaskResponse
+	if err := c.client.CallUnary(ctx, workerServiceTimeoutWorkflowTaskSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -711,6 +736,18 @@ func (h workerServiceHandler) failWorkflowTask(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.FailWorkflowTask(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workerServiceHandler) timeoutWorkflowTask(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req chronos.TimeoutWorkflowTaskRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.TimeoutWorkflowTask(ctx, &req)
 	if err != nil {
 		return err
 	}

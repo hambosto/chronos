@@ -12,6 +12,7 @@ service WorkerService {
   rpc PollWorkflowTasks(PollWorkflowTasksRequest) returns (PollWorkflowTasksResponse);
   rpc CompleteWorkflowTask(CompleteWorkflowTaskRequest) returns (CompleteWorkflowTaskResponse);
   rpc FailWorkflowTask(FailWorkflowTaskRequest) returns (FailWorkflowTaskResponse);
+  rpc TimeoutWorkflowTask(TimeoutWorkflowTaskRequest) returns (TimeoutWorkflowTaskResponse);
   rpc CompleteQueryTask(CompleteQueryTaskRequest) returns (CompleteQueryTaskResponse);
   rpc PollActivityTasks(PollActivityTasksRequest) returns (PollActivityTasksResponse);
   rpc RecordHeartbeat(RecordHeartbeatRequest) returns (RecordHeartbeatResponse);
@@ -40,13 +41,37 @@ message PollWorkflowTasksRequest {
   string namespace = 1;
   string queue = 2;
   string worker_identity = 3;
+  int64 timeout_seconds = 4;
 }
 
-message PollWorkflowTasksResponse {}
+message PollerSample {
+  string identity = 1;
+  int64 last_poll_epoch_nanos = 2;
+  int64 last_access_epoch_nanos = 3;
+}
+
+message PollWorkflowTasksResponse {
+  bytes task_token = 1;
+  string namespace = 2;
+  string workflow_id = 3;
+  string run_id = 4;
+  int64 scheduled_event_id = 5;
+  int64 started_event_id = 6;
+  int32 attempt = 7;
+  repeated Payload history_events = 8;
+  int64 task_timeout_seconds = 9;
+}
+
+message WorkflowTaskCommand {
+  string kind = 1;
+  Payload result = 2;
+  Payload failure = 3;
+}
 
 message CompleteWorkflowTaskRequest {
   bytes task_token = 1;
-  repeated Payload commands = 2;
+  repeated WorkflowTaskCommand commands = 2;
+  int64 expected_db_version = 3;
 }
 
 message CompleteWorkflowTaskResponse {}
@@ -57,6 +82,12 @@ message FailWorkflowTaskRequest {
 }
 
 message FailWorkflowTaskResponse {}
+
+message TimeoutWorkflowTaskRequest {
+  bytes task_token = 1;
+}
+
+message TimeoutWorkflowTaskResponse {}
 
 message CompleteQueryTaskRequest {
   bytes task_token = 1;
@@ -194,9 +225,19 @@ message UpdateWorkerSettingsResponse {}
 message DescribeTaskQueueRequest {
   string namespace = 1;
   string queue = 2;
+  string kind = 3;
 }
 
-message DescribeTaskQueueResponse {}
+message DescribeTaskQueueResponse {
+  string queue = 1;
+  string kind = 2;
+  repeated PollerSample pollers = 3;
+  int64 backlog_count = 4;
+  double oldest_task_age_seconds = 5;
+  double add_rate_per_sec = 6;
+  double dispatch_rate_per_sec = 7;
+  double backlog_increase_rate = 8;
+}
 
 message ListTaskQueuePartitionsRequest {
   string namespace = 1;

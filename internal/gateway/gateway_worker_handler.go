@@ -1,0 +1,211 @@
+package gateway
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	chronos "github.com/hambosto/chronos/api/chronos"
+	"github.com/hambosto/chronos/internal/administration"
+	"github.com/hambosto/chronos/internal/dispatch"
+	"github.com/hambosto/chronos/internal/execution"
+	"github.com/hambosto/chronos/internal/persistence"
+)
+
+// WorkerPort is the gateway's consumer-declared worker port
+// (section 18.2): the dispatcher + engine operations the worker
+// handler serves (section 7.2 lifecycle).
+type WorkerPort interface {
+	// PollWorkflowTask long-polls one workflow task from a queue.
+	PollWorkflowTask(ctx context.Context, in dispatch.PollRequest) (execution.ClaimedTask, error)
+	// DescribeTaskQueue returns one queue's stats core (Q02).
+	DescribeTaskQueue(ctx context.Context, in dispatch.DescribeRequest) (execution.QueueDescription, error)
+	// CompleteWorkflowTask applies one completion (I4/I6).
+	CompleteWorkflowTask(ctx context.Context, in execution.CompleteRequest) error
+	// FailWorkflowTask records a task failure and reschedules.
+	FailWorkflowTask(ctx context.Context, in execution.FailRequest) error
+	// TimeoutWorkflowTask records a task timeout and reschedules.
+	TimeoutWorkflowTask(ctx context.Context, in execution.TimeoutRequest) error
+}
+
+// WorkerNamespaces resolves namespace names for the handler.
+type WorkerNamespaces interface {
+	DescribeNamespace(ctx context.Context, name string) (administration.Namespace, error)
+}
+
+// WorkerHandler implements the generated WorkerServiceHandler
+// (section 8): thin wire<->engine translation for the workflow-task
+// lifecycle (section 7.2 steps 1-2, 4, 6). PollActivityTasks and
+// the registry/settings/heartbeat RPCs land with their milestones
+// and return CodeUnimplemented honestly.
+type WorkerHandler struct {
+	Worker WorkerPort
+	Admin  WorkerNamespaces
+}
+
+// PollWorkflowTasks long-polls one workflow task queue (section
+// 7.2 step 1): an empty poll returns the empty response (no token)
+// rather than an error, matching long-poll semantics.
+func (h WorkerHandler) PollWorkflowTasks(ctx context.Context, req *chronos.PollWorkflowTasksRequest) (*chronos.PollWorkflowTasksResponse, error) {
+	key, ok := VerifiedKeyFromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+	}
+	if err := key.RequireNamespace(req.GetNamespace(), "worker"); err != nil {
+		return nil, err
+	}
+	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err != nil {
+		return nil, AdminError(err)
+	}
+	timeout := time.Duration(req.GetTimeoutSeconds()) * time.Second
+	claimed, err := h.Worker.PollWorkflowTask(ctx, dispatch.PollRequest{
+		NamespaceID: ns.ID, Queue: req.GetQueue(),
+		Identity: req.GetWorkerIdentity(), Timeout: timeout,
+	})
+	if err != nil {
+		if errors.Is(err, dispatch.ErrPollTimeout) {
+			return &chronos.PollWorkflowTasksResponse{}, nil
+		}
+		return nil, WorkerError(err)
+	}
+	history := make([]*chronos.Payload, 0, len(claimed.History))
+	for _, event := range claimed.History {
+		history = append(history, &chronos.Payload{
+			Data:     event.Data,
+			Metadata: map[string]string{"event_type": event.Type, "event_id": fmt.Sprint(event.EventID)},
+		})
+	}
+	return &chronos.PollWorkflowTasksResponse{
+		TaskToken:          claimed.Token,
+		Namespace:          req.GetNamespace(),
+		WorkflowId:         claimed.WorkflowID,
+		RunId:              claimed.RunID.String(),
+		ScheduledEventId:   claimed.ScheduledEventID,
+		StartedEventId:     claimed.StartedEventID,
+		Attempt:            claimed.Attempt,
+		HistoryEvents:      history,
+		TaskTimeoutSeconds: int64(claimed.TaskTimeoutSeconds),
+	}, nil
+}
+
+// CompleteWorkflowTask applies one worker completion (section 7.2
+// step 4): token + db_version precondition, ordered atomic
+// commands. A stale token is FailedPrecondition (I6).
+func (h WorkerHandler) CompleteWorkflowTask(ctx context.Context, req *chronos.CompleteWorkflowTaskRequest) (*chronos.CompleteWorkflowTaskResponse, error) {
+	if _, ok := VerifiedKeyFromContext(ctx); !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+	}
+	commands := make([]execution.Command, 0, len(req.GetCommands()))
+	for _, command := range req.GetCommands() {
+		commands = append(commands, execution.Command{
+			Kind:    command.GetKind(),
+			Result:  command.GetResult().GetData(),
+			Failure: command.GetFailure().GetData(),
+		})
+	}
+	if err := h.Worker.CompleteWorkflowTask(ctx, execution.CompleteRequest{
+		Token:             req.GetTaskToken(),
+		ExpectedDbVersion: req.GetExpectedDbVersion(),
+		Commands:          commands,
+	}); err != nil {
+		return nil, WorkerError(err)
+	}
+	return &chronos.CompleteWorkflowTaskResponse{}, nil
+}
+
+// FailWorkflowTask records a workflow-task failure (section 7.2.6).
+func (h WorkerHandler) FailWorkflowTask(ctx context.Context, req *chronos.FailWorkflowTaskRequest) (*chronos.FailWorkflowTaskResponse, error) {
+	if _, ok := VerifiedKeyFromContext(ctx); !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+	}
+	if err := h.Worker.FailWorkflowTask(ctx, execution.FailRequest{
+		Token: req.GetTaskToken(), Cause: req.GetCause(),
+	}); err != nil {
+		return nil, WorkerError(err)
+	}
+	return &chronos.FailWorkflowTaskResponse{}, nil
+}
+
+// TimeoutWorkflowTask records a workflow-task timeout (section
+// 7.2.6).
+func (h WorkerHandler) TimeoutWorkflowTask(ctx context.Context, req *chronos.TimeoutWorkflowTaskRequest) (*chronos.TimeoutWorkflowTaskResponse, error) {
+	if _, ok := VerifiedKeyFromContext(ctx); !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+	}
+	if err := h.Worker.TimeoutWorkflowTask(ctx, execution.TimeoutRequest{
+		Token: req.GetTaskToken(),
+	}); err != nil {
+		return nil, WorkerError(err)
+	}
+	return &chronos.TimeoutWorkflowTaskResponse{}, nil
+}
+
+// DescribeTaskQueue returns one queue's stats core (Q02, section
+// 7.15).
+func (h WorkerHandler) DescribeTaskQueue(ctx context.Context, req *chronos.DescribeTaskQueueRequest) (*chronos.DescribeTaskQueueResponse, error) {
+	key, ok := VerifiedKeyFromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+	}
+	if err := key.RequireNamespace(req.GetNamespace(), "read"); err != nil {
+		return nil, err
+	}
+	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err != nil {
+		return nil, AdminError(err)
+	}
+	kind := req.GetKind()
+	if kind == "" {
+		kind = "workflow"
+	}
+	desc, err := h.Worker.DescribeTaskQueue(ctx, dispatch.DescribeRequest{
+		NamespaceID: ns.ID, Queue: req.GetQueue(), Kind: kind,
+	})
+	if err != nil {
+		return nil, WorkerError(err)
+	}
+	pollers := make([]*chronos.PollerSample, 0, len(desc.Pollers))
+	for _, poller := range desc.Pollers {
+		pollers = append(pollers, &chronos.PollerSample{
+			Identity:             poller.Identity,
+			LastPollEpochNanos:   poller.LastPollAt.UnixNano(),
+			LastAccessEpochNanos: poller.LastAccessAt.UnixNano(),
+		})
+	}
+	return &chronos.DescribeTaskQueueResponse{
+		Queue:                desc.Queue,
+		Kind:                 desc.Kind,
+		Pollers:              pollers,
+		BacklogCount:         desc.BacklogCount,
+		OldestTaskAgeSeconds: desc.OldestTaskAgeSeconds,
+		AddRatePerSec:        desc.AddRatePerSec,
+		DispatchRatePerSec:   desc.DispatchRatePerSec,
+		BacklogIncreaseRate:  desc.BacklogIncreaseRate,
+	}, nil
+}
+
+// WorkerError translates engine/dispatch sentinels to wire codes
+// at the gateway boundary (section 18.4): stale tokens and dropped
+// later-attempt failures are FailedPrecondition/InvalidArgument
+// per section 7.2.6; invalid commands carry their cause.
+func WorkerError(err error) error {
+	switch {
+	case errors.Is(err, execution.ErrStaleToken):
+		return connect.NewError(connect.CodeFailedPrecondition, "stale workflow task token")
+	case errors.Is(err, execution.ErrWorkflowTaskAttemptDropped):
+		return connect.NewError(connect.CodeInvalidArgument, "workflow task failure dropped on later attempt")
+	case errors.Is(err, execution.ErrInvalidToken):
+		return connect.NewError(connect.CodeInvalidArgument, "invalid workflow task token")
+	case errors.Is(err, execution.ErrInvalidCommand):
+		return connect.NewError(connect.CodeInvalidArgument, err.Error())
+	case errors.Is(err, administration.ErrNamespaceNotFound), errors.Is(err, execution.ErrNamespaceNotFound):
+		return connect.NewError(connect.CodeNotFound, "namespace not found")
+	case errors.Is(err, persistence.ErrNilContext):
+		return connect.NewError(connect.CodeInvalidArgument, "context must not be nil")
+	default:
+		return connect.Errorf(connect.CodeInternal, "internal error")
+	}
+}

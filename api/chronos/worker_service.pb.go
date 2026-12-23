@@ -26,6 +26,7 @@ type PollWorkflowTasksRequest struct {
 	Namespace      string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
 	Queue          string                 `protobuf:"bytes,2,opt,name=queue,proto3" json:"queue,omitempty"`
 	WorkerIdentity string                 `protobuf:"bytes,3,opt,name=worker_identity,json=workerIdentity,proto3" json:"worker_identity,omitempty"`
+	TimeoutSeconds int64                  `protobuf:"varint,4,opt,name=timeout_seconds,json=timeoutSeconds,proto3" json:"timeout_seconds,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -81,15 +82,91 @@ func (x *PollWorkflowTasksRequest) GetWorkerIdentity() string {
 	return ""
 }
 
+func (x *PollWorkflowTasksRequest) GetTimeoutSeconds() int64 {
+	if x != nil {
+		return x.TimeoutSeconds
+	}
+	return 0
+}
+
+type PollerSample struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Identity             string                 `protobuf:"bytes,1,opt,name=identity,proto3" json:"identity,omitempty"`
+	LastPollEpochNanos   int64                  `protobuf:"varint,2,opt,name=last_poll_epoch_nanos,json=lastPollEpochNanos,proto3" json:"last_poll_epoch_nanos,omitempty"`
+	LastAccessEpochNanos int64                  `protobuf:"varint,3,opt,name=last_access_epoch_nanos,json=lastAccessEpochNanos,proto3" json:"last_access_epoch_nanos,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *PollerSample) Reset() {
+	*x = PollerSample{}
+	mi := &file_chronos_worker_service_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PollerSample) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PollerSample) ProtoMessage() {}
+
+func (x *PollerSample) ProtoReflect() protoreflect.Message {
+	mi := &file_chronos_worker_service_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PollerSample.ProtoReflect.Descriptor instead.
+func (*PollerSample) Descriptor() ([]byte, []int) {
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *PollerSample) GetIdentity() string {
+	if x != nil {
+		return x.Identity
+	}
+	return ""
+}
+
+func (x *PollerSample) GetLastPollEpochNanos() int64 {
+	if x != nil {
+		return x.LastPollEpochNanos
+	}
+	return 0
+}
+
+func (x *PollerSample) GetLastAccessEpochNanos() int64 {
+	if x != nil {
+		return x.LastAccessEpochNanos
+	}
+	return 0
+}
+
 type PollWorkflowTasksResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	TaskToken          []byte                 `protobuf:"bytes,1,opt,name=task_token,json=taskToken,proto3" json:"task_token,omitempty"`
+	Namespace          string                 `protobuf:"bytes,2,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	WorkflowId         string                 `protobuf:"bytes,3,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
+	RunId              string                 `protobuf:"bytes,4,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	ScheduledEventId   int64                  `protobuf:"varint,5,opt,name=scheduled_event_id,json=scheduledEventId,proto3" json:"scheduled_event_id,omitempty"`
+	StartedEventId     int64                  `protobuf:"varint,6,opt,name=started_event_id,json=startedEventId,proto3" json:"started_event_id,omitempty"`
+	Attempt            int32                  `protobuf:"varint,7,opt,name=attempt,proto3" json:"attempt,omitempty"`
+	HistoryEvents      []*Payload             `protobuf:"bytes,8,rep,name=history_events,json=historyEvents,proto3" json:"history_events,omitempty"`
+	TaskTimeoutSeconds int64                  `protobuf:"varint,9,opt,name=task_timeout_seconds,json=taskTimeoutSeconds,proto3" json:"task_timeout_seconds,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *PollWorkflowTasksResponse) Reset() {
 	*x = PollWorkflowTasksResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[1]
+	mi := &file_chronos_worker_service_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -101,7 +178,7 @@ func (x *PollWorkflowTasksResponse) String() string {
 func (*PollWorkflowTasksResponse) ProtoMessage() {}
 
 func (x *PollWorkflowTasksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[1]
+	mi := &file_chronos_worker_service_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -114,20 +191,144 @@ func (x *PollWorkflowTasksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PollWorkflowTasksResponse.ProtoReflect.Descriptor instead.
 func (*PollWorkflowTasksResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{1}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{2}
 }
 
-type CompleteWorkflowTaskRequest struct {
+func (x *PollWorkflowTasksResponse) GetTaskToken() []byte {
+	if x != nil {
+		return x.TaskToken
+	}
+	return nil
+}
+
+func (x *PollWorkflowTasksResponse) GetNamespace() string {
+	if x != nil {
+		return x.Namespace
+	}
+	return ""
+}
+
+func (x *PollWorkflowTasksResponse) GetWorkflowId() string {
+	if x != nil {
+		return x.WorkflowId
+	}
+	return ""
+}
+
+func (x *PollWorkflowTasksResponse) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *PollWorkflowTasksResponse) GetScheduledEventId() int64 {
+	if x != nil {
+		return x.ScheduledEventId
+	}
+	return 0
+}
+
+func (x *PollWorkflowTasksResponse) GetStartedEventId() int64 {
+	if x != nil {
+		return x.StartedEventId
+	}
+	return 0
+}
+
+func (x *PollWorkflowTasksResponse) GetAttempt() int32 {
+	if x != nil {
+		return x.Attempt
+	}
+	return 0
+}
+
+func (x *PollWorkflowTasksResponse) GetHistoryEvents() []*Payload {
+	if x != nil {
+		return x.HistoryEvents
+	}
+	return nil
+}
+
+func (x *PollWorkflowTasksResponse) GetTaskTimeoutSeconds() int64 {
+	if x != nil {
+		return x.TaskTimeoutSeconds
+	}
+	return 0
+}
+
+type WorkflowTaskCommand struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	TaskToken     []byte                 `protobuf:"bytes,1,opt,name=task_token,json=taskToken,proto3" json:"task_token,omitempty"`
-	Commands      []*Payload             `protobuf:"bytes,2,rep,name=commands,proto3" json:"commands,omitempty"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Result        *Payload               `protobuf:"bytes,2,opt,name=result,proto3" json:"result,omitempty"`
+	Failure       *Payload               `protobuf:"bytes,3,opt,name=failure,proto3" json:"failure,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
+func (x *WorkflowTaskCommand) Reset() {
+	*x = WorkflowTaskCommand{}
+	mi := &file_chronos_worker_service_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkflowTaskCommand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkflowTaskCommand) ProtoMessage() {}
+
+func (x *WorkflowTaskCommand) ProtoReflect() protoreflect.Message {
+	mi := &file_chronos_worker_service_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkflowTaskCommand.ProtoReflect.Descriptor instead.
+func (*WorkflowTaskCommand) Descriptor() ([]byte, []int) {
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *WorkflowTaskCommand) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *WorkflowTaskCommand) GetResult() *Payload {
+	if x != nil {
+		return x.Result
+	}
+	return nil
+}
+
+func (x *WorkflowTaskCommand) GetFailure() *Payload {
+	if x != nil {
+		return x.Failure
+	}
+	return nil
+}
+
+type CompleteWorkflowTaskRequest struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	TaskToken         []byte                 `protobuf:"bytes,1,opt,name=task_token,json=taskToken,proto3" json:"task_token,omitempty"`
+	Commands          []*WorkflowTaskCommand `protobuf:"bytes,2,rep,name=commands,proto3" json:"commands,omitempty"`
+	ExpectedDbVersion int64                  `protobuf:"varint,3,opt,name=expected_db_version,json=expectedDbVersion,proto3" json:"expected_db_version,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
 func (x *CompleteWorkflowTaskRequest) Reset() {
 	*x = CompleteWorkflowTaskRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[2]
+	mi := &file_chronos_worker_service_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -139,7 +340,7 @@ func (x *CompleteWorkflowTaskRequest) String() string {
 func (*CompleteWorkflowTaskRequest) ProtoMessage() {}
 
 func (x *CompleteWorkflowTaskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[2]
+	mi := &file_chronos_worker_service_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -152,7 +353,7 @@ func (x *CompleteWorkflowTaskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteWorkflowTaskRequest.ProtoReflect.Descriptor instead.
 func (*CompleteWorkflowTaskRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{2}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CompleteWorkflowTaskRequest) GetTaskToken() []byte {
@@ -162,11 +363,18 @@ func (x *CompleteWorkflowTaskRequest) GetTaskToken() []byte {
 	return nil
 }
 
-func (x *CompleteWorkflowTaskRequest) GetCommands() []*Payload {
+func (x *CompleteWorkflowTaskRequest) GetCommands() []*WorkflowTaskCommand {
 	if x != nil {
 		return x.Commands
 	}
 	return nil
+}
+
+func (x *CompleteWorkflowTaskRequest) GetExpectedDbVersion() int64 {
+	if x != nil {
+		return x.ExpectedDbVersion
+	}
+	return 0
 }
 
 type CompleteWorkflowTaskResponse struct {
@@ -177,7 +385,7 @@ type CompleteWorkflowTaskResponse struct {
 
 func (x *CompleteWorkflowTaskResponse) Reset() {
 	*x = CompleteWorkflowTaskResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[3]
+	mi := &file_chronos_worker_service_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -189,7 +397,7 @@ func (x *CompleteWorkflowTaskResponse) String() string {
 func (*CompleteWorkflowTaskResponse) ProtoMessage() {}
 
 func (x *CompleteWorkflowTaskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[3]
+	mi := &file_chronos_worker_service_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -202,7 +410,7 @@ func (x *CompleteWorkflowTaskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteWorkflowTaskResponse.ProtoReflect.Descriptor instead.
 func (*CompleteWorkflowTaskResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{3}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{5}
 }
 
 type FailWorkflowTaskRequest struct {
@@ -215,7 +423,7 @@ type FailWorkflowTaskRequest struct {
 
 func (x *FailWorkflowTaskRequest) Reset() {
 	*x = FailWorkflowTaskRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[4]
+	mi := &file_chronos_worker_service_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -227,7 +435,7 @@ func (x *FailWorkflowTaskRequest) String() string {
 func (*FailWorkflowTaskRequest) ProtoMessage() {}
 
 func (x *FailWorkflowTaskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[4]
+	mi := &file_chronos_worker_service_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -240,7 +448,7 @@ func (x *FailWorkflowTaskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FailWorkflowTaskRequest.ProtoReflect.Descriptor instead.
 func (*FailWorkflowTaskRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{4}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *FailWorkflowTaskRequest) GetTaskToken() []byte {
@@ -265,7 +473,7 @@ type FailWorkflowTaskResponse struct {
 
 func (x *FailWorkflowTaskResponse) Reset() {
 	*x = FailWorkflowTaskResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[5]
+	mi := &file_chronos_worker_service_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -277,7 +485,7 @@ func (x *FailWorkflowTaskResponse) String() string {
 func (*FailWorkflowTaskResponse) ProtoMessage() {}
 
 func (x *FailWorkflowTaskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[5]
+	mi := &file_chronos_worker_service_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -290,7 +498,87 @@ func (x *FailWorkflowTaskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FailWorkflowTaskResponse.ProtoReflect.Descriptor instead.
 func (*FailWorkflowTaskResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{5}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{7}
+}
+
+type TimeoutWorkflowTaskRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TaskToken     []byte                 `protobuf:"bytes,1,opt,name=task_token,json=taskToken,proto3" json:"task_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TimeoutWorkflowTaskRequest) Reset() {
+	*x = TimeoutWorkflowTaskRequest{}
+	mi := &file_chronos_worker_service_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TimeoutWorkflowTaskRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TimeoutWorkflowTaskRequest) ProtoMessage() {}
+
+func (x *TimeoutWorkflowTaskRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_chronos_worker_service_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TimeoutWorkflowTaskRequest.ProtoReflect.Descriptor instead.
+func (*TimeoutWorkflowTaskRequest) Descriptor() ([]byte, []int) {
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *TimeoutWorkflowTaskRequest) GetTaskToken() []byte {
+	if x != nil {
+		return x.TaskToken
+	}
+	return nil
+}
+
+type TimeoutWorkflowTaskResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TimeoutWorkflowTaskResponse) Reset() {
+	*x = TimeoutWorkflowTaskResponse{}
+	mi := &file_chronos_worker_service_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TimeoutWorkflowTaskResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TimeoutWorkflowTaskResponse) ProtoMessage() {}
+
+func (x *TimeoutWorkflowTaskResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_chronos_worker_service_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TimeoutWorkflowTaskResponse.ProtoReflect.Descriptor instead.
+func (*TimeoutWorkflowTaskResponse) Descriptor() ([]byte, []int) {
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{9}
 }
 
 type CompleteQueryTaskRequest struct {
@@ -303,7 +591,7 @@ type CompleteQueryTaskRequest struct {
 
 func (x *CompleteQueryTaskRequest) Reset() {
 	*x = CompleteQueryTaskRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[6]
+	mi := &file_chronos_worker_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -315,7 +603,7 @@ func (x *CompleteQueryTaskRequest) String() string {
 func (*CompleteQueryTaskRequest) ProtoMessage() {}
 
 func (x *CompleteQueryTaskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[6]
+	mi := &file_chronos_worker_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -328,7 +616,7 @@ func (x *CompleteQueryTaskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteQueryTaskRequest.ProtoReflect.Descriptor instead.
 func (*CompleteQueryTaskRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{6}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CompleteQueryTaskRequest) GetTaskToken() []byte {
@@ -353,7 +641,7 @@ type CompleteQueryTaskResponse struct {
 
 func (x *CompleteQueryTaskResponse) Reset() {
 	*x = CompleteQueryTaskResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[7]
+	mi := &file_chronos_worker_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -365,7 +653,7 @@ func (x *CompleteQueryTaskResponse) String() string {
 func (*CompleteQueryTaskResponse) ProtoMessage() {}
 
 func (x *CompleteQueryTaskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[7]
+	mi := &file_chronos_worker_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -378,7 +666,7 @@ func (x *CompleteQueryTaskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteQueryTaskResponse.ProtoReflect.Descriptor instead.
 func (*CompleteQueryTaskResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{7}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{11}
 }
 
 type PollActivityTasksRequest struct {
@@ -392,7 +680,7 @@ type PollActivityTasksRequest struct {
 
 func (x *PollActivityTasksRequest) Reset() {
 	*x = PollActivityTasksRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[8]
+	mi := &file_chronos_worker_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -404,7 +692,7 @@ func (x *PollActivityTasksRequest) String() string {
 func (*PollActivityTasksRequest) ProtoMessage() {}
 
 func (x *PollActivityTasksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[8]
+	mi := &file_chronos_worker_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -417,7 +705,7 @@ func (x *PollActivityTasksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PollActivityTasksRequest.ProtoReflect.Descriptor instead.
 func (*PollActivityTasksRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{8}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PollActivityTasksRequest) GetNamespace() string {
@@ -449,7 +737,7 @@ type PollActivityTasksResponse struct {
 
 func (x *PollActivityTasksResponse) Reset() {
 	*x = PollActivityTasksResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[9]
+	mi := &file_chronos_worker_service_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -461,7 +749,7 @@ func (x *PollActivityTasksResponse) String() string {
 func (*PollActivityTasksResponse) ProtoMessage() {}
 
 func (x *PollActivityTasksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[9]
+	mi := &file_chronos_worker_service_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -474,7 +762,7 @@ func (x *PollActivityTasksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PollActivityTasksResponse.ProtoReflect.Descriptor instead.
 func (*PollActivityTasksResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{9}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{13}
 }
 
 type RecordHeartbeatRequest struct {
@@ -487,7 +775,7 @@ type RecordHeartbeatRequest struct {
 
 func (x *RecordHeartbeatRequest) Reset() {
 	*x = RecordHeartbeatRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[10]
+	mi := &file_chronos_worker_service_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -499,7 +787,7 @@ func (x *RecordHeartbeatRequest) String() string {
 func (*RecordHeartbeatRequest) ProtoMessage() {}
 
 func (x *RecordHeartbeatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[10]
+	mi := &file_chronos_worker_service_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -512,7 +800,7 @@ func (x *RecordHeartbeatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordHeartbeatRequest.ProtoReflect.Descriptor instead.
 func (*RecordHeartbeatRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{10}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RecordHeartbeatRequest) GetTaskToken() []byte {
@@ -537,7 +825,7 @@ type RecordHeartbeatResponse struct {
 
 func (x *RecordHeartbeatResponse) Reset() {
 	*x = RecordHeartbeatResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[11]
+	mi := &file_chronos_worker_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -549,7 +837,7 @@ func (x *RecordHeartbeatResponse) String() string {
 func (*RecordHeartbeatResponse) ProtoMessage() {}
 
 func (x *RecordHeartbeatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[11]
+	mi := &file_chronos_worker_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -562,7 +850,7 @@ func (x *RecordHeartbeatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordHeartbeatResponse.ProtoReflect.Descriptor instead.
 func (*RecordHeartbeatResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{11}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{15}
 }
 
 type RecordHeartbeatByIdRequest struct {
@@ -577,7 +865,7 @@ type RecordHeartbeatByIdRequest struct {
 
 func (x *RecordHeartbeatByIdRequest) Reset() {
 	*x = RecordHeartbeatByIdRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[12]
+	mi := &file_chronos_worker_service_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -589,7 +877,7 @@ func (x *RecordHeartbeatByIdRequest) String() string {
 func (*RecordHeartbeatByIdRequest) ProtoMessage() {}
 
 func (x *RecordHeartbeatByIdRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[12]
+	mi := &file_chronos_worker_service_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -602,7 +890,7 @@ func (x *RecordHeartbeatByIdRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordHeartbeatByIdRequest.ProtoReflect.Descriptor instead.
 func (*RecordHeartbeatByIdRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{12}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RecordHeartbeatByIdRequest) GetNamespace() string {
@@ -641,7 +929,7 @@ type RecordHeartbeatByIdResponse struct {
 
 func (x *RecordHeartbeatByIdResponse) Reset() {
 	*x = RecordHeartbeatByIdResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[13]
+	mi := &file_chronos_worker_service_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -653,7 +941,7 @@ func (x *RecordHeartbeatByIdResponse) String() string {
 func (*RecordHeartbeatByIdResponse) ProtoMessage() {}
 
 func (x *RecordHeartbeatByIdResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[13]
+	mi := &file_chronos_worker_service_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -666,7 +954,7 @@ func (x *RecordHeartbeatByIdResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordHeartbeatByIdResponse.ProtoReflect.Descriptor instead.
 func (*RecordHeartbeatByIdResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{13}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{17}
 }
 
 type CompleteActivityRequest struct {
@@ -679,7 +967,7 @@ type CompleteActivityRequest struct {
 
 func (x *CompleteActivityRequest) Reset() {
 	*x = CompleteActivityRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[14]
+	mi := &file_chronos_worker_service_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -691,7 +979,7 @@ func (x *CompleteActivityRequest) String() string {
 func (*CompleteActivityRequest) ProtoMessage() {}
 
 func (x *CompleteActivityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[14]
+	mi := &file_chronos_worker_service_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -704,7 +992,7 @@ func (x *CompleteActivityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteActivityRequest.ProtoReflect.Descriptor instead.
 func (*CompleteActivityRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{14}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CompleteActivityRequest) GetTaskToken() []byte {
@@ -729,7 +1017,7 @@ type CompleteActivityResponse struct {
 
 func (x *CompleteActivityResponse) Reset() {
 	*x = CompleteActivityResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[15]
+	mi := &file_chronos_worker_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -741,7 +1029,7 @@ func (x *CompleteActivityResponse) String() string {
 func (*CompleteActivityResponse) ProtoMessage() {}
 
 func (x *CompleteActivityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[15]
+	mi := &file_chronos_worker_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -754,7 +1042,7 @@ func (x *CompleteActivityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteActivityResponse.ProtoReflect.Descriptor instead.
 func (*CompleteActivityResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{15}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{19}
 }
 
 type CompleteActivityByIdRequest struct {
@@ -769,7 +1057,7 @@ type CompleteActivityByIdRequest struct {
 
 func (x *CompleteActivityByIdRequest) Reset() {
 	*x = CompleteActivityByIdRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[16]
+	mi := &file_chronos_worker_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -781,7 +1069,7 @@ func (x *CompleteActivityByIdRequest) String() string {
 func (*CompleteActivityByIdRequest) ProtoMessage() {}
 
 func (x *CompleteActivityByIdRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[16]
+	mi := &file_chronos_worker_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -794,7 +1082,7 @@ func (x *CompleteActivityByIdRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteActivityByIdRequest.ProtoReflect.Descriptor instead.
 func (*CompleteActivityByIdRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{16}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CompleteActivityByIdRequest) GetNamespace() string {
@@ -833,7 +1121,7 @@ type CompleteActivityByIdResponse struct {
 
 func (x *CompleteActivityByIdResponse) Reset() {
 	*x = CompleteActivityByIdResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[17]
+	mi := &file_chronos_worker_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -845,7 +1133,7 @@ func (x *CompleteActivityByIdResponse) String() string {
 func (*CompleteActivityByIdResponse) ProtoMessage() {}
 
 func (x *CompleteActivityByIdResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[17]
+	mi := &file_chronos_worker_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -858,7 +1146,7 @@ func (x *CompleteActivityByIdResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteActivityByIdResponse.ProtoReflect.Descriptor instead.
 func (*CompleteActivityByIdResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{17}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{21}
 }
 
 type FailActivityRequest struct {
@@ -871,7 +1159,7 @@ type FailActivityRequest struct {
 
 func (x *FailActivityRequest) Reset() {
 	*x = FailActivityRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[18]
+	mi := &file_chronos_worker_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -883,7 +1171,7 @@ func (x *FailActivityRequest) String() string {
 func (*FailActivityRequest) ProtoMessage() {}
 
 func (x *FailActivityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[18]
+	mi := &file_chronos_worker_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -896,7 +1184,7 @@ func (x *FailActivityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FailActivityRequest.ProtoReflect.Descriptor instead.
 func (*FailActivityRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{18}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *FailActivityRequest) GetTaskToken() []byte {
@@ -921,7 +1209,7 @@ type FailActivityResponse struct {
 
 func (x *FailActivityResponse) Reset() {
 	*x = FailActivityResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[19]
+	mi := &file_chronos_worker_service_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -933,7 +1221,7 @@ func (x *FailActivityResponse) String() string {
 func (*FailActivityResponse) ProtoMessage() {}
 
 func (x *FailActivityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[19]
+	mi := &file_chronos_worker_service_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -946,7 +1234,7 @@ func (x *FailActivityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FailActivityResponse.ProtoReflect.Descriptor instead.
 func (*FailActivityResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{19}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{23}
 }
 
 type FailActivityByIdRequest struct {
@@ -961,7 +1249,7 @@ type FailActivityByIdRequest struct {
 
 func (x *FailActivityByIdRequest) Reset() {
 	*x = FailActivityByIdRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[20]
+	mi := &file_chronos_worker_service_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -973,7 +1261,7 @@ func (x *FailActivityByIdRequest) String() string {
 func (*FailActivityByIdRequest) ProtoMessage() {}
 
 func (x *FailActivityByIdRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[20]
+	mi := &file_chronos_worker_service_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -986,7 +1274,7 @@ func (x *FailActivityByIdRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FailActivityByIdRequest.ProtoReflect.Descriptor instead.
 func (*FailActivityByIdRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{20}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *FailActivityByIdRequest) GetNamespace() string {
@@ -1025,7 +1313,7 @@ type FailActivityByIdResponse struct {
 
 func (x *FailActivityByIdResponse) Reset() {
 	*x = FailActivityByIdResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[21]
+	mi := &file_chronos_worker_service_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1037,7 +1325,7 @@ func (x *FailActivityByIdResponse) String() string {
 func (*FailActivityByIdResponse) ProtoMessage() {}
 
 func (x *FailActivityByIdResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[21]
+	mi := &file_chronos_worker_service_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1050,7 +1338,7 @@ func (x *FailActivityByIdResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FailActivityByIdResponse.ProtoReflect.Descriptor instead.
 func (*FailActivityByIdResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{21}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{25}
 }
 
 type CancelActivityRequest struct {
@@ -1062,7 +1350,7 @@ type CancelActivityRequest struct {
 
 func (x *CancelActivityRequest) Reset() {
 	*x = CancelActivityRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[22]
+	mi := &file_chronos_worker_service_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1074,7 +1362,7 @@ func (x *CancelActivityRequest) String() string {
 func (*CancelActivityRequest) ProtoMessage() {}
 
 func (x *CancelActivityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[22]
+	mi := &file_chronos_worker_service_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1087,7 +1375,7 @@ func (x *CancelActivityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelActivityRequest.ProtoReflect.Descriptor instead.
 func (*CancelActivityRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{22}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *CancelActivityRequest) GetTaskToken() []byte {
@@ -1105,7 +1393,7 @@ type CancelActivityResponse struct {
 
 func (x *CancelActivityResponse) Reset() {
 	*x = CancelActivityResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[23]
+	mi := &file_chronos_worker_service_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1117,7 +1405,7 @@ func (x *CancelActivityResponse) String() string {
 func (*CancelActivityResponse) ProtoMessage() {}
 
 func (x *CancelActivityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[23]
+	mi := &file_chronos_worker_service_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1130,7 +1418,7 @@ func (x *CancelActivityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelActivityResponse.ProtoReflect.Descriptor instead.
 func (*CancelActivityResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{23}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{27}
 }
 
 type CancelActivityByIdRequest struct {
@@ -1144,7 +1432,7 @@ type CancelActivityByIdRequest struct {
 
 func (x *CancelActivityByIdRequest) Reset() {
 	*x = CancelActivityByIdRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[24]
+	mi := &file_chronos_worker_service_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1156,7 +1444,7 @@ func (x *CancelActivityByIdRequest) String() string {
 func (*CancelActivityByIdRequest) ProtoMessage() {}
 
 func (x *CancelActivityByIdRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[24]
+	mi := &file_chronos_worker_service_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1169,7 +1457,7 @@ func (x *CancelActivityByIdRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelActivityByIdRequest.ProtoReflect.Descriptor instead.
 func (*CancelActivityByIdRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{24}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *CancelActivityByIdRequest) GetNamespace() string {
@@ -1201,7 +1489,7 @@ type CancelActivityByIdResponse struct {
 
 func (x *CancelActivityByIdResponse) Reset() {
 	*x = CancelActivityByIdResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[25]
+	mi := &file_chronos_worker_service_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1213,7 +1501,7 @@ func (x *CancelActivityByIdResponse) String() string {
 func (*CancelActivityByIdResponse) ProtoMessage() {}
 
 func (x *CancelActivityByIdResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[25]
+	mi := &file_chronos_worker_service_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1226,7 +1514,7 @@ func (x *CancelActivityByIdResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelActivityByIdResponse.ProtoReflect.Descriptor instead.
 func (*CancelActivityByIdResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{25}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{29}
 }
 
 type ResetAffinityQueueRequest struct {
@@ -1239,7 +1527,7 @@ type ResetAffinityQueueRequest struct {
 
 func (x *ResetAffinityQueueRequest) Reset() {
 	*x = ResetAffinityQueueRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[26]
+	mi := &file_chronos_worker_service_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1251,7 +1539,7 @@ func (x *ResetAffinityQueueRequest) String() string {
 func (*ResetAffinityQueueRequest) ProtoMessage() {}
 
 func (x *ResetAffinityQueueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[26]
+	mi := &file_chronos_worker_service_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1264,7 +1552,7 @@ func (x *ResetAffinityQueueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetAffinityQueueRequest.ProtoReflect.Descriptor instead.
 func (*ResetAffinityQueueRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{26}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ResetAffinityQueueRequest) GetNamespace() string {
@@ -1289,7 +1577,7 @@ type ResetAffinityQueueResponse struct {
 
 func (x *ResetAffinityQueueResponse) Reset() {
 	*x = ResetAffinityQueueResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[27]
+	mi := &file_chronos_worker_service_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1301,7 +1589,7 @@ func (x *ResetAffinityQueueResponse) String() string {
 func (*ResetAffinityQueueResponse) ProtoMessage() {}
 
 func (x *ResetAffinityQueueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[27]
+	mi := &file_chronos_worker_service_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1314,7 +1602,7 @@ func (x *ResetAffinityQueueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetAffinityQueueResponse.ProtoReflect.Descriptor instead.
 func (*ResetAffinityQueueResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{27}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{31}
 }
 
 type ShutdownWorkerRequest struct {
@@ -1327,7 +1615,7 @@ type ShutdownWorkerRequest struct {
 
 func (x *ShutdownWorkerRequest) Reset() {
 	*x = ShutdownWorkerRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[28]
+	mi := &file_chronos_worker_service_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1339,7 +1627,7 @@ func (x *ShutdownWorkerRequest) String() string {
 func (*ShutdownWorkerRequest) ProtoMessage() {}
 
 func (x *ShutdownWorkerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[28]
+	mi := &file_chronos_worker_service_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1352,7 +1640,7 @@ func (x *ShutdownWorkerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShutdownWorkerRequest.ProtoReflect.Descriptor instead.
 func (*ShutdownWorkerRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{28}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ShutdownWorkerRequest) GetNamespace() string {
@@ -1377,7 +1665,7 @@ type ShutdownWorkerResponse struct {
 
 func (x *ShutdownWorkerResponse) Reset() {
 	*x = ShutdownWorkerResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[29]
+	mi := &file_chronos_worker_service_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1389,7 +1677,7 @@ func (x *ShutdownWorkerResponse) String() string {
 func (*ShutdownWorkerResponse) ProtoMessage() {}
 
 func (x *ShutdownWorkerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[29]
+	mi := &file_chronos_worker_service_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1402,7 +1690,7 @@ func (x *ShutdownWorkerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShutdownWorkerResponse.ProtoReflect.Descriptor instead.
 func (*ShutdownWorkerResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{29}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{33}
 }
 
 type RecordWorkerHeartbeatRequest struct {
@@ -1415,7 +1703,7 @@ type RecordWorkerHeartbeatRequest struct {
 
 func (x *RecordWorkerHeartbeatRequest) Reset() {
 	*x = RecordWorkerHeartbeatRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[30]
+	mi := &file_chronos_worker_service_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1427,7 +1715,7 @@ func (x *RecordWorkerHeartbeatRequest) String() string {
 func (*RecordWorkerHeartbeatRequest) ProtoMessage() {}
 
 func (x *RecordWorkerHeartbeatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[30]
+	mi := &file_chronos_worker_service_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1440,7 +1728,7 @@ func (x *RecordWorkerHeartbeatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordWorkerHeartbeatRequest.ProtoReflect.Descriptor instead.
 func (*RecordWorkerHeartbeatRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{30}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *RecordWorkerHeartbeatRequest) GetNamespace() string {
@@ -1465,7 +1753,7 @@ type RecordWorkerHeartbeatResponse struct {
 
 func (x *RecordWorkerHeartbeatResponse) Reset() {
 	*x = RecordWorkerHeartbeatResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[31]
+	mi := &file_chronos_worker_service_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1477,7 +1765,7 @@ func (x *RecordWorkerHeartbeatResponse) String() string {
 func (*RecordWorkerHeartbeatResponse) ProtoMessage() {}
 
 func (x *RecordWorkerHeartbeatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[31]
+	mi := &file_chronos_worker_service_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1490,7 +1778,7 @@ func (x *RecordWorkerHeartbeatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordWorkerHeartbeatResponse.ProtoReflect.Descriptor instead.
 func (*RecordWorkerHeartbeatResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{31}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{35}
 }
 
 type ListWorkersRequest struct {
@@ -1502,7 +1790,7 @@ type ListWorkersRequest struct {
 
 func (x *ListWorkersRequest) Reset() {
 	*x = ListWorkersRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[32]
+	mi := &file_chronos_worker_service_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1514,7 +1802,7 @@ func (x *ListWorkersRequest) String() string {
 func (*ListWorkersRequest) ProtoMessage() {}
 
 func (x *ListWorkersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[32]
+	mi := &file_chronos_worker_service_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1527,7 +1815,7 @@ func (x *ListWorkersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkersRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkersRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{32}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListWorkersRequest) GetNamespace() string {
@@ -1545,7 +1833,7 @@ type ListWorkersResponse struct {
 
 func (x *ListWorkersResponse) Reset() {
 	*x = ListWorkersResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[33]
+	mi := &file_chronos_worker_service_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1557,7 +1845,7 @@ func (x *ListWorkersResponse) String() string {
 func (*ListWorkersResponse) ProtoMessage() {}
 
 func (x *ListWorkersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[33]
+	mi := &file_chronos_worker_service_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1570,7 +1858,7 @@ func (x *ListWorkersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkersResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkersResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{33}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{37}
 }
 
 type DescribeWorkerRequest struct {
@@ -1583,7 +1871,7 @@ type DescribeWorkerRequest struct {
 
 func (x *DescribeWorkerRequest) Reset() {
 	*x = DescribeWorkerRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[34]
+	mi := &file_chronos_worker_service_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1595,7 +1883,7 @@ func (x *DescribeWorkerRequest) String() string {
 func (*DescribeWorkerRequest) ProtoMessage() {}
 
 func (x *DescribeWorkerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[34]
+	mi := &file_chronos_worker_service_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1608,7 +1896,7 @@ func (x *DescribeWorkerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeWorkerRequest.ProtoReflect.Descriptor instead.
 func (*DescribeWorkerRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{34}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *DescribeWorkerRequest) GetNamespace() string {
@@ -1633,7 +1921,7 @@ type DescribeWorkerResponse struct {
 
 func (x *DescribeWorkerResponse) Reset() {
 	*x = DescribeWorkerResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[35]
+	mi := &file_chronos_worker_service_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1645,7 +1933,7 @@ func (x *DescribeWorkerResponse) String() string {
 func (*DescribeWorkerResponse) ProtoMessage() {}
 
 func (x *DescribeWorkerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[35]
+	mi := &file_chronos_worker_service_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1658,7 +1946,7 @@ func (x *DescribeWorkerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeWorkerResponse.ProtoReflect.Descriptor instead.
 func (*DescribeWorkerResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{35}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{39}
 }
 
 type CountWorkersRequest struct {
@@ -1670,7 +1958,7 @@ type CountWorkersRequest struct {
 
 func (x *CountWorkersRequest) Reset() {
 	*x = CountWorkersRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[36]
+	mi := &file_chronos_worker_service_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1682,7 +1970,7 @@ func (x *CountWorkersRequest) String() string {
 func (*CountWorkersRequest) ProtoMessage() {}
 
 func (x *CountWorkersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[36]
+	mi := &file_chronos_worker_service_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1695,7 +1983,7 @@ func (x *CountWorkersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountWorkersRequest.ProtoReflect.Descriptor instead.
 func (*CountWorkersRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{36}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *CountWorkersRequest) GetNamespace() string {
@@ -1714,7 +2002,7 @@ type CountWorkersResponse struct {
 
 func (x *CountWorkersResponse) Reset() {
 	*x = CountWorkersResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[37]
+	mi := &file_chronos_worker_service_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1726,7 +2014,7 @@ func (x *CountWorkersResponse) String() string {
 func (*CountWorkersResponse) ProtoMessage() {}
 
 func (x *CountWorkersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[37]
+	mi := &file_chronos_worker_service_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1739,7 +2027,7 @@ func (x *CountWorkersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountWorkersResponse.ProtoReflect.Descriptor instead.
 func (*CountWorkersResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{37}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *CountWorkersResponse) GetCount() int64 {
@@ -1759,7 +2047,7 @@ type GetWorkerSettingsRequest struct {
 
 func (x *GetWorkerSettingsRequest) Reset() {
 	*x = GetWorkerSettingsRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[38]
+	mi := &file_chronos_worker_service_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1771,7 +2059,7 @@ func (x *GetWorkerSettingsRequest) String() string {
 func (*GetWorkerSettingsRequest) ProtoMessage() {}
 
 func (x *GetWorkerSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[38]
+	mi := &file_chronos_worker_service_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1784,7 +2072,7 @@ func (x *GetWorkerSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkerSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetWorkerSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{38}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GetWorkerSettingsRequest) GetNamespace() string {
@@ -1809,7 +2097,7 @@ type GetWorkerSettingsResponse struct {
 
 func (x *GetWorkerSettingsResponse) Reset() {
 	*x = GetWorkerSettingsResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[39]
+	mi := &file_chronos_worker_service_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1821,7 +2109,7 @@ func (x *GetWorkerSettingsResponse) String() string {
 func (*GetWorkerSettingsResponse) ProtoMessage() {}
 
 func (x *GetWorkerSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[39]
+	mi := &file_chronos_worker_service_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1834,7 +2122,7 @@ func (x *GetWorkerSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkerSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetWorkerSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{39}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{43}
 }
 
 type UpdateWorkerSettingsRequest struct {
@@ -1847,7 +2135,7 @@ type UpdateWorkerSettingsRequest struct {
 
 func (x *UpdateWorkerSettingsRequest) Reset() {
 	*x = UpdateWorkerSettingsRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[40]
+	mi := &file_chronos_worker_service_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1859,7 +2147,7 @@ func (x *UpdateWorkerSettingsRequest) String() string {
 func (*UpdateWorkerSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateWorkerSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[40]
+	mi := &file_chronos_worker_service_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1872,7 +2160,7 @@ func (x *UpdateWorkerSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateWorkerSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateWorkerSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{40}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *UpdateWorkerSettingsRequest) GetNamespace() string {
@@ -1897,7 +2185,7 @@ type UpdateWorkerSettingsResponse struct {
 
 func (x *UpdateWorkerSettingsResponse) Reset() {
 	*x = UpdateWorkerSettingsResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[41]
+	mi := &file_chronos_worker_service_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1909,7 +2197,7 @@ func (x *UpdateWorkerSettingsResponse) String() string {
 func (*UpdateWorkerSettingsResponse) ProtoMessage() {}
 
 func (x *UpdateWorkerSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[41]
+	mi := &file_chronos_worker_service_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1922,20 +2210,21 @@ func (x *UpdateWorkerSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateWorkerSettingsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateWorkerSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{41}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{45}
 }
 
 type DescribeTaskQueueRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Namespace     string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
 	Queue         string                 `protobuf:"bytes,2,opt,name=queue,proto3" json:"queue,omitempty"`
+	Kind          string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DescribeTaskQueueRequest) Reset() {
 	*x = DescribeTaskQueueRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[42]
+	mi := &file_chronos_worker_service_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1947,7 +2236,7 @@ func (x *DescribeTaskQueueRequest) String() string {
 func (*DescribeTaskQueueRequest) ProtoMessage() {}
 
 func (x *DescribeTaskQueueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[42]
+	mi := &file_chronos_worker_service_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1960,7 +2249,7 @@ func (x *DescribeTaskQueueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeTaskQueueRequest.ProtoReflect.Descriptor instead.
 func (*DescribeTaskQueueRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{42}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *DescribeTaskQueueRequest) GetNamespace() string {
@@ -1977,15 +2266,30 @@ func (x *DescribeTaskQueueRequest) GetQueue() string {
 	return ""
 }
 
+func (x *DescribeTaskQueueRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
 type DescribeTaskQueueResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Queue                string                 `protobuf:"bytes,1,opt,name=queue,proto3" json:"queue,omitempty"`
+	Kind                 string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Pollers              []*PollerSample        `protobuf:"bytes,3,rep,name=pollers,proto3" json:"pollers,omitempty"`
+	BacklogCount         int64                  `protobuf:"varint,4,opt,name=backlog_count,json=backlogCount,proto3" json:"backlog_count,omitempty"`
+	OldestTaskAgeSeconds float64                `protobuf:"fixed64,5,opt,name=oldest_task_age_seconds,json=oldestTaskAgeSeconds,proto3" json:"oldest_task_age_seconds,omitempty"`
+	AddRatePerSec        float64                `protobuf:"fixed64,6,opt,name=add_rate_per_sec,json=addRatePerSec,proto3" json:"add_rate_per_sec,omitempty"`
+	DispatchRatePerSec   float64                `protobuf:"fixed64,7,opt,name=dispatch_rate_per_sec,json=dispatchRatePerSec,proto3" json:"dispatch_rate_per_sec,omitempty"`
+	BacklogIncreaseRate  float64                `protobuf:"fixed64,8,opt,name=backlog_increase_rate,json=backlogIncreaseRate,proto3" json:"backlog_increase_rate,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *DescribeTaskQueueResponse) Reset() {
 	*x = DescribeTaskQueueResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[43]
+	mi := &file_chronos_worker_service_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1997,7 +2301,7 @@ func (x *DescribeTaskQueueResponse) String() string {
 func (*DescribeTaskQueueResponse) ProtoMessage() {}
 
 func (x *DescribeTaskQueueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[43]
+	mi := &file_chronos_worker_service_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2010,7 +2314,63 @@ func (x *DescribeTaskQueueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeTaskQueueResponse.ProtoReflect.Descriptor instead.
 func (*DescribeTaskQueueResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{43}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *DescribeTaskQueueResponse) GetQueue() string {
+	if x != nil {
+		return x.Queue
+	}
+	return ""
+}
+
+func (x *DescribeTaskQueueResponse) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *DescribeTaskQueueResponse) GetPollers() []*PollerSample {
+	if x != nil {
+		return x.Pollers
+	}
+	return nil
+}
+
+func (x *DescribeTaskQueueResponse) GetBacklogCount() int64 {
+	if x != nil {
+		return x.BacklogCount
+	}
+	return 0
+}
+
+func (x *DescribeTaskQueueResponse) GetOldestTaskAgeSeconds() float64 {
+	if x != nil {
+		return x.OldestTaskAgeSeconds
+	}
+	return 0
+}
+
+func (x *DescribeTaskQueueResponse) GetAddRatePerSec() float64 {
+	if x != nil {
+		return x.AddRatePerSec
+	}
+	return 0
+}
+
+func (x *DescribeTaskQueueResponse) GetDispatchRatePerSec() float64 {
+	if x != nil {
+		return x.DispatchRatePerSec
+	}
+	return 0
+}
+
+func (x *DescribeTaskQueueResponse) GetBacklogIncreaseRate() float64 {
+	if x != nil {
+		return x.BacklogIncreaseRate
+	}
+	return 0
 }
 
 type ListTaskQueuePartitionsRequest struct {
@@ -2023,7 +2383,7 @@ type ListTaskQueuePartitionsRequest struct {
 
 func (x *ListTaskQueuePartitionsRequest) Reset() {
 	*x = ListTaskQueuePartitionsRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[44]
+	mi := &file_chronos_worker_service_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2035,7 +2395,7 @@ func (x *ListTaskQueuePartitionsRequest) String() string {
 func (*ListTaskQueuePartitionsRequest) ProtoMessage() {}
 
 func (x *ListTaskQueuePartitionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[44]
+	mi := &file_chronos_worker_service_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2048,7 +2408,7 @@ func (x *ListTaskQueuePartitionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTaskQueuePartitionsRequest.ProtoReflect.Descriptor instead.
 func (*ListTaskQueuePartitionsRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{44}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ListTaskQueuePartitionsRequest) GetNamespace() string {
@@ -2073,7 +2433,7 @@ type ListTaskQueuePartitionsResponse struct {
 
 func (x *ListTaskQueuePartitionsResponse) Reset() {
 	*x = ListTaskQueuePartitionsResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[45]
+	mi := &file_chronos_worker_service_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2085,7 +2445,7 @@ func (x *ListTaskQueuePartitionsResponse) String() string {
 func (*ListTaskQueuePartitionsResponse) ProtoMessage() {}
 
 func (x *ListTaskQueuePartitionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[45]
+	mi := &file_chronos_worker_service_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2098,7 +2458,7 @@ func (x *ListTaskQueuePartitionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTaskQueuePartitionsResponse.ProtoReflect.Descriptor instead.
 func (*ListTaskQueuePartitionsResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{45}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{49}
 }
 
 type UpdateTaskQueueConfigRequest struct {
@@ -2111,7 +2471,7 @@ type UpdateTaskQueueConfigRequest struct {
 
 func (x *UpdateTaskQueueConfigRequest) Reset() {
 	*x = UpdateTaskQueueConfigRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[46]
+	mi := &file_chronos_worker_service_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2123,7 +2483,7 @@ func (x *UpdateTaskQueueConfigRequest) String() string {
 func (*UpdateTaskQueueConfigRequest) ProtoMessage() {}
 
 func (x *UpdateTaskQueueConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[46]
+	mi := &file_chronos_worker_service_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2136,7 +2496,7 @@ func (x *UpdateTaskQueueConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTaskQueueConfigRequest.ProtoReflect.Descriptor instead.
 func (*UpdateTaskQueueConfigRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{46}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *UpdateTaskQueueConfigRequest) GetNamespace() string {
@@ -2161,7 +2521,7 @@ type UpdateTaskQueueConfigResponse struct {
 
 func (x *UpdateTaskQueueConfigResponse) Reset() {
 	*x = UpdateTaskQueueConfigResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[47]
+	mi := &file_chronos_worker_service_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2173,7 +2533,7 @@ func (x *UpdateTaskQueueConfigResponse) String() string {
 func (*UpdateTaskQueueConfigResponse) ProtoMessage() {}
 
 func (x *UpdateTaskQueueConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[47]
+	mi := &file_chronos_worker_service_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2186,7 +2546,7 @@ func (x *UpdateTaskQueueConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTaskQueueConfigResponse.ProtoReflect.Descriptor instead.
 func (*UpdateTaskQueueConfigResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{47}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{51}
 }
 
 type GetSystemInfoRequest struct {
@@ -2198,7 +2558,7 @@ type GetSystemInfoRequest struct {
 
 func (x *GetSystemInfoRequest) Reset() {
 	*x = GetSystemInfoRequest{}
-	mi := &file_chronos_worker_service_proto_msgTypes[48]
+	mi := &file_chronos_worker_service_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2210,7 +2570,7 @@ func (x *GetSystemInfoRequest) String() string {
 func (*GetSystemInfoRequest) ProtoMessage() {}
 
 func (x *GetSystemInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[48]
+	mi := &file_chronos_worker_service_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2223,7 +2583,7 @@ func (x *GetSystemInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSystemInfoRequest.ProtoReflect.Descriptor instead.
 func (*GetSystemInfoRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{48}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GetSystemInfoRequest) GetNamespace() string {
@@ -2241,7 +2601,7 @@ type GetSystemInfoResponse struct {
 
 func (x *GetSystemInfoResponse) Reset() {
 	*x = GetSystemInfoResponse{}
-	mi := &file_chronos_worker_service_proto_msgTypes[49]
+	mi := &file_chronos_worker_service_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2253,7 +2613,7 @@ func (x *GetSystemInfoResponse) String() string {
 func (*GetSystemInfoResponse) ProtoMessage() {}
 
 func (x *GetSystemInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_worker_service_proto_msgTypes[49]
+	mi := &file_chronos_worker_service_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2266,29 +2626,54 @@ func (x *GetSystemInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSystemInfoResponse.ProtoReflect.Descriptor instead.
 func (*GetSystemInfoResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_worker_service_proto_rawDescGZIP(), []int{49}
+	return file_chronos_worker_service_proto_rawDescGZIP(), []int{53}
 }
 
 var File_chronos_worker_service_proto protoreflect.FileDescriptor
 
 const file_chronos_worker_service_proto_rawDesc = "" +
 	"\n" +
-	"\x1cchronos/worker_service.proto\x12\achronos\x1a\x15chronos/payload.proto\"w\n" +
+	"\x1cchronos/worker_service.proto\x12\achronos\x1a\x15chronos/payload.proto\"\xa0\x01\n" +
 	"\x18PollWorkflowTasksRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x14\n" +
 	"\x05queue\x18\x02 \x01(\tR\x05queue\x12'\n" +
-	"\x0fworker_identity\x18\x03 \x01(\tR\x0eworkerIdentity\"\x1b\n" +
-	"\x19PollWorkflowTasksResponse\"j\n" +
+	"\x0fworker_identity\x18\x03 \x01(\tR\x0eworkerIdentity\x12'\n" +
+	"\x0ftimeout_seconds\x18\x04 \x01(\x03R\x0etimeoutSeconds\"\x94\x01\n" +
+	"\fPollerSample\x12\x1a\n" +
+	"\bidentity\x18\x01 \x01(\tR\bidentity\x121\n" +
+	"\x15last_poll_epoch_nanos\x18\x02 \x01(\x03R\x12lastPollEpochNanos\x125\n" +
+	"\x17last_access_epoch_nanos\x18\x03 \x01(\x03R\x14lastAccessEpochNanos\"\xed\x02\n" +
+	"\x19PollWorkflowTasksResponse\x12\x1d\n" +
+	"\n" +
+	"task_token\x18\x01 \x01(\fR\ttaskToken\x12\x1c\n" +
+	"\tnamespace\x18\x02 \x01(\tR\tnamespace\x12\x1f\n" +
+	"\vworkflow_id\x18\x03 \x01(\tR\n" +
+	"workflowId\x12\x15\n" +
+	"\x06run_id\x18\x04 \x01(\tR\x05runId\x12,\n" +
+	"\x12scheduled_event_id\x18\x05 \x01(\x03R\x10scheduledEventId\x12(\n" +
+	"\x10started_event_id\x18\x06 \x01(\x03R\x0estartedEventId\x12\x18\n" +
+	"\aattempt\x18\a \x01(\x05R\aattempt\x127\n" +
+	"\x0ehistory_events\x18\b \x03(\v2\x10.chronos.PayloadR\rhistoryEvents\x120\n" +
+	"\x14task_timeout_seconds\x18\t \x01(\x03R\x12taskTimeoutSeconds\"\x7f\n" +
+	"\x13WorkflowTaskCommand\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12(\n" +
+	"\x06result\x18\x02 \x01(\v2\x10.chronos.PayloadR\x06result\x12*\n" +
+	"\afailure\x18\x03 \x01(\v2\x10.chronos.PayloadR\afailure\"\xa6\x01\n" +
 	"\x1bCompleteWorkflowTaskRequest\x12\x1d\n" +
 	"\n" +
-	"task_token\x18\x01 \x01(\fR\ttaskToken\x12,\n" +
-	"\bcommands\x18\x02 \x03(\v2\x10.chronos.PayloadR\bcommands\"\x1e\n" +
+	"task_token\x18\x01 \x01(\fR\ttaskToken\x128\n" +
+	"\bcommands\x18\x02 \x03(\v2\x1c.chronos.WorkflowTaskCommandR\bcommands\x12.\n" +
+	"\x13expected_db_version\x18\x03 \x01(\x03R\x11expectedDbVersion\"\x1e\n" +
 	"\x1cCompleteWorkflowTaskResponse\"N\n" +
 	"\x17FailWorkflowTaskRequest\x12\x1d\n" +
 	"\n" +
 	"task_token\x18\x01 \x01(\fR\ttaskToken\x12\x14\n" +
 	"\x05cause\x18\x02 \x01(\tR\x05cause\"\x1a\n" +
-	"\x18FailWorkflowTaskResponse\"c\n" +
+	"\x18FailWorkflowTaskResponse\";\n" +
+	"\x1aTimeoutWorkflowTaskRequest\x12\x1d\n" +
+	"\n" +
+	"task_token\x18\x01 \x01(\fR\ttaskToken\"\x1d\n" +
+	"\x1bTimeoutWorkflowTaskResponse\"c\n" +
 	"\x18CompleteQueryTaskRequest\x12\x1d\n" +
 	"\n" +
 	"task_token\x18\x01 \x01(\fR\ttaskToken\x12(\n" +
@@ -2379,11 +2764,20 @@ const file_chronos_worker_service_proto_rawDesc = "" +
 	"\x1bUpdateWorkerSettingsRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12'\n" +
 	"\x0fworker_identity\x18\x02 \x01(\tR\x0eworkerIdentity\"\x1e\n" +
-	"\x1cUpdateWorkerSettingsResponse\"N\n" +
+	"\x1cUpdateWorkerSettingsResponse\"b\n" +
 	"\x18DescribeTaskQueueRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x14\n" +
-	"\x05queue\x18\x02 \x01(\tR\x05queue\"\x1b\n" +
-	"\x19DescribeTaskQueueResponse\"T\n" +
+	"\x05queue\x18\x02 \x01(\tR\x05queue\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\"\xe2\x02\n" +
+	"\x19DescribeTaskQueueResponse\x12\x14\n" +
+	"\x05queue\x18\x01 \x01(\tR\x05queue\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12/\n" +
+	"\apollers\x18\x03 \x03(\v2\x15.chronos.PollerSampleR\apollers\x12#\n" +
+	"\rbacklog_count\x18\x04 \x01(\x03R\fbacklogCount\x125\n" +
+	"\x17oldest_task_age_seconds\x18\x05 \x01(\x01R\x14oldestTaskAgeSeconds\x12'\n" +
+	"\x10add_rate_per_sec\x18\x06 \x01(\x01R\raddRatePerSec\x121\n" +
+	"\x15dispatch_rate_per_sec\x18\a \x01(\x01R\x12dispatchRatePerSec\x122\n" +
+	"\x15backlog_increase_rate\x18\b \x01(\x01R\x13backlogIncreaseRate\"T\n" +
 	"\x1eListTaskQueuePartitionsRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x14\n" +
 	"\x05queue\x18\x02 \x01(\tR\x05queue\"!\n" +
@@ -2394,11 +2788,12 @@ const file_chronos_worker_service_proto_rawDesc = "" +
 	"\x1dUpdateTaskQueueConfigResponse\"4\n" +
 	"\x14GetSystemInfoRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\"\x17\n" +
-	"\x15GetSystemInfoResponse2\xf6\x11\n" +
+	"\x15GetSystemInfoResponse2\xd8\x12\n" +
 	"\rWorkerService\x12Z\n" +
 	"\x11PollWorkflowTasks\x12!.chronos.PollWorkflowTasksRequest\x1a\".chronos.PollWorkflowTasksResponse\x12c\n" +
 	"\x14CompleteWorkflowTask\x12$.chronos.CompleteWorkflowTaskRequest\x1a%.chronos.CompleteWorkflowTaskResponse\x12W\n" +
-	"\x10FailWorkflowTask\x12 .chronos.FailWorkflowTaskRequest\x1a!.chronos.FailWorkflowTaskResponse\x12Z\n" +
+	"\x10FailWorkflowTask\x12 .chronos.FailWorkflowTaskRequest\x1a!.chronos.FailWorkflowTaskResponse\x12`\n" +
+	"\x13TimeoutWorkflowTask\x12#.chronos.TimeoutWorkflowTaskRequest\x1a$.chronos.TimeoutWorkflowTaskResponse\x12Z\n" +
 	"\x11CompleteQueryTask\x12!.chronos.CompleteQueryTaskRequest\x1a\".chronos.CompleteQueryTaskResponse\x12Z\n" +
 	"\x11PollActivityTasks\x12!.chronos.PollActivityTasksRequest\x1a\".chronos.PollActivityTasksResponse\x12T\n" +
 	"\x0fRecordHeartbeat\x12\x1f.chronos.RecordHeartbeatRequest\x1a .chronos.RecordHeartbeatResponse\x12`\n" +
@@ -2435,122 +2830,132 @@ func file_chronos_worker_service_proto_rawDescGZIP() []byte {
 	return file_chronos_worker_service_proto_rawDescData
 }
 
-var file_chronos_worker_service_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
+var file_chronos_worker_service_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
 var file_chronos_worker_service_proto_goTypes = []any{
 	(*PollWorkflowTasksRequest)(nil),        // 0: chronos.PollWorkflowTasksRequest
-	(*PollWorkflowTasksResponse)(nil),       // 1: chronos.PollWorkflowTasksResponse
-	(*CompleteWorkflowTaskRequest)(nil),     // 2: chronos.CompleteWorkflowTaskRequest
-	(*CompleteWorkflowTaskResponse)(nil),    // 3: chronos.CompleteWorkflowTaskResponse
-	(*FailWorkflowTaskRequest)(nil),         // 4: chronos.FailWorkflowTaskRequest
-	(*FailWorkflowTaskResponse)(nil),        // 5: chronos.FailWorkflowTaskResponse
-	(*CompleteQueryTaskRequest)(nil),        // 6: chronos.CompleteQueryTaskRequest
-	(*CompleteQueryTaskResponse)(nil),       // 7: chronos.CompleteQueryTaskResponse
-	(*PollActivityTasksRequest)(nil),        // 8: chronos.PollActivityTasksRequest
-	(*PollActivityTasksResponse)(nil),       // 9: chronos.PollActivityTasksResponse
-	(*RecordHeartbeatRequest)(nil),          // 10: chronos.RecordHeartbeatRequest
-	(*RecordHeartbeatResponse)(nil),         // 11: chronos.RecordHeartbeatResponse
-	(*RecordHeartbeatByIdRequest)(nil),      // 12: chronos.RecordHeartbeatByIdRequest
-	(*RecordHeartbeatByIdResponse)(nil),     // 13: chronos.RecordHeartbeatByIdResponse
-	(*CompleteActivityRequest)(nil),         // 14: chronos.CompleteActivityRequest
-	(*CompleteActivityResponse)(nil),        // 15: chronos.CompleteActivityResponse
-	(*CompleteActivityByIdRequest)(nil),     // 16: chronos.CompleteActivityByIdRequest
-	(*CompleteActivityByIdResponse)(nil),    // 17: chronos.CompleteActivityByIdResponse
-	(*FailActivityRequest)(nil),             // 18: chronos.FailActivityRequest
-	(*FailActivityResponse)(nil),            // 19: chronos.FailActivityResponse
-	(*FailActivityByIdRequest)(nil),         // 20: chronos.FailActivityByIdRequest
-	(*FailActivityByIdResponse)(nil),        // 21: chronos.FailActivityByIdResponse
-	(*CancelActivityRequest)(nil),           // 22: chronos.CancelActivityRequest
-	(*CancelActivityResponse)(nil),          // 23: chronos.CancelActivityResponse
-	(*CancelActivityByIdRequest)(nil),       // 24: chronos.CancelActivityByIdRequest
-	(*CancelActivityByIdResponse)(nil),      // 25: chronos.CancelActivityByIdResponse
-	(*ResetAffinityQueueRequest)(nil),       // 26: chronos.ResetAffinityQueueRequest
-	(*ResetAffinityQueueResponse)(nil),      // 27: chronos.ResetAffinityQueueResponse
-	(*ShutdownWorkerRequest)(nil),           // 28: chronos.ShutdownWorkerRequest
-	(*ShutdownWorkerResponse)(nil),          // 29: chronos.ShutdownWorkerResponse
-	(*RecordWorkerHeartbeatRequest)(nil),    // 30: chronos.RecordWorkerHeartbeatRequest
-	(*RecordWorkerHeartbeatResponse)(nil),   // 31: chronos.RecordWorkerHeartbeatResponse
-	(*ListWorkersRequest)(nil),              // 32: chronos.ListWorkersRequest
-	(*ListWorkersResponse)(nil),             // 33: chronos.ListWorkersResponse
-	(*DescribeWorkerRequest)(nil),           // 34: chronos.DescribeWorkerRequest
-	(*DescribeWorkerResponse)(nil),          // 35: chronos.DescribeWorkerResponse
-	(*CountWorkersRequest)(nil),             // 36: chronos.CountWorkersRequest
-	(*CountWorkersResponse)(nil),            // 37: chronos.CountWorkersResponse
-	(*GetWorkerSettingsRequest)(nil),        // 38: chronos.GetWorkerSettingsRequest
-	(*GetWorkerSettingsResponse)(nil),       // 39: chronos.GetWorkerSettingsResponse
-	(*UpdateWorkerSettingsRequest)(nil),     // 40: chronos.UpdateWorkerSettingsRequest
-	(*UpdateWorkerSettingsResponse)(nil),    // 41: chronos.UpdateWorkerSettingsResponse
-	(*DescribeTaskQueueRequest)(nil),        // 42: chronos.DescribeTaskQueueRequest
-	(*DescribeTaskQueueResponse)(nil),       // 43: chronos.DescribeTaskQueueResponse
-	(*ListTaskQueuePartitionsRequest)(nil),  // 44: chronos.ListTaskQueuePartitionsRequest
-	(*ListTaskQueuePartitionsResponse)(nil), // 45: chronos.ListTaskQueuePartitionsResponse
-	(*UpdateTaskQueueConfigRequest)(nil),    // 46: chronos.UpdateTaskQueueConfigRequest
-	(*UpdateTaskQueueConfigResponse)(nil),   // 47: chronos.UpdateTaskQueueConfigResponse
-	(*GetSystemInfoRequest)(nil),            // 48: chronos.GetSystemInfoRequest
-	(*GetSystemInfoResponse)(nil),           // 49: chronos.GetSystemInfoResponse
-	(*Payload)(nil),                         // 50: chronos.Payload
+	(*PollerSample)(nil),                    // 1: chronos.PollerSample
+	(*PollWorkflowTasksResponse)(nil),       // 2: chronos.PollWorkflowTasksResponse
+	(*WorkflowTaskCommand)(nil),             // 3: chronos.WorkflowTaskCommand
+	(*CompleteWorkflowTaskRequest)(nil),     // 4: chronos.CompleteWorkflowTaskRequest
+	(*CompleteWorkflowTaskResponse)(nil),    // 5: chronos.CompleteWorkflowTaskResponse
+	(*FailWorkflowTaskRequest)(nil),         // 6: chronos.FailWorkflowTaskRequest
+	(*FailWorkflowTaskResponse)(nil),        // 7: chronos.FailWorkflowTaskResponse
+	(*TimeoutWorkflowTaskRequest)(nil),      // 8: chronos.TimeoutWorkflowTaskRequest
+	(*TimeoutWorkflowTaskResponse)(nil),     // 9: chronos.TimeoutWorkflowTaskResponse
+	(*CompleteQueryTaskRequest)(nil),        // 10: chronos.CompleteQueryTaskRequest
+	(*CompleteQueryTaskResponse)(nil),       // 11: chronos.CompleteQueryTaskResponse
+	(*PollActivityTasksRequest)(nil),        // 12: chronos.PollActivityTasksRequest
+	(*PollActivityTasksResponse)(nil),       // 13: chronos.PollActivityTasksResponse
+	(*RecordHeartbeatRequest)(nil),          // 14: chronos.RecordHeartbeatRequest
+	(*RecordHeartbeatResponse)(nil),         // 15: chronos.RecordHeartbeatResponse
+	(*RecordHeartbeatByIdRequest)(nil),      // 16: chronos.RecordHeartbeatByIdRequest
+	(*RecordHeartbeatByIdResponse)(nil),     // 17: chronos.RecordHeartbeatByIdResponse
+	(*CompleteActivityRequest)(nil),         // 18: chronos.CompleteActivityRequest
+	(*CompleteActivityResponse)(nil),        // 19: chronos.CompleteActivityResponse
+	(*CompleteActivityByIdRequest)(nil),     // 20: chronos.CompleteActivityByIdRequest
+	(*CompleteActivityByIdResponse)(nil),    // 21: chronos.CompleteActivityByIdResponse
+	(*FailActivityRequest)(nil),             // 22: chronos.FailActivityRequest
+	(*FailActivityResponse)(nil),            // 23: chronos.FailActivityResponse
+	(*FailActivityByIdRequest)(nil),         // 24: chronos.FailActivityByIdRequest
+	(*FailActivityByIdResponse)(nil),        // 25: chronos.FailActivityByIdResponse
+	(*CancelActivityRequest)(nil),           // 26: chronos.CancelActivityRequest
+	(*CancelActivityResponse)(nil),          // 27: chronos.CancelActivityResponse
+	(*CancelActivityByIdRequest)(nil),       // 28: chronos.CancelActivityByIdRequest
+	(*CancelActivityByIdResponse)(nil),      // 29: chronos.CancelActivityByIdResponse
+	(*ResetAffinityQueueRequest)(nil),       // 30: chronos.ResetAffinityQueueRequest
+	(*ResetAffinityQueueResponse)(nil),      // 31: chronos.ResetAffinityQueueResponse
+	(*ShutdownWorkerRequest)(nil),           // 32: chronos.ShutdownWorkerRequest
+	(*ShutdownWorkerResponse)(nil),          // 33: chronos.ShutdownWorkerResponse
+	(*RecordWorkerHeartbeatRequest)(nil),    // 34: chronos.RecordWorkerHeartbeatRequest
+	(*RecordWorkerHeartbeatResponse)(nil),   // 35: chronos.RecordWorkerHeartbeatResponse
+	(*ListWorkersRequest)(nil),              // 36: chronos.ListWorkersRequest
+	(*ListWorkersResponse)(nil),             // 37: chronos.ListWorkersResponse
+	(*DescribeWorkerRequest)(nil),           // 38: chronos.DescribeWorkerRequest
+	(*DescribeWorkerResponse)(nil),          // 39: chronos.DescribeWorkerResponse
+	(*CountWorkersRequest)(nil),             // 40: chronos.CountWorkersRequest
+	(*CountWorkersResponse)(nil),            // 41: chronos.CountWorkersResponse
+	(*GetWorkerSettingsRequest)(nil),        // 42: chronos.GetWorkerSettingsRequest
+	(*GetWorkerSettingsResponse)(nil),       // 43: chronos.GetWorkerSettingsResponse
+	(*UpdateWorkerSettingsRequest)(nil),     // 44: chronos.UpdateWorkerSettingsRequest
+	(*UpdateWorkerSettingsResponse)(nil),    // 45: chronos.UpdateWorkerSettingsResponse
+	(*DescribeTaskQueueRequest)(nil),        // 46: chronos.DescribeTaskQueueRequest
+	(*DescribeTaskQueueResponse)(nil),       // 47: chronos.DescribeTaskQueueResponse
+	(*ListTaskQueuePartitionsRequest)(nil),  // 48: chronos.ListTaskQueuePartitionsRequest
+	(*ListTaskQueuePartitionsResponse)(nil), // 49: chronos.ListTaskQueuePartitionsResponse
+	(*UpdateTaskQueueConfigRequest)(nil),    // 50: chronos.UpdateTaskQueueConfigRequest
+	(*UpdateTaskQueueConfigResponse)(nil),   // 51: chronos.UpdateTaskQueueConfigResponse
+	(*GetSystemInfoRequest)(nil),            // 52: chronos.GetSystemInfoRequest
+	(*GetSystemInfoResponse)(nil),           // 53: chronos.GetSystemInfoResponse
+	(*Payload)(nil),                         // 54: chronos.Payload
 }
 var file_chronos_worker_service_proto_depIdxs = []int32{
-	50, // 0: chronos.CompleteWorkflowTaskRequest.commands:type_name -> chronos.Payload
-	50, // 1: chronos.CompleteQueryTaskRequest.answer:type_name -> chronos.Payload
-	50, // 2: chronos.RecordHeartbeatRequest.details:type_name -> chronos.Payload
-	50, // 3: chronos.RecordHeartbeatByIdRequest.details:type_name -> chronos.Payload
-	50, // 4: chronos.CompleteActivityRequest.result:type_name -> chronos.Payload
-	50, // 5: chronos.CompleteActivityByIdRequest.result:type_name -> chronos.Payload
-	0,  // 6: chronos.WorkerService.PollWorkflowTasks:input_type -> chronos.PollWorkflowTasksRequest
-	2,  // 7: chronos.WorkerService.CompleteWorkflowTask:input_type -> chronos.CompleteWorkflowTaskRequest
-	4,  // 8: chronos.WorkerService.FailWorkflowTask:input_type -> chronos.FailWorkflowTaskRequest
-	6,  // 9: chronos.WorkerService.CompleteQueryTask:input_type -> chronos.CompleteQueryTaskRequest
-	8,  // 10: chronos.WorkerService.PollActivityTasks:input_type -> chronos.PollActivityTasksRequest
-	10, // 11: chronos.WorkerService.RecordHeartbeat:input_type -> chronos.RecordHeartbeatRequest
-	12, // 12: chronos.WorkerService.RecordHeartbeatById:input_type -> chronos.RecordHeartbeatByIdRequest
-	14, // 13: chronos.WorkerService.CompleteActivity:input_type -> chronos.CompleteActivityRequest
-	16, // 14: chronos.WorkerService.CompleteActivityById:input_type -> chronos.CompleteActivityByIdRequest
-	18, // 15: chronos.WorkerService.FailActivity:input_type -> chronos.FailActivityRequest
-	20, // 16: chronos.WorkerService.FailActivityById:input_type -> chronos.FailActivityByIdRequest
-	22, // 17: chronos.WorkerService.CancelActivity:input_type -> chronos.CancelActivityRequest
-	24, // 18: chronos.WorkerService.CancelActivityById:input_type -> chronos.CancelActivityByIdRequest
-	26, // 19: chronos.WorkerService.ResetAffinityQueue:input_type -> chronos.ResetAffinityQueueRequest
-	28, // 20: chronos.WorkerService.ShutdownWorker:input_type -> chronos.ShutdownWorkerRequest
-	30, // 21: chronos.WorkerService.RecordWorkerHeartbeat:input_type -> chronos.RecordWorkerHeartbeatRequest
-	32, // 22: chronos.WorkerService.ListWorkers:input_type -> chronos.ListWorkersRequest
-	34, // 23: chronos.WorkerService.DescribeWorker:input_type -> chronos.DescribeWorkerRequest
-	36, // 24: chronos.WorkerService.CountWorkers:input_type -> chronos.CountWorkersRequest
-	38, // 25: chronos.WorkerService.GetWorkerSettings:input_type -> chronos.GetWorkerSettingsRequest
-	40, // 26: chronos.WorkerService.UpdateWorkerSettings:input_type -> chronos.UpdateWorkerSettingsRequest
-	42, // 27: chronos.WorkerService.DescribeTaskQueue:input_type -> chronos.DescribeTaskQueueRequest
-	44, // 28: chronos.WorkerService.ListTaskQueuePartitions:input_type -> chronos.ListTaskQueuePartitionsRequest
-	46, // 29: chronos.WorkerService.UpdateTaskQueueConfig:input_type -> chronos.UpdateTaskQueueConfigRequest
-	48, // 30: chronos.WorkerService.GetSystemInfo:input_type -> chronos.GetSystemInfoRequest
-	1,  // 31: chronos.WorkerService.PollWorkflowTasks:output_type -> chronos.PollWorkflowTasksResponse
-	3,  // 32: chronos.WorkerService.CompleteWorkflowTask:output_type -> chronos.CompleteWorkflowTaskResponse
-	5,  // 33: chronos.WorkerService.FailWorkflowTask:output_type -> chronos.FailWorkflowTaskResponse
-	7,  // 34: chronos.WorkerService.CompleteQueryTask:output_type -> chronos.CompleteQueryTaskResponse
-	9,  // 35: chronos.WorkerService.PollActivityTasks:output_type -> chronos.PollActivityTasksResponse
-	11, // 36: chronos.WorkerService.RecordHeartbeat:output_type -> chronos.RecordHeartbeatResponse
-	13, // 37: chronos.WorkerService.RecordHeartbeatById:output_type -> chronos.RecordHeartbeatByIdResponse
-	15, // 38: chronos.WorkerService.CompleteActivity:output_type -> chronos.CompleteActivityResponse
-	17, // 39: chronos.WorkerService.CompleteActivityById:output_type -> chronos.CompleteActivityByIdResponse
-	19, // 40: chronos.WorkerService.FailActivity:output_type -> chronos.FailActivityResponse
-	21, // 41: chronos.WorkerService.FailActivityById:output_type -> chronos.FailActivityByIdResponse
-	23, // 42: chronos.WorkerService.CancelActivity:output_type -> chronos.CancelActivityResponse
-	25, // 43: chronos.WorkerService.CancelActivityById:output_type -> chronos.CancelActivityByIdResponse
-	27, // 44: chronos.WorkerService.ResetAffinityQueue:output_type -> chronos.ResetAffinityQueueResponse
-	29, // 45: chronos.WorkerService.ShutdownWorker:output_type -> chronos.ShutdownWorkerResponse
-	31, // 46: chronos.WorkerService.RecordWorkerHeartbeat:output_type -> chronos.RecordWorkerHeartbeatResponse
-	33, // 47: chronos.WorkerService.ListWorkers:output_type -> chronos.ListWorkersResponse
-	35, // 48: chronos.WorkerService.DescribeWorker:output_type -> chronos.DescribeWorkerResponse
-	37, // 49: chronos.WorkerService.CountWorkers:output_type -> chronos.CountWorkersResponse
-	39, // 50: chronos.WorkerService.GetWorkerSettings:output_type -> chronos.GetWorkerSettingsResponse
-	41, // 51: chronos.WorkerService.UpdateWorkerSettings:output_type -> chronos.UpdateWorkerSettingsResponse
-	43, // 52: chronos.WorkerService.DescribeTaskQueue:output_type -> chronos.DescribeTaskQueueResponse
-	45, // 53: chronos.WorkerService.ListTaskQueuePartitions:output_type -> chronos.ListTaskQueuePartitionsResponse
-	47, // 54: chronos.WorkerService.UpdateTaskQueueConfig:output_type -> chronos.UpdateTaskQueueConfigResponse
-	49, // 55: chronos.WorkerService.GetSystemInfo:output_type -> chronos.GetSystemInfoResponse
-	31, // [31:56] is the sub-list for method output_type
-	6,  // [6:31] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	54, // 0: chronos.PollWorkflowTasksResponse.history_events:type_name -> chronos.Payload
+	54, // 1: chronos.WorkflowTaskCommand.result:type_name -> chronos.Payload
+	54, // 2: chronos.WorkflowTaskCommand.failure:type_name -> chronos.Payload
+	3,  // 3: chronos.CompleteWorkflowTaskRequest.commands:type_name -> chronos.WorkflowTaskCommand
+	54, // 4: chronos.CompleteQueryTaskRequest.answer:type_name -> chronos.Payload
+	54, // 5: chronos.RecordHeartbeatRequest.details:type_name -> chronos.Payload
+	54, // 6: chronos.RecordHeartbeatByIdRequest.details:type_name -> chronos.Payload
+	54, // 7: chronos.CompleteActivityRequest.result:type_name -> chronos.Payload
+	54, // 8: chronos.CompleteActivityByIdRequest.result:type_name -> chronos.Payload
+	1,  // 9: chronos.DescribeTaskQueueResponse.pollers:type_name -> chronos.PollerSample
+	0,  // 10: chronos.WorkerService.PollWorkflowTasks:input_type -> chronos.PollWorkflowTasksRequest
+	4,  // 11: chronos.WorkerService.CompleteWorkflowTask:input_type -> chronos.CompleteWorkflowTaskRequest
+	6,  // 12: chronos.WorkerService.FailWorkflowTask:input_type -> chronos.FailWorkflowTaskRequest
+	8,  // 13: chronos.WorkerService.TimeoutWorkflowTask:input_type -> chronos.TimeoutWorkflowTaskRequest
+	10, // 14: chronos.WorkerService.CompleteQueryTask:input_type -> chronos.CompleteQueryTaskRequest
+	12, // 15: chronos.WorkerService.PollActivityTasks:input_type -> chronos.PollActivityTasksRequest
+	14, // 16: chronos.WorkerService.RecordHeartbeat:input_type -> chronos.RecordHeartbeatRequest
+	16, // 17: chronos.WorkerService.RecordHeartbeatById:input_type -> chronos.RecordHeartbeatByIdRequest
+	18, // 18: chronos.WorkerService.CompleteActivity:input_type -> chronos.CompleteActivityRequest
+	20, // 19: chronos.WorkerService.CompleteActivityById:input_type -> chronos.CompleteActivityByIdRequest
+	22, // 20: chronos.WorkerService.FailActivity:input_type -> chronos.FailActivityRequest
+	24, // 21: chronos.WorkerService.FailActivityById:input_type -> chronos.FailActivityByIdRequest
+	26, // 22: chronos.WorkerService.CancelActivity:input_type -> chronos.CancelActivityRequest
+	28, // 23: chronos.WorkerService.CancelActivityById:input_type -> chronos.CancelActivityByIdRequest
+	30, // 24: chronos.WorkerService.ResetAffinityQueue:input_type -> chronos.ResetAffinityQueueRequest
+	32, // 25: chronos.WorkerService.ShutdownWorker:input_type -> chronos.ShutdownWorkerRequest
+	34, // 26: chronos.WorkerService.RecordWorkerHeartbeat:input_type -> chronos.RecordWorkerHeartbeatRequest
+	36, // 27: chronos.WorkerService.ListWorkers:input_type -> chronos.ListWorkersRequest
+	38, // 28: chronos.WorkerService.DescribeWorker:input_type -> chronos.DescribeWorkerRequest
+	40, // 29: chronos.WorkerService.CountWorkers:input_type -> chronos.CountWorkersRequest
+	42, // 30: chronos.WorkerService.GetWorkerSettings:input_type -> chronos.GetWorkerSettingsRequest
+	44, // 31: chronos.WorkerService.UpdateWorkerSettings:input_type -> chronos.UpdateWorkerSettingsRequest
+	46, // 32: chronos.WorkerService.DescribeTaskQueue:input_type -> chronos.DescribeTaskQueueRequest
+	48, // 33: chronos.WorkerService.ListTaskQueuePartitions:input_type -> chronos.ListTaskQueuePartitionsRequest
+	50, // 34: chronos.WorkerService.UpdateTaskQueueConfig:input_type -> chronos.UpdateTaskQueueConfigRequest
+	52, // 35: chronos.WorkerService.GetSystemInfo:input_type -> chronos.GetSystemInfoRequest
+	2,  // 36: chronos.WorkerService.PollWorkflowTasks:output_type -> chronos.PollWorkflowTasksResponse
+	5,  // 37: chronos.WorkerService.CompleteWorkflowTask:output_type -> chronos.CompleteWorkflowTaskResponse
+	7,  // 38: chronos.WorkerService.FailWorkflowTask:output_type -> chronos.FailWorkflowTaskResponse
+	9,  // 39: chronos.WorkerService.TimeoutWorkflowTask:output_type -> chronos.TimeoutWorkflowTaskResponse
+	11, // 40: chronos.WorkerService.CompleteQueryTask:output_type -> chronos.CompleteQueryTaskResponse
+	13, // 41: chronos.WorkerService.PollActivityTasks:output_type -> chronos.PollActivityTasksResponse
+	15, // 42: chronos.WorkerService.RecordHeartbeat:output_type -> chronos.RecordHeartbeatResponse
+	17, // 43: chronos.WorkerService.RecordHeartbeatById:output_type -> chronos.RecordHeartbeatByIdResponse
+	19, // 44: chronos.WorkerService.CompleteActivity:output_type -> chronos.CompleteActivityResponse
+	21, // 45: chronos.WorkerService.CompleteActivityById:output_type -> chronos.CompleteActivityByIdResponse
+	23, // 46: chronos.WorkerService.FailActivity:output_type -> chronos.FailActivityResponse
+	25, // 47: chronos.WorkerService.FailActivityById:output_type -> chronos.FailActivityByIdResponse
+	27, // 48: chronos.WorkerService.CancelActivity:output_type -> chronos.CancelActivityResponse
+	29, // 49: chronos.WorkerService.CancelActivityById:output_type -> chronos.CancelActivityByIdResponse
+	31, // 50: chronos.WorkerService.ResetAffinityQueue:output_type -> chronos.ResetAffinityQueueResponse
+	33, // 51: chronos.WorkerService.ShutdownWorker:output_type -> chronos.ShutdownWorkerResponse
+	35, // 52: chronos.WorkerService.RecordWorkerHeartbeat:output_type -> chronos.RecordWorkerHeartbeatResponse
+	37, // 53: chronos.WorkerService.ListWorkers:output_type -> chronos.ListWorkersResponse
+	39, // 54: chronos.WorkerService.DescribeWorker:output_type -> chronos.DescribeWorkerResponse
+	41, // 55: chronos.WorkerService.CountWorkers:output_type -> chronos.CountWorkersResponse
+	43, // 56: chronos.WorkerService.GetWorkerSettings:output_type -> chronos.GetWorkerSettingsResponse
+	45, // 57: chronos.WorkerService.UpdateWorkerSettings:output_type -> chronos.UpdateWorkerSettingsResponse
+	47, // 58: chronos.WorkerService.DescribeTaskQueue:output_type -> chronos.DescribeTaskQueueResponse
+	49, // 59: chronos.WorkerService.ListTaskQueuePartitions:output_type -> chronos.ListTaskQueuePartitionsResponse
+	51, // 60: chronos.WorkerService.UpdateTaskQueueConfig:output_type -> chronos.UpdateTaskQueueConfigResponse
+	53, // 61: chronos.WorkerService.GetSystemInfo:output_type -> chronos.GetSystemInfoResponse
+	36, // [36:62] is the sub-list for method output_type
+	10, // [10:36] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_chronos_worker_service_proto_init() }
@@ -2565,7 +2970,7 @@ func file_chronos_worker_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_chronos_worker_service_proto_rawDesc), len(file_chronos_worker_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   50,
+			NumMessages:   54,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

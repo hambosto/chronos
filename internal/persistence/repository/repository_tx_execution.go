@@ -43,6 +43,18 @@ func (r Repositories) LockExecution(ctx context.Context, in execution.Key) (exec
 	return r.ExecutionRow(row), nil
 }
 
+// CurrentRun resolves the current pointer without locking.
+func (r Repositories) CurrentRun(ctx context.Context, in execution.CurrentKey) (execution.Current, error) {
+	row, err := r.Executions.Current(ctx, in)
+	if err != nil {
+		return execution.Current{}, err
+	}
+	return execution.Current{
+		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+		State: row.State, Status: row.Status,
+	}, nil
+}
+
 // ExecutionSnapshot reads one execution row without locking.
 func (r Repositories) ExecutionSnapshot(ctx context.Context, in execution.Key) (execution.Execution, error) {
 	row, err := r.Executions.Snapshot(ctx, in)

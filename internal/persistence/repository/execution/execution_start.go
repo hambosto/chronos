@@ -25,6 +25,20 @@ func (r Repository) LockCurrent(ctx context.Context, in execution.CurrentKey) (q
 	return row, nil
 }
 
+// Current resolves the current pointer without locking.
+func (r Repository) Current(ctx context.Context, in execution.CurrentKey) (query.CurrentExecution, error) {
+	row, err := r.q.GetCurrentExecution(ctx, query.GetCurrentExecutionParams{
+		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return query.CurrentExecution{}, persistence.ErrNoRows
+		}
+		return query.CurrentExecution{}, fmt.Errorf("execution: current: %w", err)
+	}
+	return row, nil
+}
+
 // ClaimCurrent inserts the current pointer for our run if absent
 // (ON CONFLICT DO NOTHING): the insert waits on a concurrent winner's
 // transaction, so the following LockCurrent serializes starts per

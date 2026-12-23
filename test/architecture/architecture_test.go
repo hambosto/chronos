@@ -77,6 +77,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 			modulePath + "/internal/configuration",
 			modulePath + "/internal/administration",
 			modulePath + "/internal/authentication",
+			modulePath + "/internal/dispatch",
 			modulePath + "/internal/execution",
 			modulePath + "/internal/persistence",
 			modulePath + "/internal/settings",
