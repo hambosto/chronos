@@ -104,7 +104,7 @@ The enforced configuration is normative text in this chapter: the implementation
 | `exhaustive` | Switches over enums are total | check `switch` and `mapliteral`; the `api` generated module excluded |
 | `paralleltest`, `tparallel` | Tests declare parallelism correctly | per-path exclusions where §15 rules forbid it (shared containers, synctest bubbles) |
 | `misspell`, `unparam`, `ineffassign`, `unused` | Spelling, dead parameters/values/code | default; sketches/tests excluded per §15 |
-| `deadcode` (`golang.org/x/tools/cmd/deadcode`, CI step — not a golangci linter) | Whole-program unreachable functions (RTA from `main`) | `go run golang.org/x/tools/cmd/deadcode@latest ./...` must print nothing; run per binary module (`cmd/chronos`), never on library-only modules; tests excluded (`-test=false` semantics) |
+| `deadcode` (`golang.org/x/tools/cmd/deadcode`, CI step — not a golangci linter) | Whole-program unreachable functions (RTA from `main`) | `deadcode (installed via go install ...@latest) ./...` must print nothing; run per binary module (`cmd/chronos`), never on library-only modules; tests excluded (`-test=false` semantics) |
 | `nilerr`, `forcetypeassert`, `errname`, `godot` | Returning nil errors, unchecked assertions, error naming, comment periods | default |
 | `thelper`, `usetesting`, `testifylint` | `t.Helper()` discipline, `t.Context()`-style testing APIs, testify assertion correctness | `testifylint` also enforces the §18.11 allow-list (no `testify/mock`, no `testify/suite` imports — depguard below bans them outright) |
 | `nolintlint` | Every suppression is specific and justified | `require-explanation: true`, `require-specific: true` |

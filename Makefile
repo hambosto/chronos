@@ -26,7 +26,7 @@ lint:
 	python scripts/check-naming.py
 
 deadcode:
-	go run golang.org/x/tools/cmd/deadcode@latest ./...
+	deadcode ./...
 
 tools:
 	python scripts/setup.py

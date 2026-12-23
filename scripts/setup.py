@@ -24,6 +24,7 @@ TOOLS = [
     "github.com/goreleaser/goreleaser/v2",
     "mvdan.cc/gofumpt",
     "golang.org/x/tools/cmd/goimports",
+    "golang.org/x/tools/cmd/deadcode",
     "golang.org/x/vuln/cmd/govulncheck",
     "golang.org/x/perf/cmd/benchstat",
     "google.golang.org/protobuf/cmd/protoc-gen-go",

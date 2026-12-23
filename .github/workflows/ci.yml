@@ -54,6 +54,7 @@ jobs:
           set -euo pipefail
           go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
           go install github.com/bufbuild/buf/cmd/buf@latest
+          go install golang.org/x/tools/cmd/deadcode@latest
           go install golang.org/x/vuln/cmd/govulncheck@latest
           go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
           go install connectrpc.com/connect/v2/cmd/protoc-gen-connect-go@latest
@@ -81,7 +82,7 @@ jobs:
           go mod tidy
           git diff --exit-code go.mod go.sum
       - name: deadcode (root module, must print nothing)
-        run: go run golang.org/x/tools/cmd/deadcode@latest ./...
+        run: deadcode ./...
 
   buf:
     name: buf lint/breaking/format
