@@ -41,6 +41,11 @@ func TestConformance_Harness_health(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() {
+		if err := server.Close(); err != nil {
+			t.Errorf("close server: %v", err)
+		}
+	}()
 	// The verifier is live (M1.4): mint a real key for the header.
 	now := time.Now() // unique-suffix timestamp only; stamps come from DB (DECISIONS section 62)
 	_, plain, err := server.Authentication().Mint(ctx, authentication.MintRequest{

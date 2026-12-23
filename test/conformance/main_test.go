@@ -22,6 +22,9 @@ func TestMain(m *testing.M) {
 	code := m.Run()
 	cleanup()
 	if leaks := goleak.Find(
+		// The server pool is never closed by service-level tests;
+		// its LISTEN loop ends only at pool Close (production Run).
+		goleak.IgnoreAnyFunction("github.com/hambosto/chronos/internal/persistence/pool.NewWakeup.func1"),
 		goleak.IgnoreAnyFunction("github.com/jackc/pgx/v5/pgxpool.(*Pool).backgroundHealthCheck"),
 		goleak.IgnoreAnyFunction("github.com/Microsoft/go-winio.ioCompletionProcessor"),
 		goleak.IgnoreAnyFunction("github.com/testcontainers/testcontainers-go.(*Reaper).connect.func1"),

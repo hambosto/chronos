@@ -52,6 +52,11 @@ type Tx interface {
 	InsertCatalog(ctx context.Context, in Catalog) error
 	// UpdateCatalog updates one catalog row.
 	UpdateCatalog(ctx context.Context, in Catalog) error
+	// ClaimWorkflowTask claims one due workflow queue row lock-first
+	// (FOR UPDATE SKIP LOCKED) inside the caller's transaction.
+	ClaimWorkflowTask(ctx context.Context, req persistence.ClaimRequest) (persistence.ClaimedTask, error)
+	// DeleteQueueTask deletes one queue row by id (claim cleanup).
+	DeleteQueueTask(ctx context.Context, id int64) error
 	// InsertQueueTask inserts one queue task.
 	InsertQueueTask(ctx context.Context, in QueueTask) error
 	// DeleteQueueTasksForRun deletes pending queue tasks for one run.

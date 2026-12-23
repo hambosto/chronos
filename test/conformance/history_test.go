@@ -40,6 +40,11 @@ func TestConformance_I1I2I7_history(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() {
+		if err := server.Close(); err != nil {
+			t.Errorf("close server: %v", err)
+		}
+	}()
 	now := time.Now() // unique-suffix timestamp only; stamps come from DB (DECISIONS section 62)
 	suffix := now.Format("150405.000000")
 	nsName := "hist-ns-" + suffix

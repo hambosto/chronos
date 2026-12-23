@@ -13,6 +13,7 @@ import (
 	"github.com/hambosto/chronos/internal/administration"
 	"github.com/hambosto/chronos/internal/authentication"
 	"github.com/hambosto/chronos/internal/configuration"
+	"github.com/hambosto/chronos/internal/dispatch"
 	"github.com/hambosto/chronos/internal/execution"
 	"github.com/hambosto/chronos/internal/gateway"
 	"github.com/hambosto/chronos/internal/observability"
@@ -39,16 +40,17 @@ var ErrConfigInvalid = errors.New("bootstrap: configuration invalid")
 // printed once (section 8); verification and storage land with the
 // authentication slice (M1.4), so the key is not kept in memory.
 type Server struct {
-	logger  *zap.Logger
-	pool    *pool.Pool
-	bundle  *repository.Bundle
-	admin   *administration.Service
-	auth    *authentication.Service
-	engine  *execution.Service
-	metrics http.Handler
-	server  configuration.ServerConfig
-	http    *gateway.Server
-	ready   atomic.Bool
+	logger     *zap.Logger
+	pool       *pool.Pool
+	bundle     *repository.Bundle
+	admin      *administration.Service
+	auth       *authentication.Service
+	engine     *execution.Service
+	dispatcher *dispatch.Service
+	metrics    http.Handler
+	server     configuration.ServerConfig
+	http       *gateway.Server
+	ready      atomic.Bool
 }
 
 // NewServer wires the composition root: validates configuration and
@@ -113,15 +115,21 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 	}
 	adminService := administration.New(AdministrationTransactor{Bundle: bundle})
 	engineService := execution.New(ExecutionTransactor{Bundle: bundle})
+	var wakeup dispatch.Wakeup
+	if w := p.Wakeup(); w != nil {
+		wakeup = w
+	}
+	dispatcherService := dispatch.New(engineService, wakeup)
 	s := &Server{
-		logger:  logger,
-		pool:    p,
-		bundle:  bundle,
-		admin:   adminService,
-		auth:    authService,
-		engine:  engineService,
-		metrics: metricsHandler,
-		server:  cfg.Server,
+		logger:     logger,
+		pool:       p,
+		bundle:     bundle,
+		admin:      adminService,
+		auth:       authService,
+		engine:     engineService,
+		dispatcher: dispatcherService,
+		metrics:    metricsHandler,
+		server:     cfg.Server,
 	}
 	httpServer, err := gateway.NewServer(gateway.Options{
 		Server: cfg.Server,
@@ -144,6 +152,14 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 	s.http = httpServer
 	s.ready.Store(true)
 	return s, nil
+}
+
+// Close releases the pool (and with it the wakeup loop) without
+// serving. Run already closes on exit; Close exists for tests and
+// embedders that build a Server without running it. Idempotent at
+// the pool level.
+func (s *Server) Close() error {
+	return s.pool.Close()
 }
 
 // Name returns the service name used in Run diagnostics.
@@ -206,4 +222,9 @@ func (s *Server) Authentication() *authentication.Service {
 // Engine returns the execution (engine) service.
 func (s *Server) Engine() *execution.Service {
 	return s.engine
+}
+
+// Dispatcher returns the dispatch (long-poll) service.
+func (s *Server) Dispatcher() *dispatch.Service {
+	return s.dispatcher
 }

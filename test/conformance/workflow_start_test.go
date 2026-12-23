@@ -40,6 +40,11 @@ func TestConformance_W01_W02_start(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() {
+		if err := server.Close(); err != nil {
+			t.Errorf("close server: %v", err)
+		}
+	}()
 	admin := server.Administration()
 	engine := server.Engine()
 	if engine == nil {

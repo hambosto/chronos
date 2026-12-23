@@ -22,8 +22,9 @@ var ErrMigrationFailed = errors.New("persistence: migration failed")
 // (section 18a.6). Migration execution is a separate concern
 // (pool_migrate.go); pool wiring here stays pure pgxpool.
 type Pool struct {
-	pgx *pgxpool.Pool
-	dsn string
+	pgx    *pgxpool.Pool
+	dsn    string
+	wakeup *Wakeup
 }
 
 // Options carries the pool construction inputs (section 18.1: exported
@@ -64,7 +65,20 @@ func Open(ctx context.Context, opts Options) (*Pool, error) {
 		pool.Close()
 		return nil, fmt.Errorf("%w: %w", ErrPingFailed, err)
 	}
-	return &Pool{pgx: pool, dsn: opts.DSN}, nil
+	// Best-effort wakeup: construction failure falls back to
+	// dispatcher claim sweeps (section 18.7), never a startup error.
+	wakeup, wakeupErr := NewWakeup(ctx, pool)
+	if wakeupErr != nil {
+		wakeup = nil
+	}
+	return &Pool{pgx: pool, dsn: opts.DSN, wakeup: wakeup}, nil
+}
+
+// Wakeup returns the LISTEN/NOTIFY broadcast surface (section 18.7),
+// or nil when construction was unavailable; dispatcher polling then
+// relies on its periodic claim sweep alone.
+func (p *Pool) Wakeup() *Wakeup {
+	return p.wakeup
 }
 
 // PGX returns the underlying pgxpool for generated queries and the
@@ -78,6 +92,9 @@ func (p *Pool) PGX() *pgxpool.Pool {
 // error); the signature keeps the close error channel for symmetry
 // with the migration handle lifecycle.
 func (p *Pool) Close() error {
+	if p.wakeup != nil {
+		p.wakeup.Close()
+	}
 	p.pgx.Close()
 	return nil
 }

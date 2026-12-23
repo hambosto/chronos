@@ -36,6 +36,11 @@ func TestConformance_N02_apikeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() {
+		if err := server.Close(); err != nil {
+			t.Errorf("close server: %v", err)
+		}
+	}()
 	auth := server.Authentication()
 	if auth == nil {
 		t.Fatal("server has no authentication service")

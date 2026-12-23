@@ -107,6 +107,11 @@ func (r Repositories) UpdateCatalog(ctx context.Context, in execution.Catalog) e
 	return r.Catalog.UpdateRow(ctx, in)
 }
 
+// DeleteQueueTask deletes one claimed/stale queue row by id.
+func (r Repositories) DeleteQueueTask(ctx context.Context, id int64) error {
+	return r.TaskQueues.Delete(ctx, id)
+}
+
 // InsertQueueTask inserts one queue task inside the transaction.
 func (r Repositories) InsertQueueTask(ctx context.Context, in execution.QueueTask) error {
 	return r.TaskQueues.InsertRow(ctx, in)

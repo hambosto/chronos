@@ -40,6 +40,11 @@ func TestConformance_N01_namespaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() {
+		if err := server.Close(); err != nil {
+			t.Errorf("close server: %v", err)
+		}
+	}()
 	admin := server.Administration()
 	if admin == nil {
 		t.Fatal("server has no administration service")

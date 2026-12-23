@@ -110,6 +110,10 @@ func TestArchitectureBoundaries(t *testing.T) {
 			modulePath + "/internal/persistence",
 			modulePath + "/internal/settings",
 		},
+		"internal/dispatch": {
+			modulePath + "/internal/execution",
+			modulePath + "/internal/persistence",
+		},
 		"internal/persistence/repository/execution": {
 			modulePath + "/internal/execution",
 			modulePath + "/internal/persistence",
@@ -160,6 +164,9 @@ func TestArchitectureBoundaries(t *testing.T) {
 		},
 		"internal/persistence/repository/catalog": {
 			"github.com/jackc/pgx",
+		},
+		"internal/dispatch": {
+			"uuid",
 		},
 		"internal/execution": {
 			"github.com/ccoveille/go-safecast",
