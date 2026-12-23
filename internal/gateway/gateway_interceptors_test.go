@@ -16,9 +16,17 @@ import (
 	chronosconnect "github.com/hambosto/chronos/api/chronos/chronosconnect"
 	"github.com/hambosto/chronos/internal/configuration"
 	"github.com/hambosto/chronos/internal/gateway"
+	"go.uber.org/goleak"
 	"go.uber.org/zap"
 	"google.golang.org/protobuf/proto"
 )
+
+// TestMain verifies no goroutines leak from gateway tests (section
+// 18a.9: every goroutine has an owner; the httptest server is closed
+// via Cleanup). No ignores needed: gateway starts no background pools.
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m)
+}
 
 // TestGatewayContracts proves the one Connect handler serves JSON,
 // gRPC-Web and gRPC from the same mux, that the auth hook rejects

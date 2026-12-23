@@ -27,7 +27,7 @@ TOOLS = [
     "golang.org/x/vuln/cmd/govulncheck",
     "golang.org/x/perf/cmd/benchstat",
     "google.golang.org/protobuf/cmd/protoc-gen-go",
-    "connectrpc.com/connect/cmd/protoc-gen-connect-go",
+    "connectrpc.com/connect/v2/cmd/protoc-gen-connect-go",
 ]
 
 

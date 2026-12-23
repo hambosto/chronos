@@ -8,7 +8,16 @@ import (
 	"time"
 
 	"github.com/hambosto/chronos/internal/persistence/pool"
+	"go.uber.org/goleak"
 )
+
+// TestMain verifies no goroutines leak from pool tests (section 18a.9:
+// every goroutine has an owner). pgxpool's backgroundHealthCheck is
+// the one exact-function ignore (it exits only on pool Close).
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m,
+		goleak.IgnoreAnyFunction("github.com/jackc/pgx/v5/pgxpool.(*Pool).backgroundHealthCheck"))
+}
 
 func TestOpenBadDSN(t *testing.T) {
 	t.Parallel()

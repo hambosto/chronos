@@ -13,7 +13,16 @@ import (
 
 	"github.com/hambosto/chronos/internal/bootstrap"
 	"github.com/hambosto/chronos/internal/configuration"
+	"go.uber.org/goleak"
 )
+
+// TestMain verifies no goroutines leak from bootstrap tests (section
+// 18a.9: every goroutine has an owner). pgxpool's backgroundHealthCheck
+// is the one exact-function ignore (it exits only on pool Close).
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m,
+		goleak.IgnoreAnyFunction("github.com/jackc/pgx/v5/pgxpool.(*Pool).backgroundHealthCheck"))
+}
 
 func TestRunValidation(t *testing.T) {
 	t.Parallel()
