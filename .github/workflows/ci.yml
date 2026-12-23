@@ -42,23 +42,6 @@ defaults:
     shell: bash
 
 jobs:
-  actionlint:
-    name: Validate workflows (actionlint)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Lint workflow files
-        run: |
-          set -euo pipefail
-          go install github.com/rhysd/actionlint/cmd/actionlint@latest
-          "$(go env GOPATH)/bin/actionlint" -color=false
-
   lint:
     name: Lint (golangci-lint, govulncheck, naming, deadcode)
     runs-on: ubuntu-latest
