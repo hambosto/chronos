@@ -46,7 +46,7 @@ func (h HealthHandler) Check(_ context.Context, req *chronos.CheckRequest) (*chr
 // the gateway asks, the authentication slice answers. A nil verifier
 // falls back to header-presence only (dev skeleton).
 type Verifier interface {
-	Verify(ctx context.Context, now time.Time, plaintext string) (VerifiedKey, error)
+	Verify(ctx context.Context, plaintext string) (VerifiedKey, error)
 }
 
 // VerifiedKey is the verified identity the gateway authorizes against.

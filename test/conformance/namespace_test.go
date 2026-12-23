@@ -38,35 +38,34 @@ func TestConformance_N01_namespaces(t *testing.T) {
 	if admin == nil {
 		t.Fatal("server has no administration service")
 	}
-	now := time.Now() // test seed timestamp (DECISIONS section 60)
 	// Unique per run: the compose fast path shares one database
 	// (§58 A5 template-clone isolation lands with testcontainers).
 	name := "team-a-" + time.Now().Format("150405.000000")
 	// Retention 0 is rejected.
-	if _, err := admin.RegisterNamespace(ctx, now, "bad-retention-"+name, 0, false, "", nil); err == nil {
+	if _, err := admin.RegisterNamespace(ctx, "bad-retention-"+name, 0, false, "", nil); err == nil {
 		t.Error("retention 0 must be rejected")
 	}
-	id, err := admin.RegisterNamespace(ctx, now, name, 3, false, "", map[string]string{"owner": "a"})
+	id, err := admin.RegisterNamespace(ctx, name, 3, false, "", map[string]string{"owner": "a"})
 	if err != nil {
 		t.Fatalf("register %s: %v", name, err)
 	}
 	if len(id.String()) != 36 {
 		t.Errorf("namespace id = %q, want UUID text", id.String())
 	}
-	info, err := admin.DescribeNamespace(ctx, now, name)
+	info, err := admin.DescribeNamespace(ctx, name)
 	if err != nil {
 		t.Fatalf("describe %s: %v", name, err)
 	}
 	if info.RetentionDays != 3 || info.Data["owner"] != "a" {
 		t.Errorf("describe = %+v, want retention 3 owner a", info)
 	}
-	if err := admin.UpdateNamespace(ctx, now, name, "renamed"); err != nil {
+	if err := admin.UpdateNamespace(ctx, name, "renamed"); err != nil {
 		t.Fatalf("update: %v", err)
 	}
-	if err := admin.DeprecateNamespace(ctx, now, name); err != nil {
+	if err := admin.DeprecateNamespace(ctx, name); err != nil {
 		t.Fatalf("deprecate: %v", err)
 	}
-	list, err := admin.ListNamespaces(ctx, now, "", 100)
+	list, err := admin.ListNamespaces(ctx, "", 100)
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
@@ -80,17 +79,17 @@ func TestConformance_N01_namespaces(t *testing.T) {
 		t.Error("namespace missing from list")
 	}
 	// Delete requires confirm; confirming is idempotent-async.
-	if err := admin.DeleteNamespace(ctx, now, name, false); err == nil {
+	if err := admin.DeleteNamespace(ctx, name, false); err == nil {
 		t.Error("delete without confirm must fail")
 	}
-	if err := admin.DeleteNamespace(ctx, now, name, true); err != nil {
+	if err := admin.DeleteNamespace(ctx, name, true); err != nil {
 		t.Fatalf("delete confirm: %v", err)
 	}
-	if _, err := admin.DescribeNamespace(ctx, now, name); err == nil {
+	if _, err := admin.DescribeNamespace(ctx, name); err == nil {
 		t.Error("deleted namespace must not describe")
 	}
 	// Re-delete while deleting is idempotent success (DECISIONS §58 A2).
-	if err := admin.DeleteNamespace(ctx, now, name, true); err != nil {
+	if err := admin.DeleteNamespace(ctx, name, true); err != nil {
 		t.Errorf("re-delete should succeed: %v", err)
 	}
 }

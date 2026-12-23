@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"time"
 	"uuid"
 )
 
@@ -13,8 +12,8 @@ import (
 // input, identity and headers come from ExecutionStarted; later
 // events are recorded by id/type for verify parity. Full transition
 // folding lands with the workflow-task engine (M2.2).
-func RebuildMutableState(ctx context.Context, store Store, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID) ([]byte, error) {
-	events, err := store.History(ctx, now, namespaceID, workflowID, runID, 1, 100000)
+func RebuildMutableState(ctx context.Context, store Store, namespaceID uuid.UUID, workflowID string, runID uuid.UUID) ([]byte, error) {
+	events, err := store.History(ctx, namespaceID, workflowID, runID, 1, 100000)
 	if err != nil {
 		return nil, err
 	}

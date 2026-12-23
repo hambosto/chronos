@@ -3,7 +3,6 @@ package execution
 import (
 	"context"
 	"errors"
-	"time"
 	"uuid"
 
 	"github.com/ccoveille/go-safecast/v2"
@@ -43,7 +42,6 @@ type StartRequest struct {
 	WorkflowID              string
 	WorkflowType            string
 	TaskQueue               string
-	Now                     time.Time
 	Input                   []byte
 	RequestID               string
 	ReusePolicy             string
@@ -92,17 +90,17 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 	default:
 		return uuid.UUID{}, ErrInvalidPolicy
 	}
-	nsID, err := s.store.NamespaceID(ctx, req.Now, req.Namespace)
+	nsID, err := s.store.NamespaceID(ctx, req.Namespace)
 	if err != nil || nsID != req.NamespaceID {
 		return uuid.UUID{}, ErrNamespaceNotFound
 	}
 	// Transport dedupe first (section 7.1).
 	if req.RequestID != "" {
-		if existing, found := s.store.ByRequestID(ctx, req.Now, req.NamespaceID, req.WorkflowID, req.RequestID); found {
+		if existing, found := s.store.ByRequestID(ctx, req.NamespaceID, req.WorkflowID, req.RequestID); found {
 			return existing, nil
 		}
 	}
-	if currentRun, state, found := s.store.CurrentRun(ctx, req.Now, req.NamespaceID, req.WorkflowID); found && state == "running" {
+	if currentRun, state, found := s.store.CurrentRun(ctx, req.NamespaceID, req.WorkflowID); found && state == "running" {
 		switch req.ConflictPolicy {
 		case ConflictUseExisting:
 			return currentRun, nil
@@ -114,7 +112,7 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 		}
 	}
 	if req.ReusePolicy == ReuseRejectDuplicate && req.RequestID != "" {
-		if _, found := s.store.ByRequestID(ctx, req.Now, req.NamespaceID, req.WorkflowID, req.RequestID); found {
+		if _, found := s.store.ByRequestID(ctx, req.NamespaceID, req.WorkflowID, req.RequestID); found {
 			return uuid.UUID{}, ErrWorkflowAlreadyStarted
 		}
 	}
@@ -128,7 +126,7 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 		return uuid.UUID{}, ErrInvalidPolicy
 	}
 	runID := uuid.NewV7()
-	if err := s.store.InsertStart(ctx, req.Now, req, runID); err != nil {
+	if err := s.store.InsertStart(ctx, req, runID); err != nil {
 		return uuid.UUID{}, err
 	}
 	return runID, nil

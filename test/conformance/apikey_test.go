@@ -38,14 +38,14 @@ func TestConformance_N02_apikeys(t *testing.T) {
 	if auth == nil {
 		t.Fatal("server has no authentication service")
 	}
-	now := time.Now() // test seed timestamp (DECISIONS section 60)
+	now := time.Now() // unique-suffix timestamp only; stamps come from DB (DECISIONS section 62)
 	suffix := now.Format("150405.000000")
 
-	readerKey, readerPlain, err := auth.Mint(ctx, now, "reader-"+suffix, authentication.RoleReader, []string{"team-a"})
+	readerKey, readerPlain, err := auth.Mint(ctx, "reader-"+suffix, authentication.RoleReader, []string{"team-a"})
 	if err != nil {
 		t.Fatalf("mint reader: %v", err)
 	}
-	verified, err := auth.Verify(ctx, now, readerPlain)
+	verified, err := auth.Verify(ctx, readerPlain)
 	if err != nil {
 		t.Fatalf("verify reader: %v", err)
 	}
@@ -63,11 +63,11 @@ func TestConformance_N02_apikeys(t *testing.T) {
 		t.Error("team-a scoped key must not allow team-b")
 	}
 	// System key allows every namespace.
-	_, sysPlain, err := auth.Mint(ctx, now, "sys-"+suffix, authentication.RoleAdmin, []string{authentication.SystemNamespace})
+	_, sysPlain, err := auth.Mint(ctx, "sys-"+suffix, authentication.RoleAdmin, []string{authentication.SystemNamespace})
 	if err != nil {
 		t.Fatalf("mint system: %v", err)
 	}
-	sysKey, err := auth.Verify(ctx, now, sysPlain)
+	sysKey, err := auth.Verify(ctx, sysPlain)
 	if err != nil {
 		t.Fatalf("verify system: %v", err)
 	}
@@ -78,22 +78,22 @@ func TestConformance_N02_apikeys(t *testing.T) {
 		t.Error("system key must report system role")
 	}
 	// Revoked keys are rejected.
-	if err := auth.Revoke(ctx, now, readerKey.Name); err != nil {
+	if err := auth.Revoke(ctx, readerKey.Name); err != nil {
 		t.Fatalf("revoke: %v", err)
 	}
-	if _, err := auth.Verify(ctx, now, readerPlain); err == nil {
+	if _, err := auth.Verify(ctx, readerPlain); err == nil {
 		t.Error("revoked key must not verify")
 	}
 	// Wrong plaintext is rejected.
-	if _, err := auth.Verify(ctx, now, "not-a-real-key"); err == nil {
+	if _, err := auth.Verify(ctx, "not-a-real-key"); err == nil {
 		t.Error("bogus key must not verify")
 	}
 	// Invalid role is rejected at mint.
-	if _, _, err := auth.Mint(ctx, now, "bad-"+suffix, "superuser", nil); err == nil {
+	if _, _, err := auth.Mint(ctx, "bad-"+suffix, "superuser", nil); err == nil {
 		t.Error("invalid role must be rejected")
 	}
 	// Bootstrap admin key exists on first start (section 8).
-	keys, err := auth.List(ctx, now)
+	keys, err := auth.List(ctx)
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}

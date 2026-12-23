@@ -24,14 +24,14 @@ type ExecutionStore struct {
 }
 
 // Transact runs fn in one transaction at the database timestamp.
-func (s ExecutionStore) Transact(ctx context.Context, now time.Time, fn func(context.Context, persistence.Tx) error) error {
-	return s.Bundle.Transact(ctx, now, fn)
+func (s ExecutionStore) Transact(ctx context.Context, fn func(context.Context, persistence.Tx) error) error {
+	return s.Bundle.Transact(ctx, fn)
 }
 
 // NamespaceID resolves a namespace name to its UUIDv7 id.
-func (s ExecutionStore) NamespaceID(ctx context.Context, now time.Time, name string) (uuid.UUID, error) {
+func (s ExecutionStore) NamespaceID(ctx context.Context, name string) (uuid.UUID, error) {
 	var id uuid.UUID
-	err := s.Bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+	err := s.Bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("bootstrap: %w", ErrWrongTx)
@@ -48,11 +48,11 @@ func (s ExecutionStore) NamespaceID(ctx context.Context, now time.Time, name str
 
 // CurrentRun returns the current run id and state, if any. A lookup
 // failure finds nothing (the caller applies policy to "no current").
-func (s ExecutionStore) CurrentRun(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string) (uuid.UUID, string, bool) {
+func (s ExecutionStore) CurrentRun(ctx context.Context, namespaceID uuid.UUID, workflowID string) (uuid.UUID, string, bool) {
 	var runID uuid.UUID
 	var state string
 	var found bool
-	err := s.Bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+	err := s.Bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("bootstrap: %w", ErrWrongTx)
@@ -70,10 +70,10 @@ func (s ExecutionStore) CurrentRun(ctx context.Context, now time.Time, namespace
 }
 
 // ByRequestID returns the run started by a transport request_id.
-func (s ExecutionStore) ByRequestID(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID, requestID string) (uuid.UUID, bool) {
+func (s ExecutionStore) ByRequestID(ctx context.Context, namespaceID uuid.UUID, workflowID, requestID string) (uuid.UUID, bool) {
 	var runID uuid.UUID
 	var found bool
-	err := s.Bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+	err := s.Bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("bootstrap: %w", ErrWrongTx)
@@ -92,8 +92,8 @@ func (s ExecutionStore) ByRequestID(ctx context.Context, now time.Time, namespac
 
 // InsertStart writes execution + current + events + queue task +
 // timers + catalog in one transaction (section 7.1).
-func (s ExecutionStore) InsertStart(ctx context.Context, now time.Time, req execution.StartRequest, runID uuid.UUID) error {
-	return s.Bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+func (s ExecutionStore) InsertStart(ctx context.Context, req execution.StartRequest, runID uuid.UUID) error {
+	return s.Bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("bootstrap: %w", ErrWrongTx)
@@ -150,7 +150,7 @@ func (s ExecutionStore) InsertStart(ctx context.Context, now time.Time, req exec
 			Attempt: 1, FirstRunID: runID, Annotations: annotationsJSON,
 			IndexedAttributes: indexedJSON, PriorityKey: 3,
 			MutableState: mutableJSON, HistoryLength: 2, HistoryBytes: 0,
-			Version: 0, StartTime: req.Now,
+			Version: 0, StartTime: repos.Now(),
 		}); err != nil {
 			return err
 		}
@@ -171,11 +171,11 @@ func (s ExecutionStore) InsertStart(ctx context.Context, now time.Time, req exec
 		if err := repos.History.AppendEvents(ctx, []persistence.Event{
 			{
 				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: runID,
-				EventID: 1, Type: "ExecutionStarted", Timestamp: req.Now, Data: startedData,
+				EventID: 1, Type: "ExecutionStarted", Timestamp: repos.Now(), Data: startedData,
 			},
 			{
 				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: runID,
-				EventID: 2, Type: "WorkflowTaskScheduled", Timestamp: req.Now, Data: []byte("{}"),
+				EventID: 2, Type: "WorkflowTaskScheduled", Timestamp: repos.Now(), Data: []byte("{}"),
 			},
 		}); err != nil {
 			return err
@@ -183,7 +183,7 @@ func (s ExecutionStore) InsertStart(ctx context.Context, now time.Time, req exec
 		if err := repos.TaskQueues.Insert(ctx, query.InsertQueueTaskParams{
 			NamespaceID: req.NamespaceID, Queue: req.TaskQueue, Kind: "workflow",
 			WorkflowID: req.WorkflowID, RunID: runID, ScheduledEventID: 2,
-			Attempt: 1, Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: req.Now,
+			Attempt: 1, Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: repos.Now(),
 		}); err != nil {
 			return err
 		}
@@ -191,7 +191,7 @@ func (s ExecutionStore) InsertStart(ctx context.Context, now time.Time, req exec
 			if err := repos.TaskQueues.InsertTimer(ctx, query.InsertTimerTaskParams{
 				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: runID,
 				Kind:    "execution_timeout",
-				FireAt:  req.Now.Add(time.Duration(execTimeout) * time.Second),
+				FireAt:  repos.Now().Add(time.Duration(execTimeout) * time.Second),
 				Version: 0,
 			}); err != nil {
 				return err
@@ -201,7 +201,7 @@ func (s ExecutionStore) InsertStart(ctx context.Context, now time.Time, req exec
 			if err := repos.TaskQueues.InsertTimer(ctx, query.InsertTimerTaskParams{
 				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: runID,
 				Kind:    "run_timeout",
-				FireAt:  req.Now.Add(time.Duration(runTimeout) * time.Second),
+				FireAt:  repos.Now().Add(time.Duration(runTimeout) * time.Second),
 				Version: 0,
 			}); err != nil {
 				return err
@@ -211,16 +211,16 @@ func (s ExecutionStore) InsertStart(ctx context.Context, now time.Time, req exec
 			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: runID,
 			Kind: "workflow", WorkflowType: req.WorkflowType,
 			Status: "running", TaskQueue: req.TaskQueue, Paused: false,
-			StartTime: req.Now, Annotations: annotationsJSON,
+			StartTime: repos.Now(), Annotations: annotationsJSON,
 			IndexedAttributes: indexedJSON,
 		})
 	})
 }
 
 // History returns dense events from fromEventID (I1).
-func (s ExecutionStore) History(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, fromEventID int64, limit int32) ([]persistence.Event, error) {
+func (s ExecutionStore) History(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, fromEventID int64, limit int32) ([]persistence.Event, error) {
 	var out []persistence.Event
-	err := s.Bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+	err := s.Bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("bootstrap: %w", ErrWrongTx)
@@ -247,8 +247,8 @@ func (s ExecutionStore) History(ctx context.Context, now time.Time, namespaceID 
 
 // AppendHistory appends dense events with CAS on next_event_id (I1)
 // and rejects appends to closed executions (I7).
-func (s ExecutionStore) AppendHistory(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, events []execution.AppendEvent) error {
-	return s.Bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+func (s ExecutionStore) AppendHistory(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, events []execution.AppendEvent) error {
+	return s.Bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("bootstrap: %w", ErrWrongTx)
@@ -269,7 +269,7 @@ func (s ExecutionStore) AppendHistory(ctx context.Context, now time.Time, namesp
 			}
 			batch = append(batch, persistence.Event{
 				NamespaceID: namespaceID, WorkflowID: workflowID, RunID: runID,
-				EventID: event.EventID, Type: event.Type, Timestamp: now,
+				EventID: event.EventID, Type: event.Type, Timestamp: repos.Now(),
 				Version: event.Version, Data: event.Data, Principal: event.Principal,
 			})
 			nextID++
@@ -315,9 +315,9 @@ func (s ExecutionStore) AppendHistory(ctx context.Context, now time.Time, namesp
 }
 
 // MutableState returns the persisted mutable_state JSONB.
-func (s ExecutionStore) MutableState(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID) ([]byte, error) {
+func (s ExecutionStore) MutableState(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID) ([]byte, error) {
 	var out []byte
-	err := s.Bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+	err := s.Bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("bootstrap: %w", ErrWrongTx)
@@ -333,8 +333,8 @@ func (s ExecutionStore) MutableState(ctx context.Context, now time.Time, namespa
 }
 
 // CloseExecution marks the run closed (I7).
-func (s ExecutionStore) CloseExecution(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, status string) error {
-	return s.Bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+func (s ExecutionStore) CloseExecution(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, status string) error {
+	return s.Bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("bootstrap: %w", ErrWrongTx)
@@ -343,7 +343,7 @@ func (s ExecutionStore) CloseExecution(ctx context.Context, now time.Time, names
 		if err != nil {
 			return err
 		}
-		closeTime := now
+		closeTime := repos.Now()
 		return repos.Executions.UpdateState(ctx, query.UpdateExecutionStateParams{
 			State: "closed", Status: status, Paused: row.Paused,
 			PauseInfo: row.PauseInfo, NextEventID: row.NextEventID,
@@ -361,9 +361,9 @@ func (s ExecutionStore) CloseExecution(ctx context.Context, now time.Time, names
 }
 
 // Describe returns execution summary fields for DescribeWorkflow.
-func (s ExecutionStore) Describe(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID) (execution.Description, error) {
+func (s ExecutionStore) Describe(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID) (execution.Description, error) {
 	var out execution.Description
-	err := s.Bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+	err := s.Bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("bootstrap: %w", ErrWrongTx)

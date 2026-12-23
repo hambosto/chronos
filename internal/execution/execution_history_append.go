@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"time"
 	"uuid"
 
 	"github.com/hambosto/chronos/internal/persistence"
@@ -32,24 +31,24 @@ type AppendEvent struct {
 // AppendEvents appends dense events with CAS on next_event_id: every
 // event_id must equal the persisted next id, in order (I1). Closed
 // executions reject appends (I7). One transaction via the port.
-func (s *Service) AppendEvents(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, events []AppendEvent) error {
+func (s *Service) AppendEvents(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, events []AppendEvent) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	return s.store.AppendHistory(ctx, now, namespaceID, workflowID, runID, events)
+	return s.store.AppendHistory(ctx, namespaceID, workflowID, runID, events)
 }
 
 // VerifyMutableState rebuilds mutable state from history and compares
 // it to the persisted column (I2): mismatch is ErrStateMismatch.
-func (s *Service) VerifyMutableState(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID) error {
+func (s *Service) VerifyMutableState(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	persisted, err := s.store.MutableState(ctx, now, namespaceID, workflowID, runID)
+	persisted, err := s.store.MutableState(ctx, namespaceID, workflowID, runID)
 	if err != nil {
 		return err
 	}
-	rebuilt, err := RebuildMutableState(ctx, s.store, now, namespaceID, workflowID, runID)
+	rebuilt, err := RebuildMutableState(ctx, s.store, namespaceID, workflowID, runID)
 	if err != nil {
 		return err
 	}
@@ -75,9 +74,9 @@ func (s *Service) VerifyMutableState(ctx context.Context, now time.Time, namespa
 }
 
 // CloseExecution closes a run (state=closed) so further appends fail (I7).
-func (s *Service) CloseExecution(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, status string) error {
+func (s *Service) CloseExecution(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, status string) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	return s.store.CloseExecution(ctx, now, namespaceID, workflowID, runID, status)
+	return s.store.CloseExecution(ctx, namespaceID, workflowID, runID, status)
 }

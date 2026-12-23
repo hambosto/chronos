@@ -66,7 +66,7 @@ func AuthInterceptorWithVerifier(v Verifier) connect.ServerInterceptor {
 			if header == "" {
 				return connect.NewError(connect.CodeUnauthenticated, "missing Authorization header")
 			}
-			verified, err := v.Verify(ctx, time.Now(), header) // edge timestamp (section 18.6)
+			verified, err := v.Verify(ctx, header)
 			if err != nil {
 				return connect.NewError(connect.CodeUnauthenticated, "invalid api key")
 			}

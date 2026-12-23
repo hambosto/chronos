@@ -45,7 +45,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 	nsID := uuid.NewV7()
 	runID := uuid.NewV7()
 	raw := query.New(p.PGX())
-	now := time.Now() // test seed timestamps only (DECISIONS section 60)
+	now := time.Now() // raw seed rows bypass Transact in this test (DECISIONS section 62)
 	if err := raw.InsertNamespace(ctx, query.InsertNamespaceParams{
 		ID: nsID, Name: "ns-" + nsID.String(), RetentionDays: 3,
 		State: "registered", CreatedAt: now,

@@ -36,7 +36,7 @@ type FakeVerifier struct {
 }
 
 // Verify implements gateway.Verifier.
-func (f FakeVerifier) Verify(_ context.Context, _ time.Time, plaintext string) (gateway.VerifiedKey, error) {
+func (f FakeVerifier) Verify(_ context.Context, plaintext string) (gateway.VerifiedKey, error) {
 	if plaintext == "Bearer "+f.Accepted || plaintext == f.Accepted {
 		return gateway.VerifiedKey{Name: "test", Role: "admin"}, nil
 	}

@@ -3,7 +3,6 @@ package persistence
 import (
 	"context"
 	"errors"
-	"time"
 )
 
 // ErrNoRows is the not-found sentinel every repository returns.
@@ -19,12 +18,12 @@ var ErrNoRows = errors.New("persistence: no rows")
 // implements (generated queries). Slices declare only the narrow
 // methods they call, composed from this contract (section 18.2).
 type HistoryStore interface {
-	// Transact runs fn inside one PostgreSQL transaction at the given
-	// database timestamp (section 18.6: adapters never read the
-	// application wall-clock; now is the DB now() input). The adapter
-	// binds its generated queries to Tx (pgx WithTx) and commits
-	// only if fn returns nil.
-	Transact(ctx context.Context, now time.Time, fn func(context.Context, Tx) error) error
+	// Transact runs fn inside one PostgreSQL transaction. The adapter
+	// fetches the transaction timestamp from the database (section 18.6,
+	// DECISIONS section 62) — callers never supply a clock value — binds
+	// its generated queries to Tx (pgx WithTx), and commits only if fn
+	// returns nil.
+	Transact(ctx context.Context, fn func(context.Context, Tx) error) error
 }
 
 // Tx is the transaction surface handed to a transaction function; the

@@ -13,6 +13,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// Now returns the transaction timestamp fetched from PostgreSQL by
+// Transact (section 18.6, DECISIONS section 62): the one instant every
+// stamp and expiry derivation in this transaction uses.
+func (r Repositories) Now() time.Time { return r.now }
+
 // Repositories is the Tx-bound bundle handed to transaction functions.
 // Every field is bound to the SAME pgx transaction, so cross-domain
 // writes commit or roll back together (section 4). Domain packages

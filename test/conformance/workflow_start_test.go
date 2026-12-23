@@ -40,16 +40,16 @@ func TestConformance_W01_W02_start(t *testing.T) {
 	if engine == nil {
 		t.Fatal("server has no execution service")
 	}
-	now := time.Now() // test seed timestamp (DECISIONS section 60)
+	now := time.Now() // unique-suffix timestamp only; stamps come from DB (DECISIONS section 62)
 	suffix := now.Format("150405.000000")
 	nsName := "start-ns-" + suffix
-	nsID, err := admin.RegisterNamespace(ctx, now, nsName, 3, false, "", nil)
+	nsID, err := admin.RegisterNamespace(ctx, nsName, 3, false, "", nil)
 	if err != nil {
 		t.Fatalf("register namespace: %v", err)
 	}
 	start := execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "order-1",
-		WorkflowType: "Order", TaskQueue: "orders", Now: now,
+		WorkflowType: "Order", TaskQueue: "orders",
 		Input: []byte(`{"id":1}`), RequestID: "req-1",
 	}
 	runID, err := engine.StartWorkflow(ctx, start)
@@ -82,7 +82,7 @@ func TestConformance_W01_W02_start(t *testing.T) {
 		t.Errorf("use existing run = %v want %v", got, runID)
 	}
 	// Atomicity spot-check via describe: dense history 1..2 exists.
-	hist, err := engine.GetHistory(ctx, now, nsID, "order-1", runID, 1, 10)
+	hist, err := engine.GetHistory(ctx, nsID, "order-1", runID, 1, 10)
 	if err != nil {
 		t.Fatalf("history: %v", err)
 	}

@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/hambosto/chronos/internal/authentication"
 	"github.com/hambosto/chronos/internal/gateway"
@@ -22,8 +21,8 @@ type VerifierAdapter struct {
 }
 
 // Verify delegates to the authentication service.
-func (a VerifierAdapter) Verify(ctx context.Context, now time.Time, plaintext string) (gateway.VerifiedKey, error) {
-	key, err := a.Svc.Verify(ctx, now, plaintext)
+func (a VerifierAdapter) Verify(ctx context.Context, plaintext string) (gateway.VerifiedKey, error) {
+	key, err := a.Svc.Verify(ctx, plaintext)
 	if err != nil {
 		return gateway.VerifiedKey{}, err
 	}
@@ -38,8 +37,7 @@ func SeedBootstrapAdminKey(ctx context.Context, svc *authentication.Service, bun
 	if ctx == nil {
 		return ErrNilContext
 	}
-	now := time.Now() // edge minting (section 18.6: timestamps at edges)
-	keys, err := svc.List(ctx, now)
+	keys, err := svc.List(ctx)
 	if err != nil {
 		return fmt.Errorf("bootstrap: list keys: %w", err)
 	}
@@ -55,7 +53,7 @@ func SeedBootstrapAdminKey(ctx context.Context, svc *authentication.Service, bun
 		envKey = base64.RawURLEncoding.EncodeToString(raw)
 		fmt.Fprintln(os.Stderr, "chronos bootstrap admin key (print once):", envKey)
 	}
-	_, _, err = svc.MintWithPlaintext(ctx, now, "bootstrap-admin", authentication.RoleAdmin,
+	_, _, err = svc.MintWithPlaintext(ctx, "bootstrap-admin", authentication.RoleAdmin,
 		[]string{authentication.SystemNamespace}, envKey)
 	return err
 }

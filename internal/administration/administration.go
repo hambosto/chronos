@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"time"
 	"uuid"
 
 	"github.com/ccoveille/go-safecast/v2"
@@ -63,7 +62,7 @@ func New(bundle *repository.Bundle) *Service {
 
 // RegisterNamespace creates a namespace with a UUIDv7 id minted here
 // (section 18.6: IDs at the edges). Retention 0 is rejected.
-func (s *Service) RegisterNamespace(ctx context.Context, now time.Time, name string, retentionDays int64, isGlobal bool, activeCluster string, data map[string]string) (uuid.UUID, error) {
+func (s *Service) RegisterNamespace(ctx context.Context, name string, retentionDays int64, isGlobal bool, activeCluster string, data map[string]string) (uuid.UUID, error) {
 	if ctx == nil {
 		return uuid.UUID{}, ErrNilContext
 	}
@@ -86,7 +85,7 @@ func (s *Service) RegisterNamespace(ctx context.Context, now time.Time, name str
 			return uuid.UUID{}, fmt.Errorf("administration: marshal data: %w", err)
 		}
 	}
-	err = s.bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+	err = s.bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("administration: %w", ErrWrongTx)
@@ -97,7 +96,7 @@ func (s *Service) RegisterNamespace(ctx context.Context, now time.Time, name str
 		return repos.Namespaces.Insert(ctx, namespace.InsertParams{
 			ID: id, Name: name, RetentionDays: retention,
 			IsGlobal: isGlobal, ActiveCluster: activeCluster,
-			Data: dataJSON, Now: now,
+			Data: dataJSON, Now: repos.Now(),
 		})
 	})
 	if err != nil {
@@ -107,12 +106,12 @@ func (s *Service) RegisterNamespace(ctx context.Context, now time.Time, name str
 }
 
 // DescribeNamespace returns one namespace by name.
-func (s *Service) DescribeNamespace(ctx context.Context, now time.Time, name string) (Namespace, error) {
+func (s *Service) DescribeNamespace(ctx context.Context, name string) (Namespace, error) {
 	if ctx == nil {
 		return Namespace{}, ErrNilContext
 	}
 	var out Namespace
-	err := s.bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+	err := s.bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("administration: %w", ErrWrongTx)
@@ -147,7 +146,7 @@ func (s *Service) DescribeNamespace(ctx context.Context, now time.Time, name str
 }
 
 // ListNamespaces returns namespaces in name order.
-func (s *Service) ListNamespaces(ctx context.Context, now time.Time, prefix string, limit int32) ([]Namespace, error) {
+func (s *Service) ListNamespaces(ctx context.Context, prefix string, limit int32) ([]Namespace, error) {
 	if ctx == nil {
 		return nil, ErrNilContext
 	}
@@ -155,7 +154,7 @@ func (s *Service) ListNamespaces(ctx context.Context, now time.Time, prefix stri
 		limit = 100
 	}
 	var out []Namespace
-	err := s.bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+	err := s.bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("administration: %w", ErrWrongTx)
@@ -180,11 +179,11 @@ func (s *Service) ListNamespaces(ctx context.Context, now time.Time, prefix stri
 }
 
 // UpdateNamespace updates the description by name.
-func (s *Service) UpdateNamespace(ctx context.Context, now time.Time, name, description string) error {
+func (s *Service) UpdateNamespace(ctx context.Context, name, description string) error {
 	if ctx == nil {
 		return ErrNilContext
 	}
-	return s.bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+	return s.bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("administration: %w", ErrWrongTx)
@@ -206,11 +205,11 @@ func (s *Service) UpdateNamespace(ctx context.Context, now time.Time, name, desc
 }
 
 // DeprecateNamespace marks a namespace deprecated.
-func (s *Service) DeprecateNamespace(ctx context.Context, now time.Time, name string) error {
+func (s *Service) DeprecateNamespace(ctx context.Context, name string) error {
 	if ctx == nil {
 		return ErrNilContext
 	}
-	return s.bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+	return s.bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("administration: %w", ErrWrongTx)
@@ -234,14 +233,14 @@ func (s *Service) DeprecateNamespace(ctx context.Context, now time.Time, name st
 // DeleteNamespace marks a namespace deleted (async purge is a
 // background job; confirm=true is required, DECISIONS §58 A2).
 // Re-deleting a deleting namespace is idempotent success.
-func (s *Service) DeleteNamespace(ctx context.Context, now time.Time, name string, confirm bool) error {
+func (s *Service) DeleteNamespace(ctx context.Context, name string, confirm bool) error {
 	if ctx == nil {
 		return ErrNilContext
 	}
 	if !confirm {
 		return ErrDeleteNotConfirmed
 	}
-	return s.bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+	return s.bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("administration: %w", ErrWrongTx)

@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 	"uuid"
 
 	"github.com/hambosto/chronos/internal/persistence"
@@ -99,7 +98,7 @@ func HashKey(plaintext string) string {
 // Mint creates a new API key: 32 random bytes, base64url-encoded,
 // stored only as its SHA-256 hash + short prefix. The plaintext is
 // returned once.
-func (s *Service) Mint(ctx context.Context, now time.Time, name, role string, namespaces []string) (Key, string, error) {
+func (s *Service) Mint(ctx context.Context, name, role string, namespaces []string) (Key, string, error) {
 	if ctx == nil {
 		return Key{}, "", persistence.ErrNilContext
 	}
@@ -116,14 +115,14 @@ func (s *Service) Mint(ctx context.Context, now time.Time, name, role string, na
 	prefix := plaintext[:8]
 	id := uuid.NewV7()
 	hash := HashKey(plaintext)
-	err := s.bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+	err := s.bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("authentication: %w", ErrWrongTx)
 		}
 		return repos.ApiKeys.Insert(ctx, query.InsertAPIKeyParams{
 			ID: id, Name: name, KeyHash: hash, Prefix: prefix, Role: role,
-			Namespaces: namespaces, CreatedAt: now,
+			Namespaces: namespaces, CreatedAt: repos.Now(),
 		})
 	})
 	if err != nil {
@@ -135,7 +134,7 @@ func (s *Service) Mint(ctx context.Context, now time.Time, name, role string, na
 // MintWithPlaintext stores a caller-supplied plaintext key (bootstrap
 // admin key from CHRONOS_BOOTSTRAP_ADMIN_KEY, section 8). The plaintext
 // is hashed immediately and never stored.
-func (s *Service) MintWithPlaintext(ctx context.Context, now time.Time, name, role string, namespaces []string, plaintext string) (Key, string, error) {
+func (s *Service) MintWithPlaintext(ctx context.Context, name, role string, namespaces []string, plaintext string) (Key, string, error) {
 	if ctx == nil {
 		return Key{}, "", persistence.ErrNilContext
 	}
@@ -152,14 +151,14 @@ func (s *Service) MintWithPlaintext(ctx context.Context, now time.Time, name, ro
 	if len(prefix) > 8 {
 		prefix = prefix[:8]
 	}
-	err := s.bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+	err := s.bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("authentication: %w", ErrWrongTx)
 		}
 		return repos.ApiKeys.Insert(ctx, query.InsertAPIKeyParams{
 			ID: id, Name: name, KeyHash: HashKey(plaintext), Prefix: prefix,
-			Role: role, Namespaces: namespaces, CreatedAt: now,
+			Role: role, Namespaces: namespaces, CreatedAt: repos.Now(),
 		})
 	})
 	if err != nil {
@@ -170,7 +169,7 @@ func (s *Service) MintWithPlaintext(ctx context.Context, now time.Time, name, ro
 
 // Verify checks a presented Bearer plaintext in constant time against
 // the stored hash. Revoked keys are rejected.
-func (s *Service) Verify(ctx context.Context, now time.Time, plaintext string) (Key, error) {
+func (s *Service) Verify(ctx context.Context, plaintext string) (Key, error) {
 	if ctx == nil {
 		return Key{}, persistence.ErrNilContext
 	}
@@ -180,7 +179,7 @@ func (s *Service) Verify(ctx context.Context, now time.Time, plaintext string) (
 	}
 	hash := HashKey(plaintext)
 	var out Key
-	err := s.bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+	err := s.bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("authentication: %w", ErrWrongTx)
@@ -205,26 +204,26 @@ func (s *Service) Verify(ctx context.Context, now time.Time, plaintext string) (
 }
 
 // Revoke marks a key revoked by name.
-func (s *Service) Revoke(ctx context.Context, now time.Time, name string) error {
+func (s *Service) Revoke(ctx context.Context, name string) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	return s.bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+	return s.bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("authentication: %w", ErrWrongTx)
 		}
-		return repos.ApiKeys.RevokeByName(ctx, name, now)
+		return repos.ApiKeys.RevokeByName(ctx, name, repos.Now())
 	})
 }
 
 // List returns key metadata (never hashes or plaintexts).
-func (s *Service) List(ctx context.Context, now time.Time) ([]Key, error) {
+func (s *Service) List(ctx context.Context) ([]Key, error) {
 	if ctx == nil {
 		return nil, persistence.ErrNilContext
 	}
 	var out []Key
-	err := s.bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+	err := s.bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("authentication: %w", ErrWrongTx)

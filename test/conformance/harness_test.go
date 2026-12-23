@@ -42,8 +42,8 @@ func TestConformance_Harness_health(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The verifier is live (M1.4): mint a real key for the header.
-	now := time.Now() // test seed timestamp (DECISIONS section 60)
-	_, plain, err := server.Authentication().Mint(ctx, now, "harness-"+now.Format("150405.000000000"),
+	now := time.Now() // unique-suffix timestamp only; stamps come from DB (DECISIONS section 62)
+	_, plain, err := server.Authentication().Mint(ctx, "harness-"+now.Format("150405.000000000"),
 		authentication.RoleAdmin, []string{authentication.SystemNamespace})
 	if err != nil {
 		t.Fatalf("mint key: %v", err)
