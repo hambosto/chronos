@@ -26,8 +26,8 @@ var ErrHistoryExhausted = errors.New("worker: replay history exhausted")
 var ErrUnknownWorkflow = errors.New("worker: unknown workflow for replay")
 
 // ReplayEvent is one recorded history event for replay (corpus
-// JSON shape, DECISIONS section 65):
-// {"event_id":N,"type":"...","data":{...},"event_time":"RFC3339"}
+// JSON shape, DECISIONS section 65): event_id, type, data object,
+// and RFC3339 event_time.
 type ReplayEvent struct {
 	// EventID is the dense event ID (I1).
 	EventID int64 `json:"event_id"`
@@ -69,7 +69,7 @@ func (r *WorkflowReplayer) RegisterWorkflow(name string, fn WorkflowFunc) error 
 // (test/conformance/testdata/replay/*.json, DECISIONS section 65)
 // and replays it.
 func (r *WorkflowReplayer) ReplayWorkflowHistoryFromJSONFile(ctx context.Context, path string) error {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) //nolint:gosec // path is the caller's corpus file (CI replay entry)
 	if err != nil {
 		return fmt.Errorf("worker: read history file: %w", err)
 	}
@@ -143,7 +143,7 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 		// A workflow error that matches a recorded failure
 		// event is deterministic replay; anything else is a
 		// mismatch against the recorded outcome.
-		return replay.checkTerminal(document.Events, fmt.Sprintf("workflow returned error: %v", runErr))
+		return replay.checkTerminal(fmt.Sprintf("workflow returned error: %v", runErr))
 	}
 	return replay.checkComplete(result)
 }
@@ -188,8 +188,14 @@ func (r *replayRun) checkComplete(result any) error {
 	var attrs map[string]any
 	if err := json.Unmarshal(event.Data, &attrs); err == nil {
 		if recorded, ok := attrs["result"]; ok {
-			produced, _ := json.Marshal(result)
-			recordedBytes, _ := json.Marshal(recorded)
+			produced, produceErr := json.Marshal(result)
+			if produceErr != nil {
+				return fmt.Errorf("worker: encode replay result: %w", produceErr)
+			}
+			recordedBytes, recordErr := json.Marshal(recorded)
+			if recordErr != nil {
+				return fmt.Errorf("worker: encode recorded result: %w", recordErr)
+			}
 			if string(produced) != string(recordedBytes) {
 				return fmt.Errorf("worker: event %d (WorkflowExecutionCompleted): result mismatch produced %s recorded %s: %w",
 					event.EventID, produced, recordedBytes, ErrNonDeterminism)
@@ -201,7 +207,7 @@ func (r *replayRun) checkComplete(result any) error {
 
 // checkTerminal verifies a workflow error matched a recorded
 // failure outcome.
-func (r *replayRun) checkTerminal(events []ReplayEvent, detail string) error {
+func (r *replayRun) checkTerminal(detail string) error {
 	event := r.nextCommandEvent()
 	if event == nil {
 		return fmt.Errorf("worker: %s: %w", detail, ErrHistoryExhausted)

@@ -33,7 +33,7 @@ func TestCoreSchemaUpDown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Migrate: %v", err)
 	}
-	if version != 2 || dirty {
-		t.Errorf("version = %d dirty = %v, want 2/false", version, dirty)
+	if version != 3 || dirty {
+		t.Errorf("version = %d dirty = %v, want 3/false (000001+000002+000003)", version, dirty)
 	}
 }

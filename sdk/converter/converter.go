@@ -58,7 +58,7 @@ func (c JSONConverter) ToPayload(v any) (Payload, error) {
 	}
 	data, err := json.Marshal(v)
 	if err != nil {
-		return Payload{}, fmt.Errorf("converter: %w: %v", ErrPayloadValidation, err)
+		return Payload{}, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
 	}
 	return Payload{Metadata: map[string]string{"encoding": "json"}, Data: data}, nil
 }
@@ -78,7 +78,7 @@ func (c JSONConverter) FromPayload(p Payload, out any) error {
 		return nil
 	}
 	if err := json.Unmarshal(p.Data, out); err != nil {
-		return fmt.Errorf("converter: %w: %v", ErrPayloadValidation, err)
+		return fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
 	}
 	return nil
 }
@@ -101,7 +101,7 @@ func (c JSONConverter) ToFailure(v any) (Payload, error) {
 func (c JSONConverter) FromFailure(p Payload) (any, error) {
 	var attrs map[string]any
 	if err := json.Unmarshal(p.Data, &attrs); err != nil {
-		return nil, fmt.Errorf("converter: %w: %v", ErrPayloadValidation, err)
+		return nil, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
 	}
 	if message, ok := attrs["message"].(string); ok {
 		return errors.New(message), nil

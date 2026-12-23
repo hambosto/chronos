@@ -95,7 +95,9 @@ func Yield(ctx Context) {
 // rows land M4.1; M2.5 proves park mechanics with wakes).
 func Sleep(ctx Context, d time.Duration) {
 	if scope, ok := scopeOf(ctx); ok && scope.scope != nil {
-		_ = scope.scope.Park()
+		if err := scope.scope.Park(); err != nil {
+			panic(err)
+		}
 		_ = d
 	}
 }

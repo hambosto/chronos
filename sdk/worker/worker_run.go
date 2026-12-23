@@ -98,7 +98,7 @@ func (w *Worker) executeTask(ctx context.Context, task client.Task) error {
 	if !ok {
 		failErr := w.client.FailWorkflowTask(ctx, task.Token, "WorkerUnhandledFailure")
 		if failErr != nil {
-			return fmt.Errorf("worker: %w: fail unregistered task: %v", ErrWorkflowNotRegistered, failErr)
+			return fmt.Errorf("worker: %w: fail unregistered task: %w", ErrWorkflowNotRegistered, failErr)
 		}
 		return fmt.Errorf("worker: %w: %s", ErrWorkflowNotRegistered, wfType)
 	}
@@ -123,8 +123,7 @@ func (w *Worker) executeTask(ctx context.Context, task client.Task) error {
 		result, runErr = fn(wctx, decodedInput)
 	})
 	if err := sched.Run(ctx); err != nil {
-		var panicErr *coroutine.PanicError
-		if errors.As(err, &panicErr) {
+		if panicErr, ok := errors.AsType[*coroutine.PanicError](err); ok {
 			failure, ferr := w.clientFailure(fmt.Errorf("workflow panic: %v", panicErr.Value))
 			if ferr != nil {
 				return ferr
@@ -185,7 +184,10 @@ func decodeStarted(history []client.HistoryEvent) (string, converter.Payload) {
 		if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
 			continue
 		}
-		wfType, _ := attrs["workflow_type"].(string)
+		wfType, typeOK := attrs["workflow_type"].(string)
+		if !typeOK || wfType == "" {
+			wfType = "unknown"
+		}
 		var input converter.Payload
 		input.Metadata = map[string]string{"encoding": "json"}
 		if raw, err := json.Marshal(attrs["input"]); err == nil {
@@ -198,17 +200,24 @@ func decodeStarted(history []client.HistoryEvent) (string, converter.Payload) {
 	return "", converter.Payload{}
 }
 
-// startedTime returns the task's event-carried start time when
-// present; the zero value reads as "no replay clock yet" for
-// M2.4 fresh tasks (each task mints its own in executeTask).
+// startedTime returns the task's event-carried start time from
+// the WorkflowTaskStarted event's delivery metadata (epoch-ns).
+// Zero when the delivery carried no timestamp (replay supplies
+// recorded times; fresh execution never reads the wall clock,
+// section 18.6).
 func startedTime(history []client.HistoryEvent) time.Time {
 	for _, event := range history {
 		if event.Type == "WorkflowTaskStarted" {
-			// Event timestamps arrive in metadata-free payloads;
-			// the scheduler (M2.5) owns replay time. M2.4 stamps
-			// task time from delivery handling instead.
-			_ = event
-			break
+			if text, ok := event.Data.Metadata["event_time_ns"]; ok {
+				nanos := int64(0)
+				for _, ch := range text {
+					if ch < '0' || ch > '9' {
+						break
+					}
+					nanos = nanos*10 + int64(ch-'0')
+				}
+				return time.Unix(0, nanos).UTC()
+			}
 		}
 	}
 	return time.Time{}

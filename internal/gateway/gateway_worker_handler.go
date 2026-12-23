@@ -74,8 +74,12 @@ func (h WorkerHandler) PollWorkflowTasks(ctx context.Context, req *chronos.PollW
 	history := make([]*chronos.Payload, 0, len(claimed.History))
 	for _, event := range claimed.History {
 		history = append(history, &chronos.Payload{
-			Data:     event.Data,
-			Metadata: map[string]string{"event_type": event.Type, "event_id": fmt.Sprint(event.EventID)},
+			Data: event.Data,
+			Metadata: map[string]string{
+				"event_type":    event.Type,
+				"event_id":      fmt.Sprint(event.EventID),
+				"event_time_ns": fmt.Sprint(event.Timestamp.UnixNano()),
+			},
 		})
 	}
 	return &chronos.PollWorkflowTasksResponse{

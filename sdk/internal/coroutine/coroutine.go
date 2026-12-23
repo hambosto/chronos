@@ -274,9 +274,7 @@ func (s *Scheduler) start(fn Coroutine) parked {
 		resume: make(chan struct{}),
 		done:   s.done,
 	}
-	s.wg.Add(1)
-	go func() {
-		defer s.wg.Done()
+	s.wg.Go(func() {
 		defer func() {
 			if recovered := recover(); recovered != nil {
 				select {
@@ -298,7 +296,7 @@ func (s *Scheduler) start(fn Coroutine) parked {
 			return
 		}
 		fn(sc)
-	}()
+	})
 	return parked{id: id, resume: sc.resume, scope: sc}
 }
 

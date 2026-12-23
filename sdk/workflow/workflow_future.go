@@ -201,17 +201,23 @@ func GoFuture[T any](ctx Context, fn func(Context) (T, error)) *Future[T] {
 	future, settable := NewSettableFuture[T]()
 	scope, ok := scopeOf(ctx)
 	if !ok {
-		_ = settable.SetError(ErrNoScheduler)
+		if err := settable.SetError(ErrNoScheduler); err != nil {
+			panic(err)
+		}
 		return future
 	}
 	parent := scope
 	scope.scope.Spawn(func(inner coroutine.Scope) {
 		result, err := fn(&schedulerScope{scope: inner, now: parent.now, info: parent.info})
 		if err != nil {
-			_ = settable.SetError(err)
+			if setErr := settable.SetError(err); setErr != nil {
+				panic(setErr)
+			}
 			return
 		}
-		_ = settable.Set(result)
+		if setErr := settable.Set(result); setErr != nil {
+			panic(setErr)
+		}
 	})
 	return future
 }

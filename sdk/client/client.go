@@ -121,8 +121,7 @@ func translate(err error) error {
 	if err == nil {
 		return nil
 	}
-	var connectErr *connect.Error
-	if errors.As(err, &connectErr) {
+	if connectErr, ok := errors.AsType[*connect.Error](err); ok {
 		switch connectErr.Code() {
 		case connect.CodeAlreadyExists:
 			return fmt.Errorf("client: %w: %s", ErrWorkflowAlreadyStarted, connectErr.Message())
@@ -138,6 +137,11 @@ func translate(err error) error {
 			return fmt.Errorf("client: %w: %s", ErrExecutionNotFound, connectErr.Message())
 		case connect.CodeResourceExhausted:
 			return fmt.Errorf("client: %w: %s", ErrResourceExhausted, connectErr.Message())
+		case connect.CodeCanceled, connect.CodeUnknown, connect.CodeInvalidArgument,
+			connect.CodeDeadlineExceeded, connect.CodePermissionDenied, connect.CodeAborted,
+			connect.CodeOutOfRange, connect.CodeUnimplemented, connect.CodeInternal,
+			connect.CodeUnavailable, connect.CodeDataLoss, connect.CodeUnauthenticated:
+			return &ServerError{Code: connectErr.Code().String(), Detail: connectErr.Message(), Cause: err}
 		default:
 			return &ServerError{Code: connectErr.Code().String(), Detail: connectErr.Message(), Cause: err}
 		}
@@ -237,7 +241,10 @@ func (h *WorkflowHandle) Get(ctx context.Context, out any) error {
 					var generic map[string]any
 					if err := json.Unmarshal(raw.Data, &generic); err == nil {
 						if resultRaw, ok := generic["result"]; ok {
-							resultBytes, _ := json.Marshal(resultRaw)
+							resultBytes, marshalErr := json.Marshal(resultRaw)
+							if marshalErr != nil {
+								return fmt.Errorf("client: encode completion result: %w", marshalErr)
+							}
 							return h.client.opts.PayloadConverter.FromPayload(
 								converter.Payload{Metadata: raw.Metadata, Data: resultBytes}, out)
 						}

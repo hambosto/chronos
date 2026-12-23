@@ -16,10 +16,9 @@ type Channel[T any] struct {
 	mu     sync.Mutex
 	buffer []T
 	closed bool
-	// parked sender/receiver coroutine IDs (scheduler wakes).
+	// parked receiver coroutine IDs (scheduler wakes).
 	// Wakes are issued by the runtime bridge (M2.6); M2.5 queues
 	// values and parks via the scope, wakes posted by peers.
-	senders   []int
 	receivers []int
 	wake      func(id int)
 }
