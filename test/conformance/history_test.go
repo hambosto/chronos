@@ -56,7 +56,7 @@ func TestConformance_I1I2I7_history(t *testing.T) {
 	}
 	engine := server.Engine()
 	runID := uuid.NewV7()
-	key := execution.Key{NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID}
+
 	if _, err := engine.StartWorkflow(ctx, execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "hist-wf",
 		WorkflowType: "T", TaskQueue: "q", RunID: runID, Input: []byte("{}"),
@@ -104,7 +104,6 @@ func TestConformance_I1I2I7_history(t *testing.T) {
 	}); err != nil {
 		t.Errorf("verify: %v", err)
 	}
-	_ = key
 	// Describe returns dense history length.
 	desc, err := engine.DescribeWorkflow(ctx, execution.DescribeRequest{
 		NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID,

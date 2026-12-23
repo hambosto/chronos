@@ -19,6 +19,11 @@ var ErrNoWorkflowTask = errors.New("execution: no outstanding workflow task")
 // recorded and the task times out instead (section 7.2.6).
 var ErrWorkflowTaskAttemptDropped = errors.New("execution: workflow task failure dropped on later attempt")
 
+// ErrInvalidCommand reports a command kind outside the M2.2 core
+// set or with invalid attributes (Appendix D.2 Bad* cause family);
+// the whole completion aborts before appending.
+var ErrInvalidCommand = errors.New("execution: invalid workflow task command")
+
 // BufferRequest carries one event arriving during an outstanding
 // workflow task (the M2.2 mechanism; signal producers land M5).
 type BufferRequest struct {
@@ -433,26 +438,20 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, in BufferRequest)
 		mutable["buffered_events"] = append(buffered, map[string]any{
 			"type": in.EventType, "data": dataValue,
 		})
+		// The in-flight record's db_version must track the CAS
+		// version or the outstanding token goes stale on the
+		// first buffered event (completion checks both). Bump
+		// it in the same map before the single marshal below.
+		previousVersion := row.DbVersion
+		row.DbVersion++
+		if taskRaw, taskOK := mutable["workflow_task"].(map[string]any); taskOK {
+			taskRaw["db_version"] = float64(row.DbVersion)
+		}
 		encoded, err := json.Marshal(mutable)
 		if err != nil {
 			return fmt.Errorf("execution: marshal mutable state: %w", err)
 		}
-		previousVersion := row.DbVersion
-		row.DbVersion++
 		row.MutableState = encoded
-		// The in-flight record's db_version must track the CAS
-		// version or the outstanding token goes stale on the
-		// first buffered event (completion checks both).
-		taskRaw, taskOK := mutable["workflow_task"].(map[string]any)
-		_ = taskOK
-		if taskRaw != nil {
-			taskRaw["db_version"] = float64(row.DbVersion)
-			encoded, err = json.Marshal(mutable)
-			if err != nil {
-				return fmt.Errorf("execution: marshal mutable state: %w", err)
-			}
-			row.MutableState = encoded
-		}
 		return tx.UpdateExecution(ctx, Write{
 			Row: row, ExpectedDbVersion: previousVersion,
 		})
@@ -578,8 +577,3 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 	}
 	return tx.NotifyTasks(ctx, row.TaskQueue)
 }
-
-// ErrInvalidCommand reports a command kind outside the M2.2 core
-// set or with invalid attributes (Appendix D.2 Bad* cause family);
-// the whole completion aborts before appending.
-var ErrInvalidCommand = errors.New("execution: invalid workflow task command")

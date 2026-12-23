@@ -32,8 +32,7 @@ func NewChannel[T any](capacity int) *Channel[T] {
 // Send delivers v, parking while the channel is full/closed-peer.
 // Closed channels reject sends with ErrChannelClosed.
 func (c *Channel[T]) Send(ctx Context, v T) error {
-	scope, ok := scopeOf(ctx)
-	if !ok {
+	if _, ok := scopeOf(ctx); !ok {
 		return ErrNoScheduler
 	}
 	c.mu.Lock()
@@ -50,7 +49,6 @@ func (c *Channel[T]) Send(ctx Context, v T) error {
 			c.wake(id)
 		}
 	}
-	_ = scope
 	return nil
 }
 

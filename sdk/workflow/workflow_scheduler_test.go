@@ -24,16 +24,7 @@ func TestMain(m *testing.M) {
 func TestSchedulerDeterministicOrder(t *testing.T) {
 	t.Parallel()
 	workload := func() []int {
-		sched := workflow.NewScheduler(workflow.ExecutionInfo{WorkflowID: "w"}, time.Unix(0, 0))
 		order := []int{}
-		for i := range 20 {
-			index := i
-			sched.Spawn(func(ctx workflow.Context) {
-				// The root spawns children via Go below; direct
-				// spawns are recorded in order here.
-				_ = index
-			})
-		}
 		// Root coroutine fans out children that yield, proving
 		// FIFO resume order regardless of goroutine scheduling.
 		sched2 := workflow.NewScheduler(workflow.ExecutionInfo{WorkflowID: "w"}, time.Unix(0, 0))
@@ -52,7 +43,6 @@ func TestSchedulerDeterministicOrder(t *testing.T) {
 		if err := sched2.Run(ctx); err != nil {
 			t.Fatalf("run: %v", err)
 		}
-		_ = sched
 		return order
 	}
 	first := workload()

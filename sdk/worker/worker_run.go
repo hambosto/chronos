@@ -124,15 +124,19 @@ func (w *Worker) executeTask(ctx context.Context, task client.Task) error {
 	})
 	if err := sched.Run(ctx); err != nil {
 		if panicErr, ok := errors.AsType[*coroutine.PanicError](err); ok {
-			failure, ferr := w.clientFailure(fmt.Errorf("workflow panic: %v", panicErr.Value))
-			if ferr != nil {
-				return ferr
-			}
-			command := client.Command{Kind: "FailWorkflow", Failure: failure}
+			// A coroutine panic fails the workflow task (section
+			// 7.2.6): the task fails with WorkerUnhandledFailure
+			// and reschedules for a fixed deploy; the workflow
+			// itself does not fail. The panic value is diagnostic
+			// only — it never enters history (catalog causes are
+			// closed enums, Appendix D.2).
+			w.logger.Error("workflow coroutine panicked",
+				zap.Any("panic", panicErr.Value),
+				zap.String("workflow_id", task.WorkflowID),
+				zap.String("run_id", task.RunID))
 			if cerr := w.client.FailWorkflowTask(ctx, task.Token, "WorkerUnhandledFailure"); cerr != nil {
 				return fmt.Errorf("worker: fail panicked task: %w", cerr)
 			}
-			_ = command
 			return nil
 		}
 		return fmt.Errorf("worker: scheduler: %w", err)

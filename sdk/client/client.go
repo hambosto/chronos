@@ -233,11 +233,7 @@ func (h *WorkflowHandle) Get(ctx context.Context, out any) error {
 				if event.Type == "WorkflowExecutionCompleted" {
 					// The completion event stores {"result": <payload>};
 					// unwrap before decoding into the caller's out.
-					var envelope struct {
-						Result converter.Payload `json:"result"`
-					}
 					raw := event.Data
-					_ = envelope
 					var generic map[string]any
 					if err := json.Unmarshal(raw.Data, &generic); err == nil {
 						if resultRaw, ok := generic["result"]; ok {

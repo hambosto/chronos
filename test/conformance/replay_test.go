@@ -38,7 +38,9 @@ func TestConformance_W03_T05_replay(t *testing.T) {
 		t.Fatal(err)
 	}
 	addr := listener.Addr().String()
-	_ = listener.Close()
+	if err := listener.Close(); err != nil {
+		t.Fatalf("close probe listener: %v", err)
+	}
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
 		"persistence.dsn": dsn,
 		"server.addr":     addr,
@@ -78,7 +80,9 @@ func TestConformance_W03_T05_replay(t *testing.T) {
 	for i := 0; i < 50; i++ {
 		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
 		if dialErr == nil {
-			_ = conn.Close()
+			if err := conn.Close(); err != nil {
+				t.Errorf("close listener probe: %v", err)
+			}
 			break
 		}
 		time.Sleep(100 * time.Millisecond)
@@ -145,7 +149,9 @@ func TestConformance_W03_T05_replay(t *testing.T) {
 			"event_time": time.Unix(0, 0).UTC().Format(time.RFC3339),
 		}
 		var data any
-		_ = json.Unmarshal(event.Data.Data, &data)
+		if err := json.Unmarshal(event.Data.Data, &data); err != nil {
+			t.Fatalf("decode history event %d: %v", event.EventID, err)
+		}
 		eventDoc["data"] = data
 		events = append(events, eventDoc)
 	}

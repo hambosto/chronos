@@ -10,7 +10,6 @@ import (
 	"os"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/hambosto/chronos/internal/administration"
 	"github.com/hambosto/chronos/internal/authentication"
@@ -37,7 +36,9 @@ func TestConformance_T05_sdk_core(t *testing.T) {
 		t.Fatal(err)
 	}
 	addr := listener.Addr().String()
-	_ = listener.Close()
+	if err := listener.Close(); err != nil {
+		t.Fatalf("close probe listener: %v", err)
+	}
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
 		"persistence.dsn": dsn,
 		"server.addr":     addr,
@@ -80,7 +81,9 @@ func TestConformance_T05_sdk_core(t *testing.T) {
 	for i := 0; i < 50; i++ {
 		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
 		if dialErr == nil {
-			_ = conn.Close()
+			if err := conn.Close(); err != nil {
+				t.Errorf("close listener probe: %v", err)
+			}
 			break
 		}
 		if i == 49 {
@@ -164,5 +167,4 @@ func TestConformance_T05_sdk_core(t *testing.T) {
 	}); err == nil {
 		t.Error("canceled execute returned nil error")
 	}
-	_ = uuid.NewV7
 }
