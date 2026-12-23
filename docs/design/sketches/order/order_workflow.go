@@ -1,9 +1,10 @@
 package order
 
 import (
+	"time"
+
 	"chronos/design/sketches/approval"
 	"chronos/design/sketches/workflow"
-	"time"
 )
 
 // OrderWorkflow is the section 9.1 hero workflow. It is deterministic:
@@ -17,7 +18,8 @@ func OrderWorkflow(ctx workflow.Context, order Order) (receipt Receipt, err erro
 	plan := workflow.NewCompensationPlan()
 	defer plan.RunOnFailure(ctx, &err)
 
-	payment, err := workflow.ExecuteActivityAs[PaymentResult](ctx, ChargeCard, order).Get(ctx)
+	paymentFuture := workflow.ExecuteActivityAs[PaymentResult](ctx, ChargeCard, order)
+	payment, err := paymentFuture.Get(ctx)
 	if err != nil {
 		return Receipt{}, err
 	}
@@ -25,15 +27,15 @@ func OrderWorkflow(ctx workflow.Context, order Order) (receipt Receipt, err erro
 
 	decision := approval.Request(ctx, approval.Options{Title: "Approve high-value order", Timeout: 24 * time.Hour})
 	if order.Total > 10000 && !decision.IsApproved() {
-		return Receipt{}, workflow.NewApplicationError("rejected", "OrderRejected", workflow.ApplicationErrorOptions{})
+		return Receipt{}, workflow.NewApplicationError("rejected", "OrderRejected", true)
 	}
 
 	futures := make([]workflow.Future[any], 0, len(order.Items))
 	for _, item := range order.Items {
 		futures = append(futures, workflow.ExecuteChildWorkflow(ctx, FulfillItem, item))
 	}
-	for _, f := range futures {
-		if _, err = f.Get(ctx); err != nil {
+	for i := range futures {
+		if _, err = futures[i].Get(ctx); err != nil {
 			return Receipt{}, err
 		}
 	}

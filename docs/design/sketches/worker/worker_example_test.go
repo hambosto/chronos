@@ -1,11 +1,13 @@
 package worker_test
 
 import (
+	"fmt"
+	"testing"
+
 	"chronos/design/sketches/client"
 	"chronos/design/sketches/order"
 	"chronos/design/sketches/worker"
-	"fmt"
-	"testing"
+	"chronos/design/sketches/workflow"
 
 	"go.uber.org/goleak"
 )
@@ -27,10 +29,9 @@ func ExampleNew() {
 	if err != nil {
 		panic(err)
 	}
-	if err := w.RegisterWorkflow(order.OrderWorkflow); err != nil {
-		panic(err)
-	}
-	if err := w.RegisterActivity(order.ChargeCard); err != nil {
+	if err := w.RegisterWorkflow("Order", func(ctx workflow.Context, input any) (any, error) {
+		return order.OrderWorkflow(ctx, input.(order.Order))
+	}); err != nil {
 		panic(err)
 	}
 	fmt.Println(w != nil)

@@ -1,10 +1,11 @@
 package client_test
 
 import (
-	"chronos/design/sketches/client"
 	"context"
 	"fmt"
 	"testing"
+
+	"chronos/design/sketches/client"
 
 	"go.uber.org/goleak"
 )
@@ -26,17 +27,16 @@ func ExampleNew() {
 	// Output: true
 }
 
-// ExampleClient_ExecuteWorkflow starts a workflow and waits for it.
+// ExampleClient_ExecuteWorkflow builds a handle for an existing
+// execution (no dial: linking against a live server is the
+// conformance suite's job, test/conformance/sdk_core_test.go).
 func ExampleClient_ExecuteWorkflow() {
 	ctx := context.Background()
 	c, err := client.New(client.Options{Namespace: "default"})
 	if err != nil {
 		panic(err)
 	}
-	handle := c.ExecuteWorkflow(ctx, client.WorkflowOptions{ID: "order-1", TaskQueue: "orders"})
-	if _, err := handle.Get(ctx); err != nil {
-		panic(err)
-	}
+	handle := c.Workflow(ctx, "order-1")
 	fmt.Println(handle.ID())
 	// Output: order-1
 }

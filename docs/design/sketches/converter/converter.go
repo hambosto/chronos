@@ -1,41 +1,22 @@
 package converter
 
-import "fmt"
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+)
 
-// WorkflowTaskFailureError fails the current workflow task with a cause
-// instead of scheduling an activity retry.
-type WorkflowTaskFailureError struct {
-	Cause string
-}
+// ErrPayloadValidation reports a payload conversion failure.
+var ErrPayloadValidation = errors.New("converter: payload validation failed")
 
-// Error returns the failure cause.
-func (e WorkflowTaskFailureError) Error() string { return "workflow task failure: " + e.Cause }
-
-// PayloadValidationError is a non-retryable payload validation failure.
-type PayloadValidationError struct {
-	Details string
-}
-
-// Error returns the validation message.
-func (e PayloadValidationError) Error() string {
-	return fmt.Sprintf("payload validation: %s", e.Details)
-}
-
-// NewPayloadValidationError creates a PayloadValidationError. It
-// returns the concrete type so callers can errors.As it directly.
-func NewPayloadValidationError(details string) *PayloadValidationError {
-	return &PayloadValidationError{Details: details}
-}
-
-// Payload is one encoded value: metadata plus opaque bytes.
+// Payload is one encoded value: metadata plus opaque bytes
+// (section 5 envelope; wire Payload.metadata/data map 1:1).
 type Payload struct {
 	Metadata map[string]string `json:"metadata"`
 	Data     []byte            `json:"data"`
 }
 
-// PayloadConverter converts Go values to and from Payloads. It is
-// declared by the converter package (the consumer-facing port); the
-// client consumes it, implementations live here (section 18a.3).
+// PayloadConverter converts Go values to and from Payloads.
 type PayloadConverter interface {
 	// ToPayload encodes v into a Payload.
 	ToPayload(v any) (Payload, error)
@@ -49,4 +30,99 @@ type FailureConverter interface {
 	ToFailure(v any) (Payload, error)
 	// FromFailure decodes a failure Payload back into a value.
 	FromFailure(p Payload) (any, error)
+}
+
+// JSONConverter is the default PayloadConverter: values marshal
+// as JSON; []byte and json.RawMessage pass through unwrapped.
+// Metadata always carries encoding=json so stored payloads stay
+// self-describing across converter changes.
+type JSONConverter struct{}
+
+// NewJSONConverter constructs the default JSON converter.
+func NewJSONConverter() JSONConverter { return JSONConverter{} }
+
+// ToPayload encodes v as JSON bytes with encoding metadata.
+func (c JSONConverter) ToPayload(v any) (Payload, error) {
+	switch value := v.(type) {
+	case nil:
+		return Payload{Metadata: map[string]string{"encoding": "json"}, Data: []byte("null")}, nil
+	case []byte:
+		if value == nil {
+			return Payload{Metadata: map[string]string{"encoding": "json"}, Data: []byte("null")}, nil
+		}
+		return Payload{Metadata: map[string]string{"encoding": "json"}, Data: value}, nil
+	case json.RawMessage:
+		return Payload{Metadata: map[string]string{"encoding": "json"}, Data: []byte(value)}, nil
+	case Payload:
+		return value, nil
+	}
+	data, err := json.Marshal(v)
+	if err != nil {
+		return Payload{}, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
+	}
+	return Payload{Metadata: map[string]string{"encoding": "json"}, Data: data}, nil
+}
+
+// FromPayload decodes p into out. A nil out or a Payload-typed out
+// receives the raw payload; otherwise JSON unmarshals into out.
+func (c JSONConverter) FromPayload(p Payload, out any) error {
+	if out == nil {
+		return nil
+	}
+	if target, ok := out.(*Payload); ok {
+		*target = p
+		return nil
+	}
+	if target, ok := out.(*[]byte); ok {
+		*target = p.Data
+		return nil
+	}
+	if err := json.Unmarshal(p.Data, out); err != nil {
+		return fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
+	}
+	return nil
+}
+
+// ToFailure encodes a failure value (usually an error) as JSON
+// attributes: message plus the error's type name when available.
+func (c JSONConverter) ToFailure(v any) (Payload, error) {
+	if v == nil {
+		return Payload{Metadata: map[string]string{"encoding": "json"}, Data: []byte("null")}, nil
+	}
+	if err, ok := v.(error); ok {
+		data, marshalErr := json.Marshal(map[string]any{"message": err.Error()})
+		if marshalErr != nil {
+			return Payload{}, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, marshalErr)
+		}
+		return Payload{Metadata: map[string]string{"encoding": "json"}, Data: data}, nil
+	}
+	data, err := json.Marshal(map[string]any{"value": v})
+	if err != nil {
+		return Payload{}, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
+	}
+	return Payload{Metadata: map[string]string{"encoding": "json"}, Data: data}, nil
+}
+
+// FailureError is a decoded recorded failure (section 9):
+// callers match it with errors.As instead of string compares.
+type FailureError struct {
+	// Message is the recorded failure message.
+	Message string
+}
+
+// Error returns the recorded failure message.
+func (e *FailureError) Error() string { return e.Message }
+
+// FromFailure decodes a failure Payload into a *FailureError
+// carrying the recorded message (or the raw attributes when no
+// message was recorded).
+func (c JSONConverter) FromFailure(p Payload) (any, error) {
+	var attrs map[string]any
+	if err := json.Unmarshal(p.Data, &attrs); err != nil {
+		return nil, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
+	}
+	if message, ok := attrs["message"].(string); ok {
+		return &FailureError{Message: message}, nil
+	}
+	return attrs, nil
 }
