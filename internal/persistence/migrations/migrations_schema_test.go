@@ -14,10 +14,13 @@ import (
 func TestCoreSchemaUpDown(t *testing.T) {
 	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("CHRONOS_TEST_DATABASE_URL not set")
+		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
 	}
 	ctx := context.Background()
-	p, err := pool.Open(ctx, dsn, 20, 2, time.Hour, 30*time.Minute, 5*time.Second)
+	p, err := pool.Open(ctx, pool.Options{
+		DSN: dsn, MaxConns: 20, MinConns: 2, MaxConnLifetime: time.Hour,
+		MaxConnIdleTime: 30 * time.Minute, PingTimeout: 5 * time.Second,
+	})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

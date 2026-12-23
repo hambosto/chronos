@@ -12,6 +12,31 @@ import (
 	"uuid"
 )
 
+const claimCurrentExecution = `-- name: ClaimCurrentExecution :exec
+INSERT INTO current_executions (namespace_id, workflow_id, run_id, state, status)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (namespace_id, workflow_id) DO NOTHING
+`
+
+type ClaimCurrentExecutionParams struct {
+	NamespaceID uuid.UUID
+	WorkflowID  string
+	RunID       uuid.UUID
+	State       string
+	Status      string
+}
+
+func (q *Queries) ClaimCurrentExecution(ctx context.Context, arg ClaimCurrentExecutionParams) error {
+	_, err := q.db.Exec(ctx, claimCurrentExecution,
+		arg.NamespaceID,
+		arg.WorkflowID,
+		arg.RunID,
+		arg.State,
+		arg.Status,
+	)
+	return err
+}
+
 const getCurrentExecution = `-- name: GetCurrentExecution :one
 SELECT namespace_id, workflow_id, run_id, state, status FROM current_executions
 WHERE namespace_id = $1
@@ -318,6 +343,180 @@ func (q *Queries) InsertExecution(ctx context.Context, arg InsertExecutionParams
 		arg.CloseTime,
 	)
 	return err
+}
+
+const lockClosedExecutions = `-- name: LockClosedExecutions :many
+SELECT namespace_id, workflow_id, run_id, kind, workflow_type, task_queue, state, status, paused, pause_info, started_by_principal, last_worker_principal, closed_by_principal, next_event_id, db_version, execution_timeout_s, run_timeout_s, task_timeout_s, start_delay_s, retry_policy, attempt, parent, first_run_id, rolled_from_run_id, reset_from_run_id, annotations, indexed_attributes, user_metadata, release_name, behavior, pinned_build, build_override, activity_id, activity_type, affinity_queue, affinity_worker, session_binding, speculative_workflow_task, priority_key, virtual_time, mutable_state, history_length, history_bytes, version, start_time, close_time FROM executions
+WHERE namespace_id = $1
+  AND workflow_id = $2
+  AND state = 'closed'
+ORDER BY start_time DESC
+FOR UPDATE
+`
+
+type LockClosedExecutionsParams struct {
+	NamespaceID uuid.UUID
+	WorkflowID  string
+}
+
+func (q *Queries) LockClosedExecutions(ctx context.Context, arg LockClosedExecutionsParams) ([]Execution, error) {
+	rows, err := q.db.Query(ctx, lockClosedExecutions, arg.NamespaceID, arg.WorkflowID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Execution
+	for rows.Next() {
+		var i Execution
+		if err := rows.Scan(
+			&i.NamespaceID,
+			&i.WorkflowID,
+			&i.RunID,
+			&i.Kind,
+			&i.WorkflowType,
+			&i.TaskQueue,
+			&i.State,
+			&i.Status,
+			&i.Paused,
+			&i.PauseInfo,
+			&i.StartedByPrincipal,
+			&i.LastWorkerPrincipal,
+			&i.ClosedByPrincipal,
+			&i.NextEventID,
+			&i.DbVersion,
+			&i.ExecutionTimeoutS,
+			&i.RunTimeoutS,
+			&i.TaskTimeoutS,
+			&i.StartDelayS,
+			&i.RetryPolicy,
+			&i.Attempt,
+			&i.Parent,
+			&i.FirstRunID,
+			&i.RolledFromRunID,
+			&i.ResetFromRunID,
+			&i.Annotations,
+			&i.IndexedAttributes,
+			&i.UserMetadata,
+			&i.ReleaseName,
+			&i.Behavior,
+			&i.PinnedBuild,
+			&i.BuildOverride,
+			&i.ActivityID,
+			&i.ActivityType,
+			&i.AffinityQueue,
+			&i.AffinityWorker,
+			&i.SessionBinding,
+			&i.SpeculativeWorkflowTask,
+			&i.PriorityKey,
+			&i.VirtualTime,
+			&i.MutableState,
+			&i.HistoryLength,
+			&i.HistoryBytes,
+			&i.Version,
+			&i.StartTime,
+			&i.CloseTime,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockCurrentExecution = `-- name: LockCurrentExecution :one
+SELECT namespace_id, workflow_id, run_id, state, status FROM current_executions
+WHERE namespace_id = $1
+  AND workflow_id = $2
+FOR UPDATE
+`
+
+type LockCurrentExecutionParams struct {
+	NamespaceID uuid.UUID
+	WorkflowID  string
+}
+
+func (q *Queries) LockCurrentExecution(ctx context.Context, arg LockCurrentExecutionParams) (CurrentExecution, error) {
+	row := q.db.QueryRow(ctx, lockCurrentExecution, arg.NamespaceID, arg.WorkflowID)
+	var i CurrentExecution
+	err := row.Scan(
+		&i.NamespaceID,
+		&i.WorkflowID,
+		&i.RunID,
+		&i.State,
+		&i.Status,
+	)
+	return i, err
+}
+
+const lockExecution = `-- name: LockExecution :one
+SELECT namespace_id, workflow_id, run_id, kind, workflow_type, task_queue, state, status, paused, pause_info, started_by_principal, last_worker_principal, closed_by_principal, next_event_id, db_version, execution_timeout_s, run_timeout_s, task_timeout_s, start_delay_s, retry_policy, attempt, parent, first_run_id, rolled_from_run_id, reset_from_run_id, annotations, indexed_attributes, user_metadata, release_name, behavior, pinned_build, build_override, activity_id, activity_type, affinity_queue, affinity_worker, session_binding, speculative_workflow_task, priority_key, virtual_time, mutable_state, history_length, history_bytes, version, start_time, close_time FROM executions
+WHERE namespace_id = $1
+  AND workflow_id = $2
+  AND run_id = $3
+FOR UPDATE
+`
+
+type LockExecutionParams struct {
+	NamespaceID uuid.UUID
+	WorkflowID  string
+	RunID       uuid.UUID
+}
+
+func (q *Queries) LockExecution(ctx context.Context, arg LockExecutionParams) (Execution, error) {
+	row := q.db.QueryRow(ctx, lockExecution, arg.NamespaceID, arg.WorkflowID, arg.RunID)
+	var i Execution
+	err := row.Scan(
+		&i.NamespaceID,
+		&i.WorkflowID,
+		&i.RunID,
+		&i.Kind,
+		&i.WorkflowType,
+		&i.TaskQueue,
+		&i.State,
+		&i.Status,
+		&i.Paused,
+		&i.PauseInfo,
+		&i.StartedByPrincipal,
+		&i.LastWorkerPrincipal,
+		&i.ClosedByPrincipal,
+		&i.NextEventID,
+		&i.DbVersion,
+		&i.ExecutionTimeoutS,
+		&i.RunTimeoutS,
+		&i.TaskTimeoutS,
+		&i.StartDelayS,
+		&i.RetryPolicy,
+		&i.Attempt,
+		&i.Parent,
+		&i.FirstRunID,
+		&i.RolledFromRunID,
+		&i.ResetFromRunID,
+		&i.Annotations,
+		&i.IndexedAttributes,
+		&i.UserMetadata,
+		&i.ReleaseName,
+		&i.Behavior,
+		&i.PinnedBuild,
+		&i.BuildOverride,
+		&i.ActivityID,
+		&i.ActivityType,
+		&i.AffinityQueue,
+		&i.AffinityWorker,
+		&i.SessionBinding,
+		&i.SpeculativeWorkflowTask,
+		&i.PriorityKey,
+		&i.VirtualTime,
+		&i.MutableState,
+		&i.HistoryLength,
+		&i.HistoryBytes,
+		&i.Version,
+		&i.StartTime,
+		&i.CloseTime,
+	)
+	return i, err
 }
 
 const updateCurrentExecution = `-- name: UpdateCurrentExecution :execrows

@@ -155,6 +155,56 @@ func (q *Queries) InsertCatalog(ctx context.Context, arg InsertCatalogParams) er
 	return err
 }
 
+const lockCatalog = `-- name: LockCatalog :one
+SELECT namespace_id, workflow_id, run_id, kind, workflow_type, activity_id, activity_type, status, task_queue, paused, execution_time, start_time, close_time, history_length, history_size_bytes, state_transition_count, parent_workflow_id, parent_run_id, root_workflow_id, root_run_id, annotations, indexed_attributes, principal, release_name, build, used_builds, versioning_behavior, batch_namespace, batch_user, external_payload_count, external_payload_size_bytes FROM catalog
+WHERE namespace_id = $1 AND run_id = $2
+FOR UPDATE
+`
+
+type LockCatalogParams struct {
+	NamespaceID uuid.UUID
+	RunID       uuid.UUID
+}
+
+func (q *Queries) LockCatalog(ctx context.Context, arg LockCatalogParams) (Catalog, error) {
+	row := q.db.QueryRow(ctx, lockCatalog, arg.NamespaceID, arg.RunID)
+	var i Catalog
+	err := row.Scan(
+		&i.NamespaceID,
+		&i.WorkflowID,
+		&i.RunID,
+		&i.Kind,
+		&i.WorkflowType,
+		&i.ActivityID,
+		&i.ActivityType,
+		&i.Status,
+		&i.TaskQueue,
+		&i.Paused,
+		&i.ExecutionTime,
+		&i.StartTime,
+		&i.CloseTime,
+		&i.HistoryLength,
+		&i.HistorySizeBytes,
+		&i.StateTransitionCount,
+		&i.ParentWorkflowID,
+		&i.ParentRunID,
+		&i.RootWorkflowID,
+		&i.RootRunID,
+		&i.Annotations,
+		&i.IndexedAttributes,
+		&i.Principal,
+		&i.ReleaseName,
+		&i.Build,
+		&i.UsedBuilds,
+		&i.VersioningBehavior,
+		&i.BatchNamespace,
+		&i.BatchUser,
+		&i.ExternalPayloadCount,
+		&i.ExternalPayloadSizeBytes,
+	)
+	return i, err
+}
+
 const updateCatalog = `-- name: UpdateCatalog :execrows
 UPDATE catalog SET
   status = $1, paused = $2, close_time = $3,

@@ -1,0 +1,211 @@
+package repository
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"uuid"
+
+	"github.com/hambosto/chronos/internal/execution"
+	"github.com/hambosto/chronos/internal/persistence"
+	"github.com/hambosto/chronos/internal/persistence/query"
+)
+
+// Repositories implements the execution slice's Tx surface
+// (section 18a.3/§18a.6): each method delegates 1:1 to the per-domain
+// repository bound to this transaction, translating driver rows to
+// execution domain values at this adapter boundary (section 18.2).
+
+// ClaimCurrent inserts the current pointer for our run if absent.
+func (r Repositories) ClaimCurrent(ctx context.Context, in execution.Current) error {
+	return r.Executions.ClaimCurrent(ctx, in)
+}
+
+// LockCurrent locks the current-execution row for one workflow ID.
+func (r Repositories) LockCurrent(ctx context.Context, in execution.CurrentKey) (execution.Current, error) {
+	row, err := r.Executions.LockCurrent(ctx, in)
+	if err != nil {
+		return execution.Current{}, err
+	}
+	return execution.Current{
+		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+		State: row.State, Status: row.Status,
+	}, nil
+}
+
+// LockExecution locks one execution row.
+func (r Repositories) LockExecution(ctx context.Context, in execution.Key) (execution.Execution, error) {
+	row, err := r.Executions.LockExecution(ctx, in)
+	if err != nil {
+		return execution.Execution{}, err
+	}
+	return r.ExecutionRow(row), nil
+}
+
+// ExecutionSnapshot reads one execution row without locking.
+func (r Repositories) ExecutionSnapshot(ctx context.Context, in execution.Key) (execution.Execution, error) {
+	row, err := r.Executions.Snapshot(ctx, in)
+	if err != nil {
+		return execution.Execution{}, err
+	}
+	return r.ExecutionRow(row), nil
+}
+
+// LockClosedExecutions locks retained closed executions, newest first.
+func (r Repositories) LockClosedExecutions(ctx context.Context, in execution.WorkflowKey) ([]execution.Execution, error) {
+	rows, err := r.Executions.LockClosedExecutions(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]execution.Execution, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, r.ExecutionRow(row))
+	}
+	return out, nil
+}
+
+// ExecutionByRequestID returns the execution a transport request_id started.
+func (r Repositories) ExecutionByRequestID(ctx context.Context, in execution.RequestIDKey) (execution.Execution, error) {
+	row, err := r.Executions.GetByRequestID(ctx, in)
+	if err != nil {
+		return execution.Execution{}, err
+	}
+	return r.ExecutionRow(row), nil
+}
+
+// InsertExecution inserts one execution row inside the transaction.
+func (r Repositories) InsertExecution(ctx context.Context, in execution.Execution) error {
+	return r.Executions.InsertRow(ctx, in)
+}
+
+// UpdateExecution applies one CAS execution-state update.
+func (r Repositories) UpdateExecution(ctx context.Context, in execution.Write) error {
+	return r.Executions.UpdateState(ctx, in)
+}
+
+// UpsertCurrent points current_executions at the given run.
+func (r Repositories) UpsertCurrent(ctx context.Context, in execution.Current) error {
+	return r.Executions.UpsertCurrent(ctx, in)
+}
+
+// LockCatalog locks one catalog row.
+func (r Repositories) LockCatalog(ctx context.Context, in execution.CatalogKey) (execution.Catalog, error) {
+	row, err := r.Catalog.Lock(ctx, in)
+	if err != nil {
+		return execution.Catalog{}, err
+	}
+	return r.CatalogRow(row), nil
+}
+
+// InsertCatalog inserts one catalog row inside the transaction.
+func (r Repositories) InsertCatalog(ctx context.Context, in execution.Catalog) error {
+	return r.Catalog.InsertRow(ctx, in)
+}
+
+// UpdateCatalog updates one catalog row inside the transaction.
+func (r Repositories) UpdateCatalog(ctx context.Context, in execution.Catalog) error {
+	return r.Catalog.UpdateRow(ctx, in)
+}
+
+// InsertQueueTask inserts one queue task inside the transaction.
+func (r Repositories) InsertQueueTask(ctx context.Context, in execution.QueueTask) error {
+	return r.TaskQueues.InsertRow(ctx, in)
+}
+
+// DeleteQueueTasksForRun deletes pending queue tasks for one run.
+func (r Repositories) DeleteQueueTasksForRun(ctx context.Context, in execution.Key) error {
+	return r.TaskQueues.DeleteForRun(ctx, in)
+}
+
+// InsertTimer inserts one timer task inside the transaction.
+func (r Repositories) InsertTimer(ctx context.Context, in execution.Timer) error {
+	return r.TaskQueues.InsertTimerRow(ctx, in)
+}
+
+// DeleteTimersForRun deletes timer tasks for one run.
+func (r Repositories) DeleteTimersForRun(ctx context.Context, in execution.Key) error {
+	return r.TaskQueues.DeleteTimersForRun(ctx, in)
+}
+
+// NotifyTasks issues the in-transaction chronos_tasks wakeup.
+func (r Repositories) NotifyTasks(ctx context.Context, payload string) error {
+	return r.TaskQueues.Notify(ctx, payload)
+}
+
+// HistoryEvents reads dense history events from fromEventID (I1).
+func (r Repositories) HistoryEvents(ctx context.Context, in execution.HistoryQuery) ([]persistence.Event, error) {
+	rows, err := r.History.ListEvents(ctx, query.ListHistoryEventsParams{
+		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
+		FromEventID: in.FromEventID, LimitCount: in.Limit,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]persistence.Event, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, persistence.Event{
+			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+			EventID: row.EventID, Type: row.EventType, Timestamp: row.EventTime,
+			Version: row.Version, Data: row.Data,
+			EventGroupMarkers: row.EventGroupMarkers, Principal: row.Principal,
+		})
+	}
+	return out, nil
+}
+
+// NamespaceID resolves a namespace name to its UUID.
+func (r Repositories) NamespaceID(ctx context.Context, name string) (uuid.UUID, error) {
+	row, err := r.Namespaces.GetByName(ctx, name)
+	if err != nil {
+		if errors.Is(err, persistence.ErrNoRows) {
+			return uuid.UUID{}, persistence.ErrNoRows
+		}
+		return uuid.UUID{}, fmt.Errorf("repository: namespace id: %w", err)
+	}
+	return row.ID, nil
+}
+
+// ExecutionRow converts one generated execution row at the adapter boundary.
+func (r Repositories) ExecutionRow(row query.Execution) execution.Execution {
+	return execution.Execution{
+		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+		Kind: row.Kind, WorkflowType: row.WorkflowType, TaskQueue: row.TaskQueue,
+		State: row.State, Status: row.Status, Paused: row.Paused, PauseInfo: row.PauseInfo,
+		NextEventID: row.NextEventID, DbVersion: row.DbVersion,
+		ExecutionTimeoutS: row.ExecutionTimeoutS, RunTimeoutS: row.RunTimeoutS,
+		TaskTimeoutS: row.TaskTimeoutS, StartDelayS: row.StartDelayS, RetryPolicy: row.RetryPolicy,
+		Attempt: row.Attempt, Parent: row.Parent, FirstRunID: row.FirstRunID,
+		RolledFromRunID: row.RolledFromRunID, ResetFromRunID: row.ResetFromRunID,
+		Annotations: row.Annotations, IndexedAttributes: row.IndexedAttributes,
+		UserMetadata: row.UserMetadata, ReleaseName: row.ReleaseName, Behavior: row.Behavior,
+		PinnedBuild: row.PinnedBuild, BuildOverride: row.BuildOverride,
+		ActivityID: row.ActivityID, ActivityType: row.ActivityType,
+		AffinityQueue: row.AffinityQueue, AffinityWorker: row.AffinityWorker,
+		SessionBinding: row.SessionBinding, SpeculativeTask: row.SpeculativeWorkflowTask,
+		PriorityKey: row.PriorityKey, VirtualTime: row.VirtualTime, MutableState: row.MutableState,
+		HistoryLength: row.HistoryLength, HistoryBytes: row.HistoryBytes, Version: row.Version,
+		StartTime: row.StartTime, CloseTime: row.CloseTime,
+		StartedByPrincipal: row.StartedByPrincipal, LastWorkerPrincipal: row.LastWorkerPrincipal,
+		ClosedByPrincipal: row.ClosedByPrincipal,
+	}
+}
+
+// CatalogRow converts one generated catalog row at the adapter boundary.
+func (r Repositories) CatalogRow(row query.Catalog) execution.Catalog {
+	return execution.Catalog{
+		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+		Kind: row.Kind, WorkflowType: row.WorkflowType, ActivityID: row.ActivityID,
+		ActivityType: row.ActivityType, Status: row.Status, TaskQueue: row.TaskQueue,
+		Paused: row.Paused, ExecutionTime: row.ExecutionTime, StartTime: row.StartTime,
+		CloseTime: row.CloseTime, HistoryLength: row.HistoryLength,
+		HistorySizeBytes: row.HistorySizeBytes, StateTransitionCount: row.StateTransitionCount,
+		ParentWorkflowID: row.ParentWorkflowID, ParentRunID: row.ParentRunID,
+		RootWorkflowID: row.RootWorkflowID, RootRunID: row.RootRunID,
+		Annotations: row.Annotations, IndexedAttributes: row.IndexedAttributes,
+		Principal: row.Principal, ReleaseName: row.ReleaseName, Build: row.Build,
+		UsedBuilds: row.UsedBuilds, VersioningBehavior: row.VersioningBehavior,
+		BatchNamespace: row.BatchNamespace, BatchUser: row.BatchUser,
+		ExternalPayloadCount: row.ExternalPayloadCount,
+		ExternalPayloadSize:  row.ExternalPayloadSizeBytes,
+	}
+}

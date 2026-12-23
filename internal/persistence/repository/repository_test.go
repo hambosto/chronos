@@ -2,6 +2,8 @@ package repository_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"sync"
 	"sync/atomic"
@@ -9,28 +11,52 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/hambosto/chronos/internal/execution"
+	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/pool"
-	"github.com/hambosto/chronos/internal/persistence/query"
+	"github.com/hambosto/chronos/internal/persistence/repository"
+	namespaceRepo "github.com/hambosto/chronos/internal/persistence/repository/namespace"
+	"github.com/hambosto/chronos/test/testdb"
 	"go.uber.org/goleak"
 )
 
-// TestMain verifies no goroutines leak (section 18a.9); pgxpool's
-// backgroundHealthCheck is the one exact-function ignore.
+// TestMain ensures the integration-test database (testcontainers
+// when the compose DSN is unset, DECISIONS section 58 A5), runs the
+// suite, verifies no goroutines leak (section 18a.9; pgxpool's
+// backgroundHealthCheck is the one exact-function ignore), and exits.
 func TestMain(m *testing.M) {
-	goleak.VerifyTestMain(m,
-		goleak.IgnoreAnyFunction("github.com/jackc/pgx/v5/pgxpool.(*Pool).backgroundHealthCheck"))
+	cleanup := testdb.EnsureDSN()
+	code := m.Run()
+	cleanup()
+	if leaks := goleak.Find(
+
+		goleak.IgnoreAnyFunction("github.com/jackc/pgx/v5/pgxpool.(*Pool).backgroundHealthCheck"),
+
+		goleak.IgnoreAnyFunction("github.com/Microsoft/go-winio.ioCompletionProcessor"),
+
+		goleak.IgnoreAnyFunction("github.com/testcontainers/testcontainers-go.(*Reaper).connect.func1"),
+	); leaks != nil {
+
+		fmt.Fprintf(os.Stderr, "goroutine leaks: %v\n", leaks)
+		code = 1
+	}
+	os.Exit(code)
 }
 
-// TestTransactConcurrentNoLostUpdates proves optimistic concurrency:
-// N goroutines each read-modify-write db_version with conflict retry;
-// the final row must reflect every increment (M1.2 Accept).
+// TestTransactConcurrentNoLostUpdates proves optimistic concurrency at
+// the real transaction site: N goroutines each lock-modify-write
+// db_version with conflict retry through Bundle.Transact; the final
+// row must reflect every increment (M1.2 Accept).
 func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("CHRONOS_TEST_DATABASE_URL not set")
+		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
 	}
 	ctx := context.Background()
-	p, err := pool.Open(ctx, dsn, 20, 2, time.Hour, 30*time.Minute, 5*time.Second)
+	p, err := pool.Open(ctx, pool.Options{
+		DSN: dsn, MaxConns: 20, MinConns: 2, MaxConnLifetime: time.Hour,
+		MaxConnIdleTime: 30 * time.Minute, PingTimeout: 5 * time.Second,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,24 +68,31 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 	if _, _, err := p.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
+	bundle := repository.New(p.PGX())
 	nsID := uuid.NewV7()
 	runID := uuid.NewV7()
-	raw := query.New(p.PGX())
-	now := time.Now() // raw seed rows bypass Transact in this test (DECISIONS section 62)
-	if err := raw.InsertNamespace(ctx, query.InsertNamespaceParams{
-		ID: nsID, Name: "ns-" + nsID.String(), RetentionDays: 3,
-		State: "registered", CreatedAt: now,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := raw.InsertExecution(ctx, query.InsertExecutionParams{
-		NamespaceID: nsID, WorkflowID: "wf", RunID: runID, Kind: "workflow",
-		WorkflowType: "T", TaskQueue: "q", State: "running", Status: "running",
-		Paused: false, NextEventID: 1, DbVersion: 0, TaskTimeoutS: 10,
-		Attempt: 1, FirstRunID: runID, PriorityKey: 3,
-		MutableState: []byte("{}"), HistoryLength: 0, HistoryBytes: 0,
-		Version: 0, StartTime: now,
-	}); err != nil {
+	key := execution.Key{NamespaceID: nsID, WorkflowID: "wf", RunID: runID}
+	err = bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
+		repos, ok := tx.(repository.Repositories)
+		if !ok {
+			return errors.New("wrong tx type")
+		}
+		if err := repos.Namespaces.Insert(ctx, namespaceRepo.InsertParams{
+			ID: nsID, Name: "ns-" + nsID.String(), RetentionSeconds: 259200,
+			CreatedAt: repos.Now(),
+		}); err != nil {
+			return err
+		}
+		return repos.Executions.InsertRow(ctx, execution.Execution{
+			NamespaceID: nsID, WorkflowID: "wf", RunID: runID, Kind: "workflow",
+			WorkflowType: "T", TaskQueue: "q", State: "running", Status: "running",
+			Paused: false, NextEventID: 1, DbVersion: 0, TaskTimeoutS: 10,
+			Attempt: 1, FirstRunID: runID, PriorityKey: 3,
+			MutableState: []byte("{}"), HistoryLength: 0, HistoryBytes: 0,
+			Version: 0, StartTime: repos.Now(),
+		})
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	const workers = 20
@@ -68,27 +101,26 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 	for range workers {
 		wg.Go(func() {
 			for range 100 {
-				row, err := raw.GetExecution(ctx, query.GetExecutionParams{
-					NamespaceID: nsID, WorkflowID: "wf", RunID: runID,
+				err := bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
+					repos, ok := tx.(repository.Repositories)
+					if !ok {
+						return errors.New("wrong tx type")
+					}
+					row, err := repos.LockExecution(ctx, key)
+					if err != nil {
+						return err
+					}
+					row.DbVersion++
+					return repos.UpdateExecution(ctx, execution.Write{
+						Row: row, ExpectedDbVersion: row.DbVersion - 1,
+					})
 				})
-				if err != nil {
-					t.Errorf("get: %v", err)
-					return
-				}
-				updated, err := raw.UpdateExecutionState(ctx, query.UpdateExecutionStateParams{
-					State: row.State, Status: row.Status, Paused: row.Paused,
-					NextEventID: row.NextEventID, DbVersion: row.DbVersion + 1,
-					Attempt: row.Attempt, MutableState: row.MutableState,
-					HistoryLength: row.HistoryLength, HistoryBytes: row.HistoryBytes,
-					NamespaceID: nsID, WorkflowID: "wf", RunID: runID,
-					ExpectedDbVersion: row.DbVersion,
-				})
-				if err != nil {
-					t.Errorf("update: %v", err)
-					return
-				}
-				if updated == 1 {
+				if err == nil {
 					succeeded.Add(1)
+					return
+				}
+				if !errors.Is(err, persistence.ErrVersionConflict) {
+					t.Errorf("transact: %v", err)
 					return
 				}
 			}
@@ -99,13 +131,23 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 	if got := succeeded.Load(); got != workers {
 		t.Errorf("succeeded = %d, want %d", got, workers)
 	}
-	final, err := raw.GetExecution(ctx, query.GetExecutionParams{
-		NamespaceID: nsID, WorkflowID: "wf", RunID: runID,
+	var finalVersion int64
+	err = bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
+		repos, ok := tx.(repository.Repositories)
+		if !ok {
+			return errors.New("wrong tx type")
+		}
+		row, err := repos.ExecutionSnapshot(ctx, key)
+		if err != nil {
+			return err
+		}
+		finalVersion = row.DbVersion
+		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if final.DbVersion != workers {
-		t.Errorf("db_version = %d, want %d (lost update)", final.DbVersion, workers)
+	if finalVersion != workers {
+		t.Errorf("db_version = %d, want %d (lost update)", finalVersion, workers)
 	}
 }

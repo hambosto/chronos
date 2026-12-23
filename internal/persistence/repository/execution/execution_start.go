@@ -5,39 +5,86 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/hambosto/chronos/internal/execution"
+	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/query"
 	"github.com/jackc/pgx/v5"
 )
 
-// GetCurrent returns the current execution row for a workflow ID.
-func (r Repository) GetCurrent(ctx context.Context, namespaceID [16]byte, workflowID string) (query.CurrentExecution, error) {
-	row, err := r.q.GetCurrentExecution(ctx, query.GetCurrentExecutionParams{
-		NamespaceID: namespaceID, WorkflowID: workflowID,
+// LockCurrent locks the current execution row, if one exists.
+func (r Repository) LockCurrent(ctx context.Context, in execution.CurrentKey) (query.CurrentExecution, error) {
+	row, err := r.q.LockCurrentExecution(ctx, query.LockCurrentExecutionParams{
+		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return query.CurrentExecution{}, err
+			return query.CurrentExecution{}, persistence.ErrNoRows
 		}
-		return query.CurrentExecution{}, fmt.Errorf("execution: get current: %w", err)
+		return query.CurrentExecution{}, fmt.Errorf("execution: lock current: %w", err)
 	}
 	return row, nil
 }
 
-// GetByRequestID returns the execution started by a transport
-// request_id (dedupe, section 7.1).
-func (r Repository) GetByRequestID(ctx context.Context, namespaceID [16]byte, workflowID, requestID string) (query.Execution, bool) {
-	row, err := r.q.GetExecutionByRequestID(ctx, query.GetExecutionByRequestIDParams{
-		NamespaceID: namespaceID, WorkflowID: workflowID, RequestID: []byte(requestID),
-	})
-	if err != nil {
-		return query.Execution{}, false
+// ClaimCurrent inserts the current pointer for our run if absent
+// (ON CONFLICT DO NOTHING): the insert waits on a concurrent winner's
+// transaction, so the following LockCurrent serializes starts per
+// workflow ID even when no current row exists yet.
+func (r Repository) ClaimCurrent(ctx context.Context, in execution.Current) error {
+	if err := r.q.ClaimCurrentExecution(ctx, query.ClaimCurrentExecutionParams{
+		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID,
+		RunID: in.RunID, State: in.State, Status: in.Status,
+	}); err != nil {
+		return fmt.Errorf("execution: claim current: %w", err)
 	}
-	return row, true
+	return nil
 }
 
-// Insert inserts one execution row inside the caller's transaction.
-func (r Repository) Insert(ctx context.Context, params query.InsertExecutionParams) error {
-	if err := r.q.InsertExecution(ctx, params); err != nil {
+// LockClosedExecutions locks retained closed executions for one workflow ID.
+func (r Repository) LockClosedExecutions(ctx context.Context, in execution.WorkflowKey) ([]query.Execution, error) {
+	rows, err := r.q.LockClosedExecutions(ctx, query.LockClosedExecutionsParams{
+		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("execution: lock closed: %w", err)
+	}
+	return rows, nil
+}
+
+// GetByRequestID returns the execution started by a transport request_id.
+func (r Repository) GetByRequestID(ctx context.Context, in execution.RequestIDKey) (query.Execution, error) {
+	row, err := r.q.GetExecutionByRequestID(ctx, query.GetExecutionByRequestIDParams{
+		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RequestID: []byte(in.RequestID),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return query.Execution{}, persistence.ErrNoRows
+		}
+		return query.Execution{}, fmt.Errorf("execution: get by request id: %w", err)
+	}
+	return row, nil
+}
+
+// InsertRow inserts one execution row from the core domain value.
+func (r Repository) InsertRow(ctx context.Context, row execution.Execution) error {
+	if err := r.q.InsertExecution(ctx, query.InsertExecutionParams{
+		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+		Kind: row.Kind, WorkflowType: row.WorkflowType, TaskQueue: row.TaskQueue,
+		State: row.State, Status: row.Status, Paused: row.Paused, PauseInfo: row.PauseInfo,
+		NextEventID: row.NextEventID, DbVersion: row.DbVersion,
+		ExecutionTimeoutS: row.ExecutionTimeoutS, RunTimeoutS: row.RunTimeoutS,
+		TaskTimeoutS: row.TaskTimeoutS, StartDelayS: row.StartDelayS, RetryPolicy: row.RetryPolicy,
+		Attempt: row.Attempt, Parent: row.Parent, FirstRunID: row.FirstRunID,
+		RolledFromRunID: row.RolledFromRunID, ResetFromRunID: row.ResetFromRunID,
+		Annotations: row.Annotations, IndexedAttributes: row.IndexedAttributes,
+		UserMetadata: row.UserMetadata, ReleaseName: row.ReleaseName, Behavior: row.Behavior,
+		PinnedBuild: row.PinnedBuild, BuildOverride: row.BuildOverride,
+		ActivityID: row.ActivityID, ActivityType: row.ActivityType,
+		AffinityQueue: row.AffinityQueue, AffinityWorker: row.AffinityWorker,
+		SessionBinding: row.SessionBinding, SpeculativeWorkflowTask: row.SpeculativeTask,
+		PriorityKey: row.PriorityKey, VirtualTime: row.VirtualTime, MutableState: row.MutableState,
+		HistoryLength: row.HistoryLength, HistoryBytes: row.HistoryBytes, Version: row.Version,
+		StartTime: row.StartTime, CloseTime: row.CloseTime,
+	}); err != nil {
 		return fmt.Errorf("execution: insert: %w", err)
 	}
 	return nil
@@ -45,9 +92,26 @@ func (r Repository) Insert(ctx context.Context, params query.InsertExecutionPara
 
 // UpsertCurrent points current_executions at runID (insert or replace
 // via the generated ON CONFLICT upsert).
-func (r Repository) UpsertCurrent(ctx context.Context, params query.InsertCurrentExecutionParams) error {
-	if err := r.q.InsertCurrentExecution(ctx, params); err != nil {
+func (r Repository) UpsertCurrent(ctx context.Context, in execution.Current) error {
+	if err := r.q.InsertCurrentExecution(ctx, query.InsertCurrentExecutionParams{
+		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID,
+		RunID: in.RunID, State: in.State, Status: in.Status,
+	}); err != nil {
 		return fmt.Errorf("execution: upsert current: %w", err)
 	}
 	return nil
+}
+
+// Snapshot reads one execution row by key without locking.
+func (r Repository) Snapshot(ctx context.Context, in execution.Key) (query.Execution, error) {
+	row, err := r.q.GetExecution(ctx, query.GetExecutionParams{
+		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return query.Execution{}, persistence.ErrNoRows
+		}
+		return query.Execution{}, fmt.Errorf("execution: snapshot: %w", err)
+	}
+	return row, nil
 }

@@ -13,9 +13,9 @@
 
 CREATE TABLE namespaces (
   id uuid PRIMARY KEY, name text UNIQUE NOT NULL,
-  retention_days int NOT NULL DEFAULT 3, description text,
+  retention_seconds bigint NOT NULL DEFAULT 259200, description text,
   is_global boolean NOT NULL DEFAULT false, active_cluster text,
-  archival jsonb, state text NOT NULL DEFAULT 'registered'
+  archival jsonb, data jsonb, state text NOT NULL DEFAULT 'registered'
     CHECK (state IN ('registered', 'deprecated', 'handover', 'soft_deleted', 'deleted')),
   restore_record jsonb,
   capability_overrides jsonb,
@@ -25,7 +25,9 @@ CREATE TABLE namespaces (
 
 CREATE TABLE current_executions (
   namespace_id uuid NOT NULL, workflow_id text NOT NULL,
-  run_id uuid NOT NULL, state text NOT NULL, status text NOT NULL,
+  run_id uuid NOT NULL,
+  state text NOT NULL CHECK (state IN ('running', 'closed')),
+  status text NOT NULL CHECK (status IN ('running', 'paused', 'completed', 'failed', 'canceled', 'terminated', 'rolled_over', 'timed_out')),
   PRIMARY KEY (namespace_id, workflow_id)
 );
 
@@ -45,7 +47,7 @@ CREATE TABLE executions (
   parent jsonb,
   first_run_id uuid NOT NULL, rolled_from_run_id uuid, reset_from_run_id uuid,
   annotations jsonb, indexed_attributes jsonb, user_metadata jsonb,
-  release_name text, behavior text, pinned_build text,
+  release_name text, behavior text CHECK (behavior IN ('pinned', 'following')), pinned_build text,
   build_override jsonb,
   activity_id text, activity_type text,
   affinity_queue text, affinity_worker text,
@@ -98,7 +100,7 @@ CREATE TABLE catalog (
   namespace_id uuid NOT NULL, workflow_id text NOT NULL, run_id uuid NOT NULL,
   kind text NOT NULL CHECK (kind IN ('workflow', 'activity', 'bridge_call')),
   workflow_type text NOT NULL, activity_id text, activity_type text,
-  status text NOT NULL,
+  status text NOT NULL CHECK (status IN ('running', 'paused', 'completed', 'failed', 'canceled', 'terminated', 'rolled_over', 'timed_out')),
   task_queue text NOT NULL, paused boolean NOT NULL DEFAULT false,
   execution_time timestamptz,
   start_time timestamptz NOT NULL, close_time timestamptz,
@@ -125,5 +127,6 @@ CREATE TABLE api_keys (
   id uuid PRIMARY KEY, name text NOT NULL, key_hash text NOT NULL, prefix text NOT NULL,
   role text NOT NULL CHECK (role IN ('admin', 'operator', 'writer', 'reader', 'worker')),
   namespaces text[] NOT NULL DEFAULT '{}',
+  expires_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(), revoked_at timestamptz
 );

@@ -7,9 +7,14 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/query"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
+
+// ErrNameTaken reports a namespace insert colliding with an existing name.
+var ErrNameTaken = errors.New("namespace: name already taken")
 
 // Repository is the namespaces repository bound to one transaction
 // (constructed by the bundle; repositories never open transactions).
@@ -28,41 +33,47 @@ func New(q *query.Queries) Repository {
 
 // InsertParams carries one namespace insert (fields named, never a
 // private carrier — exported domain value at the repository boundary).
+// CreatedAt is the transaction timestamp from Repositories.Now(); no
+// caller supplies a clock value (section 18.6).
 type InsertParams struct {
-	ID            uuid.UUID
-	Name          string
-	RetentionDays int32
-	IsGlobal      bool
-	ActiveCluster string
-	Data          []byte
-	Now           time.Time
+	ID               uuid.UUID
+	Name             string
+	RetentionSeconds int64
+	Description      string
+	IsGlobal         bool
+	ActiveCluster    string
+	Data             []byte
+	CreatedAt        time.Time
 }
 
 // Insert inserts one namespace row inside the caller's transaction.
-// Duplicate names map to ErrNamespaceExists at the service boundary;
-// the driver error is wrapped here.
+// Duplicate names map to ErrNameTaken at this boundary; the service
+// maps that to its own sentinel.
 func (r Repository) Insert(ctx context.Context, params InsertParams) error {
-	description := ""
 	activeCluster := params.ActiveCluster
 	err := r.q.InsertNamespace(ctx, query.InsertNamespaceParams{
-		ID: params.ID, Name: params.Name, RetentionDays: params.RetentionDays,
-		Description: &description, IsGlobal: params.IsGlobal,
-		ActiveCluster: &activeCluster, Archival: params.Data,
-		State: "registered", CreatedAt: params.Now,
+		ID: params.ID, Name: params.Name, RetentionSeconds: params.RetentionSeconds,
+		Description: &params.Description, IsGlobal: params.IsGlobal,
+		ActiveCluster: &activeCluster, Archival: nil, Data: params.Data,
+		State: "registered", CreatedAt: params.CreatedAt,
 	})
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return ErrNameTaken
+		}
 		return fmt.Errorf("namespace: insert: %w", err)
 	}
 	return nil
 }
 
-// GetByName returns one namespace by name; not-found is pgx.ErrNoRows
-// wrapped by the caller (service maps it to its sentinel).
+// GetByName returns one namespace by name; not-found is
+// persistence.ErrNoRows at this boundary.
 func (r Repository) GetByName(ctx context.Context, name string) (query.Namespace, error) {
 	row, err := r.q.GetNamespaceByName(ctx, name)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return query.Namespace{}, err
+			return query.Namespace{}, persistence.ErrNoRows
 		}
 		return query.Namespace{}, fmt.Errorf("namespace: get by name: %w", err)
 	}
@@ -80,10 +91,15 @@ func (r Repository) List(ctx context.Context, prefix string, offset, limit int32
 	return rows, nil
 }
 
-// Update applies namespace field updates inside the caller's transaction.
+// Update applies namespace field updates inside the caller's
+// transaction; zero rows affected means the namespace is gone.
 func (r Repository) Update(ctx context.Context, params query.UpdateNamespaceParams) error {
-	if _, err := r.q.UpdateNamespace(ctx, params); err != nil {
+	n, err := r.q.UpdateNamespace(ctx, params)
+	if err != nil {
 		return fmt.Errorf("namespace: update: %w", err)
+	}
+	if n == 0 {
+		return persistence.ErrNoRows
 	}
 	return nil
 }

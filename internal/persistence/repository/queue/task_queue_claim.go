@@ -50,26 +50,15 @@ func (r Repository) ClaimWorkflowTask(ctx context.Context, req persistence.Claim
 	}, nil
 }
 
-// Insert inserts one queue task inside the caller's transaction.
-func (r Repository) Insert(ctx context.Context, task query.InsertQueueTaskParams) error {
-	if err := r.q.InsertQueueTask(ctx, task); err != nil {
-		return fmt.Errorf("queue: insert task: %w", err)
-	}
-	return nil
-}
-
-// InsertTimer inserts one timer row inside the caller's transaction.
-func (r Repository) InsertTimer(ctx context.Context, params query.InsertTimerTaskParams) error {
-	if err := r.q.InsertTimerTask(ctx, params); err != nil {
-		return fmt.Errorf("queue: insert timer: %w", err)
-	}
-	return nil
-}
-
-// Delete removes one claimed queue task inside the caller's transaction.
+// Delete removes one claimed queue task inside the caller's transaction;
+// zero rows affected means the task was already claimed or deleted.
 func (r Repository) Delete(ctx context.Context, id int64) error {
-	if _, err := r.q.DeleteQueueTask(ctx, id); err != nil {
+	n, err := r.q.DeleteQueueTask(ctx, id)
+	if err != nil {
 		return fmt.Errorf("queue: delete task: %w", err)
+	}
+	if n == 0 {
+		return persistence.ErrNoRows
 	}
 	return nil
 }

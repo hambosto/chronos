@@ -12,7 +12,7 @@ import (
 // needs it) one delegating method — never a new tx site. The open
 // transaction timestamp is bound per Transact call and passed
 // explicitly to the queue claim (section 18.2: no private carrier
-// struct).
+// struct). Slice Tx surfaces live in their own files next to this one.
 
 // ClaimWorkflowTask claims due workflow tasks using the transaction
 // timestamp bound by Transact.

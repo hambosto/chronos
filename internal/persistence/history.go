@@ -3,6 +3,7 @@ package persistence
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 // ErrNilContext reports a nil context passed to a transaction function.
@@ -17,6 +18,10 @@ var ErrNilContext = errors.New("persistence: context must not be nil")
 // (section 18.4), the one place driver not-found becomes a port error.
 var ErrNoRows = errors.New("persistence: no rows")
 
+// ErrVersionConflict reports a db_version compare-and-swap that found a
+// newer version than the caller expected.
+var ErrVersionConflict = errors.New("persistence: db_version conflict")
+
 // HistoryStore is the shared default-store port the PostgreSQL adapter
 // implements. Slices declare only the narrow methods they call, composed
 // from this contract (section 18.2).
@@ -28,10 +33,17 @@ type HistoryStore interface {
 	Transact(ctx context.Context, fn func(context.Context, Tx) error) error
 }
 
-// Tx is the transaction surface handed to a transaction function; the
-// PostgreSQL adapter translates pgx errors to persistence.ErrNoRows, so
-// callers never see driver types.
+// Tx is the shared transaction surface handed to transaction functions
+// (section 18.2 recorded exception: the two-store contracts live once
+// here). Slices that need more declare their own narrow surface and
+// receive it from their own one-method Transact port; this surface
+// stays limited to claim/append for the dispatcher and history slices.
+// The PostgreSQL adapter translates pgx errors to persistence.ErrNoRows,
+// so callers never see driver types.
 type Tx interface {
+	// Now returns the transaction timestamp fetched from PostgreSQL by
+	// Transact (section 18.6, DECISIONS section 62).
+	Now() time.Time
 	// ClaimWorkflowTask claims one due workflow task for queue.
 	ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (ClaimedTask, error)
 	// AppendEvents appends history events inside this transaction.

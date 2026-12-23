@@ -13,7 +13,7 @@ import (
 )
 
 const getAPIKeyByHash = `-- name: GetAPIKeyByHash :one
-SELECT id, name, key_hash, prefix, role, namespaces, created_at, revoked_at FROM api_keys WHERE key_hash = $1
+SELECT id, name, key_hash, prefix, role, namespaces, expires_at, created_at, revoked_at FROM api_keys WHERE key_hash = $1
 `
 
 func (q *Queries) GetAPIKeyByHash(ctx context.Context, keyHash string) (ApiKey, error) {
@@ -26,6 +26,7 @@ func (q *Queries) GetAPIKeyByHash(ctx context.Context, keyHash string) (ApiKey, 
 		&i.Prefix,
 		&i.Role,
 		&i.Namespaces,
+		&i.ExpiresAt,
 		&i.CreatedAt,
 		&i.RevokedAt,
 	)
@@ -33,7 +34,7 @@ func (q *Queries) GetAPIKeyByHash(ctx context.Context, keyHash string) (ApiKey, 
 }
 
 const getAPIKeyByName = `-- name: GetAPIKeyByName :one
-SELECT id, name, key_hash, prefix, role, namespaces, created_at, revoked_at FROM api_keys WHERE name = $1
+SELECT id, name, key_hash, prefix, role, namespaces, expires_at, created_at, revoked_at FROM api_keys WHERE name = $1
 `
 
 func (q *Queries) GetAPIKeyByName(ctx context.Context, name string) (ApiKey, error) {
@@ -46,6 +47,7 @@ func (q *Queries) GetAPIKeyByName(ctx context.Context, name string) (ApiKey, err
 		&i.Prefix,
 		&i.Role,
 		&i.Namespaces,
+		&i.ExpiresAt,
 		&i.CreatedAt,
 		&i.RevokedAt,
 	)
@@ -53,9 +55,9 @@ func (q *Queries) GetAPIKeyByName(ctx context.Context, name string) (ApiKey, err
 }
 
 const insertAPIKey = `-- name: InsertAPIKey :exec
-INSERT INTO api_keys (id, name, key_hash, prefix, role, namespaces, created_at, revoked_at)
+INSERT INTO api_keys (id, name, key_hash, prefix, role, namespaces, expires_at, created_at, revoked_at)
 VALUES ($1, $2, $3, $4,
-        $5, $6, $7, $8)
+        $5, $6, $7, $8, $9)
 `
 
 type InsertAPIKeyParams struct {
@@ -65,6 +67,7 @@ type InsertAPIKeyParams struct {
 	Prefix     string
 	Role       string
 	Namespaces []string
+	ExpiresAt  *time.Time
 	CreatedAt  time.Time
 	RevokedAt  *time.Time
 }
@@ -77,6 +80,7 @@ func (q *Queries) InsertAPIKey(ctx context.Context, arg InsertAPIKeyParams) erro
 		arg.Prefix,
 		arg.Role,
 		arg.Namespaces,
+		arg.ExpiresAt,
 		arg.CreatedAt,
 		arg.RevokedAt,
 	)
@@ -84,7 +88,7 @@ func (q *Queries) InsertAPIKey(ctx context.Context, arg InsertAPIKeyParams) erro
 }
 
 const listAPIKeys = `-- name: ListAPIKeys :many
-SELECT id, name, key_hash, prefix, role, namespaces, created_at, revoked_at FROM api_keys ORDER BY created_at DESC LIMIT $1
+SELECT id, name, key_hash, prefix, role, namespaces, expires_at, created_at, revoked_at FROM api_keys ORDER BY created_at DESC LIMIT $1
 `
 
 func (q *Queries) ListAPIKeys(ctx context.Context, limitCount int32) ([]ApiKey, error) {
@@ -103,6 +107,7 @@ func (q *Queries) ListAPIKeys(ctx context.Context, limitCount int32) ([]ApiKey, 
 			&i.Prefix,
 			&i.Role,
 			&i.Namespaces,
+			&i.ExpiresAt,
 			&i.CreatedAt,
 			&i.RevokedAt,
 		); err != nil {

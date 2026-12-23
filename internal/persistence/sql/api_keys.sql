@@ -1,7 +1,7 @@
 -- name: InsertAPIKey :exec
-INSERT INTO api_keys (id, name, key_hash, prefix, role, namespaces, created_at, revoked_at)
+INSERT INTO api_keys (id, name, key_hash, prefix, role, namespaces, expires_at, created_at, revoked_at)
 VALUES (sqlc.arg(id), sqlc.arg(name), sqlc.arg(key_hash), sqlc.arg(prefix),
-        sqlc.arg(role), sqlc.arg(namespaces), sqlc.arg(created_at), sqlc.arg(revoked_at));
+        sqlc.arg(role), sqlc.arg(namespaces), sqlc.arg(expires_at), sqlc.arg(created_at), sqlc.arg(revoked_at));
 
 -- name: GetAPIKeyByHash :one
 SELECT * FROM api_keys WHERE key_hash = sqlc.arg(key_hash);

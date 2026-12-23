@@ -25,7 +25,7 @@ func (q *Queries) DeleteNamespace(ctx context.Context, id uuid.UUID) (int64, err
 }
 
 const getNamespaceByID = `-- name: GetNamespaceByID :one
-SELECT id, name, retention_days, description, is_global, active_cluster, archival, state, restore_record, capability_overrides, custom_indexed_attribute_aliases, created_at FROM namespaces WHERE id = $1
+SELECT id, name, retention_seconds, description, is_global, active_cluster, archival, data, state, restore_record, capability_overrides, custom_indexed_attribute_aliases, created_at FROM namespaces WHERE id = $1
 `
 
 func (q *Queries) GetNamespaceByID(ctx context.Context, id uuid.UUID) (Namespace, error) {
@@ -34,11 +34,12 @@ func (q *Queries) GetNamespaceByID(ctx context.Context, id uuid.UUID) (Namespace
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.RetentionDays,
+		&i.RetentionSeconds,
 		&i.Description,
 		&i.IsGlobal,
 		&i.ActiveCluster,
 		&i.Archival,
+		&i.Data,
 		&i.State,
 		&i.RestoreRecord,
 		&i.CapabilityOverrides,
@@ -49,7 +50,7 @@ func (q *Queries) GetNamespaceByID(ctx context.Context, id uuid.UUID) (Namespace
 }
 
 const getNamespaceByName = `-- name: GetNamespaceByName :one
-SELECT id, name, retention_days, description, is_global, active_cluster, archival, state, restore_record, capability_overrides, custom_indexed_attribute_aliases, created_at FROM namespaces WHERE name = $1
+SELECT id, name, retention_seconds, description, is_global, active_cluster, archival, data, state, restore_record, capability_overrides, custom_indexed_attribute_aliases, created_at FROM namespaces WHERE name = $1
 `
 
 func (q *Queries) GetNamespaceByName(ctx context.Context, name string) (Namespace, error) {
@@ -58,11 +59,12 @@ func (q *Queries) GetNamespaceByName(ctx context.Context, name string) (Namespac
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.RetentionDays,
+		&i.RetentionSeconds,
 		&i.Description,
 		&i.IsGlobal,
 		&i.ActiveCluster,
 		&i.Archival,
+		&i.Data,
 		&i.State,
 		&i.RestoreRecord,
 		&i.CapabilityOverrides,
@@ -74,25 +76,26 @@ func (q *Queries) GetNamespaceByName(ctx context.Context, name string) (Namespac
 
 const insertNamespace = `-- name: InsertNamespace :exec
 INSERT INTO namespaces (
-  id, name, retention_days, description, is_global, active_cluster,
-  archival, state, restore_record, capability_overrides,
+  id, name, retention_seconds, description, is_global, active_cluster,
+  archival, data, state, restore_record, capability_overrides,
   custom_indexed_attribute_aliases, created_at
 ) VALUES (
   $1, $2, $3, $4,
-  $5, $6, $7,
-  $8, $9, $10,
-  $11, $12
+  $5, $6, $7, $8,
+  $9, $10, $11,
+  $12, $13
 )
 `
 
 type InsertNamespaceParams struct {
 	ID                            uuid.UUID
 	Name                          string
-	RetentionDays                 int32
+	RetentionSeconds              int64
 	Description                   *string
 	IsGlobal                      bool
 	ActiveCluster                 *string
 	Archival                      []byte
+	Data                          []byte
 	State                         string
 	RestoreRecord                 []byte
 	CapabilityOverrides           []byte
@@ -104,11 +107,12 @@ func (q *Queries) InsertNamespace(ctx context.Context, arg InsertNamespaceParams
 	_, err := q.db.Exec(ctx, insertNamespace,
 		arg.ID,
 		arg.Name,
-		arg.RetentionDays,
+		arg.RetentionSeconds,
 		arg.Description,
 		arg.IsGlobal,
 		arg.ActiveCluster,
 		arg.Archival,
+		arg.Data,
 		arg.State,
 		arg.RestoreRecord,
 		arg.CapabilityOverrides,
@@ -119,7 +123,7 @@ func (q *Queries) InsertNamespace(ctx context.Context, arg InsertNamespaceParams
 }
 
 const listNamespaces = `-- name: ListNamespaces :many
-SELECT id, name, retention_days, description, is_global, active_cluster, archival, state, restore_record, capability_overrides, custom_indexed_attribute_aliases, created_at FROM namespaces
+SELECT id, name, retention_seconds, description, is_global, active_cluster, archival, data, state, restore_record, capability_overrides, custom_indexed_attribute_aliases, created_at FROM namespaces
 WHERE name LIKE ($1 || '%')
 ORDER BY name
 LIMIT $3 OFFSET $2
@@ -143,11 +147,12 @@ func (q *Queries) ListNamespaces(ctx context.Context, arg ListNamespacesParams) 
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
-			&i.RetentionDays,
+			&i.RetentionSeconds,
 			&i.Description,
 			&i.IsGlobal,
 			&i.ActiveCluster,
 			&i.Archival,
+			&i.Data,
 			&i.State,
 			&i.RestoreRecord,
 			&i.CapabilityOverrides,
@@ -166,24 +171,26 @@ func (q *Queries) ListNamespaces(ctx context.Context, arg ListNamespacesParams) 
 
 const updateNamespace = `-- name: UpdateNamespace :execrows
 UPDATE namespaces SET
-  retention_days = $1,
+  retention_seconds = $1,
   description = $2,
   is_global = $3,
   active_cluster = $4,
   archival = $5,
-  state = $6,
-  restore_record = $7,
-  capability_overrides = $8,
-  custom_indexed_attribute_aliases = $9
-WHERE id = $10
+  data = $6,
+  state = $7,
+  restore_record = $8,
+  capability_overrides = $9,
+  custom_indexed_attribute_aliases = $10
+WHERE id = $11
 `
 
 type UpdateNamespaceParams struct {
-	RetentionDays                 int32
+	RetentionSeconds              int64
 	Description                   *string
 	IsGlobal                      bool
 	ActiveCluster                 *string
 	Archival                      []byte
+	Data                          []byte
 	State                         string
 	RestoreRecord                 []byte
 	CapabilityOverrides           []byte
@@ -193,11 +200,12 @@ type UpdateNamespaceParams struct {
 
 func (q *Queries) UpdateNamespace(ctx context.Context, arg UpdateNamespaceParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateNamespace,
-		arg.RetentionDays,
+		arg.RetentionSeconds,
 		arg.Description,
 		arg.IsGlobal,
 		arg.ActiveCluster,
 		arg.Archival,
+		arg.Data,
 		arg.State,
 		arg.RestoreRecord,
 		arg.CapabilityOverrides,

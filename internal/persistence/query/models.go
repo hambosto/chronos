@@ -17,6 +17,7 @@ type ApiKey struct {
 	Prefix     string
 	Role       string
 	Namespaces []string
+	ExpiresAt  *time.Time
 	CreatedAt  time.Time
 	RevokedAt  *time.Time
 }
@@ -134,11 +135,12 @@ type IndexedAttributeDef struct {
 type Namespace struct {
 	ID                            uuid.UUID
 	Name                          string
-	RetentionDays                 int32
+	RetentionSeconds              int64
 	Description                   *string
 	IsGlobal                      bool
 	ActiveCluster                 *string
 	Archival                      []byte
+	Data                          []byte
 	State                         string
 	RestoreRecord                 []byte
 	CapabilityOverrides           []byte

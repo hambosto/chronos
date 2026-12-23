@@ -19,6 +19,7 @@ WHERE namespace_id = $1
   AND queue = $2
   AND kind = 'workflow'
   AND visible_at <= $3
+  AND (expires_at IS NULL OR expires_at > $3)
 ORDER BY priority DESC, vtime, visible_at, id
 FOR UPDATE SKIP LOCKED
 LIMIT $4
@@ -82,6 +83,48 @@ DELETE FROM queue_tasks WHERE id = $1
 
 func (q *Queries) DeleteQueueTask(ctx context.Context, id int64) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteQueueTask, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteQueueTasksForRun = `-- name: DeleteQueueTasksForRun :execrows
+DELETE FROM queue_tasks
+WHERE namespace_id = $1
+  AND workflow_id = $2
+  AND run_id = $3
+`
+
+type DeleteQueueTasksForRunParams struct {
+	NamespaceID uuid.UUID
+	WorkflowID  string
+	RunID       uuid.UUID
+}
+
+func (q *Queries) DeleteQueueTasksForRun(ctx context.Context, arg DeleteQueueTasksForRunParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteQueueTasksForRun, arg.NamespaceID, arg.WorkflowID, arg.RunID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteTimerTasksForRun = `-- name: DeleteTimerTasksForRun :execrows
+DELETE FROM timer_tasks
+WHERE namespace_id = $1
+  AND workflow_id = $2
+  AND run_id = $3
+`
+
+type DeleteTimerTasksForRunParams struct {
+	NamespaceID uuid.UUID
+	WorkflowID  string
+	RunID       uuid.UUID
+}
+
+func (q *Queries) DeleteTimerTasksForRun(ctx context.Context, arg DeleteTimerTasksForRunParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteTimerTasksForRun, arg.NamespaceID, arg.WorkflowID, arg.RunID)
 	if err != nil {
 		return 0, err
 	}
@@ -200,5 +243,14 @@ func (q *Queries) InsertTimerTask(ctx context.Context, arg InsertTimerTaskParams
 		arg.Version,
 		arg.Payload,
 	)
+	return err
+}
+
+const notifyChronosTasks = `-- name: NotifyChronosTasks :exec
+SELECT pg_notify('chronos_tasks', $1)
+`
+
+func (q *Queries) NotifyChronosTasks(ctx context.Context, payload string) error {
+	_, err := q.db.Exec(ctx, notifyChronosTasks, payload)
 	return err
 }

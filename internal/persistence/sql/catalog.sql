@@ -32,3 +32,8 @@ WHERE namespace_id = sqlc.arg(namespace_id) AND run_id = sqlc.arg(run_id);
 -- name: GetCatalog :one
 SELECT * FROM catalog
 WHERE namespace_id = sqlc.arg(namespace_id) AND run_id = sqlc.arg(run_id);
+
+-- name: LockCatalog :one
+SELECT * FROM catalog
+WHERE namespace_id = sqlc.arg(namespace_id) AND run_id = sqlc.arg(run_id)
+FOR UPDATE;

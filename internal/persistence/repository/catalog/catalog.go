@@ -2,9 +2,13 @@ package catalog
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
+	"github.com/hambosto/chronos/internal/execution"
+	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/query"
+	"github.com/jackc/pgx/v5"
 )
 
 // Repository is the catalog repository bound to one transaction
@@ -18,20 +22,58 @@ func New(q *query.Queries) Repository {
 	return Repository{q: q}
 }
 
-// Insert inserts one catalog row inside the caller's transaction
+// Lock locks one catalog row for update.
+func (r Repository) Lock(ctx context.Context, in execution.CatalogKey) (query.Catalog, error) {
+	row, err := r.q.LockCatalog(ctx, query.LockCatalogParams{
+		NamespaceID: in.NamespaceID, RunID: in.RunID,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return query.Catalog{}, persistence.ErrNoRows
+		}
+		return query.Catalog{}, fmt.Errorf("catalog: lock: %w", err)
+	}
+	return row, nil
+}
+
+// InsertRow inserts one catalog row from the core domain value
 // (same transaction as execution/history/tasks, X07).
-func (r Repository) Insert(ctx context.Context, params query.InsertCatalogParams) error {
-	if err := r.q.InsertCatalog(ctx, params); err != nil {
+func (r Repository) InsertRow(ctx context.Context, in execution.Catalog) error {
+	if err := r.q.InsertCatalog(ctx, query.InsertCatalogParams{
+		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
+		Kind: in.Kind, WorkflowType: in.WorkflowType, ActivityID: in.ActivityID,
+		ActivityType: in.ActivityType, Status: in.Status, TaskQueue: in.TaskQueue,
+		Paused: in.Paused, ExecutionTime: in.ExecutionTime, StartTime: in.StartTime,
+		CloseTime: in.CloseTime, HistoryLength: in.HistoryLength,
+		HistorySizeBytes: in.HistorySizeBytes, StateTransitionCount: in.StateTransitionCount,
+		ParentWorkflowID: in.ParentWorkflowID, ParentRunID: in.ParentRunID,
+		RootWorkflowID: in.RootWorkflowID, RootRunID: in.RootRunID,
+		Annotations: in.Annotations, IndexedAttributes: in.IndexedAttributes,
+		Principal: in.Principal, ReleaseName: in.ReleaseName, Build: in.Build,
+		UsedBuilds: in.UsedBuilds, VersioningBehavior: in.VersioningBehavior,
+		BatchNamespace: in.BatchNamespace, BatchUser: in.BatchUser,
+		ExternalPayloadCount:     in.ExternalPayloadCount,
+		ExternalPayloadSizeBytes: in.ExternalPayloadSize,
+	}); err != nil {
 		return fmt.Errorf("catalog: insert: %w", err)
 	}
 	return nil
 }
 
-// Get returns one catalog row by namespace + run.
-func (r Repository) Get(ctx context.Context, params query.GetCatalogParams) (query.Catalog, error) {
-	row, err := r.q.GetCatalog(ctx, params)
+// UpdateRow updates one catalog row; zero rows affected means the row is gone.
+func (r Repository) UpdateRow(ctx context.Context, in execution.Catalog) error {
+	n, err := r.q.UpdateCatalog(ctx, query.UpdateCatalogParams{
+		Status: in.Status, Paused: in.Paused, CloseTime: in.CloseTime,
+		HistoryLength: in.HistoryLength, HistorySizeBytes: in.HistorySizeBytes,
+		StateTransitionCount: in.StateTransitionCount, Annotations: in.Annotations,
+		IndexedAttributes: in.IndexedAttributes, Principal: in.Principal,
+		NamespaceID: in.NamespaceID, RunID: in.RunID,
+	})
 	if err != nil {
-		return query.Catalog{}, fmt.Errorf("catalog: get: %w", err)
+		return fmt.Errorf("catalog: update: %w", err)
 	}
-	return row, nil
+	if n == 0 {
+		return persistence.ErrNoRows
+	}
+	return nil
 }

@@ -35,6 +35,24 @@ SELECT * FROM current_executions
 WHERE namespace_id = sqlc.arg(namespace_id)
   AND workflow_id = sqlc.arg(workflow_id);
 
+-- name: LockCurrentExecution :one
+SELECT * FROM current_executions
+WHERE namespace_id = sqlc.arg(namespace_id)
+  AND workflow_id = sqlc.arg(workflow_id)
+FOR UPDATE;
+
+-- name: ClaimCurrentExecution :exec
+INSERT INTO current_executions (namespace_id, workflow_id, run_id, state, status)
+VALUES (sqlc.arg(namespace_id), sqlc.arg(workflow_id), sqlc.arg(run_id), sqlc.arg(state), sqlc.arg(status))
+ON CONFLICT (namespace_id, workflow_id) DO NOTHING;
+
+-- name: LockExecution :one
+SELECT * FROM executions
+WHERE namespace_id = sqlc.arg(namespace_id)
+  AND workflow_id = sqlc.arg(workflow_id)
+  AND run_id = sqlc.arg(run_id)
+FOR UPDATE;
+
 -- name: GetExecutionByRequestID :one
 SELECT * FROM executions
 WHERE namespace_id = sqlc.arg(namespace_id)
@@ -52,6 +70,14 @@ ON CONFLICT (namespace_id, workflow_id) DO UPDATE
 -- name: UpdateCurrentExecution :execrows
 UPDATE current_executions SET run_id = sqlc.arg(run_id), state = sqlc.arg(state), status = sqlc.arg(status)
 WHERE namespace_id = sqlc.arg(namespace_id) AND workflow_id = sqlc.arg(workflow_id);
+
+-- name: LockClosedExecutions :many
+SELECT * FROM executions
+WHERE namespace_id = sqlc.arg(namespace_id)
+  AND workflow_id = sqlc.arg(workflow_id)
+  AND state = 'closed'
+ORDER BY start_time DESC
+FOR UPDATE;
 
 -- name: UpdateExecutionState :execrows
 UPDATE executions SET

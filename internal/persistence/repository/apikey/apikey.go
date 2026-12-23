@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/query"
 	"github.com/jackc/pgx/v5"
 )
@@ -32,13 +33,13 @@ func (r Repository) Insert(ctx context.Context, params query.InsertAPIKeyParams)
 	return nil
 }
 
-// GetByHash returns the key row for a stored hash; driver not-found is
-// returned unwrapped-isII so the caller maps it to its sentinel.
+// GetByHash returns the key row for a stored hash; driver not-found
+// translates to persistence.ErrNoRows at this boundary.
 func (r Repository) GetByHash(ctx context.Context, hash string) (query.ApiKey, error) {
 	row, err := r.q.GetAPIKeyByHash(ctx, hash)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return query.ApiKey{}, err
+			return query.ApiKey{}, persistence.ErrNoRows
 		}
 		return query.ApiKey{}, fmt.Errorf("apikey: get by hash: %w", err)
 	}
@@ -72,8 +73,12 @@ func (r Repository) RevokeByName(ctx context.Context, name string, now time.Time
 	if err != nil {
 		return err
 	}
-	if _, err := r.q.RevokeAPIKey(ctx, query.RevokeAPIKeyParams{RevokedAt: &now, ID: row.ID}); err != nil {
+	n, err := r.q.RevokeAPIKey(ctx, query.RevokeAPIKeyParams{RevokedAt: &now, ID: row.ID})
+	if err != nil {
 		return fmt.Errorf("apikey: revoke: %w", err)
+	}
+	if n == 0 {
+		return ErrNotFound
 	}
 	return nil
 }
