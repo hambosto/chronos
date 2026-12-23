@@ -27,9 +27,3 @@ func RequireKey(ctx context.Context, namespace, permission string) (VerifiedKey,
 	}
 	return key, nil
 }
-
-// ResolveNamespaceName looks up a namespace by name for handler
-// prologues; errors map through AdminError at the call site.
-func ResolveNamespaceName(ctx context.Context, resolver NamespaceResolver, name string) (administration.Namespace, error) {
-	return resolver.DescribeNamespace(ctx, name)
-}
