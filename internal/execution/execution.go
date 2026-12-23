@@ -2,22 +2,35 @@ package execution
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"time"
 	"uuid"
 
 	"github.com/ccoveille/go-safecast/v2"
 	"github.com/hambosto/chronos/internal/persistence"
+	"github.com/hambosto/chronos/internal/settings"
 )
 
 // ErrWorkflowAlreadyStarted reports a start conflicting with a running
-// execution under the fail conflict policy (section 7.1).
+// execution under the fail conflict policy, or a reuse policy rejecting
+// a retained closed execution (section 7.1).
 var ErrWorkflowAlreadyStarted = errors.New("execution: workflow already started")
 
 // ErrNamespaceNotFound reports an unknown namespace id.
 var ErrNamespaceNotFound = errors.New("execution: namespace not found")
 
-// ErrInvalidPolicy reports an unknown reuse/conflict policy.
+// ErrInvalidPolicy reports an unknown reuse/conflict policy or an
+// out-of-range timeout.
 var ErrInvalidPolicy = errors.New("execution: invalid id policy")
+
+// ErrRunIDRequired reports a start whose run ID was not minted at the edge.
+var ErrRunIDRequired = errors.New("execution: run id is required")
+
+// ErrLimitExceeded reports a limit error verdict; the wrapped cause
+// string names the Appendix A limit that fired.
+var ErrLimitExceeded = errors.New("execution: limit exceeded")
 
 // Reuse policies (section 7.1).
 const (
@@ -34,14 +47,15 @@ const (
 	ConflictTerminateExisting = "terminate_existing"
 )
 
-// StartRequest carries one workflow start (UUIDv7 run id minted at the
-// edge and carried in, section 18.6).
+// StartRequest carries one workflow start. RunID is a UUIDv7 minted at
+// the edge and carried in (section 18.6); the service never mints IDs.
 type StartRequest struct {
 	NamespaceID             uuid.UUID
 	Namespace               string
 	WorkflowID              string
 	WorkflowType            string
 	TaskQueue               string
+	RunID                   uuid.UUID
 	Input                   []byte
 	RequestID               string
 	ReusePolicy             string
@@ -55,24 +69,32 @@ type StartRequest struct {
 	Headers                 map[string]string
 }
 
-// Service is the execution application service over its narrow port.
+// Service is the execution (engine) slice: state transitions live here
+// (section 18a.6); persistence is reached only through its narrow
+// one-method port, inside the one transaction each operation opens.
 type Service struct {
-	store Store
+	persistence Persistence
 }
 
-// New constructs the execution service.
-func New(store Store) *Service {
-	return &Service{store: store}
+// New constructs the execution service over its persistence port.
+func New(persistence Persistence) *Service {
+	return &Service{persistence: persistence}
 }
 
-// StartWorkflow runs the one-transaction start (section 7.1): ID
-// policies against current_executions, execution + current + catalog
-// inserts, ExecutionStarted + WorkflowTaskScheduled events, queue
-// task, timeout timers. Transport request_id dedupe returns the
-// existing run for a retried request.
+// StartWorkflow runs the one-transaction start (section 7.1): inside a
+// single transaction it resolves the namespace, dedupes the transport
+// request_id, locks current_executions then the current execution,
+// applies the reuse/conflict policies, terminates a replaced run when
+// the policy requires it, and inserts the new execution, current
+// pointer, ExecutionStarted + WorkflowTaskScheduled events, queue
+// task, timeout timers and catalog row, finishing with the
+// in-transaction pg_notify wakeup delivered at commit.
 func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUID, error) {
 	if ctx == nil {
 		return uuid.UUID{}, persistence.ErrNilContext
+	}
+	if req.RunID == (uuid.UUID{}) {
+		return uuid.UUID{}, ErrRunIDRequired
 	}
 	if req.ReusePolicy == "" {
 		req.ReusePolicy = ReuseAllowDuplicate
@@ -90,44 +112,257 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 	default:
 		return uuid.UUID{}, ErrInvalidPolicy
 	}
-	nsID, err := s.store.NamespaceID(ctx, req.Namespace)
-	if err != nil || nsID != req.NamespaceID {
-		return uuid.UUID{}, ErrNamespaceNotFound
+	if verdict := settings.Defaults().CheckPayload(int64(len(req.Input))); verdict.Level == settings.LevelError {
+		return uuid.UUID{}, fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 	}
-	// Transport dedupe first (section 7.1).
-	if req.RequestID != "" {
-		if existing, found := s.store.ByRequestID(ctx, req.NamespaceID, req.WorkflowID, req.RequestID); found {
-			return existing, nil
+	for _, id := range []string{req.WorkflowID, req.WorkflowType, req.TaskQueue, req.Identity, req.RequestID} {
+		if verdict := settings.Defaults().CheckIdentifier(len(id)); verdict.Level == settings.LevelError {
+			return uuid.UUID{}, fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 		}
 	}
-	if currentRun, state, found := s.store.CurrentRun(ctx, req.NamespaceID, req.WorkflowID); found && state == "running" {
-		switch req.ConflictPolicy {
-		case ConflictUseExisting:
-			return currentRun, nil
-		case ConflictTerminateExisting:
-			// Terminate semantics land with M6.3; insert proceeds
-			// (the old run is replaced by the new current pointer).
-		default:
-			return uuid.UUID{}, ErrWorkflowAlreadyStarted
+	execTimeout, err := safecast.Convert[int32](req.ExecutionTimeoutSeconds)
+	if err != nil {
+		return uuid.UUID{}, fmt.Errorf("execution: execution timeout: %w", ErrInvalidPolicy)
+	}
+	runTimeout, err := safecast.Convert[int32](req.RunTimeoutSeconds)
+	if err != nil {
+		return uuid.UUID{}, fmt.Errorf("execution: run timeout: %w", ErrInvalidPolicy)
+	}
+	taskTimeout, err := safecast.Convert[int32](req.TaskTimeoutSeconds)
+	if err != nil {
+		return uuid.UUID{}, fmt.Errorf("execution: task timeout: %w", ErrInvalidPolicy)
+	}
+	if taskTimeout == 0 {
+		taskTimeout = 10
+	}
+	if taskTimeout > 120 {
+		return uuid.UUID{}, fmt.Errorf("execution: task timeout exceeds 120 seconds: %w", ErrInvalidPolicy)
+	}
+	var result uuid.UUID
+	err = s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+		nsID, err := tx.NamespaceID(ctx, req.Namespace)
+		if err != nil {
+			if errors.Is(err, persistence.ErrNoRows) {
+				return ErrNamespaceNotFound
+			}
+			return fmt.Errorf("execution: namespace id: %w", err)
 		}
-	}
-	if req.ReusePolicy == ReuseRejectDuplicate && req.RequestID != "" {
-		if _, found := s.store.ByRequestID(ctx, req.NamespaceID, req.WorkflowID, req.RequestID); found {
-			return uuid.UUID{}, ErrWorkflowAlreadyStarted
+		if nsID != req.NamespaceID {
+			return ErrNamespaceNotFound
 		}
-	}
-	if _, err := safecast.Convert[int32](req.ExecutionTimeoutSeconds); err != nil {
-		return uuid.UUID{}, ErrInvalidPolicy
-	}
-	if _, err := safecast.Convert[int32](req.RunTimeoutSeconds); err != nil {
-		return uuid.UUID{}, ErrInvalidPolicy
-	}
-	if _, err := safecast.Convert[int32](req.TaskTimeoutSeconds); err != nil {
-		return uuid.UUID{}, ErrInvalidPolicy
-	}
-	runID := uuid.NewV7()
-	if err := s.store.InsertStart(ctx, req, runID); err != nil {
+		// Transport dedupe first (section 7.1): a retried start returns
+		// the existing run regardless of ID policies.
+		if req.RequestID != "" {
+			existing, err := tx.ExecutionByRequestID(ctx, RequestIDKey{
+				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RequestID: req.RequestID,
+			})
+			if err == nil {
+				result = existing.RunID
+				return nil
+			}
+			if !errors.Is(err, persistence.ErrNoRows) {
+				return fmt.Errorf("execution: request_id dedupe: %w", err)
+			}
+		}
+		// Claim-then-lock serializes concurrent starts per workflow
+		// ID even when no current row exists yet: the claim insert
+		// waits on a concurrent winner's transaction, then the lock
+		// reads the authoritative pointer.
+		if err := tx.ClaimCurrent(ctx, Current{
+			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
+			State: "running", Status: "running",
+		}); err != nil {
+			return fmt.Errorf("execution: claim current: %w", err)
+		}
+		current, err := tx.LockCurrent(ctx, CurrentKey{
+			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID,
+		})
+		if err != nil {
+			return fmt.Errorf("execution: lock current: %w", err)
+		}
+		// A current pointer whose execution row does not exist yet is
+		// our own claim above (the winner inserts the execution row in
+		// this same transaction). Any other current run is a real
+		// predecessor governed by the ID policies.
+		if _, serr := tx.ExecutionSnapshot(ctx, Key{
+			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: current.RunID,
+		}); serr == nil {
+			currentExec, err := tx.LockExecution(ctx, Key{
+				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: current.RunID,
+			})
+			if err != nil {
+				return fmt.Errorf("execution: lock current execution: %w", err)
+			}
+			if currentExec.State == "running" {
+				// Dedupe recheck under the current lock: a concurrent
+				// start that committed while we waited is the same
+				// transport retry, not a conflict.
+				if req.RequestID != "" {
+					existing, derr := tx.ExecutionByRequestID(ctx, RequestIDKey{
+						NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RequestID: req.RequestID,
+					})
+					if derr == nil {
+						result = existing.RunID
+						return nil
+					}
+					if !errors.Is(derr, persistence.ErrNoRows) {
+						return fmt.Errorf("execution: request_id dedupe: %w", derr)
+					}
+				}
+				terminate := req.ReusePolicy == ReuseTerminateIfRunning ||
+					req.ConflictPolicy == ConflictTerminateExisting
+				switch {
+				case terminate:
+					if err := s.Terminate(ctx, tx, TerminateRequest{
+						Execution: currentExec, Status: "terminated", Reason: "replaced by start",
+					}); err != nil {
+						return err
+					}
+				case req.ConflictPolicy == ConflictUseExisting:
+					result = currentExec.RunID
+					return nil
+				default:
+					return ErrWorkflowAlreadyStarted
+				}
+			}
+		}
+		// Reuse policy against retained closed executions (section
+		// 7.1: reuse checks only retained closed executions).
+		closed, err := tx.LockClosedExecutions(ctx, WorkflowKey{
+			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID,
+		})
+		if err != nil {
+			return fmt.Errorf("execution: lock closed executions: %w", err)
+		}
+		switch req.ReusePolicy {
+		case ReuseRejectDuplicate:
+			if len(closed) > 0 {
+				return ErrWorkflowAlreadyStarted
+			}
+		case ReuseAllowDuplicateFailedOnly:
+			if len(closed) > 0 {
+				latest := closed[0].Status
+				failed := latest == "failed" || latest == "canceled" ||
+					latest == "timed_out" || latest == "terminated"
+				if !failed {
+					return ErrWorkflowAlreadyStarted
+				}
+			}
+		}
+		// Insert the new run: execution row, current pointer, events
+		// 1–2, queue task, timeout timers, catalog row (section 7.1).
+		annotationsJSON, err := json.Marshal(req.Annotations)
+		if err != nil {
+			return fmt.Errorf("execution: annotations: %w", err)
+		}
+		indexedJSON, err := json.Marshal(req.IndexedAttributes)
+		if err != nil {
+			return fmt.Errorf("execution: indexed attributes: %w", err)
+		}
+		startedData, err := json.Marshal(map[string]any{
+			"workflow_type": req.WorkflowType, "task_queue": req.TaskQueue,
+			"input": json.RawMessage(req.Input), "identity": req.Identity,
+			"request_id": req.RequestID, "headers": req.Headers,
+		})
+		if err != nil {
+			return fmt.Errorf("execution: started data: %w", err)
+		}
+		mutableJSON, err := json.Marshal(map[string]any{
+			"request_id": req.RequestID,
+			"input":      json.RawMessage(req.Input),
+			"identity":   req.Identity,
+			"headers":    req.Headers,
+			"events": []any{
+				map[string]any{"id": int64(1), "type": "ExecutionStarted"},
+				map[string]any{"id": int64(2), "type": "WorkflowTaskScheduled"},
+			},
+		})
+		if err != nil {
+			return fmt.Errorf("execution: mutable state: %w", err)
+		}
+		historyBytes := int64(len(startedData)) + int64(len("{}"))
+		var execTimeoutPtr, runTimeoutPtr *int32
+		if execTimeout > 0 {
+			execTimeoutPtr = &execTimeout
+		}
+		if runTimeout > 0 {
+			runTimeoutPtr = &runTimeout
+		}
+		now := tx.Now()
+		if err := tx.InsertExecution(ctx, Execution{
+			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
+			Kind: "workflow", WorkflowType: req.WorkflowType, TaskQueue: req.TaskQueue,
+			State: "running", Status: "running", Paused: false,
+			NextEventID: 3, DbVersion: 1,
+			ExecutionTimeoutS: execTimeoutPtr, RunTimeoutS: runTimeoutPtr, TaskTimeoutS: taskTimeout,
+			Attempt: 1, FirstRunID: req.RunID, Annotations: annotationsJSON,
+			IndexedAttributes: indexedJSON, PriorityKey: 3,
+			MutableState: mutableJSON, HistoryLength: 2, HistoryBytes: historyBytes,
+			Version: 0, StartTime: now,
+		}); err != nil {
+			return err
+		}
+		if err := tx.UpsertCurrent(ctx, Current{
+			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
+			State: "running", Status: "running",
+		}); err != nil {
+			return err
+		}
+		if err := tx.AppendEvents(ctx, []persistence.Event{
+			{
+				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
+				EventID: 1, Type: "ExecutionStarted", Timestamp: now, Data: startedData,
+			},
+			{
+				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
+				EventID: 2, Type: "WorkflowTaskScheduled", Timestamp: now, Data: []byte("{}"),
+			},
+		}); err != nil {
+			return err
+		}
+		if err := tx.InsertQueueTask(ctx, QueueTask{
+			NamespaceID: req.NamespaceID, Queue: req.TaskQueue, Kind: "workflow",
+			WorkflowID: req.WorkflowID, RunID: req.RunID, ScheduledEventID: 2,
+			Attempt: 1, Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+		}); err != nil {
+			return err
+		}
+		if execTimeout > 0 {
+			if err := tx.InsertTimer(ctx, Timer{
+				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
+				Kind:   "execution_timeout",
+				FireAt: now.Add(time.Duration(execTimeout) * time.Second), Version: 0,
+			}); err != nil {
+				return err
+			}
+		}
+		if runTimeout > 0 {
+			if err := tx.InsertTimer(ctx, Timer{
+				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
+				Kind:   "run_timeout",
+				FireAt: now.Add(time.Duration(runTimeout) * time.Second), Version: 0,
+			}); err != nil {
+				return err
+			}
+		}
+		historyLength := int64(2)
+		historySize := historyBytes
+		transitions := int64(1)
+		if err := tx.InsertCatalog(ctx, Catalog{
+			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
+			Kind: "workflow", WorkflowType: req.WorkflowType,
+			Status: "running", TaskQueue: req.TaskQueue, Paused: false,
+			StartTime: now, Annotations: annotationsJSON, IndexedAttributes: indexedJSON,
+			HistoryLength: &historyLength, HistorySizeBytes: &historySize,
+			StateTransitionCount: &transitions,
+		}); err != nil {
+			return err
+		}
+		result = req.RunID
+		return tx.NotifyTasks(ctx, req.TaskQueue)
+	})
+	if err != nil {
 		return uuid.UUID{}, err
 	}
-	return runID, nil
+	return result, nil
 }

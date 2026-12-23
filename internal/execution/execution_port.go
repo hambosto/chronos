@@ -2,43 +2,249 @@ package execution
 
 import (
 	"context"
+	"time"
 	"uuid"
 
 	"github.com/hambosto/chronos/internal/persistence"
 )
 
-// Store is the consumer-declared persistence port for the engine
-// (section 18.2: narrow, domain language, declared by the consumer).
-// The concrete adapter lives in internal/bootstrap wiring over the
-// repository bundle — execution imports no driver, query, or
-// repository types (section 17.2).
-type Store interface {
-	// Transact runs fn in one transaction at the database timestamp.
-	Transact(ctx context.Context, fn func(context.Context, persistence.Tx) error) error
+// Persistence is the execution slice's one-method transaction port
+// (section 18.2: consumer-declared, narrow). The composition root
+// wires it over the repository bundle; execution imports no driver,
+// query, or repository types (section 17.2).
+type Persistence interface {
+	// Transact runs fn inside one transaction whose timestamp the
+	// transaction itself stamps (section 18.6, DECISIONS section 62).
+	Transact(ctx context.Context, fn func(context.Context, Tx) error) error
+}
+
+// Tx is the transaction-bound surface handed to transition functions
+// (section 18a.3): the persistence adapter supplies it bound to the
+// open transaction, delegating 1:1 to per-domain repositories
+// (section 18a.6). Every method runs inside that one transaction.
+type Tx interface {
+	// Now returns the transaction timestamp fetched from PostgreSQL.
+	Now() time.Time
 	// NamespaceID resolves a namespace name to its UUIDv7 id.
 	NamespaceID(ctx context.Context, name string) (uuid.UUID, error)
-	// CurrentRun returns the current run id for a workflow, if any.
-	CurrentRun(ctx context.Context, namespaceID uuid.UUID, workflowID string) (uuid.UUID, string, bool)
-	// ByRequestID returns the run started by a transport request_id.
-	ByRequestID(ctx context.Context, namespaceID uuid.UUID, workflowID, requestID string) (uuid.UUID, bool)
-	// InsertStart writes execution + current + events + queue task +
-	// timers + catalog in the caller's transaction (section 7.1).
-	InsertStart(ctx context.Context, req StartRequest, runID uuid.UUID) error
-	// History returns dense events from fromEventID (I1).
-	History(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, fromEventID int64, limit int32) ([]persistence.Event, error)
-	// AppendHistory appends dense events with CAS (I1/I7).
-	AppendHistory(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, events []AppendEvent) error
-	// MutableState returns the persisted mutable_state JSONB.
-	MutableState(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID) ([]byte, error)
-	// CloseExecution marks the run closed (I7).
-	CloseExecution(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, status string) error
-	// Describe returns execution summary fields.
-	Describe(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID) (Description, error)
+	// ClaimCurrent inserts the current pointer if absent, serializing
+	// concurrent starts per workflow ID before the lock.
+	ClaimCurrent(ctx context.Context, in Current) error
+	// LockCurrent locks the current-execution row for update.
+	LockCurrent(ctx context.Context, in CurrentKey) (Current, error)
+	// LockExecution locks one execution row for update.
+	LockExecution(ctx context.Context, in Key) (Execution, error)
+	// LockClosedExecutions locks retained closed executions, newest first.
+	LockClosedExecutions(ctx context.Context, in WorkflowKey) ([]Execution, error)
+	// ExecutionByRequestID returns the execution a transport request_id started.
+	ExecutionByRequestID(ctx context.Context, in RequestIDKey) (Execution, error)
+	// ExecutionSnapshot reads one execution row without locking.
+	ExecutionSnapshot(ctx context.Context, in Key) (Execution, error)
+	// InsertExecution inserts one execution row.
+	InsertExecution(ctx context.Context, in Execution) error
+	// UpdateExecution applies one CAS execution-state update.
+	UpdateExecution(ctx context.Context, in Write) error
+	// UpsertCurrent points current_executions at the given run.
+	UpsertCurrent(ctx context.Context, in Current) error
+	// LockCatalog locks one catalog row for update.
+	LockCatalog(ctx context.Context, in CatalogKey) (Catalog, error)
+	// InsertCatalog inserts one catalog row.
+	InsertCatalog(ctx context.Context, in Catalog) error
+	// UpdateCatalog updates one catalog row.
+	UpdateCatalog(ctx context.Context, in Catalog) error
+	// InsertQueueTask inserts one queue task.
+	InsertQueueTask(ctx context.Context, in QueueTask) error
+	// DeleteQueueTasksForRun deletes pending queue tasks for one run.
+	DeleteQueueTasksForRun(ctx context.Context, in Key) error
+	// InsertTimer inserts one timer task.
+	InsertTimer(ctx context.Context, in Timer) error
+	// DeleteTimersForRun deletes timer tasks for one run.
+	DeleteTimersForRun(ctx context.Context, in Key) error
+	// NotifyTasks issues the in-transaction chronos_tasks wakeup.
+	NotifyTasks(ctx context.Context, payload string) error
+	// AppendEvents appends history events inside this transaction.
+	AppendEvents(ctx context.Context, events []persistence.Event) error
+	// HistoryEvents reads dense history events from fromEventID (I1).
+	HistoryEvents(ctx context.Context, in HistoryQuery) ([]persistence.Event, error)
+}
+
+// WorkflowKey identifies one workflow ID inside a namespace.
+type WorkflowKey struct {
+	NamespaceID uuid.UUID
+	WorkflowID  string
+}
+
+// Key identifies one execution row.
+type Key struct {
+	NamespaceID uuid.UUID
+	WorkflowID  string
+	RunID       uuid.UUID
+}
+
+// CurrentKey identifies the current-execution pointer row.
+type CurrentKey struct {
+	NamespaceID uuid.UUID
+	WorkflowID  string
+}
+
+// RequestIDKey identifies a transport-level start retry.
+type RequestIDKey struct {
+	NamespaceID uuid.UUID
+	WorkflowID  string
+	RequestID   string
+}
+
+// CatalogKey identifies one catalog row.
+type CatalogKey struct {
+	NamespaceID uuid.UUID
+	RunID       uuid.UUID
+}
+
+// HistoryQuery selects a dense history page (I1).
+type HistoryQuery struct {
+	NamespaceID uuid.UUID
+	WorkflowID  string
+	RunID       uuid.UUID
+	FromEventID int64
+	Limit       int32
+}
+
+// Current is the current-execution pointer for one workflow ID.
+type Current struct {
+	NamespaceID uuid.UUID
+	WorkflowID  string
+	RunID       uuid.UUID
+	State       string
+	Status      string
+}
+
+// Execution is the execution state carried across the port.
+type Execution struct {
+	NamespaceID         uuid.UUID
+	WorkflowID          string
+	RunID               uuid.UUID
+	Kind                string
+	WorkflowType        string
+	TaskQueue           string
+	State               string
+	Status              string
+	Paused              bool
+	PauseInfo           []byte
+	NextEventID         int64
+	DbVersion           int64
+	ExecutionTimeoutS   *int32
+	RunTimeoutS         *int32
+	TaskTimeoutS        int32
+	StartDelayS         *int32
+	RetryPolicy         []byte
+	Attempt             int32
+	Parent              []byte
+	FirstRunID          uuid.UUID
+	RolledFromRunID     *uuid.UUID
+	ResetFromRunID      *uuid.UUID
+	Annotations         []byte
+	IndexedAttributes   []byte
+	UserMetadata        []byte
+	ReleaseName         *string
+	Behavior            *string
+	PinnedBuild         *string
+	BuildOverride       []byte
+	ActivityID          *string
+	ActivityType        *string
+	AffinityQueue       *string
+	AffinityWorker      *string
+	SessionBinding      []byte
+	SpeculativeTask     []byte
+	PriorityKey         int16
+	VirtualTime         []byte
+	MutableState        []byte
+	HistoryLength       int64
+	HistoryBytes        int64
+	Version             int64
+	StartTime           time.Time
+	CloseTime           *time.Time
+	StartedByPrincipal  []byte
+	LastWorkerPrincipal []byte
+	ClosedByPrincipal   []byte
+}
+
+// Write is one CAS execution-state update.
+type Write struct {
+	Row               Execution
+	ExpectedDbVersion int64
+}
+
+// Catalog is the catalog projection carried across the port.
+type Catalog struct {
+	NamespaceID          uuid.UUID
+	WorkflowID           string
+	RunID                uuid.UUID
+	Kind                 string
+	WorkflowType         string
+	ActivityID           *string
+	ActivityType         *string
+	Status               string
+	TaskQueue            string
+	Paused               bool
+	ExecutionTime        *time.Time
+	StartTime            time.Time
+	CloseTime            *time.Time
+	HistoryLength        *int64
+	HistorySizeBytes     *int64
+	StateTransitionCount *int64
+	ParentWorkflowID     *string
+	ParentRunID          *string
+	RootWorkflowID       *string
+	RootRunID            *string
+	Annotations          []byte
+	IndexedAttributes    []byte
+	Principal            []byte
+	ReleaseName          *string
+	Build                *string
+	UsedBuilds           []string
+	VersioningBehavior   *string
+	BatchNamespace       *string
+	BatchUser            *string
+	ExternalPayloadCount int32
+	ExternalPayloadSize  int64
+}
+
+// QueueTask is one queue task inserted inside a transaction.
+type QueueTask struct {
+	NamespaceID      uuid.UUID
+	Queue            string
+	Kind             string
+	WorkflowID       string
+	RunID            uuid.UUID
+	ScheduledEventID int64
+	Attempt          int32
+	Priority         int16
+	FairnessKey      *string
+	FairnessWeight   float32
+	Vtime            float64
+	ConcurrencyKey   *string
+	Build            *string
+	VisibleAt        time.Time
+	ExpiresAt        *time.Time
+}
+
+// Timer is one timer task inserted inside a transaction.
+type Timer struct {
+	NamespaceID uuid.UUID
+	WorkflowID  string
+	RunID       uuid.UUID
+	Kind        string
+	FireAt      time.Time
+	EventID     *int64
+	Attempt     *int32
+	Version     int64
+	Payload     []byte
 }
 
 // Description is the describe summary (history length + next id).
 type Description struct {
 	HistoryLength int64
 	NextEventID   int64
+	State         string
 	Status        string
 }
