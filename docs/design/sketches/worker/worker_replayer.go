@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"sync"
 	"time"
 
 	"chronos/design/sketches/workflow"
@@ -45,6 +46,7 @@ type ReplayEvent struct {
 // command/event matching (section 7.3). Replay failures name the
 // event and the mismatch.
 type WorkflowReplayer struct {
+	mu        sync.Mutex
 	workflows map[string]WorkflowFunc
 }
 
@@ -58,6 +60,8 @@ func (r *WorkflowReplayer) RegisterWorkflow(name string, fn WorkflowFunc) error 
 	if fn == nil || name == "" {
 		return ErrWorkflowFunctionRequired
 	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	if _, exists := r.workflows[name]; exists {
 		return fmt.Errorf("worker: %s: %w", name, ErrDuplicateWorkflow)
 	}
@@ -95,7 +99,9 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 	if err := json.Unmarshal(historyJSON, &document); err != nil {
 		return fmt.Errorf("worker: decode replay history: %w", err)
 	}
+	r.mu.Lock()
 	fn, ok := r.workflows[document.WorkflowType]
+	r.mu.Unlock()
 	if !ok {
 		return fmt.Errorf("worker: %s: %w", document.WorkflowType, ErrUnknownWorkflow)
 	}

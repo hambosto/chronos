@@ -47,6 +47,9 @@ func Open(ctx context.Context, opts Options) (*Pool, error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("persistence: %w", ErrPingFailed)
 	}
+	if opts.PingTimeout <= 0 {
+		return nil, fmt.Errorf("persistence: %w: ping timeout must be positive", ErrPingFailed)
+	}
 	cfg, err := pgxpool.ParseConfig(opts.DSN)
 	if err != nil {
 		return nil, fmt.Errorf("persistence: parse config: %w", err)

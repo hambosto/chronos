@@ -215,7 +215,10 @@ func (s *Server) ListenAndServe() error {
 
 // Shutdown marks health unserving, then drains under a bounded context
 // derived from the service context (never the cancelled ctx itself).
-func (s *Server) Shutdown(ctx context.Context, grace time.Duration) error {
+func (s *Server) Shutdown(ctx context.Context, grace time.Duration) error { //nolint:contextcheck // nil-ctx guard uses Background; shutdown derives WithoutCancel below regardless
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	s.checker.SetStatus("", grpchealth.StatusNotServing)
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), grace)
 	defer cancel()

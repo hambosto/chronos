@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 )
 
 // ErrPayloadValidation reports a payload conversion failure.
@@ -50,11 +52,12 @@ func (c JSONConverter) ToPayload(v any) (Payload, error) {
 		if value == nil {
 			return Payload{Metadata: map[string]string{"encoding": "json"}, Data: []byte("null")}, nil
 		}
-		return Payload{Metadata: map[string]string{"encoding": "json"}, Data: value}, nil
+		// Clone: in-flight payloads must not alias caller buffers.
+		return Payload{Metadata: map[string]string{"encoding": "json"}, Data: slices.Clone(value)}, nil
 	case json.RawMessage:
-		return Payload{Metadata: map[string]string{"encoding": "json"}, Data: []byte(value)}, nil
+		return Payload{Metadata: map[string]string{"encoding": "json"}, Data: slices.Clone(value)}, nil
 	case Payload:
-		return value, nil
+		return Payload{Metadata: maps.Clone(value.Metadata), Data: slices.Clone(value.Data)}, nil
 	}
 	data, err := json.Marshal(v)
 	if err != nil {
@@ -74,7 +77,7 @@ func (c JSONConverter) FromPayload(p Payload, out any) error {
 		return nil
 	}
 	if target, ok := out.(*[]byte); ok {
-		*target = p.Data
+		*target = slices.Clone(p.Data)
 		return nil
 	}
 	if err := json.Unmarshal(p.Data, out); err != nil {

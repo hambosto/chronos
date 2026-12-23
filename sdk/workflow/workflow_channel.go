@@ -10,6 +10,9 @@ var ErrChannelClosed = errors.New("workflow: channel closed")
 
 // Channel is a deterministic in-workflow channel (section 7.3):
 // sends/receives park on the scheduler, never on real channels.
+// It is safe for concurrent coroutine use within one scheduler
+// execution (single-runner discipline); do not share across
+// schedulers.
 // Values move only through the dispatcher-owned queue, so
 // delivery order is reproducible for a given history. A full
 // channel parks senders; an empty one parks receivers; capacity
@@ -20,7 +23,10 @@ type Channel[T any] struct {
 	capacity int
 	closed   bool
 	// Parked sender values by coroutine ID (FIFO wake order).
-	pending   []PendingSend[T]
+	pending []PendingSend[T]
+	// cancelled holds sender IDs discarded by Close (their Send
+	// returns ErrChannelClosed instead of a false success).
+	cancelled map[int]bool
 	receivers []int
 	wake      func(id int)
 }
@@ -58,17 +64,41 @@ func (c *Channel[T]) Send(ctx Context, v T) error {
 			c.buffer = append(c.buffer, v)
 			receivers := c.receivers
 			c.receivers = nil
+			wake := c.wake
 			c.mu.Unlock()
-			if len(receivers) > 0 && c.wake != nil {
+			if len(receivers) > 0 && wake != nil {
 				for _, id := range receivers {
-					c.wake(id)
+					wake(id)
 				}
 			}
 			return nil
 		}
 		c.pending = append(c.pending, PendingSend[T]{id: scope.scope.ID(), value: v})
+		// Rendezvous: receivers parked before us must wake to
+		// take directly (cap-0) — otherwise both sides park
+		// forever. Wake the longest-waiting receiver.
+		var wakeID int
+		wakeReceiver := len(c.receivers) > 0
+		if wakeReceiver {
+			wakeID = c.receivers[0]
+			c.receivers = c.receivers[1:]
+		}
+		wake := c.wake
 		c.mu.Unlock()
+		if wakeReceiver && wake != nil {
+			wake(wakeID)
+		}
 		if err := scope.scope.Park(); err != nil {
+			// Remove our pending value so a later Receive cannot
+			// deliver a value whose sender already abandoned it.
+			c.mu.Lock()
+			for i, pending := range c.pending {
+				if pending.id == scope.scope.ID() {
+					c.pending = append(c.pending[:i], c.pending[i+1:]...)
+					break
+				}
+			}
+			c.mu.Unlock()
 			return err
 		}
 		// Woken: a receiver took a slot (or rendezvous-paired).
@@ -84,6 +114,13 @@ func (c *Channel[T]) Send(ctx Context, v T) error {
 		}
 		c.mu.Unlock()
 		if !stillPending {
+			// Delivered — unless Close discarded us (tombstone).
+			c.mu.Lock()
+			cancelled := c.cancelled[scope.scope.ID()]
+			c.mu.Unlock()
+			if cancelled {
+				return ErrChannelClosed
+			}
 			return nil
 		}
 	}
@@ -141,10 +178,26 @@ func (c *Channel[T]) Receive(ctx Context) (T, bool, error) {
 		c.receivers = append(c.receivers, scope.scope.ID())
 		c.mu.Unlock()
 		if err := scope.scope.Park(); err != nil {
+			c.mu.Lock()
+			for i, id := range c.receivers {
+				if id == scope.scope.ID() {
+					c.receivers = append(c.receivers[:i], c.receivers[i+1:]...)
+					break
+				}
+			}
+			c.mu.Unlock()
 			var zero T
 			return zero, false, err
 		}
 	}
+}
+
+// Ready reports whether a value is buffered or a sender is
+// parked for rendezvous (Selector branches poll this).
+func (c *Channel[T]) Ready() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.buffer) > 0 || (c.capacity == 0 && len(c.pending) > 0) || c.closed
 }
 
 // Close marks the channel closed; parked receivers and senders
@@ -156,13 +209,20 @@ func (c *Channel[T]) Close() {
 	c.receivers = nil
 	pending := c.pending
 	c.pending = nil
+	if c.cancelled == nil {
+		c.cancelled = map[int]bool{}
+	}
+	for _, entry := range pending {
+		c.cancelled[entry.id] = true
+	}
+	wake := c.wake
 	c.mu.Unlock()
-	if c.wake != nil {
+	if wake != nil {
 		for _, id := range receivers {
-			c.wake(id)
+			wake(id)
 		}
 		for _, entry := range pending {
-			c.wake(entry.id)
+			wake(entry.id)
 		}
 	}
 }

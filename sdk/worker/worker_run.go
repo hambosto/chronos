@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"syscall"
 	"time"
 
 	"go.uber.org/zap"
@@ -24,20 +25,33 @@ func (w *Worker) Run(ctx context.Context) error {
 	if ctx == nil {
 		return ErrContextRequired
 	}
+	// Signal subscription lives in Run (not New): constructing a
+	// Worker must never swallow SIGINT/SIGTERM for the process.
+	signal.Notify(w.interrupt, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(w.interrupt)
+	// Stop cancels the run context so Run returns promptly even
+	// mid long-poll or mid-execution (the 60s server timeout
+	// never blocks shutdown).
+	runCtx, cancel := context.WithCancel(ctx)
+	w.mu.Lock()
+	w.cancel = cancel
+	w.mu.Unlock()
+	defer func() {
+		cancel()
+		w.mu.Lock()
+		if w.cancel != nil {
+			w.cancel = nil
+		}
+		w.mu.Unlock()
+	}()
 	go func() {
 		select {
 		case <-w.interrupt:
 			w.Stop()
 		case <-w.stop:
+		case <-runCtx.Done():
 		}
 	}()
-	// Stop cancels the poll context so Run returns promptly even
-	// mid long-poll (the 60s server timeout never blocks shutdown).
-	runCtx, cancel := context.WithCancel(ctx)
-	w.mu.Lock()
-	w.cancel = cancel
-	w.mu.Unlock()
-	defer cancel()
 	for {
 		select {
 		case <-runCtx.Done():
@@ -55,6 +69,13 @@ func (w *Worker) Run(ctx context.Context) error {
 		}
 		task, err := w.client.PollWorkflowTask(runCtx, w.taskQueue, w.Identity(), pollTimeout)
 		if err != nil {
+			// A poll deadline from the client's RPC cap is an
+			// empty-poll retry, not a fatal error, while we are
+			// not shutting down (RPCTimeout < PollTimeout must
+			// not kill the loop).
+			if (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) && runCtx.Err() == nil {
+				continue
+			}
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				return err
 			}
@@ -63,7 +84,19 @@ func (w *Worker) Run(ctx context.Context) error {
 		if len(task.Token) == 0 {
 			continue // empty poll: loop and poll again (or exit on ctx)
 		}
-		if err := w.ExecuteTask(ctx, task); err != nil {
+		// Execution runs under runCtx bounded by the task's
+		// start-to-close timeout, so Stop interrupts parked
+		// workflow code instead of stranding it.
+		execCtx := runCtx
+		var execCancel context.CancelFunc
+		if task.TaskTimeout > 0 {
+			execCtx, execCancel = context.WithTimeout(runCtx, task.TaskTimeout)
+		}
+		err = w.ExecuteTask(execCtx, task)
+		if execCancel != nil {
+			execCancel()
+		}
+		if err != nil {
 			w.logger.Error("workflow task execution failed",
 				zap.String("workflow_id", task.WorkflowID),
 				zap.String("run_id", task.RunID),
@@ -90,5 +123,8 @@ func (w *Worker) Stop() {
 	})
 }
 
-// InterruptChannel returns a channel closed on OS interrupt signals.
+// InterruptChannel returns the signal channel fed while Run is
+// active. It is never closed; Run's internal watcher is the
+// competing consumer — embedders should call Stop on shutdown
+// rather than reading this channel themselves.
 func (w *Worker) InterruptChannel() <-chan os.Signal { return w.interrupt }

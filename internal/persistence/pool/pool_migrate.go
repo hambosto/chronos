@@ -60,8 +60,20 @@ func (p *Pool) Migrate(ctx context.Context) (version uint, dirty bool, err error
 			}
 		}
 	}()
-	if err := migrator.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
-		return 0, false, fmt.Errorf("%w: %w", ErrMigrationFailed, err)
+	// golang-migrate has no ctx-aware Up; run it on a goroutine so
+	// caller cancellation unblocks the caller promptly. The
+	// migration itself continues in the background (its driver
+	// lock serializes concurrent migrators); the deferred Close
+	// above still runs when Up returns.
+	upDone := make(chan error, 1)
+	go func() { upDone <- migrator.Up() }()
+	select {
+	case upErr := <-upDone:
+		if upErr != nil && !errors.Is(upErr, migrate.ErrNoChange) {
+			return 0, false, fmt.Errorf("%w: %w", ErrMigrationFailed, upErr)
+		}
+	case <-ctx.Done():
+		return 0, false, fmt.Errorf("%w: %w", ErrMigrationFailed, ctx.Err())
 	}
 	version, dirty, err = migrator.Version()
 	if errors.Is(err, migrate.ErrNilVersion) {

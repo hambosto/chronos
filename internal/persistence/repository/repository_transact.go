@@ -31,7 +31,12 @@ func (b *Bundle) Transact(ctx context.Context, fn func(context.Context, persiste
 		return fmt.Errorf("repository: begin tx: %w", err)
 	}
 	defer func() {
-		_ = tx.Rollback(context.WithoutCancel(ctx)) //nolint:errcheck // no-op after Commit; covers panic unwinding
+		// Bounded rollback: WithoutCancel strips the deadline,
+		// so re-bound it — a wedged connection must not hold the
+		// handler (and shutdown drain) forever.
+		rollbackCtx, cancelRollback := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancelRollback()
+		_ = tx.Rollback(rollbackCtx) //nolint:errcheck // no-op after Commit; covers panic unwinding
 	}()
 	qtx := b.queries.WithTx(tx)
 	nowNs, err := qtx.SelectNowNs(ctx)

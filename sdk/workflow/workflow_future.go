@@ -64,7 +64,8 @@ func (e *ApplicationError) Unwrap() error { return e.cause }
 
 // Future is one in-flight async result of type T (section
 // 18a.8: erased storage, typed at Get; Get parks, never blocks
-// on a real channel).
+// on a real channel). Safe for concurrent coroutine use within
+// one scheduler execution; do not share across schedulers.
 type Future[T any] struct {
 	mu      sync.Mutex
 	value   any
@@ -105,6 +106,15 @@ func (f *Future[T]) Get(ctx Context) (T, error) {
 		f.waiters = append(f.waiters, scope.scope.ID())
 		f.mu.Unlock()
 		if err := scope.scope.Park(); err != nil {
+			// Remove our stale waiter entry (teardown path).
+			f.mu.Lock()
+			for i, id := range f.waiters {
+				if id == scope.scope.ID() {
+					f.waiters = append(f.waiters[:i], f.waiters[i+1:]...)
+					break
+				}
+			}
+			f.mu.Unlock()
 			return zero, err
 		}
 	}
@@ -187,11 +197,21 @@ func (f *Future[T]) SetWake(wake func(id int)) {
 	f.mu.Unlock()
 }
 
+// Ready reports whether the future has been resolved (Selector
+// branches poll this; section 7.3).
+func (f *Future[T]) Ready() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.set
+}
+
 // Selector picks the first ready branch deterministically
 // (section 7.3): branches are tried in slice order; the first
 // ready branch's case runs, others stay pending for later
-// selects. M2.5 core covers futures/channels via Ready checks;
-// timer branches land M4.1.
+// selects. Branch readiness comes from Future.Ready /
+// Channel.Ready under their locks; resolution wakes the
+// selecting coroutine via the primitives' wake callbacks, which
+// the runtime wires to the scheduler. Timer branches land M4.1.
 type Selector struct {
 	cases []func() bool
 }

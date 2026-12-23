@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"sync"
 	"sync/atomic"
 
 	"connectrpc.com/connect/v2"
@@ -25,6 +26,10 @@ import (
 
 // ErrInvalidRole reports a role outside gateway/engine/dispatcher/background.
 var ErrInvalidRole = errors.New("bootstrap: invalid service role")
+
+// ginModeOnce sets gin's package-global mode exactly once;
+// concurrent NewServer calls would otherwise race on it.
+var ginModeOnce sync.Once
 
 // ErrDatabaseUnavailable reports a failed startup database check.
 var ErrDatabaseUnavailable = errors.New("bootstrap: database unavailable")
@@ -93,7 +98,7 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 		_ = p.Close() //nolint:errcheck // best-effort cleanup on the migrate failure path
 		return nil, fmt.Errorf("bootstrap: migrate: %w", err)
 	}
-	gin.SetMode(gin.ReleaseMode)
+	ginModeOnce.Do(func() { gin.SetMode(gin.ReleaseMode) })
 	rest := gin.New()
 	rest.Use(gin.CustomRecoveryWithWriter(nil, func(c *gin.Context, recovered any) {
 		logger.Error("http panic recovered", zap.Any("panic", recovered), zap.String("path", c.Request.URL.Path))

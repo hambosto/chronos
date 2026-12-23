@@ -3,6 +3,7 @@ package coroutine
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 )
 
@@ -156,8 +157,15 @@ func (c *Runner) Spawn(fn Coroutine) {
 type Scheduler struct {
 	coroutines []Coroutine
 	events     chan Event
-	wake       chan int
 	done       chan struct{}
+	doneOnce   sync.Once
+	// Wake coalescing: Wake records IDs in a set (never blocks,
+	// never drops) and signals wakeNotify; the dispatcher drains
+	// the set when blocked. A bounded channel would lose wakes
+	// under fan-in bursts (>64 resolutions in one slice).
+	wakeMu     sync.Mutex
+	wakeSet    map[int]struct{}
+	wakeNotify chan struct{}
 	parkedList []Parked
 	nextID     int
 	wg         sync.WaitGroup
@@ -166,9 +174,10 @@ type Scheduler struct {
 // New creates an empty scheduler.
 func New() *Scheduler {
 	return &Scheduler{
-		events: make(chan Event),
-		wake:   make(chan int, 64),
-		done:   make(chan struct{}),
+		events:     make(chan Event),
+		done:       make(chan struct{}),
+		wakeSet:    map[int]struct{}{},
+		wakeNotify: make(chan struct{}, 1),
 	}
 }
 
@@ -179,10 +188,16 @@ func (s *Scheduler) Spawn(fn Coroutine) {
 
 // Wake makes a parked coroutine runnable again (SDK primitives
 // call it when a future resolves, a channel delivers, or a timer
-// fires). Waking an unknown/finished ID is a no-op.
+// fires). It never blocks and never drops: the ID joins the
+// coalescing set (duplicates collapse) and the dispatcher drains
+// the set when blocked. Waking an unknown/finished ID is a no-op
+// at drain time.
 func (s *Scheduler) Wake(id int) {
+	s.wakeMu.Lock()
+	s.wakeSet[id] = struct{}{}
+	s.wakeMu.Unlock()
 	select {
-	case s.wake <- id:
+	case s.wakeNotify <- struct{}{}:
 	default:
 	}
 }
@@ -211,12 +226,26 @@ func (s *Scheduler) Run(ctx context.Context) error {
 			if panicErr != nil || finished >= total {
 				break
 			}
-			// Blocked: wait for a wake or cancellation.
+			// Blocked: wait for a wake or cancellation. Drain
+			// the whole coalesced set (IDs in wake order are
+			// nondeterministic from map iteration, so sort for
+			// reproducibility: lower IDs parked earlier).
 			select {
-			case id := <-s.wake:
-				ready = append(ready, s.TakeParked(id)...)
+			case <-s.wakeNotify:
+				s.wakeMu.Lock()
+				ids := make([]int, 0, len(s.wakeSet))
+				for id := range s.wakeSet {
+					ids = append(ids, id)
+				}
+				s.wakeSet = map[int]struct{}{}
+				s.wakeMu.Unlock()
+				slices.Sort(ids)
+				for _, id := range ids {
+					ready = append(ready, s.TakeParked(id)...)
+				}
 			case <-ctx.Done():
 				s.Teardown(ready)
+				s.wg.Wait()
 				return ctx.Err()
 			}
 			continue
@@ -229,6 +258,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 		case current.resume <- struct{}{}:
 		case <-ctx.Done():
 			s.Teardown(append([]Parked{current}, ready...))
+			s.wg.Wait()
 			return ctx.Err()
 		}
 		select {
@@ -252,6 +282,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 			}
 		case <-ctx.Done():
 			s.Teardown(append([]Parked{current}, ready...))
+			s.wg.Wait()
 			return ctx.Err()
 		}
 		if panicErr != nil {
@@ -311,25 +342,12 @@ func (s *Scheduler) TakeParked(id int) []Parked {
 	return nil
 }
 
-// Teardown closes the done channel and resumes every survivor so
-// parked coroutines observe teardown and exit (joined by Run).
+// Teardown closes the done channel so every parked coroutine
+// observes teardown and exits (joined by Run). Resume sends are
+// deliberately absent: every blocking select in Runner already
+// includes done, and a resume racing done could return a nil
+// Park result past teardown.
 func (s *Scheduler) Teardown(ready []Parked) {
-	select {
-	case <-s.done:
-	default:
-		close(s.done)
-	}
-	for _, entry := range ready {
-		select {
-		case entry.resume <- struct{}{}:
-		default:
-		}
-	}
-	for _, entry := range s.parkedList {
-		select {
-		case entry.resume <- struct{}{}:
-		default:
-		}
-	}
+	s.doneOnce.Do(func() { close(s.done) })
 	s.parkedList = nil
 }

@@ -75,5 +75,15 @@ func SeedBootstrapAdminKey(ctx context.Context, svc *authentication.Service) err
 		Name: "bootstrap-admin", Role: authentication.RoleAdmin,
 		Namespaces: []string{authentication.SystemNamespace}, Plaintext: envKey,
 	})
+	if err == nil {
+		return nil
+	}
+	// Multi-process first boot: a peer may have seeded between
+	// List and Mint (unique name constraint). Re-list: if a key
+	// exists now, seeding succeeded elsewhere and we are done.
+	keys, listErr := svc.List(ctx)
+	if listErr == nil && len(keys) > 0 {
+		return nil
+	}
 	return err
 }

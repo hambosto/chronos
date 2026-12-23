@@ -37,8 +37,20 @@ func TestConformance_T05_sdk_core(t *testing.T) {
 	nsID := h.NamespaceID()
 	plaintext := h.Plaintext()
 	suffix := h.Suffix()
+	runCtx, runCancel := context.WithCancel(ctx)
 	runErr := make(chan error, 1)
-	go func() { runErr <- server.Run(ctx) }()
+	go func() { runErr <- server.Run(runCtx) }()
+	t.Cleanup(func() {
+		runCancel()
+		select {
+		case err := <-runErr:
+			if err != nil {
+				t.Errorf("server run: %v", err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Error("server did not stop")
+		}
+	})
 	// Wait for the HTTP listener (Run starts it in a goroutine).
 	for i := 0; i < 50; i++ {
 		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)

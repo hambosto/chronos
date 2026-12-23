@@ -3,9 +3,9 @@ package wire
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"strconv"
-	"sync"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
@@ -68,31 +68,33 @@ func (t *HeaderTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return t.Base.RoundTrip(cloned)
 }
 
-// Wire owns the lazily built generated clients (section 9: lazy
-// construction, no I/O at New).
+// Wire owns the generated clients. Construction is eager but
+// I/O-free (Connect clients dial lazily per RPC, section 9);
+// eager building avoids sync.Once panic-poisoning: a panic in
+// the Once closure would leave nil interfaces for every call.
 type Wire struct {
 	opts     Options
-	once     sync.Once
 	workflow chronosconnect.WorkflowServiceClient
 	worker   chronosconnect.WorkerServiceClient
-	http     *http.Client
 }
 
-// New constructs a Wire. It performs no network I/O.
+// New constructs a Wire. It performs no network I/O. Headers
+// are cloned: the transport ranges them on every RPC.
 func New(opts Options) *Wire {
-	return &Wire{opts: opts}
+	opts.Headers = maps.Clone(opts.Headers)
+	transport := &HeaderTransport{Base: http.DefaultTransport, Opts: opts}
+	httpClient := &http.Client{Transport: transport}
+	transport2 := connecthttp.NewTransport(httpClient, "http://"+opts.Host)
+	connectClient := connect.NewClient(transport2)
+	return &Wire{
+		opts:     opts,
+		workflow: chronosconnect.NewWorkflowServiceClient(connectClient),
+		worker:   chronosconnect.NewWorkerServiceClient(connectClient),
+	}
 }
 
-// Clients lazily builds the generated Connect clients.
+// Clients returns the generated Connect clients.
 func (w *Wire) Clients() (chronosconnect.WorkflowServiceClient, chronosconnect.WorkerServiceClient) {
-	w.once.Do(func() {
-		transport := &HeaderTransport{Base: http.DefaultTransport, Opts: w.opts}
-		w.http = &http.Client{Transport: transport}
-		transport2 := connecthttp.NewTransport(w.http, "http://"+w.opts.Host)
-		connectClient := connect.NewClient(transport2)
-		w.workflow = chronosconnect.NewWorkflowServiceClient(connectClient)
-		w.worker = chronosconnect.NewWorkerServiceClient(connectClient)
-	})
 	return w.workflow, w.worker
 }
 

@@ -87,12 +87,18 @@ func NewWakeup(ctx context.Context, pool *pgxpool.Pool) (*Wakeup, error) {
 }
 
 // Wait blocks until the next notification broadcast or ctx ends.
+// After Close it returns ErrWakeupUnavailable instead of parking
+// on a broadcast that can never come.
 func (w *Wakeup) Wait(ctx context.Context) error {
 	if ctx == nil {
 		return fmt.Errorf("persistence: %w", ErrWakeupUnavailable)
 	}
 	ch := make(chan struct{}, 1)
 	w.mu.Lock()
+	if w.closed.Load() {
+		w.mu.Unlock()
+		return fmt.Errorf("persistence: %w", ErrWakeupUnavailable)
+	}
 	w.waiters[ch] = struct{}{}
 	w.mu.Unlock()
 	defer func() {
@@ -115,4 +121,14 @@ func (w *Wakeup) Close() {
 		return
 	}
 	w.done()
+	// Release any parked waiters so none block past Close.
+	w.mu.Lock()
+	for ch := range w.waiters {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
+	}
+	w.waiters = map[chan struct{}]struct{}{}
+	w.mu.Unlock()
 }

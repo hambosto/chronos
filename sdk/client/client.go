@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"sync"
 	"time"
 
@@ -41,6 +42,9 @@ func New(opts Options) (*Client, error) {
 	if opts.FailureConverter == nil {
 		opts.FailureConverter = converter.NewJSONConverter()
 	}
+	// Clone caller maps: the transport ranges Headers on every
+	// RPC; a caller mutating its map concurrently would race.
+	opts.Headers = maps.Clone(opts.Headers)
 	logger := opts.Logger
 	if logger == nil {
 		logger = zap.NewNop()

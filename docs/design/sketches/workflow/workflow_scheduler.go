@@ -98,7 +98,9 @@ func Sleep(ctx Context, _ time.Duration) {
 }
 
 // Scheduler runs one workflow function deterministically over a
-// fresh task (M2.5 core; replay feeding lands M2.6).
+// fresh task (M2.5 core; replay feeding lands M2.6). It is
+// confined to the calling goroutine: Spawn before Run, never
+// concurrently, single-use (fresh scheduler per task).
 type Scheduler struct {
 	sched *coroutine.Scheduler
 	info  ExecutionInfo

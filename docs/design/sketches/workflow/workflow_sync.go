@@ -11,6 +11,7 @@ var ErrMutexLocked = errors.New("workflow: mutex already locked")
 
 // Mutex is a deterministic coroutine mutex: Lock parks until the
 // holder unlocks (scheduler wakes), never on a real sync.Mutex.
+// Safe within one scheduler execution; do not share across them.
 type Mutex struct {
 	mu      sync.Mutex
 	locked  bool
@@ -44,6 +45,14 @@ func (m *Mutex) Lock(ctx Context) error {
 		m.waiters = append(m.waiters, scope.scope.ID())
 		m.mu.Unlock()
 		if err := scope.scope.Park(); err != nil {
+			m.mu.Lock()
+			for i, id := range m.waiters {
+				if id == scope.scope.ID() {
+					m.waiters = append(m.waiters[:i], m.waiters[i+1:]...)
+					break
+				}
+			}
+			m.mu.Unlock()
 			return err
 		}
 	}
@@ -121,6 +130,14 @@ func (w *WaitGroup) Wait(ctx Context) error {
 		w.waiters = append(w.waiters, scope.scope.ID())
 		w.mu.Unlock()
 		if err := scope.scope.Park(); err != nil {
+			w.mu.Lock()
+			for i, id := range w.waiters {
+				if id == scope.scope.ID() {
+					w.waiters = append(w.waiters[:i], w.waiters[i+1:]...)
+					break
+				}
+			}
+			w.mu.Unlock()
 			return err
 		}
 	}

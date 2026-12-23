@@ -38,16 +38,29 @@ type ExecutionContext struct {
 	now  time.Time
 }
 
-// NewExecutionContext wraps a task context for workflow code.
-func NewExecutionContext(ctx context.Context, info Info, now time.Time) ExecutionContext {
+// NewExecutionContext wraps a task context for workflow code. A
+// nil ctx degrades to a never-cancelling context instead of
+// panicking on first use (zero-value safety, section 18.3 spirit).
+func NewExecutionContext(ctx context.Context, info Info, now time.Time) ExecutionContext { //nolint:contextcheck // nil-ctx guard substitutes Background; documented zero-value safety
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	return ExecutionContext{ctx: ctx, info: info, now: now}
 }
 
 // Done returns the cancellation channel.
-func (c ExecutionContext) Done() <-chan struct{} { return c.ctx.Done() }
+func (c ExecutionContext) Done() <-chan struct{} {
+	if c.ctx == nil {
+		return nil
+	}
+	return c.ctx.Done()
+}
 
 // Err returns the cancellation cause (ErrCanceled-shaped).
 func (c ExecutionContext) Err() error {
+	if c.ctx == nil {
+		return nil
+	}
 	if err := c.ctx.Err(); err != nil {
 		return ErrCanceled
 	}
@@ -55,10 +68,20 @@ func (c ExecutionContext) Err() error {
 }
 
 // Deadline returns the task deadline.
-func (c ExecutionContext) Deadline() (time.Time, bool) { return c.ctx.Deadline() }
+func (c ExecutionContext) Deadline() (time.Time, bool) {
+	if c.ctx == nil {
+		return time.Time{}, false
+	}
+	return c.ctx.Deadline()
+}
 
 // Value returns context values (scheduler values land M2.5).
-func (c ExecutionContext) Value(key any) any { return c.ctx.Value(key) }
+func (c ExecutionContext) Value(key any) any {
+	if c.ctx == nil {
+		return nil
+	}
+	return c.ctx.Value(key)
+}
 
 // Now returns the task's event time (replay-deterministic).
 func (c ExecutionContext) Now() time.Time { return c.now }

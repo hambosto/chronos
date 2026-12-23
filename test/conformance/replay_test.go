@@ -37,7 +37,20 @@ func TestConformance_W03_T05_replay(t *testing.T) {
 	server := h.Server()
 	nsName := h.Namespace()
 	plaintext := h.Plaintext()
-	go func() { _ = server.Run(ctx) }()
+	runCtx, runCancel := context.WithCancel(ctx)
+	runErr := make(chan error, 1)
+	go func() { runErr <- server.Run(runCtx) }()
+	t.Cleanup(func() {
+		runCancel()
+		select {
+		case err := <-runErr:
+			if err != nil {
+				t.Errorf("server run: %v", err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Error("server did not stop")
+		}
+	})
 	for i := 0; i < 50; i++ {
 		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
 		if dialErr == nil {

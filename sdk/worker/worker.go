@@ -5,9 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/signal"
 	"sync"
-	"syscall"
 
 	"github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/workflow"
@@ -34,7 +32,9 @@ var ErrDuplicateWorkflow = errors.New("worker: workflow already registered")
 // CompleteWorkflow result).
 type WorkflowFunc func(workflow.Context, any) (any, error)
 
-// Worker polls and executes workflow tasks from one queue.
+// Worker polls and executes workflow tasks from one queue. It
+// is safe for concurrent use: registration and Stop may race
+// with Run; execution itself is single-goroutine (the Run loop).
 type Worker struct {
 	client    *client.Client
 	taskQueue string
@@ -74,7 +74,8 @@ func New(c *client.Client, taskQueue string, opts Options) (*Worker, error) {
 		stop:      make(chan struct{}),
 		interrupt: make(chan os.Signal, 1),
 	}
-	signal.Notify(w.interrupt, os.Interrupt, syscall.SIGTERM)
+	// Signal subscription is registered in Run, not here: a
+	// constructed-but-never-run Worker must not swallow signals.
 	return w, nil
 }
 

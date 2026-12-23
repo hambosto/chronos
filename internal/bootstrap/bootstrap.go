@@ -72,6 +72,21 @@ func Run(ctx context.Context, services []Service, grace time.Duration) error {
 	// Buffered so the join goroutine never leaks on the timer path.
 	done := make(chan error, 1)
 	go func() { done <- group.Wait() }()
+	// Phase 1: run until shutdown begins (signal/caller cancel or
+	// first service failure cancels groupCtx). The grace timer
+	// must NOT arm here — a healthy long-running server would
+	// otherwise self-terminate one grace period after boot.
+	// Phase 2: once cancellation begins, grace bounds the drain.
+	select {
+	case err := <-done:
+		if err != nil {
+			return fmt.Errorf("run services: %w", err)
+		}
+		return nil
+	case <-groupCtx.Done():
+		// Shutdown began (or a service failed and cancelled the
+		// group context): fall through to the bounded drain.
+	}
 	timer := time.NewTimer(grace)
 	defer timer.Stop()
 	select {
