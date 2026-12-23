@@ -259,10 +259,17 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 		if err != nil {
 			return fmt.Errorf("execution: indexed attributes: %w", err)
 		}
-		startedData, err := json.Marshal(map[string]any{
-			"workflow_type": req.WorkflowType, "task_queue": req.TaskQueue,
-			"input": json.RawMessage(req.Input), "identity": req.Identity,
-			"request_id": req.RequestID, "headers": req.Headers,
+		startedData, err := json.Marshal(struct {
+			WorkflowType string            `json:"workflow_type"`
+			TaskQueue    string            `json:"task_queue"`
+			Input        json.RawMessage   `json:"input"`
+			Identity     string            `json:"identity"`
+			RequestID    string            `json:"request_id"`
+			Headers      map[string]string `json:"headers"`
+		}{
+			WorkflowType: req.WorkflowType, TaskQueue: req.TaskQueue,
+			Input: json.RawMessage(req.Input), Identity: req.Identity,
+			RequestID: req.RequestID, Headers: req.Headers,
 		})
 		if err != nil {
 			return fmt.Errorf("execution: started data: %w", err)

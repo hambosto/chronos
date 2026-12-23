@@ -40,11 +40,7 @@ type WorkflowNamespaces interface {
 
 // StartWorkflow starts a workflow (section 7.1).
 func (h WorkflowHandler) StartWorkflow(ctx context.Context, req *chronos.StartWorkflowRequest) (*chronos.StartWorkflowResponse, error) {
-	key, ok := VerifiedKeyFromContext(ctx)
-	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
-	}
-	if err := key.RequireNamespace(req.GetNamespace(), "write"); err != nil {
+	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
 		return nil, err
 	}
 	if h.Logger != nil {
@@ -83,11 +79,7 @@ func (h WorkflowHandler) StartWorkflow(ctx context.Context, req *chronos.StartWo
 
 // DescribeWorkflow describes one execution.
 func (h WorkflowHandler) DescribeWorkflow(ctx context.Context, req *chronos.DescribeWorkflowRequest) (*chronos.DescribeWorkflowResponse, error) {
-	key, ok := VerifiedKeyFromContext(ctx)
-	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
-	}
-	if err := key.RequireNamespace(req.GetNamespace(), "read"); err != nil {
+	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
 	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
@@ -113,11 +105,7 @@ func (h WorkflowHandler) DescribeWorkflow(ctx context.Context, req *chronos.Desc
 
 // GetHistory returns dense history events (I1).
 func (h WorkflowHandler) GetHistory(ctx context.Context, req *chronos.GetHistoryRequest) (*chronos.GetHistoryResponse, error) {
-	key, ok := VerifiedKeyFromContext(ctx)
-	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
-	}
-	if err := key.RequireNamespace(req.GetNamespace(), "read"); err != nil {
+	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
 	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())

@@ -46,25 +46,29 @@ type Limits struct {
 	CatalogPageMax        int
 }
 
+// defaultLimits is the one Appendix A snapshot; Defaults
+// copies it by value (cheap, no per-call construction).
+var defaultLimits = Limits{
+	PayloadWarnBytes:      512 << 10,
+	PayloadErrorBytes:     2 << 20,
+	APIMessageBytes:       4 << 20,
+	TransactionBytes:      4 << 20,
+	HistorySizeWarn:       10 << 20,
+	HistorySizeError:      50 << 20,
+	HistoryCountWarn:      10240,
+	HistoryCountError:     51200,
+	MaxPendingActivities:  2000,
+	MaxPendingBridgeCalls: 30,
+	MaxIDLength:           1000,
+	IndexedValueBytes:     2 << 10,
+	IndexedStringChars:    255,
+	IndexedTotalBytes:     40 << 10,
+	CatalogPageMax:        1000,
+}
+
 // Defaults returns the Appendix A values.
 func Defaults() Limits {
-	return Limits{
-		PayloadWarnBytes:      512 << 10,
-		PayloadErrorBytes:     2 << 20,
-		APIMessageBytes:       4 << 20,
-		TransactionBytes:      4 << 20,
-		HistorySizeWarn:       10 << 20,
-		HistorySizeError:      50 << 20,
-		HistoryCountWarn:      10240,
-		HistoryCountError:     51200,
-		MaxPendingActivities:  2000,
-		MaxPendingBridgeCalls: 30,
-		MaxIDLength:           1000,
-		IndexedValueBytes:     2 << 10,
-		IndexedStringChars:    255,
-		IndexedTotalBytes:     40 << 10,
-		CatalogPageMax:        1000,
-	}
+	return defaultLimits
 }
 
 // CheckIdentifier evaluates an identifier length (limit.maxIDLength).

@@ -199,18 +199,14 @@ func (h *WorkflowHandle) Get(ctx context.Context, out any) error {
 			for _, event := range history {
 				if event.Type == "WorkflowExecutionCompleted" {
 					// The completion event stores {"result": <payload>};
-					// unwrap before decoding into the caller's out.
+					// unwrap (raw, no re-marshal) before decoding.
 					raw := event.Data
-					var generic map[string]any
-					if err := json.Unmarshal(raw.Data, &generic); err == nil {
-						if resultRaw, ok := generic["result"]; ok {
-							resultBytes, marshalErr := json.Marshal(resultRaw)
-							if marshalErr != nil {
-								return fmt.Errorf("client: encode completion result: %w", marshalErr)
-							}
-							return h.client.opts.PayloadConverter.FromPayload(
-								converter.Payload{Metadata: raw.Metadata, Data: resultBytes}, out)
-						}
+					var envelope struct {
+						Result json.RawMessage `json:"result"`
+					}
+					if err := json.Unmarshal(raw.Data, &envelope); err == nil && envelope.Result != nil {
+						return h.client.opts.PayloadConverter.FromPayload(
+							converter.Payload{Metadata: raw.Metadata, Data: envelope.Result}, out)
 					}
 					return h.client.opts.PayloadConverter.FromPayload(raw, out)
 				}

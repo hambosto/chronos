@@ -18,27 +18,28 @@ import (
 // execution; replay lands M2.5/M2.6).
 func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 	// Decode (workflow_type, input) from the ExecutionStarted
-	// event in delivered history.
+	// event in delivered history (input rides as raw JSON — no
+	// decode/re-encode round trip).
 	var input converter.Payload
 	wfType := ""
 	for _, event := range task.History {
 		if event.Type != "ExecutionStarted" {
 			continue
 		}
-		var attrs map[string]any
+		var attrs struct {
+			WorkflowType string          `json:"workflow_type"`
+			Input        json.RawMessage `json:"input"`
+		}
 		if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
 			continue
 		}
-		if text, typeOK := attrs["workflow_type"].(string); typeOK {
-			wfType = text
-		}
+		wfType = attrs.WorkflowType
 		if wfType == "" {
 			wfType = "unknown"
 		}
 		input.Metadata = map[string]string{"encoding": "json"}
-		if raw, err := json.Marshal(attrs["input"]); err == nil {
-			input.Data = raw
-		} else {
+		input.Data = attrs.Input
+		if len(input.Data) == 0 {
 			input.Data = []byte("null")
 		}
 		break

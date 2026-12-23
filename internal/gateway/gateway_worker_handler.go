@@ -49,11 +49,7 @@ type WorkerHandler struct {
 // 7.2 step 1): an empty poll returns the empty response (no token)
 // rather than an error, matching long-poll semantics.
 func (h WorkerHandler) PollWorkflowTasks(ctx context.Context, req *chronos.PollWorkflowTasksRequest) (*chronos.PollWorkflowTasksResponse, error) {
-	key, ok := VerifiedKeyFromContext(ctx)
-	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
-	}
-	if err := key.RequireNamespace(req.GetNamespace(), "worker"); err != nil {
+	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
 	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
@@ -150,11 +146,7 @@ func (h WorkerHandler) TimeoutWorkflowTask(ctx context.Context, req *chronos.Tim
 // DescribeTaskQueue returns one queue's stats core (Q02, section
 // 7.15).
 func (h WorkerHandler) DescribeTaskQueue(ctx context.Context, req *chronos.DescribeTaskQueueRequest) (*chronos.DescribeTaskQueueResponse, error) {
-	key, ok := VerifiedKeyFromContext(ctx)
-	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
-	}
-	if err := key.RequireNamespace(req.GetNamespace(), "read"); err != nil {
+	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
 	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
