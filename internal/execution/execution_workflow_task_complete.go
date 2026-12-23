@@ -232,6 +232,12 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			}); err != nil {
 				return err
 			}
+			if err := tx.RecordQueueEvent(ctx, QueueEvent{
+				NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: "workflow",
+				Event: "add", At: now,
+			}); err != nil {
+				return err
+			}
 		}
 		if err := tx.AppendEvents(ctx, batch); err != nil {
 			return err
@@ -519,6 +525,12 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: scheduledID, Attempt: state.Attempt + 1,
 		Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+	}); err != nil {
+		return err
+	}
+	if err := tx.RecordQueueEvent(ctx, QueueEvent{
+		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: "workflow",
+		Event: "add", At: now,
 	}); err != nil {
 		return err
 	}

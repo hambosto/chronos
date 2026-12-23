@@ -327,6 +327,12 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 		}); err != nil {
 			return err
 		}
+		if err := tx.RecordQueueEvent(ctx, QueueEvent{
+			NamespaceID: req.NamespaceID, Queue: req.TaskQueue, Kind: "workflow",
+			Event: "add", At: now,
+		}); err != nil {
+			return err
+		}
 		if execTimeout > 0 {
 			if err := tx.InsertTimer(ctx, Timer{
 				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,

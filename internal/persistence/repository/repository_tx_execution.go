@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 	"uuid"
 
 	"github.com/hambosto/chronos/internal/execution"
@@ -115,6 +116,41 @@ func (r Repositories) DeleteQueueTask(ctx context.Context, id int64) error {
 // InsertQueueTask inserts one queue task inside the transaction.
 func (r Repositories) InsertQueueTask(ctx context.Context, in execution.QueueTask) error {
 	return r.TaskQueues.InsertRow(ctx, in)
+}
+
+// RecordPoller upserts one poller liveness row inside the transaction.
+func (r Repositories) RecordPoller(ctx context.Context, in execution.PollerKey) error {
+	return r.TaskQueues.RecordPoller(ctx, in.NamespaceID, in.Queue, in.Kind, in.Identity, in.At)
+}
+
+// RecordQueueEvent appends one queue-stats event inside the transaction.
+func (r Repositories) RecordQueueEvent(ctx context.Context, in execution.QueueEvent) error {
+	return r.TaskQueues.RecordEvent(ctx, in.NamespaceID, in.Queue, in.Kind, in.Event, in.At)
+}
+
+// ListPollers returns live poller rows inside the transaction.
+func (r Repositories) ListPollers(ctx context.Context, in execution.PollerKey) ([]execution.PollerRow, error) {
+	rows, err := r.TaskQueues.ListPollers(ctx, in.NamespaceID, in.Queue, in.Kind, in.At)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]execution.PollerRow, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, execution.PollerRow{
+			Identity: row.Identity, LastPollAt: row.LastPollAt, LastAccessAt: row.LastAccessAt,
+		})
+	}
+	return out, nil
+}
+
+// BacklogStats returns pending count and oldest visible_at.
+func (r Repositories) BacklogStats(ctx context.Context, in execution.QueueStatsKey) (int64, time.Time, error) {
+	return r.TaskQueues.BacklogStats(ctx, in.NamespaceID, in.Queue, in.Kind, in.At)
+}
+
+// RateCounts returns 30-second window counts.
+func (r Repositories) RateCounts(ctx context.Context, in execution.QueueStatsKey) (map[string]int64, error) {
+	return r.TaskQueues.RateCounts(ctx, in.NamespaceID, in.Queue, in.Kind, in.At)
 }
 
 // DeleteQueueTaskByScheduled deletes one scheduled workflow queue row.

@@ -119,7 +119,7 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 	if w := p.Wakeup(); w != nil {
 		wakeup = w
 	}
-	dispatcherService := dispatch.New(engineService, wakeup)
+	dispatcherService := dispatch.New(engineService, engineService, wakeup)
 	s := &Server{
 		logger:     logger,
 		pool:       p,

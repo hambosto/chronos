@@ -16,6 +16,15 @@ type Claimer interface {
 	ClaimWorkflowTask(ctx context.Context, in execution.ClaimRequest) (execution.ClaimedTask, error)
 }
 
+// StatsPort is the dispatcher's describe/poller port (section
+// 18.2): the execution engine owns queue stats reads and stamps.
+type StatsPort interface {
+	// DescribeTaskQueue returns one queue's stats core (Q02).
+	DescribeTaskQueue(ctx context.Context, in execution.DescribeQueueRequest) (execution.QueueDescription, error)
+	// RecordPoller stamps one poller's liveness (Q02).
+	RecordPoller(ctx context.Context, in execution.PollerKey) error
+}
+
 // Wakeup is the dispatcher wakeup port (section 18.2): Wait blocks
 // until the next chronos_tasks notification or ctx ends. A nil
 // Wakeup means the poll loop relies on its periodic claim sweep

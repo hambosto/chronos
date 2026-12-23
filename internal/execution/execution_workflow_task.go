@@ -128,6 +128,12 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 			if err := tx.DeleteQueueTask(ctx, claimed.ID); err != nil {
 				return fmt.Errorf("execution: delete claimed task: %w", err)
 			}
+			if err := tx.RecordQueueEvent(ctx, QueueEvent{
+				NamespaceID: claimed.NamespaceID, Queue: in.Queue, Kind: "workflow",
+				Event: "dispatch", At: now,
+			}); err != nil {
+				return err
+			}
 			previousVersion := row.DbVersion
 			row.NextEventID++
 			row.HistoryLength++

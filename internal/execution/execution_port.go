@@ -64,6 +64,17 @@ type Tx interface {
 	// DeleteQueueTaskByScheduled deletes one scheduled workflow task
 	// row (fail/timeout reschedule replaces it).
 	DeleteQueueTaskByScheduled(ctx context.Context, in Key, scheduledEventID int64) error
+	// RecordPoller upserts one poller's liveness stamps (Q02).
+	RecordPoller(ctx context.Context, in PollerKey) error
+	// RecordQueueEvent appends one add/dispatch/delete queue-stats
+	// event inside the caller's transaction (Q02 rates).
+	RecordQueueEvent(ctx context.Context, in QueueEvent) error
+	// ListPollers returns pollers live at now (5-minute expiry, Q02).
+	ListPollers(ctx context.Context, in PollerKey) ([]PollerRow, error)
+	// BacklogStats returns the pending count and oldest visible_at.
+	BacklogStats(ctx context.Context, in QueueStatsKey) (int64, time.Time, error)
+	// RateCounts returns 30-second window event counts (Q02).
+	RateCounts(ctx context.Context, in QueueStatsKey) (map[string]int64, error)
 	// InsertTimer inserts one timer task.
 	InsertTimer(ctx context.Context, in Timer) error
 	// DeleteTimersForRun deletes timer tasks for one run.
@@ -106,6 +117,39 @@ type RequestIDKey struct {
 type CatalogKey struct {
 	NamespaceID uuid.UUID
 	RunID       uuid.UUID
+}
+
+// PollerKey identifies one task-queue poller liveness row (Q02).
+type PollerKey struct {
+	NamespaceID uuid.UUID
+	Queue       string
+	Kind        string
+	Identity    string
+	At          time.Time
+}
+
+// QueueEvent is one task-queue stats event (Q02 rates).
+type QueueEvent struct {
+	NamespaceID uuid.UUID
+	Queue       string
+	Kind        string
+	Event       string
+	At          time.Time
+}
+
+// PollerRow is one live poller row (Q02).
+type PollerRow struct {
+	Identity     string
+	LastPollAt   time.Time
+	LastAccessAt time.Time
+}
+
+// QueueStatsKey identifies one task queue for stats reads (Q02).
+type QueueStatsKey struct {
+	NamespaceID uuid.UUID
+	Queue       string
+	Kind        string
+	At          time.Time
 }
 
 // HistoryQuery selects a dense history page (I1).

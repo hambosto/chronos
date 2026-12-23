@@ -159,6 +159,15 @@ type OutboxTask struct {
 	VisibleAt        time.Time
 }
 
+type QueueEvent struct {
+	ID          int64
+	NamespaceID uuid.UUID
+	Queue       string
+	Kind        string
+	Event       string
+	At          time.Time
+}
+
 type QueueTask struct {
 	ID               int64
 	NamespaceID      uuid.UUID
@@ -184,6 +193,15 @@ type SchemaVersion struct {
 	Version   int64
 	Dirty     bool
 	AppliedAt time.Time
+}
+
+type TaskQueuePoller struct {
+	NamespaceID  uuid.UUID
+	Queue        string
+	Kind         string
+	Identity     string
+	LastPollAt   time.Time
+	LastAccessAt time.Time
 }
 
 type TimerTask struct {

@@ -6,11 +6,12 @@ package dispatch
 // wakeup stays behind the Wakeup port (section 18.7).
 type Service struct {
 	claimer Claimer
+	stats   StatsPort
 	wakeup  Wakeup
 }
 
-// New constructs the dispatcher over its claim and wakeup ports.
-// wakeup may be nil (claim-sweep-only polling, section 3).
-func New(claimer Claimer, wakeup Wakeup) *Service {
-	return &Service{claimer: claimer, wakeup: wakeup}
+// New constructs the dispatcher over its claim, stats, and wakeup
+// ports. wakeup may be nil (claim-sweep-only polling, section 3).
+func New(claimer Claimer, stats StatsPort, wakeup Wakeup) *Service {
+	return &Service{claimer: claimer, stats: stats, wakeup: wakeup}
 }
