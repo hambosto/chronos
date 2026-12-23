@@ -2,11 +2,10 @@ package client
 
 import (
 	"context"
-	"strconv"
 	"time"
 
-	chronos "github.com/hambosto/chronos/api/chronos"
 	"github.com/hambosto/chronos/sdk/converter"
+	"github.com/hambosto/chronos/sdk/internal/wire"
 )
 
 // PollWorkflowTask long-polls one workflow task (section 7.2
@@ -22,40 +21,35 @@ func (c *Client) PollWorkflowTask(ctx context.Context, queue, identity string, t
 	if identity == "" {
 		return Task{}, ErrIdentityRequired
 	}
-	_, workerClient := c.Clients()
-	resp, err := workerClient.PollWorkflowTasks(callCtx, &chronos.PollWorkflowTasksRequest{
-		Namespace:      c.opts.Namespace,
-		Queue:          queue,
-		WorkerIdentity: identity,
-		TimeoutSeconds: int64(timeout / time.Second),
+	task, err := c.Wire().PollWorkflowTasks(callCtx, wire.PollRequest{
+		Namespace: c.opts.Namespace,
+		Queue:     queue,
+		Identity:  identity,
+		Timeout:   timeout,
 	})
 	if err != nil {
 		return Task{}, c.TranslateError(err)
 	}
-	if len(resp.GetTaskToken()) == 0 {
+	if len(task.Token) == 0 {
 		return Task{}, nil
 	}
-	history := make([]HistoryEvent, 0, len(resp.GetHistoryEvents()))
-	for _, payload := range resp.GetHistoryEvents() {
-		eventID, parseErr := strconv.ParseInt(payload.GetMetadata()["event_id"], 10, 64)
-		if parseErr != nil {
-			eventID = 0
-		}
+	history := make([]HistoryEvent, 0, len(task.History))
+	for _, event := range task.History {
 		history = append(history, HistoryEvent{
-			Type:    payload.GetMetadata()["event_type"],
-			EventID: eventID,
-			Data:    converter.Payload{Metadata: payload.GetMetadata(), Data: payload.GetData()},
+			Type:    event.Type,
+			EventID: event.EventID,
+			Data:    converter.Payload{Metadata: event.Metadata, Data: event.Data},
 		})
 	}
 	return Task{
-		Token:            resp.GetTaskToken(),
-		WorkflowID:       resp.GetWorkflowId(),
-		RunID:            resp.GetRunId(),
-		ScheduledEventID: resp.GetScheduledEventId(),
-		StartedEventID:   resp.GetStartedEventId(),
-		Attempt:          resp.GetAttempt(),
+		Token:            task.Token,
+		WorkflowID:       task.WorkflowID,
+		RunID:            task.RunID,
+		ScheduledEventID: task.ScheduledEventID,
+		StartedEventID:   task.StartedEventID,
+		Attempt:          task.Attempt,
 		History:          history,
-		TaskTimeout:      time.Duration(resp.GetTaskTimeoutSeconds()) * time.Second,
+		TaskTimeout:      task.TaskTimeout,
 	}, nil
 }
 
@@ -66,19 +60,17 @@ func (c *Client) CompleteWorkflowTask(ctx context.Context, token []byte, command
 		return err
 	}
 	defer cancel()
-	wireCommands := make([]*chronos.WorkflowTaskCommand, 0, len(commands))
+	wireCommands := make([]wire.Command, 0, len(commands))
 	for _, command := range commands {
-		wireCommands = append(wireCommands, &chronos.WorkflowTaskCommand{
-			Kind:    command.Kind,
-			Result:  &chronos.Payload{Metadata: command.Result.Metadata, Data: command.Result.Data},
-			Failure: &chronos.Payload{Metadata: command.Failure.Metadata, Data: command.Failure.Data},
+		wireCommands = append(wireCommands, wire.Command{
+			Kind:            command.Kind,
+			ResultMetadata:  command.Result.Metadata,
+			ResultData:      command.Result.Data,
+			FailureMetadata: command.Failure.Metadata,
+			FailureData:     command.Failure.Data,
 		})
 	}
-	_, workerClient := c.Clients()
-	_, err = workerClient.CompleteWorkflowTask(callCtx, &chronos.CompleteWorkflowTaskRequest{
-		TaskToken: token, Commands: wireCommands,
-	})
-	if err != nil {
+	if err := c.Wire().CompleteWorkflowTask(callCtx, token, wireCommands); err != nil {
 		return c.TranslateError(err)
 	}
 	return nil
@@ -91,11 +83,7 @@ func (c *Client) FailWorkflowTask(ctx context.Context, token []byte, cause strin
 		return err
 	}
 	defer cancel()
-	_, workerClient := c.Clients()
-	_, err = workerClient.FailWorkflowTask(callCtx, &chronos.FailWorkflowTaskRequest{
-		TaskToken: token, Cause: cause,
-	})
-	return c.TranslateError(err)
+	return c.TranslateError(c.Wire().FailWorkflowTask(callCtx, token, cause))
 }
 
 // TimeoutWorkflowTask records a task timeout (section 7.2.6).
@@ -105,11 +93,7 @@ func (c *Client) TimeoutWorkflowTask(ctx context.Context, token []byte) error {
 		return err
 	}
 	defer cancel()
-	_, workerClient := c.Clients()
-	_, err = workerClient.TimeoutWorkflowTask(callCtx, &chronos.TimeoutWorkflowTaskRequest{
-		TaskToken: token,
-	})
-	return c.TranslateError(err)
+	return c.TranslateError(c.Wire().TimeoutWorkflowTask(callCtx, token))
 }
 
 // Task is one delivered workflow task (section 7.2 step 2).

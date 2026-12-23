@@ -5,31 +5,23 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
-	"strconv"
 	"sync"
 	"time"
 
-	"connectrpc.com/connect/v2"
-	"connectrpc.com/connect/v2/connecthttp"
-	chronos "github.com/hambosto/chronos/api/chronos"
-	chronosconnect "github.com/hambosto/chronos/api/chronos/chronosconnect"
 	"github.com/hambosto/chronos/sdk/converter"
+	"github.com/hambosto/chronos/sdk/internal/wire"
 	"go.uber.org/zap"
 )
 
 // Client is a Chronos client. It is safe for concurrent use;
 // construction performs no network I/O (the Connect clients are
-// built lazily on first use, section 9).
+// built lazily on first use by the wire layer, section 9/17).
 type Client struct {
-	opts     Options
-	logger   *zap.Logger
-	once     sync.Once
-	workflow chronosconnect.WorkflowServiceClient
-	worker   chronosconnect.WorkerServiceClient
-	http     *http.Client
-	closed   bool
-	mu       sync.Mutex
+	opts   Options
+	logger *zap.Logger
+	wire   *wire.Wire
+	closed bool
+	mu     sync.Mutex
 }
 
 // New constructs a Client over opts. It performs no network I/O.
@@ -77,22 +69,22 @@ func (c *Client) Close() error {
 	return nil
 }
 
-// Clients lazily builds the generated Connect clients over one
-// HTTP client carrying auth/identity headers (section 9: lazy
-// construction, no I/O at New).
-func (c *Client) Clients() (chronosconnect.WorkflowServiceClient, chronosconnect.WorkerServiceClient) {
-	c.once.Do(func() {
-		transport := &HeaderTransport{
-			base: http.DefaultTransport,
-			opts: c.opts,
-		}
-		c.http = &http.Client{Transport: transport}
-		transport2 := connecthttp.NewTransport(c.http, "http://"+c.opts.Host)
-		connectClient := connect.NewClient(transport2)
-		c.workflow = chronosconnect.NewWorkflowServiceClient(connectClient)
-		c.worker = chronosconnect.NewWorkerServiceClient(connectClient)
-	})
-	return c.workflow, c.worker
+// Wire returns the wire layer (lazily constructed on first use
+// with auth/identity headers, section 9). It is the sdk/internal
+// home for generated clients (section 17.2); public Client
+// signatures never name generated types.
+func (c *Client) Wire() *wire.Wire {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.wire == nil {
+		c.wire = wire.New(wire.Options{
+			Host:     c.opts.Host,
+			APIKey:   c.opts.APIKey,
+			Identity: c.opts.Identity,
+			Headers:  c.opts.Headers,
+		})
+	}
+	return c.wire
 }
 
 // CallContext applies the configured RPC timeout cap.
@@ -122,29 +114,24 @@ func (c *Client) TranslateError(err error) error {
 	if err == nil {
 		return nil
 	}
-	if connectErr, ok := errors.AsType[*connect.Error](err); ok {
-		switch connectErr.Code() {
-		case connect.CodeAlreadyExists:
-			return fmt.Errorf("client: %w: %s", ErrWorkflowAlreadyStarted, connectErr.Message())
-		case connect.CodeFailedPrecondition:
-			if connectErr.Message() == "stale workflow task token" {
-				return fmt.Errorf("client: %w: %s", ErrStaleTaskToken, connectErr.Message())
+	if wireErr, ok := errors.AsType[*wire.Error](err); ok {
+		switch wireErr.Code {
+		case "already_exists":
+			return fmt.Errorf("client: %w: %s", ErrWorkflowAlreadyStarted, wireErr.Message)
+		case "failed_precondition":
+			if wireErr.Message == "stale workflow task token" {
+				return fmt.Errorf("client: %w: %s", ErrStaleTaskToken, wireErr.Message)
 			}
-			return &ServerError{Code: connectErr.Code().String(), Detail: connectErr.Message(), Cause: err}
-		case connect.CodeNotFound:
-			if connectErr.Message() == "namespace not found" {
-				return fmt.Errorf("client: %w: %s", ErrNamespaceNotFound, connectErr.Message())
+			return &ServerError{Code: wireErr.Code, Detail: wireErr.Message, Cause: err}
+		case "not_found":
+			if wireErr.Message == "namespace not found" {
+				return fmt.Errorf("client: %w: %s", ErrNamespaceNotFound, wireErr.Message)
 			}
-			return fmt.Errorf("client: %w: %s", ErrExecutionNotFound, connectErr.Message())
-		case connect.CodeResourceExhausted:
-			return fmt.Errorf("client: %w: %s", ErrResourceExhausted, connectErr.Message())
-		case connect.CodeCanceled, connect.CodeUnknown, connect.CodeInvalidArgument,
-			connect.CodeDeadlineExceeded, connect.CodePermissionDenied, connect.CodeAborted,
-			connect.CodeOutOfRange, connect.CodeUnimplemented, connect.CodeInternal,
-			connect.CodeUnavailable, connect.CodeDataLoss, connect.CodeUnauthenticated:
-			return &ServerError{Code: connectErr.Code().String(), Detail: connectErr.Message(), Cause: err}
+			return fmt.Errorf("client: %w: %s", ErrExecutionNotFound, wireErr.Message)
+		case "resource_exhausted":
+			return fmt.Errorf("client: %w: %s", ErrResourceExhausted, wireErr.Message)
 		default:
-			return &ServerError{Code: connectErr.Code().String(), Detail: connectErr.Message(), Cause: err}
+			return &ServerError{Code: wireErr.Code, Detail: wireErr.Message, Cause: err}
 		}
 	}
 	// Context errors keep their identity under ServerError.Unwrap
@@ -154,28 +141,6 @@ func (c *Client) TranslateError(err error) error {
 		return &ServerError{Code: "canceled", Detail: err.Error(), Cause: err}
 	}
 	return &ServerError{Code: "unknown", Detail: err.Error(), Cause: err}
-}
-
-// HeaderTransport injects bearer/identity/custom headers on every
-// request (no header is ever dropped silently).
-type HeaderTransport struct {
-	base http.RoundTripper
-	opts Options
-}
-
-// RoundTrip clones the request and stamps the configured headers.
-func (t *HeaderTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	cloned := req.Clone(req.Context())
-	if t.opts.APIKey != "" {
-		cloned.Header.Set("Authorization", "Bearer "+t.opts.APIKey)
-	}
-	if t.opts.Identity != "" {
-		cloned.Header.Set("X-Chronos-Identity", t.opts.Identity)
-	}
-	for key, value := range t.opts.Headers {
-		cloned.Header.Set(key, value)
-	}
-	return t.base.RoundTrip(cloned)
 }
 
 // WorkflowOptions carries one workflow start (section 9).
@@ -292,21 +257,21 @@ func (c *Client) ExecuteWorkflow(ctx context.Context, opts WorkflowOptions) (*Wo
 	if err != nil {
 		return nil, err
 	}
-	workflowClient, _ := c.Clients()
-	resp, err := workflowClient.StartWorkflow(callCtx, &chronos.StartWorkflowRequest{
+	runID, err := c.Wire().StartWorkflow(callCtx, wire.StartRequest{
 		Namespace:          c.opts.Namespace,
-		WorkflowId:         opts.ID,
+		WorkflowID:         opts.ID,
 		TaskQueue:          opts.TaskQueue,
 		WorkflowType:       opts.WorkflowType,
-		Input:              &chronos.Payload{Metadata: input.Metadata, Data: input.Data},
-		RequestId:          opts.RequestID,
+		InputMetadata:      input.Metadata,
+		InputData:          input.Data,
+		RequestID:          opts.RequestID,
 		Identity:           c.opts.Identity,
 		TaskTimeoutSeconds: int64(opts.TaskTimeout / time.Second),
 	})
 	if err != nil {
 		return nil, c.TranslateError(err)
 	}
-	return &WorkflowHandle{client: c, id: opts.ID, runID: resp.GetRunId()}, nil
+	return &WorkflowHandle{client: c, id: opts.ID, runID: runID}, nil
 }
 
 // Workflow returns a handle for an existing execution by ID (no
@@ -322,19 +287,16 @@ func (c *Client) DescribeWorkflow(ctx context.Context, workflowID string) (Workf
 		return WorkflowExecutionDescription{}, err
 	}
 	defer cancel()
-	workflowClient, _ := c.Clients()
 	// Run ID is unknown here; describe by workflow ID resolves
 	// the current run server-side via the empty run_id handling
 	// in the gateway (M2.4: current-run lookup).
-	resp, err := workflowClient.DescribeWorkflow(callCtx, &chronos.DescribeWorkflowRequest{
-		Namespace: c.opts.Namespace, WorkflowId: workflowID,
-	})
+	status, err := c.Wire().DescribeWorkflow(callCtx, c.opts.Namespace, workflowID)
 	if err != nil {
 		return WorkflowExecutionDescription{}, c.TranslateError(err)
 	}
 	return WorkflowExecutionDescription{
-		ID: workflowID, Status: resp.GetStatus(),
-		RawResponse: []byte(resp.GetStatus()),
+		ID: workflowID, Status: status,
+		RawResponse: []byte(status),
 	}, nil
 }
 
@@ -345,23 +307,16 @@ func (c *Client) GetHistory(ctx context.Context, workflowID string) ([]HistoryEv
 		return nil, err
 	}
 	defer cancel()
-	workflowClient, _ := c.Clients()
-	resp, err := workflowClient.GetHistory(callCtx, &chronos.GetHistoryRequest{
-		Namespace: c.opts.Namespace, WorkflowId: workflowID,
-	})
+	wireEvents, err := c.Wire().GetHistory(callCtx, c.opts.Namespace, workflowID)
 	if err != nil {
 		return nil, c.TranslateError(err)
 	}
-	events := make([]HistoryEvent, 0, len(resp.GetEvents()))
-	for _, payload := range resp.GetEvents() {
-		eventID, parseErr := strconv.ParseInt(payload.GetMetadata()["event_id"], 10, 64)
-		if parseErr != nil {
-			eventID = 0
-		}
+	events := make([]HistoryEvent, 0, len(wireEvents))
+	for _, event := range wireEvents {
 		events = append(events, HistoryEvent{
-			Type:    payload.GetMetadata()["event_type"],
-			EventID: eventID,
-			Data:    converter.Payload{Metadata: payload.GetMetadata(), Data: payload.GetData()},
+			Type:    event.Type,
+			EventID: event.EventID,
+			Data:    converter.Payload{Metadata: event.Metadata, Data: event.Data},
 		})
 	}
 	return events, nil
