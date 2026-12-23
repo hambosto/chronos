@@ -1,0 +1,10 @@
+DROP TABLE IF EXISTS api_keys;
+DROP TABLE IF EXISTS indexed_attribute_defs;
+DROP TABLE IF EXISTS catalog;
+DROP TABLE IF EXISTS outbox_tasks;
+DROP TABLE IF EXISTS timer_tasks;
+DROP TABLE IF EXISTS queue_tasks;
+DROP TABLE IF EXISTS history_events;
+DROP TABLE IF EXISTS executions;
+DROP TABLE IF EXISTS current_executions;
+DROP TABLE IF EXISTS namespaces;

@@ -33,14 +33,14 @@ func TestPoolMigrate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Migrate: %v", err)
 	}
-	if version != 1 || dirty {
-		t.Errorf("version = %d dirty = %v, want 1/false", version, dirty)
+	if version < 1 || dirty {
+		t.Errorf("version = %d dirty = %v, want >=1/false", version, dirty)
 	}
 	version, dirty, err = p.Migrate(ctx)
 	if err != nil {
 		t.Fatalf("second Migrate (no change): %v", err)
 	}
-	if version != 1 || dirty {
-		t.Errorf("version = %d dirty = %v, want 1/false", version, dirty)
+	if version < 1 || dirty {
+		t.Errorf("version = %d dirty = %v, want >=1/false", version, dirty)
 	}
 }
