@@ -1,32 +1,41 @@
 name: release (rolling, skeleton)
 
-# Rolling release (section 19): every merge to main produces GoReleaser
-# snapshot artifacts identified by VCS revision only — no versions, no
-# tags. The full pipeline lands with M12.3; this skeleton validates the
-# config so the wiring is proven early.
+# Best practices: see ci.yml header. Rolling release (section 19):
+# every merge to main produces GoReleaser snapshot artifacts identified
+# by VCS revision only — no versions, no tags. The full pipeline
+# (GHCR push, SBOM/provenance) lands with M12.3; this skeleton validates
+# the config so the wiring is proven early.
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  packages: write
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   snapshot:
     name: goreleaser snapshot (dry-run)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # packages: write -- enabled at M12.3 when GHCR push lands.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: "1.27"
+          go-version-file: go.mod
           cache: true
-      - name: Install goreleaser (@latest)
+          cache-dependency-path: go.sum
+      - name: Install goreleaser (@latest, project rule)
         run: go install github.com/goreleaser/goreleaser/v2@latest
       - name: Validate config
         run: goreleaser check

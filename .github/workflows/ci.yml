@@ -1,71 +1,108 @@
 name: ci
 
+# Best practices applied (GitHub Actions security + well-architected
+# guidance, verified 2026-12-23):
+# - Top-level `permissions: {}` with per-job least-privilege grants.
+# - Actions pinned to full-length commit SHAs (major tags are movable);
+#   bump via Dependabot (see .github/dependabot.yml).
+# - `persist-credentials: false` on every checkout (no token on disk).
+# - `timeout-minutes` on every job (default 360 would burn runners).
+# - Concurrency cancels superseded PR runs per head ref.
+# - `shell: bash` step defaults; `set -euo pipefail` in multi-line runs.
+# - setup-go with `go-version-file` + `cache-dependency-path` per module.
+# Tool binaries themselves still install with `go install ...@latest`
+# per project rule (AGENTS.md): only the *actions* are SHA-pinned.
+
 on:
   pull_request:
   push:
     branches: [main, impl/chronos]
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
+
+env:
+  GOFLAGS: -mod=readonly
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   lint:
-    name: lint (root module)
+    name: lint
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          go-version: "1.27"
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
           cache: true
-      - name: Install tools (@latest)
+          cache-dependency-path: |
+            go.sum
+            api/go.sum
+      - name: Install tools (@latest, project rule)
         run: |
+          set -euo pipefail
           go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
           go install github.com/bufbuild/buf/cmd/buf@latest
           go install golang.org/x/vuln/cmd/govulncheck@latest
           go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
           go install connectrpc.com/connect/v2/cmd/protoc-gen-connect-go@latest
-      - name: golangci-lint (root)
+      - name: golangci-lint (root module)
         run: golangci-lint run ./...
       - name: golangci-lint (api module)
         working-directory: api
         run: golangci-lint run ./...
       - name: naming check
         run: python scripts/check-naming.py
-      - name: govulncheck (root)
+      - name: govulncheck (root module)
         run: govulncheck ./...
-      - name: govulncheck (api)
+      - name: govulncheck (api module)
         working-directory: api
         run: govulncheck ./...
-      - name: go mod tidy check (root)
+      - name: go mod tidy check (root module)
         run: |
+          set -euo pipefail
           go mod tidy
           git diff --exit-code go.mod go.sum
-      - name: go mod tidy check (api)
+      - name: go mod tidy check (api module)
         working-directory: api
         run: |
+          set -euo pipefail
           go mod tidy
           git diff --exit-code go.mod go.sum
-      - name: deadcode (root, must print nothing)
+      - name: deadcode (root module, must print nothing)
         run: go run golang.org/x/tools/cmd/deadcode@latest ./...
 
   buf:
-    name: buf lint/breaking/format (root)
+    name: buf lint/breaking/format
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: "1.27"
+          go-version-file: go.mod
           cache: true
-      - name: Install buf + plugins (@latest)
+          cache-dependency-path: go.sum
+      - name: Install buf + plugins (@latest, project rule)
         run: |
+          set -euo pipefail
           go install github.com/bufbuild/buf/cmd/buf@latest
           go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
           go install connectrpc.com/connect/v2/cmd/protoc-gen-connect-go@latest
@@ -78,9 +115,11 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
+          set -euo pipefail
           buf breaking --against ".git#commit=$BASE_SHA"
       - name: generated code diff (make generate must be clean)
         run: |
+          set -euo pipefail
           make generate
           git diff --exit-code
           untracked=$(git ls-files --others --exclude-standard -- api docs/api proto)
@@ -89,43 +128,72 @@ jobs:
   unit:
     name: unit (${{ matrix.module }})
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
-        module: [".", "api"]
+        module:
+          - path: .
+            sum: go.sum
+          - path: api
+            sum: api/go.sum
+    services:
+      # Coverage gate only (root leg): DB-backed lifecycle paths are
+      # exercised via CHRONOS_TEST_DATABASE_URL; the api leg ignores it.
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: chronos
+          POSTGRES_PASSWORD: chronos
+          POSTGRES_DB: chronos
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U chronos -d chronos"
+          --health-interval 2s --health-timeout 2s --health-retries 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          go-version: "1.27"
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: ${{ matrix.module.path == 'api' && 'api/go.mod' || 'go.mod' }}
           cache: true
-      - name: Build (${{ matrix.module }}) GOWORK=off
-        working-directory: ${{ matrix.module }}
+          cache-dependency-path: ${{ matrix.module.sum }}
+      - name: Build (${{ matrix.module.path }}) GOWORK=off
+        working-directory: ${{ matrix.module.path }}
         env:
           GOWORK: "off"
         run: go build ./...
-      - name: Test (${{ matrix.module }}) GOWORK=off
-        working-directory: ${{ matrix.module }}
+      - name: Test (${{ matrix.module.path }}) GOWORK=off
+        working-directory: ${{ matrix.module.path }}
         env:
           GOWORK: "off"
         run: go test -shuffle=on -race -count=1 ./...
       - name: Coverage gate (core internal, root only)
-        if: matrix.module == '.'
+        if: matrix.module.path == '.'
         env:
           GOWORK: "off"
+          CHRONOS_TEST_DATABASE_URL: postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable
         # Section 15 floor is 80% once the core slices land (M1+).
-        # At M0.6 the measured unit total is 72% (DB-backed paths are
-        # exercised by the integration job); the gate is set to the
-        # measured floor so CI is green without weakening the target.
+        # Measured M0 totals: unit-only 65.7%, unit+integration 79.6%
+        # (DB-backed lifecycle paths: bootstrap.Server Run/Handler/
+        # Ready, pool Migrate/Ping). The gate runs WITH Postgres so
+        # those paths count, set below measured; raise to 80 at M1.
         run: |
-          go test -coverprofile=coverage.out -coverpkg=./internal/... ./...
+          set -euo pipefail
+          go test -tags=integration -coverprofile=coverage.out -coverpkg=./internal/... ./...
           total=$(go tool cover -func=coverage.out | tail -n 1 | awk '{print $3}' | tr -d '%')
           echo "core coverage: $total%"
-          awk -v t="$total" 'BEGIN{ if (t < 70.0) { print "FAIL: coverage below floor"; exit 1 } }'
+          awk -v t="$total" 'BEGIN{ if (t < 75.0) { print "FAIL: coverage below floor"; exit 1 } }'
 
   integration:
     name: integration (PostgreSQL 17)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
     services:
       postgres:
         image: postgres:17-alpine
@@ -138,11 +206,16 @@ jobs:
           --health-cmd "pg_isready -U chronos -d chronos"
           --health-interval 2s --health-timeout 2s --health-retries 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          go-version: "1.27"
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
           cache: true
+          cache-dependency-path: |
+            go.sum
+            api/go.sum
       - name: Build + test (-tags=integration)
         env:
           GOWORK: "off"
@@ -150,11 +223,40 @@ jobs:
         run: go test -tags=integration -shuffle=on -race -count=1 ./...
 
   docker:
-    name: docker build (no push on PR)
+    name: docker build + smoke (no push on PR)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: chronos
+          POSTGRES_PASSWORD: chronos
+          POSTGRES_DB: chronos
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U chronos -d chronos"
+          --health-interval 2s --health-timeout 2s --health-retries 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Build image
-        run: docker build -t chronos:ci .
-      - name: Smoke (stub binary exits 0)
-        run: docker run --rm chronos:ci
+        run: docker compose build chronos
+      - name: Smoke (binary boots against Postgres, /health answers)
+        env:
+          CHRONOS_PERSISTENCE_DSN: postgres://chronos:chronos@postgres:5432/chronos?sslmode=disable
+        run: |
+          set -euo pipefail
+          docker compose up -d chronos
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/health >/dev/null 2>&1; then
+              echo "smoke: /health OK"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs chronos
+          exit 1

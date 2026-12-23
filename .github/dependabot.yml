@@ -1,0 +1,14 @@
+# Dependabot keeps the SHA-pinned actions current (GitHub security
+# guidance: SHA pinning + Dependabot version updates). Tool binaries
+# themselves float at @latest per project rule (AGENTS.md).
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns:
+          - "*"

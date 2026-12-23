@@ -1,17 +1,27 @@
 name: nightly
 
+# Best practices: see ci.yml header. Nightly jobs get longer timeouts
+# (torture/fuzz/bench are unbounded-by-design work) but still capped,
+# and never cancel-in-progress (a superseded nightly is harmless).
+
 on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   torture:
     name: torture + conformance (PostgreSQL 17)
     runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
     services:
       postgres:
         image: postgres:17-alpine
@@ -24,11 +34,16 @@ jobs:
           --health-cmd "pg_isready -U chronos -d chronos"
           --health-interval 2s --health-timeout 2s --health-retries 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          go-version: "1.27"
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
           cache: true
+          cache-dependency-path: |
+            go.sum
+            api/go.sum
       - name: Conformance + torture (-tags=integration)
         env:
           GOWORK: "off"
@@ -38,12 +53,18 @@ jobs:
   fuzz:
     name: timed fuzz (parser)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          go-version: "1.27"
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
           cache: true
+          cache-dependency-path: go.sum
       - name: Fuzz seeds (catalog filter parser lands with V01)
         env:
           GOWORK: "off"
@@ -52,13 +73,19 @@ jobs:
   bench:
     name: benchmarks (benchstat)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          go-version: "1.27"
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
           cache: true
-      - name: Install benchstat (@latest)
+          cache-dependency-path: go.sum
+      - name: Install benchstat (@latest, project rule)
         run: go install golang.org/x/perf/cmd/benchstat@latest
       - name: Benchmarks
         env:
