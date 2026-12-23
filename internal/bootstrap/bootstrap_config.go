@@ -13,6 +13,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/gin-gonic/gin"
+	"github.com/hambosto/chronos/internal/administration"
 	"github.com/hambosto/chronos/internal/configuration"
 	"github.com/hambosto/chronos/internal/gateway"
 	"github.com/hambosto/chronos/internal/observability"
@@ -42,6 +43,7 @@ type Server struct {
 	logger  *zap.Logger
 	pool    *pool.Pool
 	bundle  *repository.Bundle
+	admin   *administration.Service
 	metrics http.Handler
 	server  configuration.ServerConfig
 	http    *gateway.Server
@@ -105,10 +107,12 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 	rest.GET("/metrics", func(c *gin.Context) {
 		metricsHandler.ServeHTTP(c.Writer, c.Request)
 	})
+	bundle := repository.New(p.PGX())
 	s := &Server{
 		logger:  logger,
 		pool:    p,
-		bundle:  repository.New(p.PGX()),
+		bundle:  bundle,
+		admin:   administration.New(bundle),
 		metrics: metricsHandler,
 		server:  cfg.Server,
 	}
@@ -183,4 +187,9 @@ func (s *Server) Ready() bool {
 // section 18a.6) for handler wiring by later milestones.
 func (s *Server) Bundle() *repository.Bundle {
 	return s.bundle
+}
+
+// Administration returns the namespace administration service.
+func (s *Server) Administration() *administration.Service {
+	return s.admin
 }

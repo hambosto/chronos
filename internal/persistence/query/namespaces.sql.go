@@ -120,13 +120,13 @@ func (q *Queries) InsertNamespace(ctx context.Context, arg InsertNamespaceParams
 
 const listNamespaces = `-- name: ListNamespaces :many
 SELECT id, name, retention_days, description, is_global, active_cluster, archival, state, restore_record, capability_overrides, custom_indexed_attribute_aliases, created_at FROM namespaces
-WHERE ($1 IS NULL OR name LIKE $1 || '%')
+WHERE name LIKE ($1 || '%')
 ORDER BY name
 LIMIT $3 OFFSET $2
 `
 
 type ListNamespacesParams struct {
-	NamePrefix  interface{}
+	NamePrefix  *string
 	OffsetCount int32
 	LimitCount  int32
 }

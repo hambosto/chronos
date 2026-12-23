@@ -25,6 +25,12 @@ type RegisterNamespaceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	RetentionDays int64                  `protobuf:"varint,3,opt,name=retention_days,json=retentionDays,proto3" json:"retention_days,omitempty"`
+	IsGlobal      bool                   `protobuf:"varint,4,opt,name=is_global,json=isGlobal,proto3" json:"is_global,omitempty"`
+	ActiveCluster string                 `protobuf:"bytes,5,opt,name=active_cluster,json=activeCluster,proto3" json:"active_cluster,omitempty"`
+	Clusters      []string               `protobuf:"bytes,6,rep,name=clusters,proto3" json:"clusters,omitempty"`
+	Data          map[string]string      `protobuf:"bytes,7,rep,name=data,proto3" json:"data,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Email         string                 `protobuf:"bytes,8,opt,name=email,proto3" json:"email,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -73,9 +79,52 @@ func (x *RegisterNamespaceRequest) GetDescription() string {
 	return ""
 }
 
+func (x *RegisterNamespaceRequest) GetRetentionDays() int64 {
+	if x != nil {
+		return x.RetentionDays
+	}
+	return 0
+}
+
+func (x *RegisterNamespaceRequest) GetIsGlobal() bool {
+	if x != nil {
+		return x.IsGlobal
+	}
+	return false
+}
+
+func (x *RegisterNamespaceRequest) GetActiveCluster() string {
+	if x != nil {
+		return x.ActiveCluster
+	}
+	return ""
+}
+
+func (x *RegisterNamespaceRequest) GetClusters() []string {
+	if x != nil {
+		return x.Clusters
+	}
+	return nil
+}
+
+func (x *RegisterNamespaceRequest) GetData() map[string]string {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+func (x *RegisterNamespaceRequest) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
 type RegisterNamespaceResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -113,6 +162,13 @@ func (*RegisterNamespaceResponse) Descriptor() ([]byte, []int) {
 func (x *RegisterNamespaceResponse) GetId() string {
 	if x != nil {
 		return x.Id
+	}
+	return ""
+}
+
+func (x *RegisterNamespaceResponse) GetName() string {
+	if x != nil {
+		return x.Name
 	}
 	return ""
 }
@@ -169,15 +225,132 @@ func (x *DescribeNamespaceRequest) GetId() string {
 	return ""
 }
 
+type NamespaceInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	State         string                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	RetentionDays int64                  `protobuf:"varint,4,opt,name=retention_days,json=retentionDays,proto3" json:"retention_days,omitempty"`
+	Description   string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	IsGlobal      bool                   `protobuf:"varint,6,opt,name=is_global,json=isGlobal,proto3" json:"is_global,omitempty"`
+	ActiveCluster string                 `protobuf:"bytes,7,opt,name=active_cluster,json=activeCluster,proto3" json:"active_cluster,omitempty"`
+	Clusters      []string               `protobuf:"bytes,8,rep,name=clusters,proto3" json:"clusters,omitempty"`
+	Data          map[string]string      `protobuf:"bytes,9,rep,name=data,proto3" json:"data,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Email         string                 `protobuf:"bytes,10,opt,name=email,proto3" json:"email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NamespaceInfo) Reset() {
+	*x = NamespaceInfo{}
+	mi := &file_chronos_namespace_service_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NamespaceInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NamespaceInfo) ProtoMessage() {}
+
+func (x *NamespaceInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_chronos_namespace_service_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NamespaceInfo.ProtoReflect.Descriptor instead.
+func (*NamespaceInfo) Descriptor() ([]byte, []int) {
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *NamespaceInfo) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *NamespaceInfo) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *NamespaceInfo) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *NamespaceInfo) GetRetentionDays() int64 {
+	if x != nil {
+		return x.RetentionDays
+	}
+	return 0
+}
+
+func (x *NamespaceInfo) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *NamespaceInfo) GetIsGlobal() bool {
+	if x != nil {
+		return x.IsGlobal
+	}
+	return false
+}
+
+func (x *NamespaceInfo) GetActiveCluster() string {
+	if x != nil {
+		return x.ActiveCluster
+	}
+	return ""
+}
+
+func (x *NamespaceInfo) GetClusters() []string {
+	if x != nil {
+		return x.Clusters
+	}
+	return nil
+}
+
+func (x *NamespaceInfo) GetData() map[string]string {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+func (x *NamespaceInfo) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
 type DescribeNamespaceResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	NamespaceInfo *NamespaceInfo         `protobuf:"bytes,1,opt,name=namespace_info,json=namespaceInfo,proto3" json:"namespace_info,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DescribeNamespaceResponse) Reset() {
 	*x = DescribeNamespaceResponse{}
-	mi := &file_chronos_namespace_service_proto_msgTypes[3]
+	mi := &file_chronos_namespace_service_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -189,7 +362,7 @@ func (x *DescribeNamespaceResponse) String() string {
 func (*DescribeNamespaceResponse) ProtoMessage() {}
 
 func (x *DescribeNamespaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_namespace_service_proto_msgTypes[3]
+	mi := &file_chronos_namespace_service_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -202,18 +375,27 @@ func (x *DescribeNamespaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeNamespaceResponse.ProtoReflect.Descriptor instead.
 func (*DescribeNamespaceResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{3}
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *DescribeNamespaceResponse) GetNamespaceInfo() *NamespaceInfo {
+	if x != nil {
+		return x.NamespaceInfo
+	}
+	return nil
 }
 
 type ListNamespacesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	PageToken     string                 `protobuf:"bytes,1,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	PageSize      int32                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListNamespacesRequest) Reset() {
 	*x = ListNamespacesRequest{}
-	mi := &file_chronos_namespace_service_proto_msgTypes[4]
+	mi := &file_chronos_namespace_service_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -225,7 +407,7 @@ func (x *ListNamespacesRequest) String() string {
 func (*ListNamespacesRequest) ProtoMessage() {}
 
 func (x *ListNamespacesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_namespace_service_proto_msgTypes[4]
+	mi := &file_chronos_namespace_service_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -238,18 +420,34 @@ func (x *ListNamespacesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNamespacesRequest.ProtoReflect.Descriptor instead.
 func (*ListNamespacesRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{4}
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ListNamespacesRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+func (x *ListNamespacesRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
 }
 
 type ListNamespacesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	Namespaces    []*NamespaceInfo       `protobuf:"bytes,1,rep,name=namespaces,proto3" json:"namespaces,omitempty"`
+	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListNamespacesResponse) Reset() {
 	*x = ListNamespacesResponse{}
-	mi := &file_chronos_namespace_service_proto_msgTypes[5]
+	mi := &file_chronos_namespace_service_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -261,7 +459,7 @@ func (x *ListNamespacesResponse) String() string {
 func (*ListNamespacesResponse) ProtoMessage() {}
 
 func (x *ListNamespacesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_namespace_service_proto_msgTypes[5]
+	mi := &file_chronos_namespace_service_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -274,19 +472,39 @@ func (x *ListNamespacesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNamespacesResponse.ProtoReflect.Descriptor instead.
 func (*ListNamespacesResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{5}
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ListNamespacesResponse) GetNamespaces() []*NamespaceInfo {
+	if x != nil {
+		return x.Namespaces
+	}
+	return nil
+}
+
+func (x *ListNamespacesResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
 }
 
 type UpdateNamespaceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	RetentionDays *int64                 `protobuf:"varint,3,opt,name=retention_days,json=retentionDays,proto3,oneof" json:"retention_days,omitempty"`
+	IsGlobal      *bool                  `protobuf:"varint,4,opt,name=is_global,json=isGlobal,proto3,oneof" json:"is_global,omitempty"`
+	ActiveCluster *string                `protobuf:"bytes,5,opt,name=active_cluster,json=activeCluster,proto3,oneof" json:"active_cluster,omitempty"`
+	Clusters      []string               `protobuf:"bytes,6,rep,name=clusters,proto3" json:"clusters,omitempty"`
+	Data          map[string]string      `protobuf:"bytes,7,rep,name=data,proto3" json:"data,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateNamespaceRequest) Reset() {
 	*x = UpdateNamespaceRequest{}
-	mi := &file_chronos_namespace_service_proto_msgTypes[6]
+	mi := &file_chronos_namespace_service_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -298,7 +516,7 @@ func (x *UpdateNamespaceRequest) String() string {
 func (*UpdateNamespaceRequest) ProtoMessage() {}
 
 func (x *UpdateNamespaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_namespace_service_proto_msgTypes[6]
+	mi := &file_chronos_namespace_service_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -311,7 +529,7 @@ func (x *UpdateNamespaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateNamespaceRequest.ProtoReflect.Descriptor instead.
 func (*UpdateNamespaceRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{6}
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *UpdateNamespaceRequest) GetName() string {
@@ -321,15 +539,58 @@ func (x *UpdateNamespaceRequest) GetName() string {
 	return ""
 }
 
+func (x *UpdateNamespaceRequest) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *UpdateNamespaceRequest) GetRetentionDays() int64 {
+	if x != nil && x.RetentionDays != nil {
+		return *x.RetentionDays
+	}
+	return 0
+}
+
+func (x *UpdateNamespaceRequest) GetIsGlobal() bool {
+	if x != nil && x.IsGlobal != nil {
+		return *x.IsGlobal
+	}
+	return false
+}
+
+func (x *UpdateNamespaceRequest) GetActiveCluster() string {
+	if x != nil && x.ActiveCluster != nil {
+		return *x.ActiveCluster
+	}
+	return ""
+}
+
+func (x *UpdateNamespaceRequest) GetClusters() []string {
+	if x != nil {
+		return x.Clusters
+	}
+	return nil
+}
+
+func (x *UpdateNamespaceRequest) GetData() map[string]string {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
 type UpdateNamespaceResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	NamespaceInfo *NamespaceInfo         `protobuf:"bytes,1,opt,name=namespace_info,json=namespaceInfo,proto3" json:"namespace_info,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateNamespaceResponse) Reset() {
 	*x = UpdateNamespaceResponse{}
-	mi := &file_chronos_namespace_service_proto_msgTypes[7]
+	mi := &file_chronos_namespace_service_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -341,7 +602,7 @@ func (x *UpdateNamespaceResponse) String() string {
 func (*UpdateNamespaceResponse) ProtoMessage() {}
 
 func (x *UpdateNamespaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_namespace_service_proto_msgTypes[7]
+	mi := &file_chronos_namespace_service_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -354,7 +615,14 @@ func (x *UpdateNamespaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateNamespaceResponse.ProtoReflect.Descriptor instead.
 func (*UpdateNamespaceResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{7}
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *UpdateNamespaceResponse) GetNamespaceInfo() *NamespaceInfo {
+	if x != nil {
+		return x.NamespaceInfo
+	}
+	return nil
 }
 
 type DeprecateNamespaceRequest struct {
@@ -366,7 +634,7 @@ type DeprecateNamespaceRequest struct {
 
 func (x *DeprecateNamespaceRequest) Reset() {
 	*x = DeprecateNamespaceRequest{}
-	mi := &file_chronos_namespace_service_proto_msgTypes[8]
+	mi := &file_chronos_namespace_service_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -378,7 +646,7 @@ func (x *DeprecateNamespaceRequest) String() string {
 func (*DeprecateNamespaceRequest) ProtoMessage() {}
 
 func (x *DeprecateNamespaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_namespace_service_proto_msgTypes[8]
+	mi := &file_chronos_namespace_service_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -391,7 +659,7 @@ func (x *DeprecateNamespaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeprecateNamespaceRequest.ProtoReflect.Descriptor instead.
 func (*DeprecateNamespaceRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{8}
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *DeprecateNamespaceRequest) GetName() string {
@@ -409,7 +677,7 @@ type DeprecateNamespaceResponse struct {
 
 func (x *DeprecateNamespaceResponse) Reset() {
 	*x = DeprecateNamespaceResponse{}
-	mi := &file_chronos_namespace_service_proto_msgTypes[9]
+	mi := &file_chronos_namespace_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -421,7 +689,7 @@ func (x *DeprecateNamespaceResponse) String() string {
 func (*DeprecateNamespaceResponse) ProtoMessage() {}
 
 func (x *DeprecateNamespaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_namespace_service_proto_msgTypes[9]
+	mi := &file_chronos_namespace_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -434,19 +702,20 @@ func (x *DeprecateNamespaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeprecateNamespaceResponse.ProtoReflect.Descriptor instead.
 func (*DeprecateNamespaceResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{9}
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{10}
 }
 
 type DeleteNamespaceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Confirm       bool                   `protobuf:"varint,2,opt,name=confirm,proto3" json:"confirm,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DeleteNamespaceRequest) Reset() {
 	*x = DeleteNamespaceRequest{}
-	mi := &file_chronos_namespace_service_proto_msgTypes[10]
+	mi := &file_chronos_namespace_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -458,7 +727,7 @@ func (x *DeleteNamespaceRequest) String() string {
 func (*DeleteNamespaceRequest) ProtoMessage() {}
 
 func (x *DeleteNamespaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_namespace_service_proto_msgTypes[10]
+	mi := &file_chronos_namespace_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -471,7 +740,7 @@ func (x *DeleteNamespaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteNamespaceRequest.ProtoReflect.Descriptor instead.
 func (*DeleteNamespaceRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{10}
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DeleteNamespaceRequest) GetName() string {
@@ -479,6 +748,13 @@ func (x *DeleteNamespaceRequest) GetName() string {
 		return x.Name
 	}
 	return ""
+}
+
+func (x *DeleteNamespaceRequest) GetConfirm() bool {
+	if x != nil {
+		return x.Confirm
+	}
+	return false
 }
 
 type DeleteNamespaceResponse struct {
@@ -489,7 +765,7 @@ type DeleteNamespaceResponse struct {
 
 func (x *DeleteNamespaceResponse) Reset() {
 	*x = DeleteNamespaceResponse{}
-	mi := &file_chronos_namespace_service_proto_msgTypes[11]
+	mi := &file_chronos_namespace_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -501,7 +777,7 @@ func (x *DeleteNamespaceResponse) String() string {
 func (*DeleteNamespaceResponse) ProtoMessage() {}
 
 func (x *DeleteNamespaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_namespace_service_proto_msgTypes[11]
+	mi := &file_chronos_namespace_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -514,7 +790,7 @@ func (x *DeleteNamespaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteNamespaceResponse.ProtoReflect.Descriptor instead.
 func (*DeleteNamespaceResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{11}
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{12}
 }
 
 type FailoverNamespaceRequest struct {
@@ -527,7 +803,7 @@ type FailoverNamespaceRequest struct {
 
 func (x *FailoverNamespaceRequest) Reset() {
 	*x = FailoverNamespaceRequest{}
-	mi := &file_chronos_namespace_service_proto_msgTypes[12]
+	mi := &file_chronos_namespace_service_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -539,7 +815,7 @@ func (x *FailoverNamespaceRequest) String() string {
 func (*FailoverNamespaceRequest) ProtoMessage() {}
 
 func (x *FailoverNamespaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_namespace_service_proto_msgTypes[12]
+	mi := &file_chronos_namespace_service_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -552,7 +828,7 @@ func (x *FailoverNamespaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FailoverNamespaceRequest.ProtoReflect.Descriptor instead.
 func (*FailoverNamespaceRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{12}
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *FailoverNamespaceRequest) GetName() string {
@@ -577,7 +853,7 @@ type FailoverNamespaceResponse struct {
 
 func (x *FailoverNamespaceResponse) Reset() {
 	*x = FailoverNamespaceResponse{}
-	mi := &file_chronos_namespace_service_proto_msgTypes[13]
+	mi := &file_chronos_namespace_service_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -589,7 +865,7 @@ func (x *FailoverNamespaceResponse) String() string {
 func (*FailoverNamespaceResponse) ProtoMessage() {}
 
 func (x *FailoverNamespaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_namespace_service_proto_msgTypes[13]
+	mi := &file_chronos_namespace_service_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -602,7 +878,7 @@ func (x *FailoverNamespaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FailoverNamespaceResponse.ProtoReflect.Descriptor instead.
 func (*FailoverNamespaceResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{13}
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{14}
 }
 
 type SoftDeleteNamespaceRequest struct {
@@ -614,7 +890,7 @@ type SoftDeleteNamespaceRequest struct {
 
 func (x *SoftDeleteNamespaceRequest) Reset() {
 	*x = SoftDeleteNamespaceRequest{}
-	mi := &file_chronos_namespace_service_proto_msgTypes[14]
+	mi := &file_chronos_namespace_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -626,7 +902,7 @@ func (x *SoftDeleteNamespaceRequest) String() string {
 func (*SoftDeleteNamespaceRequest) ProtoMessage() {}
 
 func (x *SoftDeleteNamespaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_namespace_service_proto_msgTypes[14]
+	mi := &file_chronos_namespace_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -639,7 +915,7 @@ func (x *SoftDeleteNamespaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SoftDeleteNamespaceRequest.ProtoReflect.Descriptor instead.
 func (*SoftDeleteNamespaceRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{14}
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SoftDeleteNamespaceRequest) GetName() string {
@@ -657,7 +933,7 @@ type SoftDeleteNamespaceResponse struct {
 
 func (x *SoftDeleteNamespaceResponse) Reset() {
 	*x = SoftDeleteNamespaceResponse{}
-	mi := &file_chronos_namespace_service_proto_msgTypes[15]
+	mi := &file_chronos_namespace_service_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -669,7 +945,7 @@ func (x *SoftDeleteNamespaceResponse) String() string {
 func (*SoftDeleteNamespaceResponse) ProtoMessage() {}
 
 func (x *SoftDeleteNamespaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_namespace_service_proto_msgTypes[15]
+	mi := &file_chronos_namespace_service_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -682,7 +958,7 @@ func (x *SoftDeleteNamespaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SoftDeleteNamespaceResponse.ProtoReflect.Descriptor instead.
 func (*SoftDeleteNamespaceResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{15}
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{16}
 }
 
 type RestoreNamespaceRequest struct {
@@ -694,7 +970,7 @@ type RestoreNamespaceRequest struct {
 
 func (x *RestoreNamespaceRequest) Reset() {
 	*x = RestoreNamespaceRequest{}
-	mi := &file_chronos_namespace_service_proto_msgTypes[16]
+	mi := &file_chronos_namespace_service_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -706,7 +982,7 @@ func (x *RestoreNamespaceRequest) String() string {
 func (*RestoreNamespaceRequest) ProtoMessage() {}
 
 func (x *RestoreNamespaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_namespace_service_proto_msgTypes[16]
+	mi := &file_chronos_namespace_service_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -719,7 +995,7 @@ func (x *RestoreNamespaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreNamespaceRequest.ProtoReflect.Descriptor instead.
 func (*RestoreNamespaceRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{16}
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RestoreNamespaceRequest) GetName() string {
@@ -737,7 +1013,7 @@ type RestoreNamespaceResponse struct {
 
 func (x *RestoreNamespaceResponse) Reset() {
 	*x = RestoreNamespaceResponse{}
-	mi := &file_chronos_namespace_service_proto_msgTypes[17]
+	mi := &file_chronos_namespace_service_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -749,7 +1025,7 @@ func (x *RestoreNamespaceResponse) String() string {
 func (*RestoreNamespaceResponse) ProtoMessage() {}
 
 func (x *RestoreNamespaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_namespace_service_proto_msgTypes[17]
+	mi := &file_chronos_namespace_service_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -762,7 +1038,7 @@ func (x *RestoreNamespaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreNamespaceResponse.ProtoReflect.Descriptor instead.
 func (*RestoreNamespaceResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{17}
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{18}
 }
 
 type DescribeNamespaceRestoreRequest struct {
@@ -774,7 +1050,7 @@ type DescribeNamespaceRestoreRequest struct {
 
 func (x *DescribeNamespaceRestoreRequest) Reset() {
 	*x = DescribeNamespaceRestoreRequest{}
-	mi := &file_chronos_namespace_service_proto_msgTypes[18]
+	mi := &file_chronos_namespace_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -786,7 +1062,7 @@ func (x *DescribeNamespaceRestoreRequest) String() string {
 func (*DescribeNamespaceRestoreRequest) ProtoMessage() {}
 
 func (x *DescribeNamespaceRestoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_namespace_service_proto_msgTypes[18]
+	mi := &file_chronos_namespace_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -799,7 +1075,7 @@ func (x *DescribeNamespaceRestoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeNamespaceRestoreRequest.ProtoReflect.Descriptor instead.
 func (*DescribeNamespaceRestoreRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{18}
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DescribeNamespaceRestoreRequest) GetName() string {
@@ -817,7 +1093,7 @@ type DescribeNamespaceRestoreResponse struct {
 
 func (x *DescribeNamespaceRestoreResponse) Reset() {
 	*x = DescribeNamespaceRestoreResponse{}
-	mi := &file_chronos_namespace_service_proto_msgTypes[19]
+	mi := &file_chronos_namespace_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -829,7 +1105,7 @@ func (x *DescribeNamespaceRestoreResponse) String() string {
 func (*DescribeNamespaceRestoreResponse) ProtoMessage() {}
 
 func (x *DescribeNamespaceRestoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_namespace_service_proto_msgTypes[19]
+	mi := &file_chronos_namespace_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -842,33 +1118,81 @@ func (x *DescribeNamespaceRestoreResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeNamespaceRestoreResponse.ProtoReflect.Descriptor instead.
 func (*DescribeNamespaceRestoreResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{19}
+	return file_chronos_namespace_service_proto_rawDescGZIP(), []int{20}
 }
 
 var File_chronos_namespace_service_proto protoreflect.FileDescriptor
 
 const file_chronos_namespace_service_proto_rawDesc = "" +
 	"\n" +
-	"\x1fchronos/namespace_service.proto\x12\achronos\"P\n" +
+	"\x1fchronos/namespace_service.proto\x12\achronos\"\xe7\x02\n" +
 	"\x18RegisterNamespaceRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
-	"\vdescription\x18\x02 \x01(\tR\vdescription\"+\n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12%\n" +
+	"\x0eretention_days\x18\x03 \x01(\x03R\rretentionDays\x12\x1b\n" +
+	"\tis_global\x18\x04 \x01(\bR\bisGlobal\x12%\n" +
+	"\x0eactive_cluster\x18\x05 \x01(\tR\ractiveCluster\x12\x1a\n" +
+	"\bclusters\x18\x06 \x03(\tR\bclusters\x12?\n" +
+	"\x04data\x18\a \x03(\v2+.chronos.RegisterNamespaceRequest.DataEntryR\x04data\x12\x14\n" +
+	"\x05email\x18\b \x01(\tR\x05email\x1a7\n" +
+	"\tDataEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"?\n" +
 	"\x19RegisterNamespaceResponse\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\">\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\">\n" +
 	"\x18DescribeNamespaceRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x0e\n" +
-	"\x02id\x18\x02 \x01(\tR\x02id\"\x1b\n" +
-	"\x19DescribeNamespaceResponse\"\x17\n" +
-	"\x15ListNamespacesRequest\"\x18\n" +
-	"\x16ListNamespacesResponse\",\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"\xf7\x02\n" +
+	"\rNamespaceInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\x12%\n" +
+	"\x0eretention_days\x18\x04 \x01(\x03R\rretentionDays\x12 \n" +
+	"\vdescription\x18\x05 \x01(\tR\vdescription\x12\x1b\n" +
+	"\tis_global\x18\x06 \x01(\bR\bisGlobal\x12%\n" +
+	"\x0eactive_cluster\x18\a \x01(\tR\ractiveCluster\x12\x1a\n" +
+	"\bclusters\x18\b \x03(\tR\bclusters\x124\n" +
+	"\x04data\x18\t \x03(\v2 .chronos.NamespaceInfo.DataEntryR\x04data\x12\x14\n" +
+	"\x05email\x18\n" +
+	" \x01(\tR\x05email\x1a7\n" +
+	"\tDataEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"Z\n" +
+	"\x19DescribeNamespaceResponse\x12=\n" +
+	"\x0enamespace_info\x18\x01 \x01(\v2\x16.chronos.NamespaceInfoR\rnamespaceInfo\"S\n" +
+	"\x15ListNamespacesRequest\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x01 \x01(\tR\tpageToken\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\"x\n" +
+	"\x16ListNamespacesResponse\x126\n" +
+	"\n" +
+	"namespaces\x18\x01 \x03(\v2\x16.chronos.NamespaceInfoR\n" +
+	"namespaces\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x90\x03\n" +
 	"\x16UpdateNamespaceRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"\x19\n" +
-	"\x17UpdateNamespaceResponse\"/\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12*\n" +
+	"\x0eretention_days\x18\x03 \x01(\x03H\x00R\rretentionDays\x88\x01\x01\x12 \n" +
+	"\tis_global\x18\x04 \x01(\bH\x01R\bisGlobal\x88\x01\x01\x12*\n" +
+	"\x0eactive_cluster\x18\x05 \x01(\tH\x02R\ractiveCluster\x88\x01\x01\x12\x1a\n" +
+	"\bclusters\x18\x06 \x03(\tR\bclusters\x12=\n" +
+	"\x04data\x18\a \x03(\v2).chronos.UpdateNamespaceRequest.DataEntryR\x04data\x1a7\n" +
+	"\tDataEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x11\n" +
+	"\x0f_retention_daysB\f\n" +
+	"\n" +
+	"_is_globalB\x11\n" +
+	"\x0f_active_cluster\"X\n" +
+	"\x17UpdateNamespaceResponse\x12=\n" +
+	"\x0enamespace_info\x18\x01 \x01(\v2\x16.chronos.NamespaceInfoR\rnamespaceInfo\"/\n" +
 	"\x19DeprecateNamespaceRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\x1c\n" +
-	"\x1aDeprecateNamespaceResponse\",\n" +
+	"\x1aDeprecateNamespaceResponse\"F\n" +
 	"\x16DeleteNamespaceRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"\x19\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\aconfirm\x18\x02 \x01(\bR\aconfirm\"\x19\n" +
 	"\x17DeleteNamespaceResponse\"U\n" +
 	"\x18FailoverNamespaceRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12%\n" +
@@ -908,55 +1232,65 @@ func file_chronos_namespace_service_proto_rawDescGZIP() []byte {
 	return file_chronos_namespace_service_proto_rawDescData
 }
 
-var file_chronos_namespace_service_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_chronos_namespace_service_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_chronos_namespace_service_proto_goTypes = []any{
 	(*RegisterNamespaceRequest)(nil),         // 0: chronos.RegisterNamespaceRequest
 	(*RegisterNamespaceResponse)(nil),        // 1: chronos.RegisterNamespaceResponse
 	(*DescribeNamespaceRequest)(nil),         // 2: chronos.DescribeNamespaceRequest
-	(*DescribeNamespaceResponse)(nil),        // 3: chronos.DescribeNamespaceResponse
-	(*ListNamespacesRequest)(nil),            // 4: chronos.ListNamespacesRequest
-	(*ListNamespacesResponse)(nil),           // 5: chronos.ListNamespacesResponse
-	(*UpdateNamespaceRequest)(nil),           // 6: chronos.UpdateNamespaceRequest
-	(*UpdateNamespaceResponse)(nil),          // 7: chronos.UpdateNamespaceResponse
-	(*DeprecateNamespaceRequest)(nil),        // 8: chronos.DeprecateNamespaceRequest
-	(*DeprecateNamespaceResponse)(nil),       // 9: chronos.DeprecateNamespaceResponse
-	(*DeleteNamespaceRequest)(nil),           // 10: chronos.DeleteNamespaceRequest
-	(*DeleteNamespaceResponse)(nil),          // 11: chronos.DeleteNamespaceResponse
-	(*FailoverNamespaceRequest)(nil),         // 12: chronos.FailoverNamespaceRequest
-	(*FailoverNamespaceResponse)(nil),        // 13: chronos.FailoverNamespaceResponse
-	(*SoftDeleteNamespaceRequest)(nil),       // 14: chronos.SoftDeleteNamespaceRequest
-	(*SoftDeleteNamespaceResponse)(nil),      // 15: chronos.SoftDeleteNamespaceResponse
-	(*RestoreNamespaceRequest)(nil),          // 16: chronos.RestoreNamespaceRequest
-	(*RestoreNamespaceResponse)(nil),         // 17: chronos.RestoreNamespaceResponse
-	(*DescribeNamespaceRestoreRequest)(nil),  // 18: chronos.DescribeNamespaceRestoreRequest
-	(*DescribeNamespaceRestoreResponse)(nil), // 19: chronos.DescribeNamespaceRestoreResponse
+	(*NamespaceInfo)(nil),                    // 3: chronos.NamespaceInfo
+	(*DescribeNamespaceResponse)(nil),        // 4: chronos.DescribeNamespaceResponse
+	(*ListNamespacesRequest)(nil),            // 5: chronos.ListNamespacesRequest
+	(*ListNamespacesResponse)(nil),           // 6: chronos.ListNamespacesResponse
+	(*UpdateNamespaceRequest)(nil),           // 7: chronos.UpdateNamespaceRequest
+	(*UpdateNamespaceResponse)(nil),          // 8: chronos.UpdateNamespaceResponse
+	(*DeprecateNamespaceRequest)(nil),        // 9: chronos.DeprecateNamespaceRequest
+	(*DeprecateNamespaceResponse)(nil),       // 10: chronos.DeprecateNamespaceResponse
+	(*DeleteNamespaceRequest)(nil),           // 11: chronos.DeleteNamespaceRequest
+	(*DeleteNamespaceResponse)(nil),          // 12: chronos.DeleteNamespaceResponse
+	(*FailoverNamespaceRequest)(nil),         // 13: chronos.FailoverNamespaceRequest
+	(*FailoverNamespaceResponse)(nil),        // 14: chronos.FailoverNamespaceResponse
+	(*SoftDeleteNamespaceRequest)(nil),       // 15: chronos.SoftDeleteNamespaceRequest
+	(*SoftDeleteNamespaceResponse)(nil),      // 16: chronos.SoftDeleteNamespaceResponse
+	(*RestoreNamespaceRequest)(nil),          // 17: chronos.RestoreNamespaceRequest
+	(*RestoreNamespaceResponse)(nil),         // 18: chronos.RestoreNamespaceResponse
+	(*DescribeNamespaceRestoreRequest)(nil),  // 19: chronos.DescribeNamespaceRestoreRequest
+	(*DescribeNamespaceRestoreResponse)(nil), // 20: chronos.DescribeNamespaceRestoreResponse
+	nil,                                      // 21: chronos.RegisterNamespaceRequest.DataEntry
+	nil,                                      // 22: chronos.NamespaceInfo.DataEntry
+	nil,                                      // 23: chronos.UpdateNamespaceRequest.DataEntry
 }
 var file_chronos_namespace_service_proto_depIdxs = []int32{
-	0,  // 0: chronos.NamespaceService.RegisterNamespace:input_type -> chronos.RegisterNamespaceRequest
-	2,  // 1: chronos.NamespaceService.DescribeNamespace:input_type -> chronos.DescribeNamespaceRequest
-	4,  // 2: chronos.NamespaceService.ListNamespaces:input_type -> chronos.ListNamespacesRequest
-	6,  // 3: chronos.NamespaceService.UpdateNamespace:input_type -> chronos.UpdateNamespaceRequest
-	8,  // 4: chronos.NamespaceService.DeprecateNamespace:input_type -> chronos.DeprecateNamespaceRequest
-	10, // 5: chronos.NamespaceService.DeleteNamespace:input_type -> chronos.DeleteNamespaceRequest
-	12, // 6: chronos.NamespaceService.FailoverNamespace:input_type -> chronos.FailoverNamespaceRequest
-	14, // 7: chronos.NamespaceService.SoftDeleteNamespace:input_type -> chronos.SoftDeleteNamespaceRequest
-	16, // 8: chronos.NamespaceService.RestoreNamespace:input_type -> chronos.RestoreNamespaceRequest
-	18, // 9: chronos.NamespaceService.DescribeNamespaceRestore:input_type -> chronos.DescribeNamespaceRestoreRequest
-	1,  // 10: chronos.NamespaceService.RegisterNamespace:output_type -> chronos.RegisterNamespaceResponse
-	3,  // 11: chronos.NamespaceService.DescribeNamespace:output_type -> chronos.DescribeNamespaceResponse
-	5,  // 12: chronos.NamespaceService.ListNamespaces:output_type -> chronos.ListNamespacesResponse
-	7,  // 13: chronos.NamespaceService.UpdateNamespace:output_type -> chronos.UpdateNamespaceResponse
-	9,  // 14: chronos.NamespaceService.DeprecateNamespace:output_type -> chronos.DeprecateNamespaceResponse
-	11, // 15: chronos.NamespaceService.DeleteNamespace:output_type -> chronos.DeleteNamespaceResponse
-	13, // 16: chronos.NamespaceService.FailoverNamespace:output_type -> chronos.FailoverNamespaceResponse
-	15, // 17: chronos.NamespaceService.SoftDeleteNamespace:output_type -> chronos.SoftDeleteNamespaceResponse
-	17, // 18: chronos.NamespaceService.RestoreNamespace:output_type -> chronos.RestoreNamespaceResponse
-	19, // 19: chronos.NamespaceService.DescribeNamespaceRestore:output_type -> chronos.DescribeNamespaceRestoreResponse
-	10, // [10:20] is the sub-list for method output_type
-	0,  // [0:10] is the sub-list for method input_type
-	0,  // [0:0] is the sub-list for extension type_name
-	0,  // [0:0] is the sub-list for extension extendee
-	0,  // [0:0] is the sub-list for field type_name
+	21, // 0: chronos.RegisterNamespaceRequest.data:type_name -> chronos.RegisterNamespaceRequest.DataEntry
+	22, // 1: chronos.NamespaceInfo.data:type_name -> chronos.NamespaceInfo.DataEntry
+	3,  // 2: chronos.DescribeNamespaceResponse.namespace_info:type_name -> chronos.NamespaceInfo
+	3,  // 3: chronos.ListNamespacesResponse.namespaces:type_name -> chronos.NamespaceInfo
+	23, // 4: chronos.UpdateNamespaceRequest.data:type_name -> chronos.UpdateNamespaceRequest.DataEntry
+	3,  // 5: chronos.UpdateNamespaceResponse.namespace_info:type_name -> chronos.NamespaceInfo
+	0,  // 6: chronos.NamespaceService.RegisterNamespace:input_type -> chronos.RegisterNamespaceRequest
+	2,  // 7: chronos.NamespaceService.DescribeNamespace:input_type -> chronos.DescribeNamespaceRequest
+	5,  // 8: chronos.NamespaceService.ListNamespaces:input_type -> chronos.ListNamespacesRequest
+	7,  // 9: chronos.NamespaceService.UpdateNamespace:input_type -> chronos.UpdateNamespaceRequest
+	9,  // 10: chronos.NamespaceService.DeprecateNamespace:input_type -> chronos.DeprecateNamespaceRequest
+	11, // 11: chronos.NamespaceService.DeleteNamespace:input_type -> chronos.DeleteNamespaceRequest
+	13, // 12: chronos.NamespaceService.FailoverNamespace:input_type -> chronos.FailoverNamespaceRequest
+	15, // 13: chronos.NamespaceService.SoftDeleteNamespace:input_type -> chronos.SoftDeleteNamespaceRequest
+	17, // 14: chronos.NamespaceService.RestoreNamespace:input_type -> chronos.RestoreNamespaceRequest
+	19, // 15: chronos.NamespaceService.DescribeNamespaceRestore:input_type -> chronos.DescribeNamespaceRestoreRequest
+	1,  // 16: chronos.NamespaceService.RegisterNamespace:output_type -> chronos.RegisterNamespaceResponse
+	4,  // 17: chronos.NamespaceService.DescribeNamespace:output_type -> chronos.DescribeNamespaceResponse
+	6,  // 18: chronos.NamespaceService.ListNamespaces:output_type -> chronos.ListNamespacesResponse
+	8,  // 19: chronos.NamespaceService.UpdateNamespace:output_type -> chronos.UpdateNamespaceResponse
+	10, // 20: chronos.NamespaceService.DeprecateNamespace:output_type -> chronos.DeprecateNamespaceResponse
+	12, // 21: chronos.NamespaceService.DeleteNamespace:output_type -> chronos.DeleteNamespaceResponse
+	14, // 22: chronos.NamespaceService.FailoverNamespace:output_type -> chronos.FailoverNamespaceResponse
+	16, // 23: chronos.NamespaceService.SoftDeleteNamespace:output_type -> chronos.SoftDeleteNamespaceResponse
+	18, // 24: chronos.NamespaceService.RestoreNamespace:output_type -> chronos.RestoreNamespaceResponse
+	20, // 25: chronos.NamespaceService.DescribeNamespaceRestore:output_type -> chronos.DescribeNamespaceRestoreResponse
+	16, // [16:26] is the sub-list for method output_type
+	6,  // [6:16] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_chronos_namespace_service_proto_init() }
@@ -964,13 +1298,14 @@ func file_chronos_namespace_service_proto_init() {
 	if File_chronos_namespace_service_proto != nil {
 		return
 	}
+	file_chronos_namespace_service_proto_msgTypes[7].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_chronos_namespace_service_proto_rawDesc), len(file_chronos_namespace_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

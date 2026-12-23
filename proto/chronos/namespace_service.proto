@@ -22,10 +22,17 @@ service NamespaceService {
 message RegisterNamespaceRequest {
   string name = 1;
   string description = 2;
+  int64 retention_days = 3;
+  bool is_global = 4;
+  string active_cluster = 5;
+  repeated string clusters = 6;
+  map<string, string> data = 7;
+  string email = 8;
 }
 
 message RegisterNamespaceResponse {
   string id = 1;
+  string name = 2;
 }
 
 message DescribeNamespaceRequest {
@@ -33,17 +40,46 @@ message DescribeNamespaceRequest {
   string id = 2;
 }
 
-message DescribeNamespaceResponse {}
+message NamespaceInfo {
+  string id = 1;
+  string name = 2;
+  string state = 3;
+  int64 retention_days = 4;
+  string description = 5;
+  bool is_global = 6;
+  string active_cluster = 7;
+  repeated string clusters = 8;
+  map<string, string> data = 9;
+  string email = 10;
+}
 
-message ListNamespacesRequest {}
+message DescribeNamespaceResponse {
+  NamespaceInfo namespace_info = 1;
+}
 
-message ListNamespacesResponse {}
+message ListNamespacesRequest {
+  string page_token = 1;
+  int32 page_size = 2;
+}
+
+message ListNamespacesResponse {
+  repeated NamespaceInfo namespaces = 1;
+  string next_page_token = 2;
+}
 
 message UpdateNamespaceRequest {
   string name = 1;
+  string description = 2;
+  optional int64 retention_days = 3;
+  optional bool is_global = 4;
+  optional string active_cluster = 5;
+  repeated string clusters = 6;
+  map<string, string> data = 7;
 }
 
-message UpdateNamespaceResponse {}
+message UpdateNamespaceResponse {
+  NamespaceInfo namespace_info = 1;
+}
 
 message DeprecateNamespaceRequest {
   string name = 1;
@@ -53,6 +89,7 @@ message DeprecateNamespaceResponse {}
 
 message DeleteNamespaceRequest {
   string name = 1;
+  bool confirm = 2;
 }
 
 message DeleteNamespaceResponse {}
