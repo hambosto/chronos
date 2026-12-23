@@ -427,6 +427,10 @@ Owner direction: just refactor it to PostgreSQL-only. §56 removed the plugin fi
 
 Migration 000002 lands exactly the 10 §6 core tables (DECISIONS §58 A3): namespaces, current_executions, executions, history_events, queue_tasks, timer_tasks, outbox_tasks, catalog, indexed_attribute_defs, api_keys. Enum-like text columns carry CHECK constraints listing exactly the §6 comment values (namespaces.state, executions.kind/state/status, queue_tasks.kind, catalog.kind, indexed_attribute_defs.type, api_keys.role); priority_key is CHECK 1..5. Required indexes from §6: queue_tasks_claim (namespace_id, queue, kind, priority DESC, vtime, visible_at, id), timer_tasks_due (fire_at, id), catalog_start, catalog_attrs GIN on indexed_attributes, catalog_kind_status, catalog_execution_id. No index touches principal/auth_context (catalog.principal stores type/name only). Hot tables (executions, history_events, queue_tasks, timer_tasks, catalog) get fillfactor=80 with autovacuum_vacuum_scale_factor=0.05 / analyze 0.02 as starting values per §6; benchmark evidence lands with §16 (M12.2) before tuning. Affected: PRD §6; TASKS M1.1.
 
+## 61. M1.5 limits land incrementally with their callers (2026-12-23)
+
+`internal/settings` ships the Appendix A defaults now; checkers land with the task that calls them (identifier length at namespace register, M1.3/M1.5; payload/history/pending at workflow start, M1.6) per the §22 dead-code rule — no checker exists before its production caller in the same commit. Dynamic overrides arrive with D01 (M13b.4). Affected: PRD Appendix A; TASKS M1.5.
+
 ## 60. Test seed timestamps use time.Now() (2026-12-23)
 
 Owner direction during M1.2: test seed rows use `time.Now()` instead of round-tripping a database `now()` value. Production server time stays database `now()` (§18.6 unchanged); the exception is scoped to `_test.go` seed timestamps (never compared for ordering, never read by domain logic). §18.6 and the §18.13 forbidigo row amended; `.golangci.yml` carries a matching `_test.go` `time.Now` exclusion citing this section. Affected: PRD §18.6/§18.13; TASKS M1.2.

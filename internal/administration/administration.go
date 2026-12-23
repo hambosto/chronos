@@ -13,6 +13,7 @@ import (
 	"github.com/hambosto/chronos/internal/persistence/query"
 	"github.com/hambosto/chronos/internal/persistence/repository"
 	"github.com/hambosto/chronos/internal/persistence/repository/namespace"
+	"github.com/hambosto/chronos/internal/settings"
 )
 
 // ErrNamespaceNotFound reports an unknown namespace name or id.
@@ -68,6 +69,9 @@ func (s *Service) RegisterNamespace(ctx context.Context, now time.Time, name str
 	}
 	if retentionDays <= 0 {
 		return uuid.UUID{}, ErrInvalidRetention
+	}
+	if verdict := settings.Defaults().CheckIdentifier(len(name)); verdict.Level == settings.LevelError {
+		return uuid.UUID{}, fmt.Errorf("administration: %s: %w", verdict.Cause, ErrInvalidRetention)
 	}
 	retention, err := safecast.Convert[int32](retentionDays)
 	if err != nil {
