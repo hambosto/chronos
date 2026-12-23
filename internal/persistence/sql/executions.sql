@@ -35,9 +35,19 @@ SELECT * FROM current_executions
 WHERE namespace_id = sqlc.arg(namespace_id)
   AND workflow_id = sqlc.arg(workflow_id);
 
+-- name: GetExecutionByRequestID :one
+SELECT * FROM executions
+WHERE namespace_id = sqlc.arg(namespace_id)
+  AND workflow_id = sqlc.arg(workflow_id)
+  AND mutable_state ->> 'request_id' = sqlc.arg(request_id)
+ORDER BY start_time DESC
+LIMIT 1;
+
 -- name: InsertCurrentExecution :exec
 INSERT INTO current_executions (namespace_id, workflow_id, run_id, state, status)
-VALUES (sqlc.arg(namespace_id), sqlc.arg(workflow_id), sqlc.arg(run_id), sqlc.arg(state), sqlc.arg(status));
+VALUES (sqlc.arg(namespace_id), sqlc.arg(workflow_id), sqlc.arg(run_id), sqlc.arg(state), sqlc.arg(status))
+ON CONFLICT (namespace_id, workflow_id) DO UPDATE
+  SET run_id = EXCLUDED.run_id, state = EXCLUDED.state, status = EXCLUDED.status;
 
 -- name: UpdateCurrentExecution :execrows
 UPDATE current_executions SET run_id = sqlc.arg(run_id), state = sqlc.arg(state), status = sqlc.arg(status)

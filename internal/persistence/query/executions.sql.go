@@ -103,9 +103,80 @@ func (q *Queries) GetExecution(ctx context.Context, arg GetExecutionParams) (Exe
 	return i, err
 }
 
+const getExecutionByRequestID = `-- name: GetExecutionByRequestID :one
+SELECT namespace_id, workflow_id, run_id, kind, workflow_type, task_queue, state, status, paused, pause_info, started_by_principal, last_worker_principal, closed_by_principal, next_event_id, db_version, execution_timeout_s, run_timeout_s, task_timeout_s, start_delay_s, retry_policy, attempt, parent, first_run_id, rolled_from_run_id, reset_from_run_id, annotations, indexed_attributes, user_metadata, release_name, behavior, pinned_build, build_override, activity_id, activity_type, affinity_queue, affinity_worker, session_binding, speculative_workflow_task, priority_key, virtual_time, mutable_state, history_length, history_bytes, version, start_time, close_time FROM executions
+WHERE namespace_id = $1
+  AND workflow_id = $2
+  AND mutable_state ->> 'request_id' = $3
+ORDER BY start_time DESC
+LIMIT 1
+`
+
+type GetExecutionByRequestIDParams struct {
+	NamespaceID uuid.UUID
+	WorkflowID  string
+	RequestID   []byte
+}
+
+func (q *Queries) GetExecutionByRequestID(ctx context.Context, arg GetExecutionByRequestIDParams) (Execution, error) {
+	row := q.db.QueryRow(ctx, getExecutionByRequestID, arg.NamespaceID, arg.WorkflowID, arg.RequestID)
+	var i Execution
+	err := row.Scan(
+		&i.NamespaceID,
+		&i.WorkflowID,
+		&i.RunID,
+		&i.Kind,
+		&i.WorkflowType,
+		&i.TaskQueue,
+		&i.State,
+		&i.Status,
+		&i.Paused,
+		&i.PauseInfo,
+		&i.StartedByPrincipal,
+		&i.LastWorkerPrincipal,
+		&i.ClosedByPrincipal,
+		&i.NextEventID,
+		&i.DbVersion,
+		&i.ExecutionTimeoutS,
+		&i.RunTimeoutS,
+		&i.TaskTimeoutS,
+		&i.StartDelayS,
+		&i.RetryPolicy,
+		&i.Attempt,
+		&i.Parent,
+		&i.FirstRunID,
+		&i.RolledFromRunID,
+		&i.ResetFromRunID,
+		&i.Annotations,
+		&i.IndexedAttributes,
+		&i.UserMetadata,
+		&i.ReleaseName,
+		&i.Behavior,
+		&i.PinnedBuild,
+		&i.BuildOverride,
+		&i.ActivityID,
+		&i.ActivityType,
+		&i.AffinityQueue,
+		&i.AffinityWorker,
+		&i.SessionBinding,
+		&i.SpeculativeWorkflowTask,
+		&i.PriorityKey,
+		&i.VirtualTime,
+		&i.MutableState,
+		&i.HistoryLength,
+		&i.HistoryBytes,
+		&i.Version,
+		&i.StartTime,
+		&i.CloseTime,
+	)
+	return i, err
+}
+
 const insertCurrentExecution = `-- name: InsertCurrentExecution :exec
 INSERT INTO current_executions (namespace_id, workflow_id, run_id, state, status)
 VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (namespace_id, workflow_id) DO UPDATE
+  SET run_id = EXCLUDED.run_id, state = EXCLUDED.state, status = EXCLUDED.status
 `
 
 type InsertCurrentExecutionParams struct {

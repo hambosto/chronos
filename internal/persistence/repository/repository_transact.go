@@ -7,6 +7,7 @@ import (
 
 	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/repository/apikey"
+	"github.com/hambosto/chronos/internal/persistence/repository/catalog"
 	"github.com/hambosto/chronos/internal/persistence/repository/execution"
 	"github.com/hambosto/chronos/internal/persistence/repository/history"
 	"github.com/hambosto/chronos/internal/persistence/repository/namespace"
@@ -33,6 +34,7 @@ func (b *Bundle) Transact(ctx context.Context, now time.Time, fn func(context.Co
 	qtx := b.queries.WithTx(tx)
 	repos := Repositories{
 		ApiKeys:    apikey.New(qtx),
+		Catalog:    catalog.New(qtx),
 		Executions: execution.New(qtx),
 		History:    history.New(qtx),
 		Namespaces: namespace.New(qtx),

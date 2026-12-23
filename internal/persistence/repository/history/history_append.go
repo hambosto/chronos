@@ -8,6 +8,15 @@ import (
 	"github.com/hambosto/chronos/internal/persistence/query"
 )
 
+// ListEvents reads dense history events from fromEventID (I1).
+func (r Repository) ListEvents(ctx context.Context, params query.ListHistoryEventsParams) ([]query.HistoryEvent, error) {
+	rows, err := r.q.ListHistoryEvents(ctx, params)
+	if err != nil {
+		return nil, fmt.Errorf("history: list events: %w", err)
+	}
+	return rows, nil
+}
+
 // AppendEvents appends history events inside the caller's transaction.
 //
 // history_append.go owns only append mechanics (section 18.1).

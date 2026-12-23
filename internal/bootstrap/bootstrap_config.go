@@ -13,6 +13,7 @@ import (
 	"github.com/hambosto/chronos/internal/administration"
 	"github.com/hambosto/chronos/internal/authentication"
 	"github.com/hambosto/chronos/internal/configuration"
+	"github.com/hambosto/chronos/internal/execution"
 	"github.com/hambosto/chronos/internal/gateway"
 	"github.com/hambosto/chronos/internal/observability"
 	"github.com/hambosto/chronos/internal/persistence/pool"
@@ -43,6 +44,7 @@ type Server struct {
 	bundle  *repository.Bundle
 	admin   *administration.Service
 	auth    *authentication.Service
+	engine  *execution.Service
 	metrics http.Handler
 	server  configuration.ServerConfig
 	http    *gateway.Server
@@ -114,6 +116,7 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 		bundle:  bundle,
 		admin:   administration.New(bundle),
 		auth:    authService,
+		engine:  execution.New(ExecutionStore{Bundle: bundle}),
 		metrics: metricsHandler,
 		server:  cfg.Server,
 	}
@@ -198,4 +201,9 @@ func (s *Server) Administration() *administration.Service {
 // Authentication returns the API-key authentication service.
 func (s *Server) Authentication() *authentication.Service {
 	return s.auth
+}
+
+// Engine returns the execution (engine) service.
+func (s *Server) Engine() *execution.Service {
+	return s.engine
 }

@@ -5,6 +5,7 @@ import (
 
 	"github.com/hambosto/chronos/internal/persistence/query"
 	"github.com/hambosto/chronos/internal/persistence/repository/apikey"
+	"github.com/hambosto/chronos/internal/persistence/repository/catalog"
 	"github.com/hambosto/chronos/internal/persistence/repository/execution"
 	"github.com/hambosto/chronos/internal/persistence/repository/history"
 	"github.com/hambosto/chronos/internal/persistence/repository/namespace"
@@ -18,6 +19,7 @@ import (
 // are added here by the task that implements them.
 type Repositories struct {
 	ApiKeys    apikey.Repository
+	Catalog    catalog.Repository
 	Executions execution.Repository
 	History    history.Repository
 	Namespaces namespace.Repository

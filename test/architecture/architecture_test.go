@@ -50,6 +50,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 	expected["internal/persistence/query"] = true
 	expected["internal/persistence/repository"] = true
 	expected["internal/persistence/repository/apikey"] = true
+	expected["internal/persistence/repository/catalog"] = true
 	expected["internal/persistence/repository/execution"] = true
 	expected["internal/persistence/repository/history"] = true
 	expected["internal/persistence/repository/namespace"] = true
@@ -74,6 +75,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 			modulePath + "/internal/persistence/query",
 			modulePath + "/internal/persistence/repository",
 			modulePath + "/internal/persistence/repository/namespace",
+			modulePath + "/internal/settings",
 		},
 		"internal/authentication": {
 			modulePath + "/internal/persistence",
@@ -87,6 +89,13 @@ func TestArchitectureBoundaries(t *testing.T) {
 		"internal/persistence/repository": {modulePath + "/internal/persistence"},
 		"internal/persistence/repository/apikey": {
 			modulePath + "/internal/persistence/query",
+		},
+		"internal/persistence/repository/catalog": {
+			modulePath + "/internal/persistence/query",
+		},
+		"internal/execution": {
+			modulePath + "/internal/persistence",
+			modulePath + "/internal/settings",
 		},
 		"internal/persistence/repository/execution": {
 			modulePath + "/internal/persistence/query",
@@ -108,6 +117,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 		"internal/bootstrap": {
 			"golang.org/x/sync", "github.com/prometheus/client_golang", "go.uber.org/zap",
 			"connectrpc.com/connect", "github.com/gin-gonic/gin",
+			"github.com/ccoveille/go-safecast",
 		},
 		"internal/configuration": {"github.com/spf13/viper"},
 		"internal/gateway": {
@@ -130,6 +140,12 @@ func TestArchitectureBoundaries(t *testing.T) {
 		},
 		"internal/persistence/repository/apikey": {
 			"github.com/jackc/pgx",
+		},
+		"internal/persistence/repository/catalog": {
+			"github.com/jackc/pgx",
+		},
+		"internal/execution": {
+			"github.com/ccoveille/go-safecast",
 		},
 		"internal/persistence/repository/execution": {
 			"github.com/jackc/pgx",

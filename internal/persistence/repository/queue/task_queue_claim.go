@@ -58,6 +58,14 @@ func (r Repository) Insert(ctx context.Context, task query.InsertQueueTaskParams
 	return nil
 }
 
+// InsertTimer inserts one timer row inside the caller's transaction.
+func (r Repository) InsertTimer(ctx context.Context, params query.InsertTimerTaskParams) error {
+	if err := r.q.InsertTimerTask(ctx, params); err != nil {
+		return fmt.Errorf("queue: insert timer: %w", err)
+	}
+	return nil
+}
+
 // Delete removes one claimed queue task inside the caller's transaction.
 func (r Repository) Delete(ctx context.Context, id int64) error {
 	if _, err := r.q.DeleteQueueTask(ctx, id); err != nil {
