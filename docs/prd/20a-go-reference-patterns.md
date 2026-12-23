@@ -38,7 +38,7 @@ Canonical: `internal/bootstrap/bootstrap.go` (`Service`, `RunAll` — promoted v
 
 ### 18a.5 Deterministic scheduler contract (workflow coroutines)
 
-Canonical: `internal/coroutine/coroutine.go` (contract) and `internal/coroutine/doc.go` (invariants). Product home: `sdk/internal/coroutine` (section 9.2/9.5).
+Canonical: `internal/coroutine/coroutine.go` (contract + invariants in its package comment — `doc.go` is banned, DECISIONS §67). Product home: `sdk/internal/coroutine` (section 9.2/9.5).
 
 - Exactly one dispatcher goroutine; each workflow coroutine parks on its private unbuffered `resume` channel whenever not running, and the dispatcher's send is the happens-before edge that makes the single-runnable invariant race-free.
 - A coroutine yields by sending `yield{kind}` on the shared `events` channel, then receiving from its `resume` channel. SDK primitives (futures, channels, selectors, timers, `Sleep`) are the only legal blocking points; blocking on a real channel, mutex or `time.Sleep` in workflow code is rejected by `chronos check` (§9.5).
@@ -52,7 +52,7 @@ Canonical: `internal/coroutine/coroutine.go` (contract) and `internal/coroutine/
 Layout (normative — authored SQL and generated Go never mix):
 
 ```text
-internal/persistence/          contracts only: doc.go (layout), history.go (HistoryStore/Tx ports + ErrNoRows sentinel at top), history_claim.go, history_event.go, config.go
+internal/persistence/          contracts only: history.go (package comment layout + HistoryStore/Tx ports + ErrNoRows sentinel at top), history_claim.go, history_event.go, config.go
   sql/                        authored statements (this is where SQL is written)
     executions.sql            -- name: ClaimWorkflowTask :one
     queue_tasks.sql

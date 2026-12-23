@@ -371,6 +371,24 @@ func TestArchitectureBoundaries(t *testing.T) {
 		}
 	}
 
+	// doc.go ban (DECISIONS section 67, section 17.2): the package
+	// comment lives in the package's primary file; no hand-written
+	// doc.go anywhere in the product, SDK, test or sketch trees.
+	for _, tree := range []string{"cmd", "internal", "test", "sdk", filepath.Join("docs", "design", "sketches")} {
+		err := filepath.WalkDir(filepath.Join(root, tree), func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if !entry.IsDir() && entry.Name() == "doc.go" {
+				t.Errorf("%s: doc.go is banned (DECISIONS section 67: package comment lives in the primary file)", path)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("walk %s: %v", tree, err)
+		}
+	}
+
 	gitignore, err := os.ReadFile(filepath.Join(root, ".gitignore"))
 	if err != nil {
 		t.Fatalf("read .gitignore: %v", err)

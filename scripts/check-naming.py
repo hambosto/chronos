@@ -29,6 +29,9 @@ for dirpath, dirnames, filenames in os.walk(root):
     for name in filenames:
         p = Path(dirpath) / name
         rel = p.relative_to(root)
+        if name == 'doc.go':
+            bad.append((str(rel), 0, 'doc.go', 'banned file name (DECISIONS §67)'))
+            continue
         if p.suffix.lower() not in CODE_EXTS:
             continue
         if rel in skip_files or rel in allowed_files:
