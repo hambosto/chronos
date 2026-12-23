@@ -1,0 +1,13 @@
+# Pin LF endings for Go sources so core.autocrlf=true on Windows
+# checkouts cannot reintroduce CRLF (gofumpt requires LF). Other text
+# (docs, CSV inventories, workflows) keeps autocrlf behavior.
+*.go text eol=lf
+
+*.png binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.woff binary
+*.woff2 binary
