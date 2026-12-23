@@ -1,4 +1,4 @@
-name: Setup Go + module cache
+name: Setup Go
 description: >-
   Checkout is NOT included (caller does it first so persist-credentials
   is uniform). Sets up Go from go.mod and caches modules/builds keyed by

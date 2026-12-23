@@ -1,4 +1,4 @@
-name: release (rolling, skeleton)
+name: release
 
 # Best practices: see ci.yml header. Rolling release (section 19):
 # every merge to main produces GoReleaser snapshot artifacts identified
@@ -24,14 +24,14 @@ defaults:
 
 jobs:
   snapshot:
-    name: GoReleaser snapshot (dry-run)
+    name: Snapshot
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
       # packages: write -- enabled at M12.3 when GHCR push lands.
     steps:
-      - name: Checkout (full history for VCS revision)
+      - name: Checkout
         uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -40,9 +40,9 @@ jobs:
         uses: ./.github/actions/setup-go-cache
         with:
           cache-dependency-path: go.sum
-      - name: Install goreleaser (@latest, project rule)
+      - name: Install goreleaser
         run: go install github.com/goreleaser/goreleaser/v2@latest
       - name: Validate config
         run: goreleaser check
-      - name: Snapshot build (dry-run)
+      - name: Snapshot build
         run: goreleaser release --snapshot --clean
