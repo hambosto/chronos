@@ -9,7 +9,7 @@ name: ci
 # - Matrices use `include`-only objects with a `label` (readable check
 #   names) + explicit `fail-fast`/`max-parallel` (never rely on defaults).
 # - Repeated checkout+setup steps live in the local composite action
-#   (.github/actions/setup-go-cache); whole-job reuse would be a
+#   (.github/actions/setup-go); whole-job reuse would be a
 #   reusable workflow — not needed at this size.
 # - Latest everywhere (owner direction): actions @v7 majors, runners
 #   ubuntu-latest, postgres:17-alpine tag, tools `go install ...@latest`.
@@ -54,7 +54,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Go
-        uses: ./.github/actions/setup-go-cache
+        uses: ./.github/actions/setup-go
         with:
           cache-dependency-path: |
             go.sum
@@ -94,7 +94,7 @@ jobs:
       - name: Deadcode
         run: deadcode ./...
 
-  buf-contract:
+  proto-lint:
     name: Proto lint
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -108,7 +108,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Setup Go
-        uses: ./.github/actions/setup-go-cache
+        uses: ./.github/actions/setup-go
         with:
           cache-dependency-path: go.sum
       - name: Install buf
@@ -178,7 +178,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Go - ${{ matrix.label }}
-        uses: ./.github/actions/setup-go-cache
+        uses: ./.github/actions/setup-go
         with:
           go-version-file: ${{ matrix.go-mod }}
           cache-dependency-path: ${{ matrix.sum }}
@@ -232,7 +232,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Go
-        uses: ./.github/actions/setup-go-cache
+        uses: ./.github/actions/setup-go
         with:
           cache-dependency-path: |
             go.sum

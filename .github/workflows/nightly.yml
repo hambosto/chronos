@@ -44,7 +44,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Go
-        uses: ./.github/actions/setup-go-cache
+        uses: ./.github/actions/setup-go
         with:
           cache-dependency-path: |
             go.sum
@@ -67,7 +67,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Go
-        uses: ./.github/actions/setup-go-cache
+        uses: ./.github/actions/setup-go
         with:
           cache-dependency-path: go.sum
       - name: Fuzz tests
@@ -87,7 +87,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Go
-        uses: ./.github/actions/setup-go-cache
+        uses: ./.github/actions/setup-go
         with:
           cache-dependency-path: go.sum
       - name: Install benchstat

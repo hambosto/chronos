@@ -37,7 +37,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Setup Go
-        uses: ./.github/actions/setup-go-cache
+        uses: ./.github/actions/setup-go
         with:
           cache-dependency-path: go.sum
       - name: Install goreleaser
