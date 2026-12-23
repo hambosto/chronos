@@ -17,6 +17,7 @@ import (
 	"github.com/hambosto/chronos/internal/gateway"
 	"github.com/hambosto/chronos/internal/observability"
 	"github.com/hambosto/chronos/internal/persistence/pool"
+	"github.com/hambosto/chronos/internal/persistence/repository"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.uber.org/zap"
 )
@@ -40,6 +41,7 @@ var ErrConfigInvalid = errors.New("bootstrap: configuration invalid")
 type Server struct {
 	logger  *zap.Logger
 	pool    *pool.Pool
+	bundle  *repository.Bundle
 	metrics http.Handler
 	server  configuration.ServerConfig
 	http    *gateway.Server
@@ -106,6 +108,7 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 	s := &Server{
 		logger:  logger,
 		pool:    p,
+		bundle:  repository.New(p.PGX()),
 		metrics: metricsHandler,
 		server:  cfg.Server,
 	}
@@ -174,4 +177,10 @@ func (s *Server) Handler() http.Handler {
 // selection validated).
 func (s *Server) Ready() bool {
 	return s.ready.Load()
+}
+
+// Bundle returns the repository bundle (the single transaction site,
+// section 18a.6) for handler wiring by later milestones.
+func (s *Server) Bundle() *repository.Bundle {
+	return s.bundle
 }

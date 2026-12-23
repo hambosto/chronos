@@ -58,6 +58,13 @@ func Open(ctx context.Context, dsn string, maxConns, minConns int32, lifetime, i
 	return &Pool{pgx: pool, dsn: dsn}, nil
 }
 
+// PGX returns the underlying pgxpool for generated queries and the
+// repository bundle. Callers must not open transactions on it directly
+// (Bundle.Transact is the only transaction site, section 18a.6).
+func (p *Pool) PGX() *pgxpool.Pool {
+	return p.pgx
+}
+
 // Close releases the pool. It returns nil today (pgxpool.Close has no
 // error); the signature keeps the close error channel for symmetry
 // with the migration handle lifecycle.

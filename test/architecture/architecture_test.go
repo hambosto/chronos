@@ -46,6 +46,13 @@ func TestArchitectureBoundaries(t *testing.T) {
 	// repository/ land with M1.1/M1.2 and extend this list then).
 	expected["internal/persistence/migrations"] = true
 	expected["internal/persistence/pool"] = true
+	expected["internal/persistence/sql"] = true
+	expected["internal/persistence/query"] = true
+	expected["internal/persistence/repository"] = true
+	expected["internal/persistence/repository/execution"] = true
+	expected["internal/persistence/repository/history"] = true
+	expected["internal/persistence/repository/namespace"] = true
+	expected["internal/persistence/repository/queue"] = true
 	banned := map[string]bool{
 		"utils": true, "common": true, "helpers": true,
 		"types": true, "interfaces": true, "models": true,
@@ -65,6 +72,21 @@ func TestArchitectureBoundaries(t *testing.T) {
 			modulePath + "/internal/persistence",
 			modulePath + "/internal/persistence/migrations",
 		},
+		"internal/persistence/repository": {modulePath + "/internal/persistence"},
+		"internal/persistence/repository/execution": {
+			modulePath + "/internal/persistence/query",
+		},
+		"internal/persistence/repository/history": {
+			modulePath + "/internal/persistence",
+			modulePath + "/internal/persistence/query",
+		},
+		"internal/persistence/repository/namespace": {
+			modulePath + "/internal/persistence/query",
+		},
+		"internal/persistence/repository/queue": {
+			modulePath + "/internal/persistence",
+			modulePath + "/internal/persistence/query",
+		},
 	}
 	// External module prefixes allowed per package (prefix match).
 	externalAllowed := map[string][]string{
@@ -82,6 +104,24 @@ func TestArchitectureBoundaries(t *testing.T) {
 		"internal/persistence/migrations": {},
 		"internal/persistence/pool": {
 			"github.com/golang-migrate/migrate", "github.com/jackc/pgx",
+		},
+		"internal/persistence/query": {
+			"github.com/jackc/pgx", "google.golang.org/protobuf",
+		},
+		"internal/persistence/repository": {
+			"github.com/jackc/pgx",
+		},
+		"internal/persistence/repository/execution": {
+			"github.com/jackc/pgx",
+		},
+		"internal/persistence/repository/history": {
+			"github.com/jackc/pgx",
+		},
+		"internal/persistence/repository/namespace": {
+			"github.com/jackc/pgx",
+		},
+		"internal/persistence/repository/queue": {
+			"github.com/ccoveille/go-safecast", "github.com/jackc/pgx",
 		},
 	}
 
@@ -108,7 +148,11 @@ func TestArchitectureBoundaries(t *testing.T) {
 			}
 			var files []string
 			for _, e := range entries {
-				if !e.IsDir() && strings.HasSuffix(e.Name(), ".go") {
+				// .sql files count as content: the authored-SQL tree
+				// (internal/persistence/sql) holds no Go files but is
+				// real implementation, not a placeholder (section 17.2
+				// intent). Generated query/ holds .go only.
+				if !e.IsDir() && (strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), ".sql")) {
 					files = append(files, filepath.Join(path, e.Name()))
 				}
 			}
@@ -149,7 +193,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 			}
 			hasImpl := false
 			for _, f := range files {
-				if !strings.HasSuffix(f, "_test.go") {
+				if strings.HasSuffix(f, ".sql") || !strings.HasSuffix(f, "_test.go") {
 					hasImpl = true
 				}
 			}
@@ -158,6 +202,9 @@ func TestArchitectureBoundaries(t *testing.T) {
 			}
 		}
 		for _, f := range files {
+			if !strings.HasSuffix(f, ".go") {
+				continue // authored SQL: content-counted above, not parsed
+			}
 			// Private-helper scan (section 18.2, DECISIONS section 43):
 			// hand-written product code (and test files, section 46)
 			// declares no unexported free functions, no unexported

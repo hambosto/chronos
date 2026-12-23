@@ -6,6 +6,11 @@ import (
 	"time"
 )
 
+// ErrNilContext reports a nil context passed to a transaction function.
+// Every exported entry point rejects a nil context with an error
+// (section 18.3), never a panic or silent substitution.
+var ErrNilContext = errors.New("persistence: context must not be nil")
+
 // ErrNoRows is the not-found sentinel every repository returns. Adapters
 // translate the driver not-found error to this value with errors.Is-
 // compatible wrapping, so callers never match driver errors directly

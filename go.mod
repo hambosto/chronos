@@ -5,6 +5,7 @@ go 1.27.5
 require (
 	connectrpc.com/connect/v2 v2.2.0
 	connectrpc.com/grpchealth/v2 v2.1.0
+	github.com/ccoveille/go-safecast/v2 v2.1.1
 	github.com/gin-gonic/gin v1.12.0
 	github.com/golang-migrate/migrate/v4 v4.20.1
 	github.com/hambosto/chronos/api v0.0.0-00010101000000-000000000000

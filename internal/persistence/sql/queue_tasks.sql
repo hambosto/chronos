@@ -1,0 +1,36 @@
+-- name: InsertQueueTask :exec
+INSERT INTO queue_tasks (
+  namespace_id, queue, kind, workflow_id, run_id, scheduled_event_id,
+  attempt, priority, fairness_key, fairness_weight, vtime,
+  concurrency_key, build, visible_at, expires_at
+) VALUES (
+  sqlc.arg(namespace_id), sqlc.arg(queue), sqlc.arg(kind), sqlc.arg(workflow_id),
+  sqlc.arg(run_id), sqlc.arg(scheduled_event_id), sqlc.arg(attempt),
+  sqlc.arg(priority), sqlc.arg(fairness_key), sqlc.arg(fairness_weight),
+  sqlc.arg(vtime), sqlc.arg(concurrency_key), sqlc.arg(build),
+  sqlc.arg(visible_at), sqlc.arg(expires_at)
+);
+
+-- name: ClaimWorkflowTask :many
+SELECT id, namespace_id, queue, kind, workflow_id, run_id, scheduled_event_id, attempt
+FROM queue_tasks
+WHERE namespace_id = sqlc.arg(namespace_id)
+  AND queue = sqlc.arg(queue)
+  AND kind = 'workflow'
+  AND visible_at <= sqlc.arg(now)
+ORDER BY priority DESC, vtime, visible_at, id
+FOR UPDATE SKIP LOCKED
+LIMIT sqlc.arg(limit_count);
+
+-- name: DeleteQueueTask :execrows
+DELETE FROM queue_tasks WHERE id = sqlc.arg(id);
+
+-- name: InsertTimerTask :exec
+INSERT INTO timer_tasks (namespace_id, workflow_id, run_id, kind, fire_at, event_id, attempt, version, payload)
+VALUES (sqlc.arg(namespace_id), sqlc.arg(workflow_id), sqlc.arg(run_id), sqlc.arg(kind),
+        sqlc.arg(fire_at), sqlc.arg(event_id), sqlc.arg(attempt), sqlc.arg(version), sqlc.arg(payload));
+
+-- name: InsertOutboxTask :exec
+INSERT INTO outbox_tasks (namespace_id, kind, source_workflow_id, source_run_id, payload, attempts, visible_at)
+VALUES (sqlc.arg(namespace_id), sqlc.arg(kind), sqlc.arg(source_workflow_id),
+        sqlc.arg(source_run_id), sqlc.arg(payload), sqlc.arg(attempts), sqlc.arg(visible_at));
