@@ -1,0 +1,28 @@
+name: Setup Go + module cache
+description: >-
+  Checkout is NOT included (caller does it first so persist-credentials
+  is uniform). Sets up Go from go.mod and caches modules/builds keyed by
+  the repo's go.sum files. Composite action: steps run in the caller's
+  job/runner; see GitHub docs "Reusable workflows versus composite
+  actions" — step sequences belong here, whole jobs belong in reusable
+  workflows.
+
+inputs:
+  go-version-file:
+    description: Path to go.mod (or api/go.mod for the api leg)
+    required: false
+    default: go.mod
+  cache-dependency-path:
+    description: go.sum file(s) keying the module cache
+    required: false
+    default: go.sum
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Go
+      uses: actions/setup-go@v7
+      with:
+        go-version-file: ${{ inputs.go-version-file }}
+        cache: true
+        cache-dependency-path: ${{ inputs.cache-dependency-path }}

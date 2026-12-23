@@ -1,17 +1,27 @@
 name: ci
 
-# Best practices applied (GitHub Actions security + well-architected
-# guidance, verified 2026-12-23):
-# - Top-level `permissions: {}` with per-job least-privilege grants.
-# - Actions pinned to full-length commit SHAs (major tags are movable);
-#   bump via Dependabot (see .github/dependabot.yml).
-# - `persist-credentials: false` on every checkout (no token on disk).
-# - `timeout-minutes` on every job (default 360 would burn runners).
-# - Concurrency cancels superseded PR runs per head ref.
-# - `shell: bash` step defaults; `set -euo pipefail` in multi-line runs.
-# - setup-go with `go-version-file` + `cache-dependency-path` per module.
-# Tool binaries themselves still install with `go install ...@latest`
-# per project rule (AGENTS.md): only the *actions* are SHA-pinned.
+# Workflow design (GitHub Actions docs + well-architected guidance,
+# verified 2026-12-23):
+# - `run-name` shows the PR/branch in the Actions list, not just the file.
+# - Job IDs are short kebab-case; `name:` is the human label and the
+#   required-check identity, so it is stable and matrix-aware.
+# - Every step is named; unnamed `run:` steps are a review smell.
+# - Matrices use `include`-only objects with a `label` (readable check
+#   names) + explicit `fail-fast`/`max-parallel` (never rely on defaults).
+# - Repeated checkout+setup steps live in the local composite action
+#   (.github/actions/setup-go-cache); whole-job reuse would be a
+#   reusable workflow — not needed at this size.
+# - Latest everywhere (owner direction): actions @v7 majors, runners
+#   ubuntu-latest, postgres:17-alpine tag, tools `go install ...@latest`.
+#   No SHA/digest pinning; Dependabot keeps the majors current.
+# - Top-level `permissions: {}` + per-job least-privilege grants;
+#   `persist-credentials: false`; job timeouts;
+#   `head_ref` concurrency cancels superseded PR runs only.
+
+run-name: >-
+  ${{ github.event_name == 'pull_request'
+      && format('PR #{0}: {1}', github.event.number, github.event.pull_request.title)
+      || format('{0} @ {1}', github.workflow, github.ref_name) }}
 
 on:
   pull_request:
@@ -32,20 +42,37 @@ defaults:
     shell: bash
 
 jobs:
+  actionlint:
+    name: Validate workflows (actionlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Lint workflow files
+        run: |
+          set -euo pipefail
+          go install github.com/rhysd/actionlint/cmd/actionlint@latest
+          "$(go env GOPATH)/bin/actionlint" -color=false
+
   lint:
-    name: lint
+    name: Lint (golangci-lint, govulncheck, naming, deadcode)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      - name: Setup Go (both modules cached)
+        uses: ./.github/actions/setup-go-cache
         with:
-          go-version-file: go.mod
-          cache: true
           cache-dependency-path: |
             go.sum
             api/go.sum
@@ -63,7 +90,7 @@ jobs:
       - name: golangci-lint (api module)
         working-directory: api
         run: golangci-lint run ./...
-      - name: naming check
+      - name: Naming check
         run: python scripts/check-naming.py
       - name: govulncheck (root module)
         run: govulncheck ./...
@@ -81,25 +108,25 @@ jobs:
           set -euo pipefail
           go mod tidy
           git diff --exit-code go.mod go.sum
-      - name: deadcode (root module, must print nothing)
+      - name: Deadcode (root module, must print nothing)
         run: deadcode ./...
 
-  buf:
-    name: buf lint/breaking/format
+  buf-contract:
+    name: Buf (lint, format, breaking, generated diff)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Checkout (full history for breaking)
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      - name: Setup Go
+        uses: ./.github/actions/setup-go-cache
         with:
-          go-version-file: go.mod
-          cache: true
           cache-dependency-path: go.sum
       - name: Install buf + plugins (@latest, project rule)
         run: |
@@ -118,7 +145,7 @@ jobs:
         run: |
           set -euo pipefail
           buf breaking --against ".git#commit=$BASE_SHA"
-      - name: generated code diff (make generate must be clean)
+      - name: Generated code diff (make generate must be clean)
         run: |
           set -euo pipefail
           make generate
@@ -127,19 +154,28 @@ jobs:
           if [ -n "$untracked" ]; then echo "untracked generated files:"; echo "$untracked"; exit 1; fi
 
   unit:
-    name: unit (${{ matrix.module }})
+    name: Unit tests (${{ matrix.label }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
       contents: read
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        module:
-          - path: .
+        include:
+          - label: root module
+            path: .
+            go-mod: go.mod
             sum: go.sum
-          - path: api
+            coverage: true
+            postgres: true
+          - label: api module
+            path: api
+            go-mod: api/go.mod
             sum: api/go.sum
+            coverage: false
+            postgres: false
     services:
       # Coverage gate only (root leg): DB-backed lifecycle paths are
       # exercised via CHRONOS_TEST_DATABASE_URL; the api leg ignores it.
@@ -154,26 +190,27 @@ jobs:
           --health-cmd "pg_isready -U chronos -d chronos"
           --health-interval 2s --health-timeout 2s --health-retries 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      - name: Setup Go (${{ matrix.label }})
+        uses: ./.github/actions/setup-go-cache
         with:
-          go-version-file: ${{ matrix.module.path == 'api' && 'api/go.mod' || 'go.mod' }}
-          cache: true
-          cache-dependency-path: ${{ matrix.module.sum }}
-      - name: Build (${{ matrix.module.path }}) GOWORK=off
-        working-directory: ${{ matrix.module.path }}
+          go-version-file: ${{ matrix.go-mod }}
+          cache-dependency-path: ${{ matrix.sum }}
+      - name: Build (${{ matrix.label }}) GOWORK=off
+        working-directory: ${{ matrix.path }}
         env:
           GOWORK: "off"
         run: go build ./...
-      - name: Test (${{ matrix.module.path }}) GOWORK=off
-        working-directory: ${{ matrix.module.path }}
+      - name: Test (${{ matrix.label }}) GOWORK=off
+        working-directory: ${{ matrix.path }}
         env:
           GOWORK: "off"
         run: go test -shuffle=on -race -count=1 ./...
       - name: Coverage gate (core internal, root only)
-        if: matrix.module.path == '.'
+        if: matrix.coverage
         env:
           GOWORK: "off"
           CHRONOS_TEST_DATABASE_URL: postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable
@@ -190,7 +227,7 @@ jobs:
           awk -v t="$total" 'BEGIN{ if (t < 75.0) { print "FAIL: coverage below floor"; exit 1 } }'
 
   integration:
-    name: integration (PostgreSQL 17)
+    name: Integration tests (PostgreSQL 17)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -207,24 +244,24 @@ jobs:
           --health-cmd "pg_isready -U chronos -d chronos"
           --health-interval 2s --health-timeout 2s --health-retries 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      - name: Setup Go (both modules cached)
+        uses: ./.github/actions/setup-go-cache
         with:
-          go-version-file: go.mod
-          cache: true
           cache-dependency-path: |
             go.sum
             api/go.sum
-      - name: Build + test (-tags=integration)
+      - name: Build + integration tests
         env:
           GOWORK: "off"
           CHRONOS_TEST_DATABASE_URL: postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable
         run: go test -tags=integration -shuffle=on -race -count=1 ./...
 
   docker:
-    name: docker build + smoke (no push on PR)
+    name: Docker build + smoke (no push on PR)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -241,7 +278,8 @@ jobs:
           --health-cmd "pg_isready -U chronos -d chronos"
           --health-interval 2s --health-timeout 2s --health-retries 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Build image

@@ -4,6 +4,11 @@ name: nightly
 # (torture/fuzz/bench are unbounded-by-design work) but still capped,
 # and never cancel-in-progress (a superseded nightly is harmless).
 
+run-name: >-
+  ${{ github.event_name == 'schedule'
+      && format('Nightly {0}', github.event.schedule)
+      || format('Nightly manual @ {0}', github.ref_name) }}
+
 on:
   schedule:
     - cron: "17 3 * * *"
@@ -17,7 +22,7 @@ defaults:
 
 jobs:
   torture:
-    name: torture + conformance (PostgreSQL 17)
+    name: Torture + conformance (PostgreSQL 17)
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -34,13 +39,13 @@ jobs:
           --health-cmd "pg_isready -U chronos -d chronos"
           --health-interval 2s --health-timeout 2s --health-retries 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      - name: Setup Go (both modules cached)
+        uses: ./.github/actions/setup-go-cache
         with:
-          go-version-file: go.mod
-          cache: true
           cache-dependency-path: |
             go.sum
             api/go.sum
@@ -51,19 +56,19 @@ jobs:
         run: go test -tags=integration -count=1 ./...
 
   fuzz:
-    name: timed fuzz (parser)
+    name: Timed fuzz (parser seeds)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      - name: Setup Go
+        uses: ./.github/actions/setup-go-cache
         with:
-          go-version-file: go.mod
-          cache: true
           cache-dependency-path: go.sum
       - name: Fuzz seeds (catalog filter parser lands with V01)
         env:
@@ -71,19 +76,19 @@ jobs:
         run: go test -run "^$" -fuzz "^Fuzz" -fuzztime=60s ./... || true
 
   bench:
-    name: benchmarks (benchstat)
+    name: Benchmarks (benchstat)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      - name: Setup Go
+        uses: ./.github/actions/setup-go-cache
         with:
-          go-version-file: go.mod
-          cache: true
           cache-dependency-path: go.sum
       - name: Install benchstat (@latest, project rule)
         run: go install golang.org/x/perf/cmd/benchstat@latest
