@@ -14,39 +14,40 @@ func TestConfigValidate(t *testing.T) {
 		cfg  persistence.Config
 		want error
 	}{
-		{"postgres only", persistence.Config{
+		{"both stores configured", persistence.Config{
 			DefaultStore: "default",
 			CatalogStore: "catalog",
 			Datastores: map[string]persistence.StoreConfig{
-				"default": {Name: "default", Plugin: "postgres", DatabaseName: "chronos"},
-				"catalog": {Name: "catalog", Plugin: "postgres", DatabaseName: "chronos"},
+				"default": {Name: "default", DatabaseName: "chronos"},
+				"catalog": {Name: "catalog", DatabaseName: "chronos"},
 			},
 		}, nil},
-		{"cassandra selected", persistence.Config{
-			DefaultStore: "default",
-			CatalogStore: "catalog",
-			Datastores: map[string]persistence.StoreConfig{
-				"default": {Name: "default", Plugin: "cassandra", DatabaseName: "chronos"},
-				"catalog": {Name: "catalog", Plugin: "postgres", DatabaseName: "chronos"},
-			},
-		}, persistence.ErrUnsupportedPlugin},
-		{"secondary elasticsearch", persistence.Config{
+		{"secondary configured", persistence.Config{
 			DefaultStore:          "default",
 			CatalogStore:          "catalog",
 			SecondaryCatalogStore: "secondary",
 			Datastores: map[string]persistence.StoreConfig{
-				"default":   {Name: "default", Plugin: "postgres", DatabaseName: "chronos"},
-				"catalog":   {Name: "catalog", Plugin: "postgres", DatabaseName: "chronos"},
-				"secondary": {Name: "secondary", Plugin: "elasticsearch", DatabaseName: "chronos"},
+				"default":   {Name: "default", DatabaseName: "chronos"},
+				"catalog":   {Name: "catalog", DatabaseName: "chronos"},
+				"secondary": {Name: "secondary", DatabaseName: "chronos"},
 			},
-		}, persistence.ErrUnsupportedPlugin},
+		}, nil},
 		{"missing catalog", persistence.Config{
 			DefaultStore: "default",
 			CatalogStore: "catalog",
 			Datastores: map[string]persistence.StoreConfig{
-				"default": {Name: "default", Plugin: "postgres", DatabaseName: "chronos"},
+				"default": {Name: "default", DatabaseName: "chronos"},
 			},
-		}, persistence.ErrUnsupportedPlugin},
+		}, persistence.ErrStoreNotConfigured},
+		{"missing secondary", persistence.Config{
+			DefaultStore:          "default",
+			CatalogStore:          "catalog",
+			SecondaryCatalogStore: "secondary",
+			Datastores: map[string]persistence.StoreConfig{
+				"default": {Name: "default", DatabaseName: "chronos"},
+				"catalog": {Name: "catalog", DatabaseName: "chronos"},
+			},
+		}, persistence.ErrStoreNotConfigured},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

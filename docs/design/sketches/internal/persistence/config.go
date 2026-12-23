@@ -1,20 +1,17 @@
 package persistence
 
-// StoreConfig names one configured datastore (section 7.21).
-//
-// config.go owns only the two-store configuration types (one
+// StoreConfig names one configured PostgreSQL datastore (section
+// 7.21). config.go owns only the two-store configuration types (one
 // concern, section 18.1); validation lives in internal/configuration.
+// There is no datastore plugin selection: PostgreSQL is the only
+// backend (DECISIONS section 21/56).
 type StoreConfig struct {
 	Name         string
-	Plugin       string // postgres (the only implemented plugin)
 	DatabaseName string
 }
 
 // Config is the two-store configuration: the default history/metadata
-// store plus the catalog store, over named datastores. Only the
-// postgres plugin is implemented (DECISIONS section 21); other
-// plugin names parse for T10 compatibility and are rejected at
-// startup when selected.
+// store plus the catalog store, over named PostgreSQL datastores.
 type Config struct {
 	DefaultStore             string
 	VisibilityStore          string

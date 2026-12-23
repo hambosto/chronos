@@ -69,8 +69,8 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 		DefaultStore: "default",
 		CatalogStore: "catalog",
 		Datastores: map[string]persistence.StoreConfig{
-			"default": {Name: "default", Plugin: persistence.PluginPostgres, DatabaseName: "chronos"},
-			"catalog": {Name: "catalog", Plugin: persistence.PluginPostgres, DatabaseName: "chronos"},
+			"default": {Name: "default", DatabaseName: "chronos"},
+			"catalog": {Name: "catalog", DatabaseName: "chronos"},
 		},
 	}
 	if err := stores.Validate(); err != nil {

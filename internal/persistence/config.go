@@ -5,28 +5,22 @@ import (
 	"fmt"
 )
 
-// ErrUnsupportedPlugin reports a selected datastore plugin that is not
-// implemented. Only postgres is implemented (DECISIONS section 21);
-// other plugin names parse for T10 compatibility and are rejected at
-// startup when selected.
-var ErrUnsupportedPlugin = errors.New("persistence: unsupported datastore plugin")
+// ErrStoreNotConfigured reports a selected store with no datastore entry.
+var ErrStoreNotConfigured = errors.New("persistence: store not configured")
 
-// PluginPostgres is the only implemented datastore plugin.
-const PluginPostgres = "postgres"
-
-// StoreConfig names one configured datastore (section 7.21). config.go
-// owns only the two-store configuration types (one concern, section
-// 18.1); the loader values live in internal/configuration.
+// StoreConfig names one configured PostgreSQL datastore (section 7.21).
+// config.go owns only the two-store configuration types (one concern,
+// section 18.1); the loader values live in internal/configuration.
+// There is no datastore plugin selection: PostgreSQL is the only
+// backend (DECISIONS section 21/56).
 type StoreConfig struct {
 	Name         string
-	Plugin       string
 	DatabaseName string
 }
 
 // Config is the two-store configuration: the default history/metadata
-// store plus the catalog store, over named datastores. Only the postgres
-// plugin is implemented; other plugin names are rejected by Validate
-// when selected. The catalog store follows the section 2.1 glossary.
+// store plus the catalog store, over named PostgreSQL datastores. The
+// catalog store follows the section 2.1 glossary.
 type Config struct {
 	DefaultStore          string
 	CatalogStore          string
@@ -42,20 +36,15 @@ type ClusterMetadata struct {
 	IsGlobalDomainEnabled    bool
 }
 
-// Validate reports the first unsupported plugin selection. It never
-// includes datastore contents (names are configuration, not secrets).
+// Validate reports the first selected store with no datastore entry.
 func (c Config) Validate() error {
 	names := []string{"default", "catalog"}
 	if c.SecondaryCatalogStore != "" {
 		names = append(names, "secondary")
 	}
 	for _, name := range names {
-		store, ok := c.Datastores[name]
-		if !ok {
-			return fmt.Errorf("%w: datastore %q not configured", ErrUnsupportedPlugin, name)
-		}
-		if store.Plugin != PluginPostgres {
-			return fmt.Errorf("%w: %q selects plugin %q", ErrUnsupportedPlugin, name, store.Plugin)
+		if _, ok := c.Datastores[name]; !ok {
+			return fmt.Errorf("%w: datastore %q not configured", ErrStoreNotConfigured, name)
 		}
 	}
 	return nil
