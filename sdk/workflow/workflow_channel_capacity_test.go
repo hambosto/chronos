@@ -38,7 +38,10 @@ func TestChannelCapacityBlocks(t *testing.T) {
 			return
 		}
 		order = append(order, "recv1")
-		_ = value
+		if value != 1 {
+			order = append(order, "recv1 wrong value")
+			return
+		}
 		workflow.Yield(ctx)
 		value, ok, err = channel.Receive(ctx)
 		if err != nil || !ok {
@@ -46,7 +49,9 @@ func TestChannelCapacityBlocks(t *testing.T) {
 			return
 		}
 		order = append(order, "recv2")
-		_ = value
+		if value != 2 {
+			order = append(order, "recv2 wrong value")
+		}
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

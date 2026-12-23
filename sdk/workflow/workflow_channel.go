@@ -20,13 +20,14 @@ type Channel[T any] struct {
 	capacity int
 	closed   bool
 	// Parked sender values by coroutine ID (FIFO wake order).
-	pending   []pendingSend[T]
+	pending   []PendingSend[T]
 	receivers []int
 	wake      func(id int)
 }
 
-// pendingSend is one parked sender's value.
-type pendingSend[T any] struct {
+// PendingSend is one parked sender's value (channel-internal
+// queue entry; fields stay unexported per section 18.2).
+type PendingSend[T any] struct {
 	id    int
 	value T
 }
@@ -65,7 +66,7 @@ func (c *Channel[T]) Send(ctx Context, v T) error {
 			}
 			return nil
 		}
-		c.pending = append(c.pending, pendingSend[T]{id: scope.scope.ID(), value: v})
+		c.pending = append(c.pending, PendingSend[T]{id: scope.scope.ID(), value: v})
 		c.mu.Unlock()
 		if err := scope.scope.Park(); err != nil {
 			return err
