@@ -2,17 +2,12 @@ package worker
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/signal"
 	"time"
 
-	"chronos/design/sketches/client"
-	"chronos/design/sketches/converter"
-	"chronos/design/sketches/internal/coroutine"
-	"chronos/design/sketches/workflow"
 	"go.uber.org/zap"
 )
 
@@ -77,142 +72,6 @@ func (w *Worker) Run(ctx context.Context) error {
 			// not fatal: the next poll continues the loop.
 		}
 	}
-}
-
-// ExecuteTask runs one delivered workflow task (M2.4 fresh
-// execution; replay lands M2.5/M2.6).
-func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
-	// Decode (workflow_type, input) from the ExecutionStarted
-	// event in delivered history.
-	var input converter.Payload
-	wfType := ""
-	for _, event := range task.History {
-		if event.Type != "ExecutionStarted" {
-			continue
-		}
-		var attrs map[string]any
-		if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
-			continue
-		}
-		if text, typeOK := attrs["workflow_type"].(string); typeOK {
-			wfType = text
-		}
-		if wfType == "" {
-			wfType = "unknown"
-		}
-		input.Metadata = map[string]string{"encoding": "json"}
-		if raw, err := json.Marshal(attrs["input"]); err == nil {
-			input.Data = raw
-		} else {
-			input.Data = []byte("null")
-		}
-		break
-	}
-	if wfType == "" {
-		wfType = task.WorkflowID
-	}
-	fn, ok := w.WorkflowFuncFor(wfType)
-	if !ok {
-		// Alternate lookup by workflow ID (clients start with
-		// WorkflowType equal to the function name in M2.4 tests).
-		if alt, altOK := w.WorkflowFuncFor(task.WorkflowID); altOK {
-			fn = alt
-			ok = true
-		}
-	}
-	if !ok {
-		failErr := w.client.FailWorkflowTask(ctx, task.Token, "WorkerUnhandledFailure")
-		if failErr != nil {
-			return fmt.Errorf("worker: %w: fail unregistered task: %w", ErrWorkflowNotRegistered, failErr)
-		}
-		return fmt.Errorf("worker: %w: %s", ErrWorkflowNotRegistered, wfType)
-	}
-	// Task clock seed: the WorkflowTaskStarted event's delivery
-	// timestamp (epoch-ns metadata); zero when absent. Workflow
-	// time is event-carried, never the wall clock (section 18.6).
-	now := time.Time{}
-	for _, event := range task.History {
-		if event.Type == "WorkflowTaskStarted" {
-			if text, timeOK := event.Data.Metadata["event_time_ns"]; timeOK {
-				nanos := int64(0)
-				for _, ch := range text {
-					if ch < '0' || ch > '9' {
-						break
-					}
-					nanos = nanos*10 + int64(ch-'0')
-				}
-				now = time.Unix(0, nanos).UTC()
-			}
-			break
-		}
-	}
-	var decodedInput any
-	if len(input.Data) > 0 {
-		if err := w.client.Converter().FromPayload(input, &decodedInput); err != nil {
-			return fmt.Errorf("worker: decode input: %w", err)
-		}
-	}
-	// Run through the deterministic scheduler (M2.5): primitives
-	// park on the dispatcher; a panic becomes a task failure,
-	// never a worker crash (section 7.2.6).
-	sched := workflow.NewScheduler(workflow.ExecutionInfo{
-		WorkflowID:   task.WorkflowID,
-		WorkflowType: wfType,
-		TaskQueue:    w.taskQueue,
-	}, now)
-	var result any
-	var runErr error
-	sched.Spawn(func(wctx workflow.Context) {
-		result, runErr = fn(wctx, decodedInput)
-	})
-	if err := sched.Run(ctx); err != nil {
-		if panicErr, ok := errors.AsType[*coroutine.PanicError](err); ok {
-			// A coroutine panic fails the workflow task (section
-			// 7.2.6): the task fails with WorkerUnhandledFailure
-			// and reschedules for a fixed deploy; the workflow
-			// itself does not fail. The panic value is diagnostic
-			// only — it never enters history (catalog causes are
-			// closed enums, Appendix D.2).
-			w.logger.Error("workflow coroutine panicked",
-				zap.Any("panic", panicErr.Value),
-				zap.String("workflow_id", task.WorkflowID),
-				zap.String("run_id", task.RunID))
-			if cerr := w.client.FailWorkflowTask(ctx, task.Token, "WorkerUnhandledFailure"); cerr != nil {
-				return fmt.Errorf("worker: fail panicked task: %w", cerr)
-			}
-			return nil
-		}
-		return fmt.Errorf("worker: scheduler: %w", err)
-	}
-	err := runErr
-	if err != nil {
-		// Convert through the failure converter for the
-		// FailWorkflow command payload.
-		failureConv, convOK := w.client.Converter().(interface {
-			ToFailure(v any) (converter.Payload, error)
-		})
-		if !convOK {
-			return fmt.Errorf("worker: converter lacks failure support")
-		}
-		failure, ferr := failureConv.ToFailure(err)
-		if ferr != nil {
-			return ferr
-		}
-		command := client.Command{Kind: "FailWorkflow", Failure: failure}
-		if cerr := w.client.CompleteWorkflowTask(ctx, task.Token, []client.Command{command}); cerr != nil {
-			return fmt.Errorf("worker: complete fail: %w", cerr)
-		}
-		return nil
-	}
-	resultPayload, err := w.client.Converter().ToPayload(result)
-	if err != nil {
-		return fmt.Errorf("worker: encode result: %w", err)
-	}
-	command := client.Command{Kind: "CompleteWorkflow", Result: resultPayload}
-	if cerr := w.client.CompleteWorkflowTask(ctx, task.Token, []client.Command{command}); cerr != nil {
-		return fmt.Errorf("worker: complete: %w", cerr)
-	}
-	return nil
 }
 
 // Stop gracefully stops the worker. It is idempotent and safe to

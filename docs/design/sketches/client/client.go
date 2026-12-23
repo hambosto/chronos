@@ -45,7 +45,19 @@ func New(opts Options) (*Client, error) {
 	if logger == nil {
 		logger = zap.NewNop()
 	}
-	return &Client{opts: opts, logger: logger}, nil
+	// The wire layer's clients build lazily on first RPC
+	// (section 9: no I/O at New); constructing the Wire value
+	// here is allocation only.
+	return &Client{
+		opts:   opts,
+		logger: logger,
+		wire: wire.New(wire.Options{
+			Host:     opts.Host,
+			APIKey:   opts.APIKey,
+			Identity: opts.Identity,
+			Headers:  opts.Headers,
+		}),
+	}, nil
 }
 
 // Host returns the configured server address.
@@ -67,24 +79,6 @@ func (c *Client) Close() error {
 	defer c.mu.Unlock()
 	c.closed = true
 	return nil
-}
-
-// Wire returns the wire layer (lazily constructed on first use
-// with auth/identity headers, section 9). It is the sdk/internal
-// home for generated clients (section 17.2); public Client
-// signatures never name generated types.
-func (c *Client) Wire() *wire.Wire {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.wire == nil {
-		c.wire = wire.New(wire.Options{
-			Host:     c.opts.Host,
-			APIKey:   c.opts.APIKey,
-			Identity: c.opts.Identity,
-			Headers:  c.opts.Headers,
-		})
-	}
-	return c.wire
 }
 
 // CallContext applies the configured RPC timeout cap.
@@ -257,7 +251,7 @@ func (c *Client) ExecuteWorkflow(ctx context.Context, opts WorkflowOptions) (*Wo
 	if err != nil {
 		return nil, err
 	}
-	runID, err := c.Wire().StartWorkflow(callCtx, wire.StartRequest{
+	runID, err := c.wire.StartWorkflow(callCtx, wire.StartRequest{
 		Namespace:          c.opts.Namespace,
 		WorkflowID:         opts.ID,
 		TaskQueue:          opts.TaskQueue,
@@ -290,7 +284,7 @@ func (c *Client) DescribeWorkflow(ctx context.Context, workflowID string) (Workf
 	// Run ID is unknown here; describe by workflow ID resolves
 	// the current run server-side via the empty run_id handling
 	// in the gateway (M2.4: current-run lookup).
-	status, err := c.Wire().DescribeWorkflow(callCtx, c.opts.Namespace, workflowID)
+	status, err := c.wire.DescribeWorkflow(callCtx, c.opts.Namespace, workflowID)
 	if err != nil {
 		return WorkflowExecutionDescription{}, c.TranslateError(err)
 	}
@@ -307,7 +301,7 @@ func (c *Client) GetHistory(ctx context.Context, workflowID string) ([]HistoryEv
 		return nil, err
 	}
 	defer cancel()
-	wireEvents, err := c.Wire().GetHistory(callCtx, c.opts.Namespace, workflowID)
+	wireEvents, err := c.wire.GetHistory(callCtx, c.opts.Namespace, workflowID)
 	if err != nil {
 		return nil, c.TranslateError(err)
 	}

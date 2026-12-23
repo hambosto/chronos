@@ -21,7 +21,7 @@ func (c *Client) PollWorkflowTask(ctx context.Context, queue, identity string, t
 	if identity == "" {
 		return Task{}, ErrIdentityRequired
 	}
-	task, err := c.Wire().PollWorkflowTasks(callCtx, wire.PollRequest{
+	task, err := c.wire.PollWorkflowTasks(callCtx, wire.PollRequest{
 		Namespace: c.opts.Namespace,
 		Queue:     queue,
 		Identity:  identity,
@@ -70,7 +70,7 @@ func (c *Client) CompleteWorkflowTask(ctx context.Context, token []byte, command
 			FailureData:     command.Failure.Data,
 		})
 	}
-	if err := c.Wire().CompleteWorkflowTask(callCtx, token, wireCommands); err != nil {
+	if err := c.wire.CompleteWorkflowTask(callCtx, token, wireCommands); err != nil {
 		return c.TranslateError(err)
 	}
 	return nil
@@ -83,7 +83,7 @@ func (c *Client) FailWorkflowTask(ctx context.Context, token []byte, cause strin
 		return err
 	}
 	defer cancel()
-	return c.TranslateError(c.Wire().FailWorkflowTask(callCtx, token, cause))
+	return c.TranslateError(c.wire.FailWorkflowTask(callCtx, token, cause))
 }
 
 // TimeoutWorkflowTask records a task timeout (section 7.2.6).
@@ -93,7 +93,7 @@ func (c *Client) TimeoutWorkflowTask(ctx context.Context, token []byte) error {
 		return err
 	}
 	defer cancel()
-	return c.TranslateError(c.Wire().TimeoutWorkflowTask(callCtx, token))
+	return c.TranslateError(c.wire.TimeoutWorkflowTask(callCtx, token))
 }
 
 // Task is one delivered workflow task (section 7.2 step 2).
