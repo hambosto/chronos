@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hambosto/chronos/internal/authentication"
 	"github.com/hambosto/chronos/internal/bootstrap"
 	"github.com/hambosto/chronos/internal/configuration"
 )
@@ -40,6 +41,13 @@ func TestConformance_Harness_health(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The verifier is live (M1.4): mint a real key for the header.
+	now := time.Now() // test seed timestamp (DECISIONS section 60)
+	_, plain, err := server.Authentication().Mint(ctx, now, "harness-"+now.Format("150405.000000000"),
+		authentication.RoleAdmin, []string{authentication.SystemNamespace})
+	if err != nil {
+		t.Fatalf("mint key: %v", err)
+	}
 	ts := httptest.NewServer(server.Handler())
 	defer ts.Close()
 	if !server.Ready() {
@@ -50,7 +58,7 @@ func TestConformance_Harness_health(t *testing.T) {
 		t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer conformance-key")
+	req.Header.Set("Authorization", "Bearer "+plain)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
