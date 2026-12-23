@@ -249,17 +249,10 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: chronos
-          POSTGRES_PASSWORD: chronos
-          POSTGRES_DB: chronos
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U chronos -d chronos"
-          --health-interval 2s --health-timeout 2s --health-retries 30
+    # No job-level `services:` Postgres here: `docker compose up`
+    # starts its own postgres service (with its own 5432 binding).
+    # Adding a service container too makes both bind 0.0.0.0:5432 and
+    # Compose fails with "port is already allocated".
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -268,11 +261,9 @@ jobs:
       - name: Build image
         run: docker compose build chronos
       - name: Smoke (binary boots against Postgres, /health answers)
-        env:
-          CHRONOS_PERSISTENCE_DSN: postgres://chronos:chronos@postgres:5432/chronos?sslmode=disable
         run: |
           set -euo pipefail
-          docker compose up -d chronos
+          docker compose up -d --build
           for i in $(seq 1 30); do
             if curl -fsS http://localhost:8080/health >/dev/null 2>&1; then
               echo "smoke: /health OK"
