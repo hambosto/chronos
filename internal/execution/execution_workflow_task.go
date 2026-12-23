@@ -83,11 +83,11 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 				}
 				return fmt.Errorf("execution: lock claimed execution: %w", err)
 			}
-			var mutable map[string]any
-			if err := json.Unmarshal(row.MutableState, &mutable); err != nil {
-				return fmt.Errorf("execution: decode mutable state: %w", err)
+			mutable, err := DecodeMutableState(row.MutableState)
+			if err != nil {
+				return err
 			}
-			_, inFlight := mutable["workflow_task"]
+			inFlight := mutable.WorkflowTask != nil
 			stale := row.State != StateRunning || row.Paused || inFlight
 			if !stale {
 				scheduled, err := tx.HistoryEvents(ctx, HistoryQuery{
@@ -139,25 +139,19 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 			row.HistoryLength++
 			row.HistoryBytes += int64(len(startedData))
 			row.DbVersion++
-			folded, foldedOK := mutable["events"].([]any)
-			if !foldedOK {
-				folded = []any{}
-			}
-			mutable["events"] = append(folded, map[string]any{
-				"id": startedID, "type": "WorkflowTaskStarted",
-			})
-			mutable["workflow_task"] = map[string]any{
-				"scheduled_event_id": claimed.ScheduledEventID,
-				"started_event_id":   startedID,
-				"attempt":            attempt,
-				"db_version":         row.DbVersion,
-				"timeout_seconds": ClaimedTask{
+			mutable.AppendEventRef(startedID, EventWorkflowTaskStarted)
+			mutable.WorkflowTask = &WorkflowTaskState{
+				ScheduledEventID: claimed.ScheduledEventID,
+				StartedEventID:   startedID,
+				Attempt:          attempt,
+				DbVersion:        row.DbVersion,
+				TimeoutSeconds: ClaimedTask{
 					Attempt: attempt, TaskTimeoutSeconds: row.TaskTimeoutS,
 				}.StartedTimeout().Seconds(),
 			}
-			encoded, err := json.Marshal(mutable)
+			encoded, err := mutable.Encode()
 			if err != nil {
-				return fmt.Errorf("execution: marshal mutable state: %w", err)
+				return err
 			}
 			row.MutableState = encoded
 			if err := tx.UpdateExecution(ctx, Write{
@@ -172,21 +166,9 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 			}
 			// Delivery snapshot: dense history through the started
 			// event, read in the same transaction (section 7.2).
-			history := []persistence.Event{}
-			from := int64(1)
-			for {
-				page, err := tx.HistoryEvents(ctx, HistoryQuery{
-					NamespaceID: claimed.NamespaceID, WorkflowID: claimed.WorkflowID,
-					RunID: claimed.RunID, FromEventID: from, Limit: 1000,
-				})
-				if err != nil {
-					return fmt.Errorf("execution: delivery history: %w", err)
-				}
-				history = append(history, page...)
-				if len(page) < 1000 {
-					break
-				}
-				from = page[len(page)-1].EventID + 1
+			history, err := s.LoadHistory(ctx, tx, key)
+			if err != nil {
+				return err
 			}
 			token, err := WorkflowTaskToken{
 				NamespaceID:      claimed.NamespaceID,
@@ -245,18 +227,17 @@ func (s *Service) ValidateWorkflowTaskToken(ctx context.Context, token []byte) e
 			}
 			return fmt.Errorf("execution: lock execution: %w", err)
 		}
-		var mutable map[string]any
-		if err := json.Unmarshal(row.MutableState, &mutable); err != nil {
-			return fmt.Errorf("execution: decode mutable state: %w", err)
+		mutable, err := DecodeMutableState(row.MutableState)
+		if err != nil {
+			return err
 		}
-		task, taskOK := mutable["workflow_task"].(map[string]any)
-		if !taskOK {
+		if mutable.WorkflowTask == nil {
 			return ErrStaleToken
 		}
-		version, versionOK := task["db_version"].(float64)
-		if !versionOK || version != float64(row.DbVersion) ||
-			task["scheduled_event_id"] != float64(decoded.ScheduledEventID) ||
-			task["attempt"] != float64(decoded.Attempt) {
+		task := mutable.WorkflowTask
+		if task.DbVersion != row.DbVersion ||
+			task.ScheduledEventID != decoded.ScheduledEventID ||
+			task.Attempt != decoded.Attempt {
 			return ErrStaleToken
 		}
 		return nil

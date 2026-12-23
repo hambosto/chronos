@@ -108,23 +108,14 @@ func (s *Service) TimeoutWorkflowTask(ctx context.Context, in TimeoutRequest) er
 // execution row's mutable state. Missing record is ErrStaleToken:
 // no outstanding task means no token can be valid (I3/I6).
 func (s *Service) LockedWorkflowTask(row Execution) (WorkflowTaskState, error) {
-	var mutable map[string]any
-	if err := json.Unmarshal(row.MutableState, &mutable); err != nil {
-		return WorkflowTaskState{}, fmt.Errorf("execution: decode mutable state: %w", err)
+	mutable, err := DecodeMutableState(row.MutableState)
+	if err != nil {
+		return WorkflowTaskState{}, err
 	}
-	raw, ok := mutable["workflow_task"]
-	if !ok {
+	if mutable.WorkflowTask == nil {
 		return WorkflowTaskState{}, ErrStaleToken
 	}
-	data, err := json.Marshal(raw)
-	if err != nil {
-		return WorkflowTaskState{}, fmt.Errorf("execution: workflow task state: %w", err)
-	}
-	var state WorkflowTaskState
-	if err := json.Unmarshal(data, &state); err != nil {
-		return WorkflowTaskState{}, fmt.Errorf("execution: workflow task state: %w", err)
-	}
-	return state, nil
+	return *mutable.WorkflowTask, nil
 }
 
 // RescheduleWorkflowTask appends the failure/timeout event (cause
@@ -133,17 +124,17 @@ func (s *Service) LockedWorkflowTask(row Execution) (WorkflowTaskState, error) {
 // the caller's transaction (section 7.2.6).
 func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Execution, state WorkflowTaskState, eventType, cause string) error {
 	now := tx.Now()
-	var mutable map[string]any
-	if err := json.Unmarshal(row.MutableState, &mutable); err != nil {
-		return fmt.Errorf("execution: decode mutable state: %w", err)
+	mutable, err := DecodeMutableState(row.MutableState)
+	if err != nil {
+		return err
 	}
 	data := []byte(`{}`)
 	if cause != "" {
-		encodedData, err := json.Marshal(map[string]any{
-			"scheduled_event_id": state.ScheduledEventID,
-			"attempt":            state.Attempt,
-			"cause":              cause,
-		})
+		encodedData, err := json.Marshal(struct {
+			ScheduledEventID int64  `json:"scheduled_event_id"`
+			Attempt          int32  `json:"attempt"`
+			Cause            string `json:"cause"`
+		}{ScheduledEventID: state.ScheduledEventID, Attempt: state.Attempt, Cause: cause})
 		if err != nil {
 			return fmt.Errorf("execution: failure data: %w", err)
 		}
@@ -184,18 +175,12 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 	row.NextEventID = scheduledID + 1
 	row.HistoryLength += 2
 	row.HistoryBytes += int64(len(data)) + 2
-	delete(mutable, "workflow_task")
-	folded, foldedOK := mutable["events"].([]any)
-	if !foldedOK {
-		folded = []any{}
-	}
-	mutable["events"] = append(folded,
-		map[string]any{"id": failedID, "type": eventType},
-		map[string]any{"id": scheduledID, "type": "WorkflowTaskScheduled"},
-	)
-	encoded, err := json.Marshal(mutable)
+	mutable.WorkflowTask = nil
+	mutable.AppendEventRef(failedID, eventType)
+	mutable.AppendEventRef(scheduledID, EventWorkflowTaskScheduled)
+	encoded, err := mutable.Encode()
 	if err != nil {
-		return fmt.Errorf("execution: marshal mutable state: %w", err)
+		return err
 	}
 	row.MutableState = encoded
 	if err := tx.UpdateExecution(ctx, Write{

@@ -267,18 +267,18 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 		if err != nil {
 			return fmt.Errorf("execution: started data: %w", err)
 		}
-		mutableJSON, err := json.Marshal(map[string]any{
-			"request_id": req.RequestID,
-			"input":      json.RawMessage(req.Input),
-			"identity":   req.Identity,
-			"headers":    req.Headers,
-			"events": []any{
-				map[string]any{"id": int64(1), "type": "ExecutionStarted"},
-				map[string]any{"id": int64(2), "type": "WorkflowTaskScheduled"},
+		mutableJSON, err := MutableState{
+			RequestID: req.RequestID,
+			Input:     json.RawMessage(req.Input),
+			Identity:  req.Identity,
+			Headers:   req.Headers,
+			Events: []MutableEventRef{
+				{ID: 1, Type: EventExecutionStarted},
+				{ID: 2, Type: EventWorkflowTaskScheduled},
 			},
-		})
+		}.Encode()
 		if err != nil {
-			return fmt.Errorf("execution: mutable state: %w", err)
+			return err
 		}
 		historyBytes := int64(len(startedData)) + int64(len("{}"))
 		var execTimeoutPtr, runTimeoutPtr *int32

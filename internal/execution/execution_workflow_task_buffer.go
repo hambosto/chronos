@@ -42,33 +42,30 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, in BufferRequest)
 		if _, err := s.LockedWorkflowTask(row); err != nil {
 			return ErrNoWorkflowTask
 		}
-		var mutable map[string]any
-		if err := json.Unmarshal(row.MutableState, &mutable); err != nil {
-			return fmt.Errorf("execution: decode mutable state: %w", err)
+		mutable, err := DecodeMutableState(row.MutableState)
+		if err != nil {
+			return err
 		}
-		var dataValue any
-		if err := json.Unmarshal(in.Data, &dataValue); err != nil {
+		// Validate the payload is JSON (buffering must not store
+		// corrupt data that completion would later flush).
+		var compacted json.RawMessage
+		if err := json.Unmarshal(in.Data, &compacted); err != nil {
 			return fmt.Errorf("execution: buffer data: %w", err)
 		}
-		buffered, bufferedOK := mutable["buffered_events"].([]any)
-		if !bufferedOK {
-			buffered = []any{}
-		}
-		mutable["buffered_events"] = append(buffered, map[string]any{
-			"type": in.EventType, "data": dataValue,
+		mutable.BufferedEvents = append(mutable.BufferedEvents, BufferedEvent{
+			Type: in.EventType, Data: compacted,
 		})
 		// The in-flight record's db_version must track the CAS
 		// version or the outstanding token goes stale on the
-		// first buffered event (completion checks both). Bump
-		// it in the same map before the single marshal below.
+		// first buffered event (completion checks both).
 		previousVersion := row.DbVersion
 		row.DbVersion++
-		if taskRaw, taskOK := mutable["workflow_task"].(map[string]any); taskOK {
-			taskRaw["db_version"] = float64(row.DbVersion)
+		if mutable.WorkflowTask != nil {
+			mutable.WorkflowTask.DbVersion = row.DbVersion
 		}
-		encoded, err := json.Marshal(mutable)
+		encoded, err := mutable.Encode()
 		if err != nil {
-			return fmt.Errorf("execution: marshal mutable state: %w", err)
+			return err
 		}
 		row.MutableState = encoded
 		return tx.UpdateExecution(ctx, Write{

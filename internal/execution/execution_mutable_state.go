@@ -1,0 +1,91 @@
+package execution
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/hambosto/chronos/internal/persistence"
+)
+
+// MutableEventRef is one event folded into mutable state (the
+// dense-history index I2 verifies against).
+type MutableEventRef struct {
+	ID   int64  `json:"id"`
+	Type string `json:"type"`
+}
+
+// BufferedEvent is one event held during an outstanding workflow
+// task (section 7.2.5; flushed in arrival order on completion).
+type BufferedEvent struct {
+	Type string          `json:"type"`
+	Data json.RawMessage `json:"data"`
+}
+
+// MutableState is the typed persisted mutable state (section 5:
+// mutable state is a cache derived from history, rebuildable by
+// replay — VerifyMutableState folds the same shape). The JSON
+// field set is the on-disk contract; unknown keys from older
+// writers are dropped on re-marshal (single-writer engine).
+type MutableState struct {
+	RequestID      string             `json:"request_id"`
+	Input          json.RawMessage    `json:"input"`
+	Identity       string             `json:"identity"`
+	Headers        map[string]string  `json:"headers"`
+	Events         []MutableEventRef  `json:"events"`
+	WorkflowTask   *WorkflowTaskState `json:"workflow_task,omitempty"`
+	BufferedEvents []BufferedEvent    `json:"buffered_events,omitempty"`
+	Signals        []string           `json:"signals,omitempty"`
+}
+
+// DecodeMutableState parses the persisted mutable-state JSON.
+func DecodeMutableState(data []byte) (MutableState, error) {
+	var state MutableState
+	if err := json.Unmarshal(data, &state); err != nil {
+		return MutableState{}, fmt.Errorf("execution: decode mutable state: %w", err)
+	}
+	if state.Events == nil {
+		state.Events = []MutableEventRef{}
+	}
+	return state, nil
+}
+
+// Encode serializes the mutable state for persistence.
+func (s MutableState) Encode() ([]byte, error) {
+	if s.Events == nil {
+		s.Events = []MutableEventRef{}
+	}
+	data, err := json.Marshal(s)
+	if err != nil {
+		return nil, fmt.Errorf("execution: marshal mutable state: %w", err)
+	}
+	return data, nil
+}
+
+// AppendEventRef folds one appended event into the index.
+func (s *MutableState) AppendEventRef(id int64, eventType string) {
+	s.Events = append(s.Events, MutableEventRef{ID: id, Type: eventType})
+}
+
+// LoadHistory pages the full dense history for one execution
+// inside the caller's transaction (I1; shared by claim delivery
+// and mutable-state verification).
+func (s *Service) LoadHistory(ctx context.Context, tx Tx, key Key) ([]persistence.Event, error) {
+	events := []persistence.Event{}
+	from := int64(1)
+	for {
+		page, err := tx.HistoryEvents(ctx, HistoryQuery{
+			NamespaceID: key.NamespaceID, WorkflowID: key.WorkflowID, RunID: key.RunID,
+			FromEventID: from, Limit: 1000,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("execution: load history: %w", err)
+		}
+		events = append(events, page...)
+		if len(page) < 1000 {
+			break
+		}
+		from = page[len(page)-1].EventID + 1
+	}
+	return events, nil
+}

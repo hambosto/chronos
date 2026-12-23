@@ -67,16 +67,9 @@ func (s *Service) Terminate(ctx context.Context, tx Tx, in TerminateRequest) err
 		return err
 	}
 	// Fold the terminal event into persisted mutable state.
-	var mutable map[string]any
-	if err := json.Unmarshal(row.MutableState, &mutable); err == nil {
-		folded, foldedOK := mutable["events"].([]any)
-		if !foldedOK {
-			folded = []any{}
-		}
-		mutable["events"] = append(folded, map[string]any{
-			"id": in.Execution.NextEventID, "type": "ExecutionTerminated",
-		})
-		encoded, merr := json.Marshal(mutable)
+	if mutable, decodeErr := DecodeMutableState(row.MutableState); decodeErr == nil {
+		mutable.AppendEventRef(in.Execution.NextEventID, EventExecutionTerminated)
+		encoded, merr := mutable.Encode()
 		if merr != nil {
 			return fmt.Errorf("execution: marshal mutable state: %w", merr)
 		}

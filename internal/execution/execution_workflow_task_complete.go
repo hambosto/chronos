@@ -82,9 +82,9 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			return ErrStaleToken
 		}
 		now := tx.Now()
-		var mutable map[string]any
-		if err := json.Unmarshal(row.MutableState, &mutable); err != nil {
-			return fmt.Errorf("execution: decode mutable state: %w", err)
+		mutable, err := DecodeMutableState(row.MutableState)
+		if err != nil {
+			return err
 		}
 		// Validate the full command batch before appending any
 		// event, so a bad command aborts with no partial history.
@@ -101,41 +101,35 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 				return fmt.Errorf("execution: %w: %s", ErrInvalidCommand, command.Kind)
 			}
 		}
+		completedData, err := json.Marshal(struct {
+			ScheduledEventID int64 `json:"scheduled_event_id"`
+		}{ScheduledEventID: decoded.ScheduledEventID})
+		if err != nil {
+			return fmt.Errorf("execution: completed data: %w", err)
+		}
 		batch := []persistence.Event{{
 			NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
 			RunID: decoded.RunID, EventID: row.NextEventID, Type: EventWorkflowTaskCompleted,
 			Timestamp: now,
-			Data:      []byte(`{"scheduled_event_id":` + json.Number(fmt.Sprint(decoded.ScheduledEventID)).String() + `}`),
+			Data:      completedData,
 		}}
 		nextID := row.NextEventID + 1
 		historyLen := row.HistoryLength + 1
 		historyBytes := row.HistoryBytes + int64(len(batch[0].Data))
-		var buffered []map[string]any
-		if raw, ok := mutable["buffered_events"].([]any); ok {
-			for _, item := range raw {
-				if entry, entryOK := item.(map[string]any); entryOK {
-					buffered = append(buffered, entry)
-				}
-			}
-		}
-		for _, entry := range buffered {
-			eventType, typeOK := entry["type"].(string)
-			if !typeOK {
+		for _, entry := range mutable.BufferedEvents {
+			eventType := entry.Type
+			if eventType == "" {
 				return fmt.Errorf("execution: buffered event type: %w", ErrStaleToken)
 			}
-			data, err := json.Marshal(entry["data"])
-			if err != nil {
-				return fmt.Errorf("execution: buffered data: %w", err)
+			data := entry.Data
+			if len(data) == 0 {
+				data = []byte("null")
 			}
 			if eventType == EventSignaled {
 				var signalData map[string]any
 				if jsonErr := json.Unmarshal(data, &signalData); jsonErr == nil {
 					if name, nameOK := signalData["name"].(string); nameOK {
-						signals, signalsOK := mutable["signals"].([]any)
-						if !signalsOK {
-							signals = []any{}
-						}
-						mutable["signals"] = append(signals, name)
+						mutable.Signals = append(mutable.Signals, name)
 					}
 				}
 			}
@@ -226,21 +220,14 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			row.Status = closeStatus
 			row.CloseTime = &now
 		}
-		delete(mutable, "buffered_events")
-		delete(mutable, "workflow_task")
-		folded, foldedOK := mutable["events"].([]any)
-		if !foldedOK {
-			folded = []any{}
-		}
+		mutable.BufferedEvents = nil
+		mutable.WorkflowTask = nil
 		for _, event := range batch {
-			folded = append(folded, map[string]any{
-				"id": event.EventID, "type": event.Type,
-			})
+			mutable.AppendEventRef(event.EventID, event.Type)
 		}
-		mutable["events"] = folded
-		encoded, err := json.Marshal(mutable)
+		encoded, err := mutable.Encode()
 		if err != nil {
-			return fmt.Errorf("execution: marshal mutable state: %w", err)
+			return err
 		}
 		row.MutableState = encoded
 		if err := tx.UpdateExecution(ctx, Write{

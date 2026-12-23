@@ -86,21 +86,16 @@ func (s *Service) AppendEvents(ctx context.Context, in AppendRequest) error {
 		}
 		// Fold the appended events into persisted mutable state in the
 		// same transaction (never append events without state).
-		var mutable map[string]any
-		if err := json.Unmarshal(row.MutableState, &mutable); err != nil {
-			return fmt.Errorf("execution: decode mutable state: %w", err)
-		}
-		folded, foldedOK := mutable["events"].([]any)
-		if !foldedOK {
-			folded = []any{}
+		mutable, err := DecodeMutableState(row.MutableState)
+		if err != nil {
+			return err
 		}
 		for _, event := range in.Events {
-			folded = append(folded, map[string]any{"id": event.EventID, "type": event.Type})
+			mutable.AppendEventRef(event.EventID, event.Type)
 		}
-		mutable["events"] = folded
-		encoded, err := json.Marshal(mutable)
+		encoded, err := mutable.Encode()
 		if err != nil {
-			return fmt.Errorf("execution: marshal mutable state: %w", err)
+			return err
 		}
 		row.NextEventID = nextID
 		row.DbVersion++
@@ -138,83 +133,69 @@ func (s *Service) VerifyMutableState(ctx context.Context, in VerifyRequest) erro
 			}
 			return fmt.Errorf("execution: lock execution: %w", err)
 		}
-		// Page through the full history (no fixed cap).
-		events := []persistence.Event{}
-		from := int64(1)
-		for {
-			page, err := tx.HistoryEvents(ctx, HistoryQuery{
-				NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
-				FromEventID: from, Limit: 1000,
-			})
-			if err != nil {
-				return fmt.Errorf("execution: history: %w", err)
-			}
-			events = append(events, page...)
-			if len(page) < 1000 {
-				break
-			}
-			from = page[len(page)-1].EventID + 1
+		events, err := s.LoadHistory(ctx, tx, Key(in))
+		if err != nil {
+			return err
 		}
-		folded := make([]any, 0, len(events))
-		state := map[string]any{
-			"request_id": nil,
-			"events":     folded,
-		}
+		rebuilt := MutableState{Events: []MutableEventRef{}}
 		for _, event := range events {
 			var attrs map[string]any
 			if err := json.Unmarshal(event.Data, &attrs); err != nil {
 				return fmt.Errorf("execution: decode event %d: %w", event.EventID, err)
 			}
-			if event.Type == "ExecutionStarted" {
-				if v, ok := attrs["identity"]; ok {
-					state["identity"] = v
+			if event.Type == EventExecutionStarted {
+				if v, ok := attrs["identity"].(string); ok {
+					rebuilt.Identity = v
 				}
 				if v, ok := attrs["input"]; ok {
-					state["input"] = v
+					raw, marshalErr := json.Marshal(v)
+					if marshalErr != nil {
+						return fmt.Errorf("execution: rebuild input: %w", marshalErr)
+					}
+					rebuilt.Input = raw
 				}
-				if v, ok := attrs["request_id"]; ok {
-					state["request_id"] = v
+				if v, ok := attrs["request_id"].(string); ok {
+					rebuilt.RequestID = v
 				}
-				if v, ok := attrs["headers"]; ok {
-					state["headers"] = v
+				if v, ok := attrs["headers"].(map[string]any); ok {
+					headers := make(map[string]string, len(v))
+					for key, raw := range v {
+						if text, isText := raw.(string); isText {
+							headers[key] = text
+						}
+					}
+					rebuilt.Headers = headers
 				}
 			}
 			// Buffered signals fold into the signals list in
 			// arrival order (section 7.2.5), matching the fold
 			// completion persists; verify must reproduce it (I2).
 			if event.Type == EventSignaled {
-				if v, ok := attrs["name"]; ok {
-					signals, signalsOK := state["signals"].([]any)
-					if !signalsOK {
-						signals = []any{}
-					}
-					state["signals"] = append(signals, v)
+				if v, ok := attrs["name"].(string); ok {
+					rebuilt.Signals = append(rebuilt.Signals, v)
 				}
 			}
-			folded = append(folded, map[string]any{"id": event.EventID, "type": event.Type})
+			rebuilt.AppendEventRef(event.EventID, event.Type)
 		}
-		state["events"] = folded
-		rebuilt, err := json.Marshal(state)
+		persisted, err := DecodeMutableState(row.MutableState)
+		if err != nil {
+			return fmt.Errorf("execution: persisted state: %w", err)
+		}
+		// WorkflowTask is transient claim state, not derived by
+		// the verify fold (the fold stops at events/signals);
+		// clear it on both sides before comparing.
+		rebuilt.WorkflowTask = nil
+		persisted.WorkflowTask = nil
+		rebuiltJSON, err := rebuilt.Encode()
 		if err != nil {
 			return fmt.Errorf("execution: marshal rebuilt: %w", err)
 		}
-		var persistedValue, rebuiltValue any
-		if err := json.Unmarshal(row.MutableState, &persistedValue); err != nil {
-			return fmt.Errorf("execution: persisted state: %w", err)
-		}
-		if err := json.Unmarshal(rebuilt, &rebuiltValue); err != nil {
-			return fmt.Errorf("execution: rebuilt state: %w", err)
-		}
-		persistedJSON, err := json.Marshal(persistedValue)
+		persistedJSON, err := persisted.Encode()
 		if err != nil {
 			return fmt.Errorf("execution: marshal persisted: %w", err)
 		}
-		rebuiltJSON, err := json.Marshal(rebuiltValue)
-		if err != nil {
-			return fmt.Errorf("execution: marshal rebuilt: %w", err)
-		}
 		if string(persistedJSON) != string(rebuiltJSON) {
-			return fmt.Errorf("%w: persisted %s rebuilt %s", ErrStateMismatch, row.MutableState, rebuilt)
+			return fmt.Errorf("%w: persisted %s rebuilt %s", ErrStateMismatch, persistedJSON, rebuiltJSON)
 		}
 		return nil
 	})
