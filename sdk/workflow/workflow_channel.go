@@ -20,6 +20,7 @@ var ErrChannelClosed = errors.New("workflow: channel closed")
 type Channel[T any] struct {
 	mu       sync.Mutex
 	buffer   []T
+	head     int // index of the oldest buffered value (O(1) take)
 	capacity int
 	closed   bool
 	// Parked sender values by coroutine ID (FIFO wake order).
@@ -60,7 +61,7 @@ func (c *Channel[T]) Send(ctx Context, v T) error {
 			c.mu.Unlock()
 			return ErrChannelClosed
 		}
-		if len(c.buffer) < c.capacity {
+		if len(c.buffer)-c.head < c.capacity {
 			c.buffer = append(c.buffer, v)
 			receivers := c.receivers
 			c.receivers = nil
@@ -138,17 +139,19 @@ func (c *Channel[T]) Receive(ctx Context) (T, bool, error) {
 	}
 	for {
 		c.mu.Lock()
-		if len(c.buffer) > 0 {
-			value := c.buffer[0]
-			// Shift left in place (no retained prefix growth);
-			// zero the tail so taken values don't linger.
-			copy(c.buffer, c.buffer[1:])
+		if len(c.buffer) > c.head {
+			value := c.buffer[c.head]
 			var zero T
-			c.buffer[len(c.buffer)-1] = zero
-			c.buffer = c.buffer[:len(c.buffer)-1]
+			c.buffer[c.head] = zero // taken values don't linger
+			c.head++
+			if c.head == len(c.buffer) {
+				// Drained: reset so the backing array is reused.
+				c.buffer = c.buffer[:0]
+				c.head = 0
+			}
 			var wakeID int
 			waitsSender := false
-			if len(c.pending) > 0 && len(c.buffer) < c.capacity {
+			if len(c.pending) > 0 && len(c.buffer)-c.head < c.capacity {
 				head := c.pending[0]
 				c.pending = c.pending[1:]
 				c.buffer = append(c.buffer, head.value)
@@ -202,7 +205,7 @@ func (c *Channel[T]) Receive(ctx Context) (T, bool, error) {
 func (c *Channel[T]) Ready() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return len(c.buffer) > 0 || (c.capacity == 0 && len(c.pending) > 0) || c.closed
+	return len(c.buffer) > c.head || (c.capacity == 0 && len(c.pending) > 0) || c.closed
 }
 
 // Close marks the channel closed; parked receivers and senders

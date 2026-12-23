@@ -237,7 +237,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 				for id := range s.wakeSet {
 					ids = append(ids, id)
 				}
-				s.wakeSet = map[int]struct{}{}
+				clear(s.wakeSet)
 				s.wakeMu.Unlock()
 				slices.Sort(ids)
 				for _, id := range ids {

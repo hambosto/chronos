@@ -134,49 +134,62 @@ func (s *Service) VerifyMutableState(ctx context.Context, in VerifyRequest) erro
 			}
 			return fmt.Errorf("execution: lock execution: %w", err)
 		}
-		events, err := s.LoadHistory(ctx, tx, Key(in))
-		if err != nil {
-			return err
-		}
+		// Stream the fold page-by-page (1000 events): the whole
+		// history is never materialized, so verify cost stays
+		// O(page) beyond the rebuilt index itself.
 		rebuilt := MutableState{Events: []MutableEventRef{}}
-		for _, event := range events {
-			var attrs map[string]any
-			if err := json.Unmarshal(event.Data, &attrs); err != nil {
-				return fmt.Errorf("execution: decode event %d: %w", event.EventID, err)
+		from := int64(1)
+		for {
+			page, pageErr := tx.HistoryEvents(ctx, HistoryQuery{
+				NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
+				FromEventID: from, Limit: 1000,
+			})
+			if pageErr != nil {
+				return fmt.Errorf("execution: history: %w", pageErr)
 			}
-			if event.Type == EventExecutionStarted {
-				if v, ok := attrs["identity"].(string); ok {
-					rebuilt.Identity = v
+			for _, event := range page {
+				var attrs map[string]any
+				if err := json.Unmarshal(event.Data, &attrs); err != nil {
+					return fmt.Errorf("execution: decode event %d: %w", event.EventID, err)
 				}
-				if v, ok := attrs["input"]; ok {
-					raw, marshalErr := json.Marshal(v)
-					if marshalErr != nil {
-						return fmt.Errorf("execution: rebuild input: %w", marshalErr)
+				if event.Type == EventExecutionStarted {
+					if v, ok := attrs["identity"].(string); ok {
+						rebuilt.Identity = v
 					}
-					rebuilt.Input = raw
-				}
-				if v, ok := attrs["request_id"].(string); ok {
-					rebuilt.RequestID = v
-				}
-				if v, ok := attrs["headers"].(map[string]any); ok {
-					headers := make(map[string]string, len(v))
-					for key, raw := range v {
-						if text, isText := raw.(string); isText {
-							headers[key] = text
+					if v, ok := attrs["input"]; ok {
+						raw, marshalErr := json.Marshal(v)
+						if marshalErr != nil {
+							return fmt.Errorf("execution: rebuild input: %w", marshalErr)
 						}
+						rebuilt.Input = raw
 					}
-					rebuilt.Headers = headers
+					if v, ok := attrs["request_id"].(string); ok {
+						rebuilt.RequestID = v
+					}
+					if v, ok := attrs["headers"].(map[string]any); ok {
+						headers := make(map[string]string, len(v))
+						for key, raw := range v {
+							if text, isText := raw.(string); isText {
+								headers[key] = text
+							}
+						}
+						rebuilt.Headers = headers
+					}
 				}
-			}
-			// Buffered signals fold into the signals list in
-			// arrival order (section 7.2.5), matching the fold
-			// completion persists; verify must reproduce it (I2).
-			if event.Type == EventSignaled {
-				if v, ok := attrs["name"].(string); ok {
-					rebuilt.Signals = append(rebuilt.Signals, v)
+				// Buffered signals fold into the signals list in
+				// arrival order (section 7.2.5), matching the fold
+				// completion persists; verify must reproduce it (I2).
+				if event.Type == EventSignaled {
+					if v, ok := attrs["name"].(string); ok {
+						rebuilt.Signals = append(rebuilt.Signals, v)
+					}
 				}
+				rebuilt.AppendEventRef(event.EventID, event.Type)
 			}
-			rebuilt.AppendEventRef(event.EventID, event.Type)
+			if len(page) < 1000 {
+				break
+			}
+			from = page[len(page)-1].EventID + 1
 		}
 		persisted, err := DecodeMutableState(row.MutableState)
 		if err != nil {
