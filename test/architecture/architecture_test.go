@@ -238,8 +238,9 @@ func TestArchitectureBoundaries(t *testing.T) {
 	sort.Strings(dirs)
 
 	for _, dir := range dirs {
-		if dir == "cmd" || dir == "internal" || dir == "test" {
-			continue // scan roots themselves are not packages
+		if dir == "cmd" || dir == "internal" || dir == "test" ||
+			strings.HasSuffix(dir, "/testdata") || strings.Contains(dir, "/testdata/") {
+			continue // scan roots and Go testdata corpora are not packages
 		}
 		files := packages[dir]
 		name := filepath.Base(dir)

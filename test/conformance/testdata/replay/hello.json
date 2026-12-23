@@ -1,0 +1,11 @@
+{
+  "workflow_type": "Hello",
+  "workflow_id": "hello-1",
+  "events": [
+    {"event_id": 1, "type": "ExecutionStarted", "event_time": "2026-12-23T00:00:00Z", "data": {"workflow_type": "Hello", "task_queue": "sdk-queue", "input": "world", "request_id": "hello-req-1"}},
+    {"event_id": 2, "type": "WorkflowTaskScheduled", "event_time": "2026-12-23T00:00:00Z", "data": {}},
+    {"event_id": 3, "type": "WorkflowTaskStarted", "event_time": "2026-12-23T00:00:00Z", "data": {"scheduled_event_id": 2, "attempt": 1}},
+    {"event_id": 4, "type": "WorkflowTaskCompleted", "event_time": "2026-12-23T00:00:00Z", "data": {"scheduled_event_id": 2}},
+    {"event_id": 5, "type": "WorkflowExecutionCompleted", "event_time": "2026-12-23T00:00:00Z", "data": {"result": "hello world"}}
+  ]
+}
