@@ -61,6 +61,7 @@ func (s *Service) AppendEvents(ctx context.Context, in AppendRequest) error {
 		nextID := row.NextEventID
 		historyLen := row.HistoryLength
 		historyBytes := row.HistoryBytes
+		now := tx.Now() // transaction-constant (section 18.6): fetch once
 		batch := make([]persistence.Event, 0, len(in.Events))
 		for _, event := range in.Events {
 			if event.EventID != nextID {
@@ -68,7 +69,7 @@ func (s *Service) AppendEvents(ctx context.Context, in AppendRequest) error {
 			}
 			batch = append(batch, persistence.Event{
 				NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
-				EventID: event.EventID, Type: event.Type, Timestamp: tx.Now(),
+				EventID: event.EventID, Type: event.Type, Timestamp: now,
 				Version: event.Version, Data: event.Data, Principal: event.Principal,
 			})
 			nextID++
