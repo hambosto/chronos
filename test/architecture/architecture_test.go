@@ -49,6 +49,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 	expected["internal/persistence/sql"] = true
 	expected["internal/persistence/query"] = true
 	expected["internal/persistence/repository"] = true
+	expected["internal/persistence/repository/apikey"] = true
 	expected["internal/persistence/repository/execution"] = true
 	expected["internal/persistence/repository/history"] = true
 	expected["internal/persistence/repository/namespace"] = true
@@ -68,11 +69,25 @@ func TestArchitectureBoundaries(t *testing.T) {
 		// internal/configuration, internal/observability and
 		// internal/persistence import no other internal package.
 		"internal/gateway": {modulePath + "/internal/configuration"},
+		"internal/administration": {
+			modulePath + "/internal/persistence",
+			modulePath + "/internal/persistence/query",
+			modulePath + "/internal/persistence/repository",
+			modulePath + "/internal/persistence/repository/namespace",
+		},
+		"internal/authentication": {
+			modulePath + "/internal/persistence",
+			modulePath + "/internal/persistence/query",
+			modulePath + "/internal/persistence/repository",
+		},
 		"internal/persistence/pool": {
 			modulePath + "/internal/persistence",
 			modulePath + "/internal/persistence/migrations",
 		},
 		"internal/persistence/repository": {modulePath + "/internal/persistence"},
+		"internal/persistence/repository/apikey": {
+			modulePath + "/internal/persistence/query",
+		},
 		"internal/persistence/repository/execution": {
 			modulePath + "/internal/persistence/query",
 		},
@@ -99,6 +114,8 @@ func TestArchitectureBoundaries(t *testing.T) {
 			"connectrpc.com/connect", "connectrpc.com/grpchealth", "go.uber.org/zap",
 			"github.com/hambosto/chronos/api", "google.golang.org/protobuf",
 		},
+		"internal/administration":         {"github.com/ccoveille/go-safecast"},
+		"internal/authentication":         {"github.com/jackc/pgx"},
 		"internal/observability":          {"github.com/prometheus/client_golang", "go.uber.org/zap"},
 		"internal/persistence":            {"github.com/golang-migrate/migrate", "github.com/jackc/pgx"},
 		"internal/persistence/migrations": {},
@@ -109,6 +126,9 @@ func TestArchitectureBoundaries(t *testing.T) {
 			"github.com/jackc/pgx", "google.golang.org/protobuf",
 		},
 		"internal/persistence/repository": {
+			"github.com/jackc/pgx",
+		},
+		"internal/persistence/repository/apikey": {
 			"github.com/jackc/pgx",
 		},
 		"internal/persistence/repository/execution": {

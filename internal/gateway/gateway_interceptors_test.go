@@ -2,6 +2,7 @@ package gateway_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -28,6 +29,22 @@ func TestMain(m *testing.M) {
 	goleak.VerifyTestMain(m)
 }
 
+// FakeVerifier is the hand-written test fake for the gateway Verifier
+// port (section 18a.10): accepts exactly the configured plaintext.
+type FakeVerifier struct {
+	Accepted string
+}
+
+// Verify implements gateway.Verifier.
+func (f FakeVerifier) Verify(_ context.Context, _ time.Time, plaintext string) (gateway.VerifiedKey, error) {
+	if plaintext == "Bearer "+f.Accepted || plaintext == f.Accepted {
+		return gateway.VerifiedKey{Name: "test", Role: "admin"}, nil
+	}
+	return gateway.VerifiedKey{}, errFakeRejected
+}
+
+var errFakeRejected = errors.New("fake verifier: rejected")
+
 // TestGatewayContracts proves the one Connect handler serves JSON,
 // gRPC-Web and gRPC from the same mux, that the auth hook rejects
 // missing credentials before the handler, and that typed error details
@@ -45,9 +62,9 @@ func TestGatewayContracts(t *testing.T) {
 		Interceptors: []connect.ServerInterceptor{
 			gateway.RecoveryInterceptor(logger),
 			gateway.LoggingInterceptor(logger),
-			gateway.AuthInterceptor(),
 		},
-		Ready: func() bool { return true },
+		Verifier: FakeVerifier{Accepted: "test-key"},
+		Ready:    func() bool { return true },
 	})
 	if err != nil {
 		t.Fatal(err)

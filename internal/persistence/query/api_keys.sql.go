@@ -32,6 +32,26 @@ func (q *Queries) GetAPIKeyByHash(ctx context.Context, keyHash string) (ApiKey, 
 	return i, err
 }
 
+const getAPIKeyByName = `-- name: GetAPIKeyByName :one
+SELECT id, name, key_hash, prefix, role, namespaces, created_at, revoked_at FROM api_keys WHERE name = $1
+`
+
+func (q *Queries) GetAPIKeyByName(ctx context.Context, name string) (ApiKey, error) {
+	row := q.db.QueryRow(ctx, getAPIKeyByName, name)
+	var i ApiKey
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.KeyHash,
+		&i.Prefix,
+		&i.Role,
+		&i.Namespaces,
+		&i.CreatedAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
 const insertAPIKey = `-- name: InsertAPIKey :exec
 INSERT INTO api_keys (id, name, key_hash, prefix, role, namespaces, created_at, revoked_at)
 VALUES ($1, $2, $3, $4,

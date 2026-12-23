@@ -2,18 +2,16 @@ package bootstrap
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"slices"
 	"sync/atomic"
 
 	"connectrpc.com/connect/v2"
 	"github.com/gin-gonic/gin"
 	"github.com/hambosto/chronos/internal/administration"
+	"github.com/hambosto/chronos/internal/authentication"
 	"github.com/hambosto/chronos/internal/configuration"
 	"github.com/hambosto/chronos/internal/gateway"
 	"github.com/hambosto/chronos/internal/observability"
@@ -44,6 +42,7 @@ type Server struct {
 	pool    *pool.Pool
 	bundle  *repository.Bundle
 	admin   *administration.Service
+	auth    *authentication.Service
 	metrics http.Handler
 	server  configuration.ServerConfig
 	http    *gateway.Server
@@ -89,14 +88,6 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 		_ = p.Close() //nolint:errcheck // best-effort cleanup on the migrate failure path
 		return nil, fmt.Errorf("bootstrap: migrate: %w", err)
 	}
-	if os.Getenv("CHRONOS_BOOTSTRAP_ADMIN_KEY") == "" {
-		raw := make([]byte, 32)
-		if _, err := rand.Read(raw); err != nil {
-			_ = p.Close() //nolint:errcheck // best-effort cleanup on the key failure path
-			return nil, fmt.Errorf("bootstrap: admin key: %w", err)
-		}
-		fmt.Fprintln(os.Stderr, "chronos bootstrap admin key (print once):", base64.StdEncoding.EncodeToString(raw))
-	}
 	gin.SetMode(gin.ReleaseMode)
 	rest := gin.New()
 	rest.Use(gin.CustomRecoveryWithWriter(nil, func(c *gin.Context, recovered any) {
@@ -108,11 +99,21 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 		metricsHandler.ServeHTTP(c.Writer, c.Request)
 	})
 	bundle := repository.New(p.PGX())
+	authService := authentication.New(bundle)
+	// Seed the bootstrap admin key on first start (section 8): when no
+	// keys exist, mint one admin key scoped to every namespace. The
+	// plaintext comes from CHRONOS_BOOTSTRAP_ADMIN_KEY when set,
+	// otherwise it is minted and printed once to stderr.
+	if err := SeedBootstrapAdminKey(ctx, authService, bundle); err != nil {
+		_ = p.Close() //nolint:errcheck // cleanup on seed failure
+		return nil, fmt.Errorf("bootstrap: admin key: %w", err)
+	}
 	s := &Server{
 		logger:  logger,
 		pool:    p,
 		bundle:  bundle,
 		admin:   administration.New(bundle),
+		auth:    authService,
 		metrics: metricsHandler,
 		server:  cfg.Server,
 	}
@@ -122,10 +123,10 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 		Interceptors: []connect.ServerInterceptor{
 			gateway.RecoveryInterceptor(logger),
 			gateway.LoggingInterceptor(logger),
-			gateway.AuthInterceptor(),
 		},
-		Ready: s.Ready,
-		Rest:  rest,
+		Verifier: VerifierAdapter{Svc: authService},
+		Ready:    s.Ready,
+		Rest:     rest,
 	})
 	if err != nil {
 		_ = p.Close() //nolint:errcheck // cleanup on gateway construction failure
@@ -192,4 +193,9 @@ func (s *Server) Bundle() *repository.Bundle {
 // Administration returns the namespace administration service.
 func (s *Server) Administration() *administration.Service {
 	return s.admin
+}
+
+// Authentication returns the API-key authentication service.
+func (s *Server) Authentication() *authentication.Service {
+	return s.auth
 }

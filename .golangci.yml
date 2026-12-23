@@ -135,6 +135,13 @@ linters:
         text: 'time\.Now'
         linters:
           - forbidigo
+      # Bootstrap edge mints the one-time admin-key timestamp
+      # (section 18.6: timestamps at edges; main/bootstrap are the
+      # sanctioned wall-clock sites alongside the logging interceptor).
+      - path: 'bootstrap_auth\.go'
+        text: 'time\.Now'
+        linters:
+          - forbidigo
       # DB-backed repository test shares one compose Postgres via env
       # and seeds rows other tests must not interleave with.
       - path: 'repository_test\.go'

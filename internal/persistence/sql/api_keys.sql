@@ -6,6 +6,9 @@ VALUES (sqlc.arg(id), sqlc.arg(name), sqlc.arg(key_hash), sqlc.arg(prefix),
 -- name: GetAPIKeyByHash :one
 SELECT * FROM api_keys WHERE key_hash = sqlc.arg(key_hash);
 
+-- name: GetAPIKeyByName :one
+SELECT * FROM api_keys WHERE name = sqlc.arg(name);
+
 -- name: ListAPIKeys :many
 SELECT * FROM api_keys ORDER BY created_at DESC LIMIT sqlc.arg(limit_count);
 

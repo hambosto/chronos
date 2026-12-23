@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/hambosto/chronos/internal/persistence/query"
+	"github.com/hambosto/chronos/internal/persistence/repository/apikey"
 	"github.com/hambosto/chronos/internal/persistence/repository/execution"
 	"github.com/hambosto/chronos/internal/persistence/repository/history"
 	"github.com/hambosto/chronos/internal/persistence/repository/namespace"
@@ -16,6 +17,7 @@ import (
 // writes commit or roll back together (section 4). Domain packages
 // are added here by the task that implements them.
 type Repositories struct {
+	ApiKeys    apikey.Repository
 	Executions execution.Repository
 	History    history.Repository
 	Namespaces namespace.Repository

@@ -51,19 +51,33 @@ func LoggingInterceptor(logger *zap.Logger) connect.ServerInterceptor {
 	}
 }
 
-// AuthInterceptor is the authentication hook (section 8): it rejects
-// requests without an Authorization header before the handler runs.
-// connect v2 server interceptors run before decompression/decoding, so
-// auth rejects before payload work. Credential verification lands with
-// the authentication slice (M1.4).
-func AuthInterceptor() connect.ServerInterceptor {
+// AuthInterceptorWithVerifier verifies the Bearer credential through
+// the consumer-declared Verifier port before the handler runs.
+// The verified identity is attached to the request context for
+// downstream authorization (section 17.2 inward dependencies).
+func AuthInterceptorWithVerifier(v Verifier) connect.ServerInterceptor {
 	return func(next connect.ServerFunc) connect.ServerFunc {
 		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
 			info, ok := connect.CallInfoForServerContext(ctx)
-			if ok && info.RequestHeader().Get("Authorization") == "" {
+			if !ok {
+				return next(ctx, spec, stream)
+			}
+			header := info.RequestHeader().Get("Authorization")
+			if header == "" {
 				return connect.NewError(connect.CodeUnauthenticated, "missing Authorization header")
 			}
+			verified, err := v.Verify(ctx, time.Now(), header) // edge timestamp (section 18.6)
+			if err != nil {
+				return connect.NewError(connect.CodeUnauthenticated, "invalid api key")
+			}
+			ctx = context.WithValue(ctx, VerifiedKeyContextKey{}, verified)
 			return next(ctx, spec, stream)
 		}
 	}
 }
+
+// VerifiedKeyContextKey is the context key type for the verified
+// identity (exported per section 18.2's public-structs-only rule;
+// context values use typed keys only, section 18.3). Downstream
+// authorization reads it back when handlers land authorization.
+type VerifiedKeyContextKey struct{}

@@ -42,6 +42,20 @@ func (h HealthHandler) Check(_ context.Context, req *chronos.CheckRequest) (*chr
 	return &chronos.CheckResponse{Status: 1}, nil // SERVING
 }
 
+// Verifier is the consumer-declared credential port (section 18.2):
+// the gateway asks, the authentication slice answers. A nil verifier
+// falls back to header-presence only (dev skeleton).
+type Verifier interface {
+	Verify(ctx context.Context, now time.Time, plaintext string) (VerifiedKey, error)
+}
+
+// VerifiedKey is the verified identity the gateway authorizes against.
+type VerifiedKey struct {
+	Name       string
+	Role       string
+	Namespaces []string
+}
+
 // Options configures NewServer. Interceptors are passed to the Connect
 // server in argument order (recovery -> logging/metrics -> authn ->
 // authz -> ratelimit; the first wraps outermost, section 18.8). Ready
@@ -51,6 +65,7 @@ type Options struct {
 	Server       configuration.ServerConfig
 	Logger       *zap.Logger
 	Interceptors []connect.ServerInterceptor
+	Verifier     Verifier
 	Ready        func() bool
 	Rest         http.Handler
 }
@@ -78,7 +93,11 @@ func NewServer(opts Options) (*Server, error) {
 		return nil, ErrLoggerRequired
 	}
 	mux := http.NewServeMux()
-	connectServer := connect.NewServer(opts.Interceptors...)
+	interceptors := append([]connect.ServerInterceptor(nil), opts.Interceptors...)
+	if opts.Verifier != nil {
+		interceptors = append(interceptors, AuthInterceptorWithVerifier(opts.Verifier))
+	}
+	connectServer := connect.NewServer(interceptors...)
 	chronosconnect.RegisterHealthServiceHandler(connectServer, HealthHandler{Ready: opts.Ready})
 	checker := grpchealth.NewStaticChecker(chronosconnect.HealthServiceName)
 	grpchealth.Register(connectServer, checker)

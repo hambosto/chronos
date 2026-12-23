@@ -44,13 +44,30 @@ message ListIndexedAttributesResponse {}
 
 message CreateApiKeyRequest {
   string name = 1;
+  string role = 2;
+  repeated string namespaces = 3;
 }
 
-message CreateApiKeyResponse {}
+message CreateApiKeyResponse {
+  string id = 1;
+  string key = 2;
+  string prefix = 3;
+}
 
 message ListApiKeysRequest {}
 
-message ListApiKeysResponse {}
+message ApiKeyInfo {
+  string id = 1;
+  string name = 2;
+  string prefix = 3;
+  string role = 4;
+  repeated string namespaces = 5;
+  bool revoked = 6;
+}
+
+message ListApiKeysResponse {
+  repeated ApiKeyInfo keys = 1;
+}
 
 message RevokeApiKeyRequest {
   string name = 1;

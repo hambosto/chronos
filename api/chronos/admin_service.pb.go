@@ -256,6 +256,8 @@ func (*ListIndexedAttributesResponse) Descriptor() ([]byte, []int) {
 type CreateApiKeyRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Role          string                 `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
+	Namespaces    []string               `protobuf:"bytes,3,rep,name=namespaces,proto3" json:"namespaces,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -297,8 +299,25 @@ func (x *CreateApiKeyRequest) GetName() string {
 	return ""
 }
 
+func (x *CreateApiKeyRequest) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *CreateApiKeyRequest) GetNamespaces() []string {
+	if x != nil {
+		return x.Namespaces
+	}
+	return nil
+}
+
 type CreateApiKeyResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Key           string                 `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`
+	Prefix        string                 `protobuf:"bytes,3,opt,name=prefix,proto3" json:"prefix,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -331,6 +350,27 @@ func (x *CreateApiKeyResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use CreateApiKeyResponse.ProtoReflect.Descriptor instead.
 func (*CreateApiKeyResponse) Descriptor() ([]byte, []int) {
 	return file_chronos_admin_service_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *CreateApiKeyResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CreateApiKeyResponse) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *CreateApiKeyResponse) GetPrefix() string {
+	if x != nil {
+		return x.Prefix
+	}
+	return ""
 }
 
 type ListApiKeysRequest struct {
@@ -369,15 +409,100 @@ func (*ListApiKeysRequest) Descriptor() ([]byte, []int) {
 	return file_chronos_admin_service_proto_rawDescGZIP(), []int{8}
 }
 
+type ApiKeyInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Prefix        string                 `protobuf:"bytes,3,opt,name=prefix,proto3" json:"prefix,omitempty"`
+	Role          string                 `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
+	Namespaces    []string               `protobuf:"bytes,5,rep,name=namespaces,proto3" json:"namespaces,omitempty"`
+	Revoked       bool                   `protobuf:"varint,6,opt,name=revoked,proto3" json:"revoked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApiKeyInfo) Reset() {
+	*x = ApiKeyInfo{}
+	mi := &file_chronos_admin_service_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApiKeyInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApiKeyInfo) ProtoMessage() {}
+
+func (x *ApiKeyInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_chronos_admin_service_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApiKeyInfo.ProtoReflect.Descriptor instead.
+func (*ApiKeyInfo) Descriptor() ([]byte, []int) {
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ApiKeyInfo) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ApiKeyInfo) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ApiKeyInfo) GetPrefix() string {
+	if x != nil {
+		return x.Prefix
+	}
+	return ""
+}
+
+func (x *ApiKeyInfo) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *ApiKeyInfo) GetNamespaces() []string {
+	if x != nil {
+		return x.Namespaces
+	}
+	return nil
+}
+
+func (x *ApiKeyInfo) GetRevoked() bool {
+	if x != nil {
+		return x.Revoked
+	}
+	return false
+}
+
 type ListApiKeysResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	Keys          []*ApiKeyInfo          `protobuf:"bytes,1,rep,name=keys,proto3" json:"keys,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListApiKeysResponse) Reset() {
 	*x = ListApiKeysResponse{}
-	mi := &file_chronos_admin_service_proto_msgTypes[9]
+	mi := &file_chronos_admin_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -389,7 +514,7 @@ func (x *ListApiKeysResponse) String() string {
 func (*ListApiKeysResponse) ProtoMessage() {}
 
 func (x *ListApiKeysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[9]
+	mi := &file_chronos_admin_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -402,7 +527,14 @@ func (x *ListApiKeysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListApiKeysResponse.ProtoReflect.Descriptor instead.
 func (*ListApiKeysResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{9}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListApiKeysResponse) GetKeys() []*ApiKeyInfo {
+	if x != nil {
+		return x.Keys
+	}
+	return nil
 }
 
 type RevokeApiKeyRequest struct {
@@ -414,7 +546,7 @@ type RevokeApiKeyRequest struct {
 
 func (x *RevokeApiKeyRequest) Reset() {
 	*x = RevokeApiKeyRequest{}
-	mi := &file_chronos_admin_service_proto_msgTypes[10]
+	mi := &file_chronos_admin_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -426,7 +558,7 @@ func (x *RevokeApiKeyRequest) String() string {
 func (*RevokeApiKeyRequest) ProtoMessage() {}
 
 func (x *RevokeApiKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[10]
+	mi := &file_chronos_admin_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -439,7 +571,7 @@ func (x *RevokeApiKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeApiKeyRequest.ProtoReflect.Descriptor instead.
 func (*RevokeApiKeyRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{10}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RevokeApiKeyRequest) GetName() string {
@@ -457,7 +589,7 @@ type RevokeApiKeyResponse struct {
 
 func (x *RevokeApiKeyResponse) Reset() {
 	*x = RevokeApiKeyResponse{}
-	mi := &file_chronos_admin_service_proto_msgTypes[11]
+	mi := &file_chronos_admin_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -469,7 +601,7 @@ func (x *RevokeApiKeyResponse) String() string {
 func (*RevokeApiKeyResponse) ProtoMessage() {}
 
 func (x *RevokeApiKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[11]
+	mi := &file_chronos_admin_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -482,7 +614,7 @@ func (x *RevokeApiKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeApiKeyResponse.ProtoReflect.Descriptor instead.
 func (*RevokeApiKeyResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{11}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{12}
 }
 
 type GetClusterInfoRequest struct {
@@ -493,7 +625,7 @@ type GetClusterInfoRequest struct {
 
 func (x *GetClusterInfoRequest) Reset() {
 	*x = GetClusterInfoRequest{}
-	mi := &file_chronos_admin_service_proto_msgTypes[12]
+	mi := &file_chronos_admin_service_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -505,7 +637,7 @@ func (x *GetClusterInfoRequest) String() string {
 func (*GetClusterInfoRequest) ProtoMessage() {}
 
 func (x *GetClusterInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[12]
+	mi := &file_chronos_admin_service_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -518,7 +650,7 @@ func (x *GetClusterInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClusterInfoRequest.ProtoReflect.Descriptor instead.
 func (*GetClusterInfoRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{12}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{13}
 }
 
 type GetClusterInfoResponse struct {
@@ -529,7 +661,7 @@ type GetClusterInfoResponse struct {
 
 func (x *GetClusterInfoResponse) Reset() {
 	*x = GetClusterInfoResponse{}
-	mi := &file_chronos_admin_service_proto_msgTypes[13]
+	mi := &file_chronos_admin_service_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -541,7 +673,7 @@ func (x *GetClusterInfoResponse) String() string {
 func (*GetClusterInfoResponse) ProtoMessage() {}
 
 func (x *GetClusterInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[13]
+	mi := &file_chronos_admin_service_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -554,7 +686,7 @@ func (x *GetClusterInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClusterInfoResponse.ProtoReflect.Descriptor instead.
 func (*GetClusterInfoResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{13}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{14}
 }
 
 type ListClustersRequest struct {
@@ -565,7 +697,7 @@ type ListClustersRequest struct {
 
 func (x *ListClustersRequest) Reset() {
 	*x = ListClustersRequest{}
-	mi := &file_chronos_admin_service_proto_msgTypes[14]
+	mi := &file_chronos_admin_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -577,7 +709,7 @@ func (x *ListClustersRequest) String() string {
 func (*ListClustersRequest) ProtoMessage() {}
 
 func (x *ListClustersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[14]
+	mi := &file_chronos_admin_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -590,7 +722,7 @@ func (x *ListClustersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListClustersRequest.ProtoReflect.Descriptor instead.
 func (*ListClustersRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{14}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{15}
 }
 
 type ListClustersResponse struct {
@@ -601,7 +733,7 @@ type ListClustersResponse struct {
 
 func (x *ListClustersResponse) Reset() {
 	*x = ListClustersResponse{}
-	mi := &file_chronos_admin_service_proto_msgTypes[15]
+	mi := &file_chronos_admin_service_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -613,7 +745,7 @@ func (x *ListClustersResponse) String() string {
 func (*ListClustersResponse) ProtoMessage() {}
 
 func (x *ListClustersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[15]
+	mi := &file_chronos_admin_service_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -626,7 +758,7 @@ func (x *ListClustersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListClustersResponse.ProtoReflect.Descriptor instead.
 func (*ListClustersResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{15}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{16}
 }
 
 type AddOrUpdateRemoteClusterRequest struct {
@@ -638,7 +770,7 @@ type AddOrUpdateRemoteClusterRequest struct {
 
 func (x *AddOrUpdateRemoteClusterRequest) Reset() {
 	*x = AddOrUpdateRemoteClusterRequest{}
-	mi := &file_chronos_admin_service_proto_msgTypes[16]
+	mi := &file_chronos_admin_service_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -650,7 +782,7 @@ func (x *AddOrUpdateRemoteClusterRequest) String() string {
 func (*AddOrUpdateRemoteClusterRequest) ProtoMessage() {}
 
 func (x *AddOrUpdateRemoteClusterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[16]
+	mi := &file_chronos_admin_service_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -663,7 +795,7 @@ func (x *AddOrUpdateRemoteClusterRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddOrUpdateRemoteClusterRequest.ProtoReflect.Descriptor instead.
 func (*AddOrUpdateRemoteClusterRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{16}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *AddOrUpdateRemoteClusterRequest) GetName() string {
@@ -681,7 +813,7 @@ type AddOrUpdateRemoteClusterResponse struct {
 
 func (x *AddOrUpdateRemoteClusterResponse) Reset() {
 	*x = AddOrUpdateRemoteClusterResponse{}
-	mi := &file_chronos_admin_service_proto_msgTypes[17]
+	mi := &file_chronos_admin_service_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -693,7 +825,7 @@ func (x *AddOrUpdateRemoteClusterResponse) String() string {
 func (*AddOrUpdateRemoteClusterResponse) ProtoMessage() {}
 
 func (x *AddOrUpdateRemoteClusterResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[17]
+	mi := &file_chronos_admin_service_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -706,7 +838,7 @@ func (x *AddOrUpdateRemoteClusterResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddOrUpdateRemoteClusterResponse.ProtoReflect.Descriptor instead.
 func (*AddOrUpdateRemoteClusterResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{17}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{18}
 }
 
 type RemoveRemoteClusterRequest struct {
@@ -718,7 +850,7 @@ type RemoveRemoteClusterRequest struct {
 
 func (x *RemoveRemoteClusterRequest) Reset() {
 	*x = RemoveRemoteClusterRequest{}
-	mi := &file_chronos_admin_service_proto_msgTypes[18]
+	mi := &file_chronos_admin_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -730,7 +862,7 @@ func (x *RemoveRemoteClusterRequest) String() string {
 func (*RemoveRemoteClusterRequest) ProtoMessage() {}
 
 func (x *RemoveRemoteClusterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[18]
+	mi := &file_chronos_admin_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -743,7 +875,7 @@ func (x *RemoveRemoteClusterRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveRemoteClusterRequest.ProtoReflect.Descriptor instead.
 func (*RemoveRemoteClusterRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{18}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RemoveRemoteClusterRequest) GetName() string {
@@ -761,7 +893,7 @@ type RemoveRemoteClusterResponse struct {
 
 func (x *RemoveRemoteClusterResponse) Reset() {
 	*x = RemoveRemoteClusterResponse{}
-	mi := &file_chronos_admin_service_proto_msgTypes[19]
+	mi := &file_chronos_admin_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -773,7 +905,7 @@ func (x *RemoveRemoteClusterResponse) String() string {
 func (*RemoveRemoteClusterResponse) ProtoMessage() {}
 
 func (x *RemoveRemoteClusterResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[19]
+	mi := &file_chronos_admin_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -786,7 +918,7 @@ func (x *RemoveRemoteClusterResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveRemoteClusterResponse.ProtoReflect.Descriptor instead.
 func (*RemoveRemoteClusterResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{19}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{20}
 }
 
 type GetReplicationMessagesRequest struct {
@@ -797,7 +929,7 @@ type GetReplicationMessagesRequest struct {
 
 func (x *GetReplicationMessagesRequest) Reset() {
 	*x = GetReplicationMessagesRequest{}
-	mi := &file_chronos_admin_service_proto_msgTypes[20]
+	mi := &file_chronos_admin_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -809,7 +941,7 @@ func (x *GetReplicationMessagesRequest) String() string {
 func (*GetReplicationMessagesRequest) ProtoMessage() {}
 
 func (x *GetReplicationMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[20]
+	mi := &file_chronos_admin_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -822,7 +954,7 @@ func (x *GetReplicationMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReplicationMessagesRequest.ProtoReflect.Descriptor instead.
 func (*GetReplicationMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{20}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{21}
 }
 
 type GetReplicationMessagesResponse struct {
@@ -833,7 +965,7 @@ type GetReplicationMessagesResponse struct {
 
 func (x *GetReplicationMessagesResponse) Reset() {
 	*x = GetReplicationMessagesResponse{}
-	mi := &file_chronos_admin_service_proto_msgTypes[21]
+	mi := &file_chronos_admin_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -845,7 +977,7 @@ func (x *GetReplicationMessagesResponse) String() string {
 func (*GetReplicationMessagesResponse) ProtoMessage() {}
 
 func (x *GetReplicationMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[21]
+	mi := &file_chronos_admin_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -858,7 +990,7 @@ func (x *GetReplicationMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReplicationMessagesResponse.ProtoReflect.Descriptor instead.
 func (*GetReplicationMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{21}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{22}
 }
 
 type ListOverridesRequest struct {
@@ -869,7 +1001,7 @@ type ListOverridesRequest struct {
 
 func (x *ListOverridesRequest) Reset() {
 	*x = ListOverridesRequest{}
-	mi := &file_chronos_admin_service_proto_msgTypes[22]
+	mi := &file_chronos_admin_service_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -881,7 +1013,7 @@ func (x *ListOverridesRequest) String() string {
 func (*ListOverridesRequest) ProtoMessage() {}
 
 func (x *ListOverridesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[22]
+	mi := &file_chronos_admin_service_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -894,7 +1026,7 @@ func (x *ListOverridesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOverridesRequest.ProtoReflect.Descriptor instead.
 func (*ListOverridesRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{22}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{23}
 }
 
 type ListOverridesResponse struct {
@@ -905,7 +1037,7 @@ type ListOverridesResponse struct {
 
 func (x *ListOverridesResponse) Reset() {
 	*x = ListOverridesResponse{}
-	mi := &file_chronos_admin_service_proto_msgTypes[23]
+	mi := &file_chronos_admin_service_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -917,7 +1049,7 @@ func (x *ListOverridesResponse) String() string {
 func (*ListOverridesResponse) ProtoMessage() {}
 
 func (x *ListOverridesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[23]
+	mi := &file_chronos_admin_service_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -930,7 +1062,7 @@ func (x *ListOverridesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOverridesResponse.ProtoReflect.Descriptor instead.
 func (*ListOverridesResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{23}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{24}
 }
 
 type GetOverrideRequest struct {
@@ -942,7 +1074,7 @@ type GetOverrideRequest struct {
 
 func (x *GetOverrideRequest) Reset() {
 	*x = GetOverrideRequest{}
-	mi := &file_chronos_admin_service_proto_msgTypes[24]
+	mi := &file_chronos_admin_service_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -954,7 +1086,7 @@ func (x *GetOverrideRequest) String() string {
 func (*GetOverrideRequest) ProtoMessage() {}
 
 func (x *GetOverrideRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[24]
+	mi := &file_chronos_admin_service_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -967,7 +1099,7 @@ func (x *GetOverrideRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOverrideRequest.ProtoReflect.Descriptor instead.
 func (*GetOverrideRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{24}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetOverrideRequest) GetKey() string {
@@ -985,7 +1117,7 @@ type GetOverrideResponse struct {
 
 func (x *GetOverrideResponse) Reset() {
 	*x = GetOverrideResponse{}
-	mi := &file_chronos_admin_service_proto_msgTypes[25]
+	mi := &file_chronos_admin_service_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -997,7 +1129,7 @@ func (x *GetOverrideResponse) String() string {
 func (*GetOverrideResponse) ProtoMessage() {}
 
 func (x *GetOverrideResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[25]
+	mi := &file_chronos_admin_service_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1010,7 +1142,7 @@ func (x *GetOverrideResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOverrideResponse.ProtoReflect.Descriptor instead.
 func (*GetOverrideResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{25}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{26}
 }
 
 type SetOverrideRequest struct {
@@ -1023,7 +1155,7 @@ type SetOverrideRequest struct {
 
 func (x *SetOverrideRequest) Reset() {
 	*x = SetOverrideRequest{}
-	mi := &file_chronos_admin_service_proto_msgTypes[26]
+	mi := &file_chronos_admin_service_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1035,7 +1167,7 @@ func (x *SetOverrideRequest) String() string {
 func (*SetOverrideRequest) ProtoMessage() {}
 
 func (x *SetOverrideRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[26]
+	mi := &file_chronos_admin_service_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1048,7 +1180,7 @@ func (x *SetOverrideRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetOverrideRequest.ProtoReflect.Descriptor instead.
 func (*SetOverrideRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{26}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SetOverrideRequest) GetKey() string {
@@ -1073,7 +1205,7 @@ type SetOverrideResponse struct {
 
 func (x *SetOverrideResponse) Reset() {
 	*x = SetOverrideResponse{}
-	mi := &file_chronos_admin_service_proto_msgTypes[27]
+	mi := &file_chronos_admin_service_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1085,7 +1217,7 @@ func (x *SetOverrideResponse) String() string {
 func (*SetOverrideResponse) ProtoMessage() {}
 
 func (x *SetOverrideResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[27]
+	mi := &file_chronos_admin_service_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1098,7 +1230,7 @@ func (x *SetOverrideResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetOverrideResponse.ProtoReflect.Descriptor instead.
 func (*SetOverrideResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{27}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{28}
 }
 
 type DeleteOverrideRequest struct {
@@ -1110,7 +1242,7 @@ type DeleteOverrideRequest struct {
 
 func (x *DeleteOverrideRequest) Reset() {
 	*x = DeleteOverrideRequest{}
-	mi := &file_chronos_admin_service_proto_msgTypes[28]
+	mi := &file_chronos_admin_service_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1122,7 +1254,7 @@ func (x *DeleteOverrideRequest) String() string {
 func (*DeleteOverrideRequest) ProtoMessage() {}
 
 func (x *DeleteOverrideRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[28]
+	mi := &file_chronos_admin_service_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1135,7 +1267,7 @@ func (x *DeleteOverrideRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteOverrideRequest.ProtoReflect.Descriptor instead.
 func (*DeleteOverrideRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{28}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *DeleteOverrideRequest) GetKey() string {
@@ -1153,7 +1285,7 @@ type DeleteOverrideResponse struct {
 
 func (x *DeleteOverrideResponse) Reset() {
 	*x = DeleteOverrideResponse{}
-	mi := &file_chronos_admin_service_proto_msgTypes[29]
+	mi := &file_chronos_admin_service_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1165,7 +1297,7 @@ func (x *DeleteOverrideResponse) String() string {
 func (*DeleteOverrideResponse) ProtoMessage() {}
 
 func (x *DeleteOverrideResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[29]
+	mi := &file_chronos_admin_service_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1178,7 +1310,7 @@ func (x *DeleteOverrideResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteOverrideResponse.ProtoReflect.Descriptor instead.
 func (*DeleteOverrideResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{29}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{30}
 }
 
 type GetQuotaRequest struct {
@@ -1190,7 +1322,7 @@ type GetQuotaRequest struct {
 
 func (x *GetQuotaRequest) Reset() {
 	*x = GetQuotaRequest{}
-	mi := &file_chronos_admin_service_proto_msgTypes[30]
+	mi := &file_chronos_admin_service_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1202,7 +1334,7 @@ func (x *GetQuotaRequest) String() string {
 func (*GetQuotaRequest) ProtoMessage() {}
 
 func (x *GetQuotaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[30]
+	mi := &file_chronos_admin_service_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1215,7 +1347,7 @@ func (x *GetQuotaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetQuotaRequest.ProtoReflect.Descriptor instead.
 func (*GetQuotaRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{30}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetQuotaRequest) GetNamespace() string {
@@ -1233,7 +1365,7 @@ type GetQuotaResponse struct {
 
 func (x *GetQuotaResponse) Reset() {
 	*x = GetQuotaResponse{}
-	mi := &file_chronos_admin_service_proto_msgTypes[31]
+	mi := &file_chronos_admin_service_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1245,7 +1377,7 @@ func (x *GetQuotaResponse) String() string {
 func (*GetQuotaResponse) ProtoMessage() {}
 
 func (x *GetQuotaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[31]
+	mi := &file_chronos_admin_service_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1258,7 +1390,7 @@ func (x *GetQuotaResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetQuotaResponse.ProtoReflect.Descriptor instead.
 func (*GetQuotaResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{31}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{32}
 }
 
 type SetQuotaRequest struct {
@@ -1270,7 +1402,7 @@ type SetQuotaRequest struct {
 
 func (x *SetQuotaRequest) Reset() {
 	*x = SetQuotaRequest{}
-	mi := &file_chronos_admin_service_proto_msgTypes[32]
+	mi := &file_chronos_admin_service_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1282,7 +1414,7 @@ func (x *SetQuotaRequest) String() string {
 func (*SetQuotaRequest) ProtoMessage() {}
 
 func (x *SetQuotaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[32]
+	mi := &file_chronos_admin_service_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1295,7 +1427,7 @@ func (x *SetQuotaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetQuotaRequest.ProtoReflect.Descriptor instead.
 func (*SetQuotaRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{32}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SetQuotaRequest) GetNamespace() string {
@@ -1313,7 +1445,7 @@ type SetQuotaResponse struct {
 
 func (x *SetQuotaResponse) Reset() {
 	*x = SetQuotaResponse{}
-	mi := &file_chronos_admin_service_proto_msgTypes[33]
+	mi := &file_chronos_admin_service_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1325,7 +1457,7 @@ func (x *SetQuotaResponse) String() string {
 func (*SetQuotaResponse) ProtoMessage() {}
 
 func (x *SetQuotaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_admin_service_proto_msgTypes[33]
+	mi := &file_chronos_admin_service_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1338,7 +1470,7 @@ func (x *SetQuotaResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetQuotaResponse.ProtoReflect.Descriptor instead.
 func (*SetQuotaResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_admin_service_proto_rawDescGZIP(), []int{33}
+	return file_chronos_admin_service_proto_rawDescGZIP(), []int{34}
 }
 
 var File_chronos_admin_service_proto protoreflect.FileDescriptor
@@ -1353,12 +1485,30 @@ const file_chronos_admin_service_proto_rawDesc = "" +
 	"\x05names\x18\x01 \x03(\tR\x05names\"!\n" +
 	"\x1fRemoveIndexedAttributesResponse\"\x1e\n" +
 	"\x1cListIndexedAttributesRequest\"\x1f\n" +
-	"\x1dListIndexedAttributesResponse\")\n" +
+	"\x1dListIndexedAttributesResponse\"]\n" +
 	"\x13CreateApiKeyRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"\x16\n" +
-	"\x14CreateApiKeyResponse\"\x14\n" +
-	"\x12ListApiKeysRequest\"\x15\n" +
-	"\x13ListApiKeysResponse\")\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04role\x18\x02 \x01(\tR\x04role\x12\x1e\n" +
+	"\n" +
+	"namespaces\x18\x03 \x03(\tR\n" +
+	"namespaces\"P\n" +
+	"\x14CreateApiKeyResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
+	"\x03key\x18\x02 \x01(\tR\x03key\x12\x16\n" +
+	"\x06prefix\x18\x03 \x01(\tR\x06prefix\"\x14\n" +
+	"\x12ListApiKeysRequest\"\x96\x01\n" +
+	"\n" +
+	"ApiKeyInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
+	"\x06prefix\x18\x03 \x01(\tR\x06prefix\x12\x12\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\x12\x1e\n" +
+	"\n" +
+	"namespaces\x18\x05 \x03(\tR\n" +
+	"namespaces\x12\x18\n" +
+	"\arevoked\x18\x06 \x01(\bR\arevoked\">\n" +
+	"\x13ListApiKeysResponse\x12'\n" +
+	"\x04keys\x18\x01 \x03(\v2\x13.chronos.ApiKeyInfoR\x04keys\")\n" +
 	"\x13RevokeApiKeyRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\x16\n" +
 	"\x14RevokeApiKeyResponse\"\x17\n" +
@@ -1424,7 +1574,7 @@ func file_chronos_admin_service_proto_rawDescGZIP() []byte {
 	return file_chronos_admin_service_proto_rawDescData
 }
 
-var file_chronos_admin_service_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
+var file_chronos_admin_service_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_chronos_admin_service_proto_goTypes = []any{
 	(*AddIndexedAttributesRequest)(nil),      // 0: chronos.AddIndexedAttributesRequest
 	(*AddIndexedAttributesResponse)(nil),     // 1: chronos.AddIndexedAttributesResponse
@@ -1435,72 +1585,74 @@ var file_chronos_admin_service_proto_goTypes = []any{
 	(*CreateApiKeyRequest)(nil),              // 6: chronos.CreateApiKeyRequest
 	(*CreateApiKeyResponse)(nil),             // 7: chronos.CreateApiKeyResponse
 	(*ListApiKeysRequest)(nil),               // 8: chronos.ListApiKeysRequest
-	(*ListApiKeysResponse)(nil),              // 9: chronos.ListApiKeysResponse
-	(*RevokeApiKeyRequest)(nil),              // 10: chronos.RevokeApiKeyRequest
-	(*RevokeApiKeyResponse)(nil),             // 11: chronos.RevokeApiKeyResponse
-	(*GetClusterInfoRequest)(nil),            // 12: chronos.GetClusterInfoRequest
-	(*GetClusterInfoResponse)(nil),           // 13: chronos.GetClusterInfoResponse
-	(*ListClustersRequest)(nil),              // 14: chronos.ListClustersRequest
-	(*ListClustersResponse)(nil),             // 15: chronos.ListClustersResponse
-	(*AddOrUpdateRemoteClusterRequest)(nil),  // 16: chronos.AddOrUpdateRemoteClusterRequest
-	(*AddOrUpdateRemoteClusterResponse)(nil), // 17: chronos.AddOrUpdateRemoteClusterResponse
-	(*RemoveRemoteClusterRequest)(nil),       // 18: chronos.RemoveRemoteClusterRequest
-	(*RemoveRemoteClusterResponse)(nil),      // 19: chronos.RemoveRemoteClusterResponse
-	(*GetReplicationMessagesRequest)(nil),    // 20: chronos.GetReplicationMessagesRequest
-	(*GetReplicationMessagesResponse)(nil),   // 21: chronos.GetReplicationMessagesResponse
-	(*ListOverridesRequest)(nil),             // 22: chronos.ListOverridesRequest
-	(*ListOverridesResponse)(nil),            // 23: chronos.ListOverridesResponse
-	(*GetOverrideRequest)(nil),               // 24: chronos.GetOverrideRequest
-	(*GetOverrideResponse)(nil),              // 25: chronos.GetOverrideResponse
-	(*SetOverrideRequest)(nil),               // 26: chronos.SetOverrideRequest
-	(*SetOverrideResponse)(nil),              // 27: chronos.SetOverrideResponse
-	(*DeleteOverrideRequest)(nil),            // 28: chronos.DeleteOverrideRequest
-	(*DeleteOverrideResponse)(nil),           // 29: chronos.DeleteOverrideResponse
-	(*GetQuotaRequest)(nil),                  // 30: chronos.GetQuotaRequest
-	(*GetQuotaResponse)(nil),                 // 31: chronos.GetQuotaResponse
-	(*SetQuotaRequest)(nil),                  // 32: chronos.SetQuotaRequest
-	(*SetQuotaResponse)(nil),                 // 33: chronos.SetQuotaResponse
+	(*ApiKeyInfo)(nil),                       // 9: chronos.ApiKeyInfo
+	(*ListApiKeysResponse)(nil),              // 10: chronos.ListApiKeysResponse
+	(*RevokeApiKeyRequest)(nil),              // 11: chronos.RevokeApiKeyRequest
+	(*RevokeApiKeyResponse)(nil),             // 12: chronos.RevokeApiKeyResponse
+	(*GetClusterInfoRequest)(nil),            // 13: chronos.GetClusterInfoRequest
+	(*GetClusterInfoResponse)(nil),           // 14: chronos.GetClusterInfoResponse
+	(*ListClustersRequest)(nil),              // 15: chronos.ListClustersRequest
+	(*ListClustersResponse)(nil),             // 16: chronos.ListClustersResponse
+	(*AddOrUpdateRemoteClusterRequest)(nil),  // 17: chronos.AddOrUpdateRemoteClusterRequest
+	(*AddOrUpdateRemoteClusterResponse)(nil), // 18: chronos.AddOrUpdateRemoteClusterResponse
+	(*RemoveRemoteClusterRequest)(nil),       // 19: chronos.RemoveRemoteClusterRequest
+	(*RemoveRemoteClusterResponse)(nil),      // 20: chronos.RemoveRemoteClusterResponse
+	(*GetReplicationMessagesRequest)(nil),    // 21: chronos.GetReplicationMessagesRequest
+	(*GetReplicationMessagesResponse)(nil),   // 22: chronos.GetReplicationMessagesResponse
+	(*ListOverridesRequest)(nil),             // 23: chronos.ListOverridesRequest
+	(*ListOverridesResponse)(nil),            // 24: chronos.ListOverridesResponse
+	(*GetOverrideRequest)(nil),               // 25: chronos.GetOverrideRequest
+	(*GetOverrideResponse)(nil),              // 26: chronos.GetOverrideResponse
+	(*SetOverrideRequest)(nil),               // 27: chronos.SetOverrideRequest
+	(*SetOverrideResponse)(nil),              // 28: chronos.SetOverrideResponse
+	(*DeleteOverrideRequest)(nil),            // 29: chronos.DeleteOverrideRequest
+	(*DeleteOverrideResponse)(nil),           // 30: chronos.DeleteOverrideResponse
+	(*GetQuotaRequest)(nil),                  // 31: chronos.GetQuotaRequest
+	(*GetQuotaResponse)(nil),                 // 32: chronos.GetQuotaResponse
+	(*SetQuotaRequest)(nil),                  // 33: chronos.SetQuotaRequest
+	(*SetQuotaResponse)(nil),                 // 34: chronos.SetQuotaResponse
 }
 var file_chronos_admin_service_proto_depIdxs = []int32{
-	0,  // 0: chronos.AdminService.AddIndexedAttributes:input_type -> chronos.AddIndexedAttributesRequest
-	2,  // 1: chronos.AdminService.RemoveIndexedAttributes:input_type -> chronos.RemoveIndexedAttributesRequest
-	4,  // 2: chronos.AdminService.ListIndexedAttributes:input_type -> chronos.ListIndexedAttributesRequest
-	6,  // 3: chronos.AdminService.CreateApiKey:input_type -> chronos.CreateApiKeyRequest
-	8,  // 4: chronos.AdminService.ListApiKeys:input_type -> chronos.ListApiKeysRequest
-	10, // 5: chronos.AdminService.RevokeApiKey:input_type -> chronos.RevokeApiKeyRequest
-	12, // 6: chronos.AdminService.GetClusterInfo:input_type -> chronos.GetClusterInfoRequest
-	14, // 7: chronos.AdminService.ListClusters:input_type -> chronos.ListClustersRequest
-	16, // 8: chronos.AdminService.AddOrUpdateRemoteCluster:input_type -> chronos.AddOrUpdateRemoteClusterRequest
-	18, // 9: chronos.AdminService.RemoveRemoteCluster:input_type -> chronos.RemoveRemoteClusterRequest
-	20, // 10: chronos.AdminService.GetReplicationMessages:input_type -> chronos.GetReplicationMessagesRequest
-	22, // 11: chronos.AdminService.ListOverrides:input_type -> chronos.ListOverridesRequest
-	24, // 12: chronos.AdminService.GetOverride:input_type -> chronos.GetOverrideRequest
-	26, // 13: chronos.AdminService.SetOverride:input_type -> chronos.SetOverrideRequest
-	28, // 14: chronos.AdminService.DeleteOverride:input_type -> chronos.DeleteOverrideRequest
-	30, // 15: chronos.AdminService.GetQuota:input_type -> chronos.GetQuotaRequest
-	32, // 16: chronos.AdminService.SetQuota:input_type -> chronos.SetQuotaRequest
-	1,  // 17: chronos.AdminService.AddIndexedAttributes:output_type -> chronos.AddIndexedAttributesResponse
-	3,  // 18: chronos.AdminService.RemoveIndexedAttributes:output_type -> chronos.RemoveIndexedAttributesResponse
-	5,  // 19: chronos.AdminService.ListIndexedAttributes:output_type -> chronos.ListIndexedAttributesResponse
-	7,  // 20: chronos.AdminService.CreateApiKey:output_type -> chronos.CreateApiKeyResponse
-	9,  // 21: chronos.AdminService.ListApiKeys:output_type -> chronos.ListApiKeysResponse
-	11, // 22: chronos.AdminService.RevokeApiKey:output_type -> chronos.RevokeApiKeyResponse
-	13, // 23: chronos.AdminService.GetClusterInfo:output_type -> chronos.GetClusterInfoResponse
-	15, // 24: chronos.AdminService.ListClusters:output_type -> chronos.ListClustersResponse
-	17, // 25: chronos.AdminService.AddOrUpdateRemoteCluster:output_type -> chronos.AddOrUpdateRemoteClusterResponse
-	19, // 26: chronos.AdminService.RemoveRemoteCluster:output_type -> chronos.RemoveRemoteClusterResponse
-	21, // 27: chronos.AdminService.GetReplicationMessages:output_type -> chronos.GetReplicationMessagesResponse
-	23, // 28: chronos.AdminService.ListOverrides:output_type -> chronos.ListOverridesResponse
-	25, // 29: chronos.AdminService.GetOverride:output_type -> chronos.GetOverrideResponse
-	27, // 30: chronos.AdminService.SetOverride:output_type -> chronos.SetOverrideResponse
-	29, // 31: chronos.AdminService.DeleteOverride:output_type -> chronos.DeleteOverrideResponse
-	31, // 32: chronos.AdminService.GetQuota:output_type -> chronos.GetQuotaResponse
-	33, // 33: chronos.AdminService.SetQuota:output_type -> chronos.SetQuotaResponse
-	17, // [17:34] is the sub-list for method output_type
-	0,  // [0:17] is the sub-list for method input_type
-	0,  // [0:0] is the sub-list for extension type_name
-	0,  // [0:0] is the sub-list for extension extendee
-	0,  // [0:0] is the sub-list for field type_name
+	9,  // 0: chronos.ListApiKeysResponse.keys:type_name -> chronos.ApiKeyInfo
+	0,  // 1: chronos.AdminService.AddIndexedAttributes:input_type -> chronos.AddIndexedAttributesRequest
+	2,  // 2: chronos.AdminService.RemoveIndexedAttributes:input_type -> chronos.RemoveIndexedAttributesRequest
+	4,  // 3: chronos.AdminService.ListIndexedAttributes:input_type -> chronos.ListIndexedAttributesRequest
+	6,  // 4: chronos.AdminService.CreateApiKey:input_type -> chronos.CreateApiKeyRequest
+	8,  // 5: chronos.AdminService.ListApiKeys:input_type -> chronos.ListApiKeysRequest
+	11, // 6: chronos.AdminService.RevokeApiKey:input_type -> chronos.RevokeApiKeyRequest
+	13, // 7: chronos.AdminService.GetClusterInfo:input_type -> chronos.GetClusterInfoRequest
+	15, // 8: chronos.AdminService.ListClusters:input_type -> chronos.ListClustersRequest
+	17, // 9: chronos.AdminService.AddOrUpdateRemoteCluster:input_type -> chronos.AddOrUpdateRemoteClusterRequest
+	19, // 10: chronos.AdminService.RemoveRemoteCluster:input_type -> chronos.RemoveRemoteClusterRequest
+	21, // 11: chronos.AdminService.GetReplicationMessages:input_type -> chronos.GetReplicationMessagesRequest
+	23, // 12: chronos.AdminService.ListOverrides:input_type -> chronos.ListOverridesRequest
+	25, // 13: chronos.AdminService.GetOverride:input_type -> chronos.GetOverrideRequest
+	27, // 14: chronos.AdminService.SetOverride:input_type -> chronos.SetOverrideRequest
+	29, // 15: chronos.AdminService.DeleteOverride:input_type -> chronos.DeleteOverrideRequest
+	31, // 16: chronos.AdminService.GetQuota:input_type -> chronos.GetQuotaRequest
+	33, // 17: chronos.AdminService.SetQuota:input_type -> chronos.SetQuotaRequest
+	1,  // 18: chronos.AdminService.AddIndexedAttributes:output_type -> chronos.AddIndexedAttributesResponse
+	3,  // 19: chronos.AdminService.RemoveIndexedAttributes:output_type -> chronos.RemoveIndexedAttributesResponse
+	5,  // 20: chronos.AdminService.ListIndexedAttributes:output_type -> chronos.ListIndexedAttributesResponse
+	7,  // 21: chronos.AdminService.CreateApiKey:output_type -> chronos.CreateApiKeyResponse
+	10, // 22: chronos.AdminService.ListApiKeys:output_type -> chronos.ListApiKeysResponse
+	12, // 23: chronos.AdminService.RevokeApiKey:output_type -> chronos.RevokeApiKeyResponse
+	14, // 24: chronos.AdminService.GetClusterInfo:output_type -> chronos.GetClusterInfoResponse
+	16, // 25: chronos.AdminService.ListClusters:output_type -> chronos.ListClustersResponse
+	18, // 26: chronos.AdminService.AddOrUpdateRemoteCluster:output_type -> chronos.AddOrUpdateRemoteClusterResponse
+	20, // 27: chronos.AdminService.RemoveRemoteCluster:output_type -> chronos.RemoveRemoteClusterResponse
+	22, // 28: chronos.AdminService.GetReplicationMessages:output_type -> chronos.GetReplicationMessagesResponse
+	24, // 29: chronos.AdminService.ListOverrides:output_type -> chronos.ListOverridesResponse
+	26, // 30: chronos.AdminService.GetOverride:output_type -> chronos.GetOverrideResponse
+	28, // 31: chronos.AdminService.SetOverride:output_type -> chronos.SetOverrideResponse
+	30, // 32: chronos.AdminService.DeleteOverride:output_type -> chronos.DeleteOverrideResponse
+	32, // 33: chronos.AdminService.GetQuota:output_type -> chronos.GetQuotaResponse
+	34, // 34: chronos.AdminService.SetQuota:output_type -> chronos.SetQuotaResponse
+	18, // [18:35] is the sub-list for method output_type
+	1,  // [1:18] is the sub-list for method input_type
+	1,  // [1:1] is the sub-list for extension type_name
+	1,  // [1:1] is the sub-list for extension extendee
+	0,  // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_chronos_admin_service_proto_init() }
@@ -1514,7 +1666,7 @@ func file_chronos_admin_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_chronos_admin_service_proto_rawDesc), len(file_chronos_admin_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   34,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
