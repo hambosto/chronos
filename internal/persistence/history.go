@@ -13,11 +13,11 @@ import (
 // (section 18.4), the one place driver not-found becomes a port error.
 var ErrNoRows = errors.New("persistence: no rows")
 
-// HistoryStore is the shared default-store port every history backend
+// HistoryStore is the shared default-store port the PostgreSQL adapter
 // implements. Slices declare only the narrow methods they call, composed
 // from this contract (section 18.2).
 type HistoryStore interface {
-	// Transact runs fn inside one backend transaction at the given
+	// Transact runs fn inside one PostgreSQL transaction at the given
 	// database timestamp (section 18.6: adapters never read the
 	// application wall-clock; now is the DB now() input). The adapter
 	// binds its generated queries to Tx and commits only if fn
@@ -25,9 +25,9 @@ type HistoryStore interface {
 	Transact(ctx context.Context, now time.Time, fn func(context.Context, Tx) error) error
 }
 
-// Tx is the backend-neutral transaction surface handed to a transaction
-// function. Implementations translate driver errors to
-// persistence.ErrNoRows; callers never see driver types.
+// Tx is the transaction surface handed to a transaction function; the
+// PostgreSQL adapter translates pgx errors to persistence.ErrNoRows, so
+// callers never see driver types.
 type Tx interface {
 	// ClaimWorkflowTask claims one due workflow task for queue.
 	ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (ClaimedTask, error)

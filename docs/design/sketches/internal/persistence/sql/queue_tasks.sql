@@ -1,8 +1,7 @@
--- Authored ONCE for every SQL backend. sqlc compiles this tree per
--- engine into query/ (PostgreSQL pgx $ placeholders,
--- PostgreSQL pgx $ placeholders); dialect deltas that
--- sqlc cannot express (SKIP LOCKED syntax, BEGIN IMMEDIATE) live in
--- the thin pool/ adapter package, never as forked SQL trees.
+-- Authored for PostgreSQL only. sqlc compiles this tree into query/
+-- (pgx $ placeholders); what sqlc cannot express (pool wiring,
+-- LISTEN/advisory locking) lives in the thin pool/ adapter package,
+-- never as hand-written SQL in Go.
 
 -- name: ClaimWorkflowTask :many
 SELECT id, namespace_id, workflow_id, run_id, attempt, version
