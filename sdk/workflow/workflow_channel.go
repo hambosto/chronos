@@ -140,7 +140,12 @@ func (c *Channel[T]) Receive(ctx Context) (T, bool, error) {
 		c.mu.Lock()
 		if len(c.buffer) > 0 {
 			value := c.buffer[0]
-			c.buffer = c.buffer[1:]
+			// Shift left in place (no retained prefix growth);
+			// zero the tail so taken values don't linger.
+			copy(c.buffer, c.buffer[1:])
+			var zero T
+			c.buffer[len(c.buffer)-1] = zero
+			c.buffer = c.buffer[:len(c.buffer)-1]
 			var wakeID int
 			waitsSender := false
 			if len(c.pending) > 0 && len(c.buffer) < c.capacity {

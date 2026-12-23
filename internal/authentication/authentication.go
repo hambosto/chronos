@@ -137,6 +137,17 @@ func HashKey(plaintext string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// RequireValidRole reports whether role is one of the Chronos
+// API-key roles (section 7.13).
+func (s *Service) RequireValidRole(role string) error {
+	switch role {
+	case RoleAdmin, RoleOperator, RoleWriter, RoleReader, RoleWorker:
+		return nil
+	default:
+		return ErrInvalidRole
+	}
+}
+
 // Mint creates a new API key: 32 random bytes, base64url-encoded,
 // stored only as its SHA-256 hash + short prefix. The plaintext is
 // returned once.
@@ -144,10 +155,8 @@ func (s *Service) Mint(ctx context.Context, in MintRequest) (Key, string, error)
 	if ctx == nil {
 		return Key{}, "", ErrNilContext
 	}
-	switch in.Role {
-	case RoleAdmin, RoleOperator, RoleWriter, RoleReader, RoleWorker:
-	default:
-		return Key{}, "", ErrInvalidRole
+	if err := s.RequireValidRole(in.Role); err != nil {
+		return Key{}, "", err
 	}
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
@@ -170,10 +179,8 @@ func (s *Service) MintWithPlaintext(ctx context.Context, in MintPlaintextRequest
 	if ctx == nil {
 		return Key{}, "", ErrNilContext
 	}
-	switch in.Role {
-	case RoleAdmin, RoleOperator, RoleWriter, RoleReader, RoleWorker:
-	default:
-		return Key{}, "", ErrInvalidRole
+	if err := s.RequireValidRole(in.Role); err != nil {
+		return Key{}, "", err
 	}
 	if len(in.Plaintext) < MinPlaintextLength {
 		return Key{}, "", ErrInvalidKey
