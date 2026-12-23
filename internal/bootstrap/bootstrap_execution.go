@@ -111,6 +111,10 @@ func (s ExecutionStore) InsertStart(ctx context.Context, now time.Time, req exec
 			"input":      json.RawMessage(req.Input),
 			"identity":   req.Identity,
 			"headers":    req.Headers,
+			"events": []any{
+				map[string]any{"id": int64(1), "type": "ExecutionStarted"},
+				map[string]any{"id": int64(2), "type": "WorkflowTaskScheduled"},
+			},
 		})
 		if err != nil {
 			return fmt.Errorf("bootstrap: mutable state: %w", err)
@@ -159,6 +163,7 @@ func (s ExecutionStore) InsertStart(ctx context.Context, now time.Time, req exec
 		startedData, err := json.Marshal(map[string]any{
 			"workflow_type": req.WorkflowType, "task_queue": req.TaskQueue,
 			"input": json.RawMessage(req.Input), "identity": req.Identity,
+			"request_id": req.RequestID, "headers": req.Headers,
 		})
 		if err != nil {
 			return fmt.Errorf("bootstrap: started data: %w", err)
@@ -234,6 +239,142 @@ func (s ExecutionStore) History(ctx context.Context, now time.Time, namespaceID 
 				RunID: row.RunID, EventID: row.EventID, Type: row.EventType,
 				Timestamp: row.EventTime, Version: row.Version, Data: row.Data,
 			})
+		}
+		return nil
+	})
+	return out, err
+}
+
+// AppendHistory appends dense events with CAS on next_event_id (I1)
+// and rejects appends to closed executions (I7).
+func (s ExecutionStore) AppendHistory(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, events []execution.AppendEvent) error {
+	return s.Bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+		repos, ok := tx.(repository.Repositories)
+		if !ok {
+			return fmt.Errorf("bootstrap: %w", ErrWrongTx)
+		}
+		row, err := repos.Executions.Get(ctx, namespaceID, runID, workflowID)
+		if err != nil {
+			return fmt.Errorf("bootstrap: get execution: %w", err)
+		}
+		if row.State == "closed" {
+			return execution.ErrExecutionClosed
+		}
+		nextID := row.NextEventID
+		historyLen := row.HistoryLength
+		batch := make([]persistence.Event, 0, len(events))
+		for _, event := range events {
+			if event.EventID != nextID {
+				return execution.ErrHistoryGap
+			}
+			batch = append(batch, persistence.Event{
+				NamespaceID: namespaceID, WorkflowID: workflowID, RunID: runID,
+				EventID: event.EventID, Type: event.Type, Timestamp: now,
+				Version: event.Version, Data: event.Data, Principal: event.Principal,
+			})
+			nextID++
+			historyLen++
+		}
+		if err := repos.History.AppendEvents(ctx, batch); err != nil {
+			return err
+		}
+		// Append the fold entries to persisted mutable state. A
+		// decode failure aborts the transaction (never append events
+		// without updating state).
+		var mutable map[string]any
+		if err := json.Unmarshal(row.MutableState, &mutable); err != nil {
+			return fmt.Errorf("bootstrap: decode mutable state: %w", err)
+		}
+		folded, foldedOK := mutable["events"].([]any)
+		if !foldedOK {
+			folded = []any{}
+		}
+		for _, event := range events {
+			folded = append(folded, map[string]any{"id": event.EventID, "type": event.Type})
+		}
+		mutable["events"] = folded
+		encoded, err := json.Marshal(mutable)
+		if err != nil {
+			return fmt.Errorf("bootstrap: marshal mutable state: %w", err)
+		}
+		return repos.Executions.UpdateState(ctx, query.UpdateExecutionStateParams{
+			State: row.State, Status: row.Status, Paused: row.Paused,
+			PauseInfo: row.PauseInfo, NextEventID: nextID,
+			DbVersion: row.DbVersion + 1, Attempt: row.Attempt,
+			Annotations: row.Annotations, IndexedAttributes: row.IndexedAttributes,
+			MutableState: encoded, HistoryLength: historyLen,
+			HistoryBytes:        row.HistoryBytes,
+			CloseTime:           row.CloseTime,
+			StartedByPrincipal:  row.StartedByPrincipal,
+			LastWorkerPrincipal: row.LastWorkerPrincipal,
+			ClosedByPrincipal:   row.ClosedByPrincipal,
+			NamespaceID:         namespaceID, WorkflowID: workflowID, RunID: runID,
+			ExpectedDbVersion: row.DbVersion,
+		})
+	})
+}
+
+// MutableState returns the persisted mutable_state JSONB.
+func (s ExecutionStore) MutableState(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID) ([]byte, error) {
+	var out []byte
+	err := s.Bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+		repos, ok := tx.(repository.Repositories)
+		if !ok {
+			return fmt.Errorf("bootstrap: %w", ErrWrongTx)
+		}
+		row, err := repos.Executions.Get(ctx, namespaceID, runID, workflowID)
+		if err != nil {
+			return err
+		}
+		out = row.MutableState
+		return nil
+	})
+	return out, err
+}
+
+// CloseExecution marks the run closed (I7).
+func (s ExecutionStore) CloseExecution(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, status string) error {
+	return s.Bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+		repos, ok := tx.(repository.Repositories)
+		if !ok {
+			return fmt.Errorf("bootstrap: %w", ErrWrongTx)
+		}
+		row, err := repos.Executions.Get(ctx, namespaceID, runID, workflowID)
+		if err != nil {
+			return err
+		}
+		closeTime := now
+		return repos.Executions.UpdateState(ctx, query.UpdateExecutionStateParams{
+			State: "closed", Status: status, Paused: row.Paused,
+			PauseInfo: row.PauseInfo, NextEventID: row.NextEventID,
+			DbVersion: row.DbVersion + 1, Attempt: row.Attempt,
+			Annotations: row.Annotations, IndexedAttributes: row.IndexedAttributes,
+			MutableState: row.MutableState, HistoryLength: row.HistoryLength,
+			HistoryBytes: row.HistoryBytes, CloseTime: &closeTime,
+			StartedByPrincipal:  row.StartedByPrincipal,
+			LastWorkerPrincipal: row.LastWorkerPrincipal,
+			ClosedByPrincipal:   row.ClosedByPrincipal,
+			NamespaceID:         namespaceID, WorkflowID: workflowID, RunID: runID,
+			ExpectedDbVersion: row.DbVersion,
+		})
+	})
+}
+
+// Describe returns execution summary fields for DescribeWorkflow.
+func (s ExecutionStore) Describe(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID) (execution.Description, error) {
+	var out execution.Description
+	err := s.Bundle.Transact(ctx, now, func(ctx context.Context, tx persistence.Tx) error {
+		repos, ok := tx.(repository.Repositories)
+		if !ok {
+			return fmt.Errorf("bootstrap: %w", ErrWrongTx)
+		}
+		row, err := repos.Executions.Get(ctx, namespaceID, runID, workflowID)
+		if err != nil {
+			return err
+		}
+		out = execution.Description{
+			HistoryLength: row.HistoryLength, NextEventID: row.NextEventID,
+			Status: row.Status,
 		}
 		return nil
 	})

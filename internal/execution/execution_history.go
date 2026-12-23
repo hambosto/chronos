@@ -16,3 +16,12 @@ func (s *Service) GetHistory(ctx context.Context, now time.Time, namespaceID uui
 	}
 	return s.store.History(ctx, now, namespaceID, workflowID, runID, fromEventID, limit)
 }
+
+// DescribeWorkflow returns the execution summary (thin handler over
+// the port; state reads stay in the adapter).
+func (s *Service) DescribeWorkflow(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID) (Description, error) {
+	if ctx == nil {
+		return Description{}, persistence.ErrNilContext
+	}
+	return s.store.Describe(ctx, now, namespaceID, workflowID, runID)
+}

@@ -27,4 +27,19 @@ type Store interface {
 	InsertStart(ctx context.Context, now time.Time, req StartRequest, runID uuid.UUID) error
 	// History returns dense events from fromEventID (I1).
 	History(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, fromEventID int64, limit int32) ([]persistence.Event, error)
+	// AppendHistory appends dense events with CAS (I1/I7).
+	AppendHistory(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, events []AppendEvent) error
+	// MutableState returns the persisted mutable_state JSONB.
+	MutableState(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID) ([]byte, error)
+	// CloseExecution marks the run closed (I7).
+	CloseExecution(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, status string) error
+	// Describe returns execution summary fields.
+	Describe(ctx context.Context, now time.Time, namespaceID uuid.UUID, workflowID string, runID uuid.UUID) (Description, error)
+}
+
+// Description is the describe summary (history length + next id).
+type Description struct {
+	HistoryLength int64
+	NextEventID   int64
+	Status        string
 }
