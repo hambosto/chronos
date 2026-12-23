@@ -18,7 +18,7 @@ import (
 // (section 18.6); attempt widths convert via safecast only
 // (section 18.2). Driver not-found translates to persistence.ErrNoRows.
 //
-// task_queue_claim.go owns only claim mechanics (section 18.1).
+// queue_claim.go owns only claim mechanics (section 18.1).
 func (r Repository) ClaimWorkflowTask(ctx context.Context, req persistence.ClaimRequest, now time.Time) (persistence.ClaimedTask, error) {
 	rows, err := r.q.ClaimWorkflowTask(ctx, query.ClaimWorkflowTaskParams{
 		NamespaceID: req.NamespaceID,

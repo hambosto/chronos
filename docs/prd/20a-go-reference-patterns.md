@@ -64,7 +64,7 @@ internal/persistence/          contracts only: history.go (package comment layou
     repository.go             Bundle + New + Repositories bundle
     repository_transact.go    Transact (the ONLY tx site)
     repository.go               Tx methods on Repositories (1:1 delegation to domain repositories)
-    queue/                    task_queue.go + task_queue_claim.go + task_queue_<concern>.go
+    queue/                    queue.go + queue_claim.go + queue_<concern>.go
     history/  execution/  …   one package per domain, created by its implementing task
   pool/                       pool.go + wakeup.go only (no query, no Transact)
 ```
@@ -129,7 +129,7 @@ sql:
 
 One `db_type` override covers only nullable *or* non-nullable columns, hence the pair for `uuid` (stdlib `uuid` has no `NullUUID`, so nullable maps to `*uuid.UUID`) — per the sqlc datatypes reference. Numeric and time overrides need no nullable pair: `emit_pointers_for_null_types: true` already maps nullable numeric/time columns to `*int16`/`*int32`/`*int64`/`*float32`/`*float64`/`*time.Time`. Nullable columns that are domain-non-nullable are `COALESCE`d in the authored SQL (values out, no pointers, no deref helpers — §18.7); computed timestamps still emit `pgtype.Timestamptz` under sqlc v1.31.1 even with the override, so they use epoch-nanosecond `bigint` or adapter-boundary translation.
 
-The claim path converts generated row widths only via `safecast.Convert` (§18.2) — e.g. `Attempt` is `safecast.Convert[int](row.Attempt)` with the error wrapped, never `int(row.Attempt)`. Canonical sketches: `internal/persistence/query/query.go` (the generated surface sqlc emits with this config — `DBTX` stays confined to that generated package and is never a consumer port, §18.2; `New`, `WithTx`), `query/query_claim.go` (per-query generated file shape), `repository/repository.go` (`Bundle`, `New`, `Repositories` + Tx methods), `repository/repository_transact.go` (`Transact`), `repository/queue/` (`task_queue.go`, `task_queue_claim.go`).
+The claim path converts generated row widths only via `safecast.Convert` (§18.2) — e.g. `Attempt` is `safecast.Convert[int](row.Attempt)` with the error wrapped, never `int(row.Attempt)`. Canonical sketches: `internal/persistence/query/query.go` (the generated surface sqlc emits with this config — `DBTX` stays confined to that generated package and is never a consumer port, §18.2; `New`, `WithTx`), `query/query_claim.go` (per-query generated file shape), `repository/repository.go` (`Bundle`, `New`, `Repositories` + Tx methods), `repository/repository_transact.go` (`Transact`), `repository/queue/` (`queue.go`, `queue_claim.go`).
 
 - `Bundle.Transact` is the **only** transaction site: it opens one PostgreSQL transaction and fetches the transaction timestamp from the database (§18.6, DECISIONS §62/§63), binds the generated queries once with `WithTx`, hands `fn` a `Repositories` (Tx methods) delegating 1:1 to per-domain repositories sharing that one transaction, and commits only if `fn` returns nil. There is no standalone BeginTx/WithTx example and no persistence store wrapper, `ExecTx`, or retry helper — domain repositories never open transactions.
 - Rollback is deferred under `context.WithoutCancel` (covers panic unwinding; rollback-after-commit is a deliberate no-op, excluded in §18.13). Adding a domain means one repository package + one `Repositories` field + (where the shared port needs it) one delegating method — never a new transaction site.

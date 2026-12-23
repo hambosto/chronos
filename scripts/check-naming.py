@@ -32,6 +32,17 @@ for dirpath, dirnames, filenames in os.walk(root):
         if name == 'doc.go':
             bad.append((str(rel), 0, 'doc.go', 'banned file name (DECISIONS §67)'))
             continue
+        if name.endswith('.go') and not name.endswith(('.pb.go', '.sql.go')) \
+                and rel.parts[0] not in ('api',) \
+                and rel.parts[:3] != ('internal', 'persistence', 'query'):
+            stem = name[:-3]
+            for suf in ('_example_test', '_bench_test', '_test'):
+                if stem.endswith(suf):
+                    stem = stem[:-len(suf)]
+                    break
+            if len(stem.split('_')) > 2:
+                bad.append((str(rel), 0, name, 'banned file name: more than two words, <domain>_<concern>.go only (DECISIONS §68)'))
+                continue
         if p.suffix.lower() not in CODE_EXTS:
             continue
         if rel in skip_files or rel in allowed_files:

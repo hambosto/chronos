@@ -1,6 +1,6 @@
 // Package queue is the task-queue repository (queue_tasks, timer_tasks,
 // outbox_tasks): claims with FOR UPDATE SKIP LOCKED. Task queue claim
-// mechanics live in task_queue_claim.go (section 18.1).
+// mechanics live in queue_claim.go (section 18.1).
 package queue
 
 import (
@@ -17,8 +17,8 @@ import (
 // (constructed by the bundle with the tx-bound generated queries;
 // repositories never open transactions themselves).
 //
-// task_queue.go is type + constructor only; claim mechanics live in
-// task_queue_claim.go (section 18.1).
+// queue.go is type + constructor only; claim mechanics live in
+// queue_claim.go (section 18.1).
 type Repository struct {
 	q *query.Queries
 }

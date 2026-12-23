@@ -23,7 +23,7 @@
 //	  repository/                 per-domain repositories + the single
 //	    Bundle.Transact site (repository_transact.go); bundle core +
 //	    Tx methods on Repositories in repository.go; domain
-//	    packages split by concern (task_queue.go, task_queue_claim.go, ...)
+//	    packages split by concern (queue.go, queue_claim.go, ...)
 //	  pool/                       adapter: pool wiring + LISTEN wakeups only
 //
 // There is no persistence store wrapper, no transaction helper, and

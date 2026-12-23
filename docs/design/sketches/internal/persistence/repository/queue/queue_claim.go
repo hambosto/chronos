@@ -16,7 +16,7 @@ import (
 // (FOR UPDATE SKIP LOCKED inside the caller's transaction).
 // Driver not-found translates to persistence.ErrNoRows.
 //
-// task_queue_claim.go owns only claim mechanics (section 18.1).
+// queue_claim.go owns only claim mechanics (section 18.1).
 func (r Repository) ClaimWorkflowTask(ctx context.Context, req persistence.ClaimRequest, now time.Time) (persistence.ClaimedTask, error) {
 	rows, err := r.q.ClaimWorkflowTask(ctx, query.ClaimWorkflowTaskParams{
 		NamespaceID: req.NamespaceID,

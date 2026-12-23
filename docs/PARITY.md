@@ -13,11 +13,11 @@ Conformance scenarios discovered: **11**.
 | `TestConformance_I1I2I7_history` | `history_test.go` | discovered |
 | `TestConformance_L02_limits` | `limits_test.go` | discovered |
 | `TestConformance_N01_namespaces` | `namespace_test.go` | discovered |
+| `TestConformance_Q02_describe` | `queue_describe_test.go` | discovered |
 | `TestConformance_W03_T05_replay` | `replay_test.go` | discovered |
 | `TestConformance_T05_sdk_core` | `sdk_core_test.go` | discovered |
-| `TestConformance_Q02_describe` | `task_queue_describe_test.go` | discovered |
+| `TestConformance_M22_complete` | `workflow_complete_test.go` | discovered |
+| `TestConformance_Q01_poll` | `workflow_poll_test.go` | discovered |
 | `TestConformance_W01_W02_start` | `workflow_start_test.go` | discovered |
-| `TestConformance_M22_complete` | `workflow_task_complete_test.go` | discovered |
-| `TestConformance_Q01_poll` | `workflow_task_poll_test.go` | discovered |
 
 Pending rows (no scenario yet) are tracked in `docs/parity/tests.csv` and `TASKS.md`; each lands with its milestone task's `TestConformance_<ID>_...` written before implementation.
