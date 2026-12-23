@@ -1,9 +1,5 @@
 name: nightly
 
-# Best practices: see ci.yml header. Nightly jobs get longer timeouts
-# (torture/fuzz/bench are unbounded-by-design work) but still capped,
-# and never cancel-in-progress (a superseded nightly is harmless).
-
 run-name: >-
   ${{ github.event_name == 'schedule'
       && format('Nightly {0}', github.event.schedule)

@@ -1,23 +1,5 @@
 name: ci
 
-# Workflow design (GitHub Actions docs + well-architected guidance,
-# verified 2026-12-23):
-# - `run-name` shows the PR/branch in the Actions list, not just the file.
-# - Job IDs are short kebab-case; `name:` is the human label and the
-#   required-check identity, so it is stable and matrix-aware.
-# - Every step is named; unnamed `run:` steps are a review smell.
-# - Matrices use `include`-only objects with a `label` (readable check
-#   names) + explicit `fail-fast`/`max-parallel` (never rely on defaults).
-# - Repeated checkout+setup steps live in the local composite action
-#   (.github/actions/setup-go); whole-job reuse would be a
-#   reusable workflow — not needed at this size.
-# - Latest everywhere (owner direction): actions @v7 majors, runners
-#   ubuntu-latest, postgres:17-alpine tag, tools `go install ...@latest`.
-#   No SHA/digest pinning; Dependabot keeps the majors current.
-# - Top-level `permissions: {}` + per-job least-privilege grants;
-#   `persist-credentials: false`; job timeouts;
-#   `head_ref` concurrency cancels superseded PR runs only.
-
 run-name: >-
   ${{ github.event_name == 'pull_request'
       && format('PR #{0}: {1}', github.event.number, github.event.pull_request.title)
@@ -160,8 +142,6 @@ jobs:
             coverage: false
             postgres: false
     services:
-      # Coverage gate only (root leg): DB-backed lifecycle paths are
-      # exercised via CHRONOS_TEST_DATABASE_URL; the api leg ignores it.
       postgres:
         image: postgres:17-alpine
         env:
@@ -197,11 +177,6 @@ jobs:
         env:
           GOWORK: "off"
           CHRONOS_TEST_DATABASE_URL: postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable
-        # Section 15 floor is 80% once the core slices land (M1+).
-        # Measured M0 totals: unit-only 65.7%, unit+integration 79.6%
-        # (DB-backed lifecycle paths: bootstrap.Server Run/Handler/
-        # Ready, pool Migrate/Ping). The gate runs WITH Postgres so
-        # those paths count, set below measured; raise to 80 at M1.
         run: |
           set -euo pipefail
           go test -tags=integration -coverprofile=coverage.out -coverpkg=./internal/... ./...
@@ -249,10 +224,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-    # No job-level `services:` Postgres here: `docker compose up`
-    # starts its own postgres service (with its own 5432 binding).
-    # Adding a service container too makes both bind 0.0.0.0:5432 and
-    # Compose fails with "port is already allocated".
     steps:
       - name: Checkout
         uses: actions/checkout@v7

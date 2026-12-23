@@ -1,11 +1,5 @@
 name: release
 
-# Best practices: see ci.yml header. Rolling release (section 19):
-# every merge to main produces GoReleaser snapshot artifacts identified
-# by VCS revision only — no versions, no tags. The full pipeline
-# (GHCR push, SBOM/provenance) lands with M12.3; this skeleton validates
-# the config so the wiring is proven early.
-
 run-name: >-
   ${{ github.event_name == 'push'
       && format('Rolling snapshot @ {0}', github.sha)
@@ -29,7 +23,6 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      # packages: write -- enabled at M12.3 when GHCR push lands.
     steps:
       - name: Checkout
         uses: actions/checkout@v7
