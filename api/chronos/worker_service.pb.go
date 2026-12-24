@@ -1195,6 +1195,7 @@ type CompleteActivityByIdRequest struct {
 	WorkflowId    string                 `protobuf:"bytes,2,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
 	ActivityId    string                 `protobuf:"bytes,3,opt,name=activity_id,json=activityId,proto3" json:"activity_id,omitempty"`
 	Result        *Payload               `protobuf:"bytes,4,opt,name=result,proto3" json:"result,omitempty"`
+	RunId         string                 `protobuf:"bytes,5,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1255,6 +1256,13 @@ func (x *CompleteActivityByIdRequest) GetResult() *Payload {
 		return x.Result
 	}
 	return nil
+}
+
+func (x *CompleteActivityByIdRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
 }
 
 type CompleteActivityByIdResponse struct {
@@ -1395,6 +1403,8 @@ type FailActivityByIdRequest struct {
 	WorkflowId    string                 `protobuf:"bytes,2,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
 	ActivityId    string                 `protobuf:"bytes,3,opt,name=activity_id,json=activityId,proto3" json:"activity_id,omitempty"`
 	FailureType   string                 `protobuf:"bytes,4,opt,name=failure_type,json=failureType,proto3" json:"failure_type,omitempty"`
+	Failure       *Payload               `protobuf:"bytes,5,opt,name=failure,proto3" json:"failure,omitempty"`
+	RunId         string                 `protobuf:"bytes,6,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1453,6 +1463,20 @@ func (x *FailActivityByIdRequest) GetActivityId() string {
 func (x *FailActivityByIdRequest) GetFailureType() string {
 	if x != nil {
 		return x.FailureType
+	}
+	return ""
+}
+
+func (x *FailActivityByIdRequest) GetFailure() *Payload {
+	if x != nil {
+		return x.Failure
+	}
+	return nil
+}
+
+func (x *FailActivityByIdRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
 	}
 	return ""
 }
@@ -2875,28 +2899,31 @@ const file_chronos_worker_service_proto_rawDesc = "" +
 	"\n" +
 	"task_token\x18\x01 \x01(\fR\ttaskToken\x12(\n" +
 	"\x06result\x18\x02 \x01(\v2\x10.chronos.PayloadR\x06result\"\x1a\n" +
-	"\x18CompleteActivityResponse\"\xa7\x01\n" +
+	"\x18CompleteActivityResponse\"\xbe\x01\n" +
 	"\x1bCompleteActivityByIdRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
 	"workflowId\x12\x1f\n" +
 	"\vactivity_id\x18\x03 \x01(\tR\n" +
 	"activityId\x12(\n" +
-	"\x06result\x18\x04 \x01(\v2\x10.chronos.PayloadR\x06result\"\x1e\n" +
+	"\x06result\x18\x04 \x01(\v2\x10.chronos.PayloadR\x06result\x12\x15\n" +
+	"\x06run_id\x18\x05 \x01(\tR\x05runId\"\x1e\n" +
 	"\x1cCompleteActivityByIdResponse\"\x83\x01\n" +
 	"\x13FailActivityRequest\x12\x1d\n" +
 	"\n" +
 	"task_token\x18\x01 \x01(\fR\ttaskToken\x12!\n" +
 	"\ffailure_type\x18\x02 \x01(\tR\vfailureType\x12*\n" +
 	"\afailure\x18\x03 \x01(\v2\x10.chronos.PayloadR\afailure\"\x16\n" +
-	"\x14FailActivityResponse\"\x9c\x01\n" +
+	"\x14FailActivityResponse\"\xdf\x01\n" +
 	"\x17FailActivityByIdRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
 	"workflowId\x12\x1f\n" +
 	"\vactivity_id\x18\x03 \x01(\tR\n" +
 	"activityId\x12!\n" +
-	"\ffailure_type\x18\x04 \x01(\tR\vfailureType\"\x1a\n" +
+	"\ffailure_type\x18\x04 \x01(\tR\vfailureType\x12*\n" +
+	"\afailure\x18\x05 \x01(\v2\x10.chronos.PayloadR\afailure\x12\x15\n" +
+	"\x06run_id\x18\x06 \x01(\tR\x05runId\"\x1a\n" +
 	"\x18FailActivityByIdResponse\"6\n" +
 	"\x15CancelActivityRequest\x12\x1d\n" +
 	"\n" +
@@ -3076,64 +3103,65 @@ var file_chronos_worker_service_proto_depIdxs = []int32{
 	54, // 9: chronos.CompleteActivityRequest.result:type_name -> chronos.Payload
 	54, // 10: chronos.CompleteActivityByIdRequest.result:type_name -> chronos.Payload
 	54, // 11: chronos.FailActivityRequest.failure:type_name -> chronos.Payload
-	1,  // 12: chronos.DescribeTaskQueueResponse.pollers:type_name -> chronos.PollerSample
-	0,  // 13: chronos.WorkerService.PollWorkflowTasks:input_type -> chronos.PollWorkflowTasksRequest
-	4,  // 14: chronos.WorkerService.CompleteWorkflowTask:input_type -> chronos.CompleteWorkflowTaskRequest
-	6,  // 15: chronos.WorkerService.FailWorkflowTask:input_type -> chronos.FailWorkflowTaskRequest
-	8,  // 16: chronos.WorkerService.TimeoutWorkflowTask:input_type -> chronos.TimeoutWorkflowTaskRequest
-	10, // 17: chronos.WorkerService.CompleteQueryTask:input_type -> chronos.CompleteQueryTaskRequest
-	12, // 18: chronos.WorkerService.PollActivityTasks:input_type -> chronos.PollActivityTasksRequest
-	14, // 19: chronos.WorkerService.RecordHeartbeat:input_type -> chronos.RecordHeartbeatRequest
-	16, // 20: chronos.WorkerService.RecordHeartbeatById:input_type -> chronos.RecordHeartbeatByIdRequest
-	18, // 21: chronos.WorkerService.CompleteActivity:input_type -> chronos.CompleteActivityRequest
-	20, // 22: chronos.WorkerService.CompleteActivityById:input_type -> chronos.CompleteActivityByIdRequest
-	22, // 23: chronos.WorkerService.FailActivity:input_type -> chronos.FailActivityRequest
-	24, // 24: chronos.WorkerService.FailActivityById:input_type -> chronos.FailActivityByIdRequest
-	26, // 25: chronos.WorkerService.CancelActivity:input_type -> chronos.CancelActivityRequest
-	28, // 26: chronos.WorkerService.CancelActivityById:input_type -> chronos.CancelActivityByIdRequest
-	30, // 27: chronos.WorkerService.ResetAffinityQueue:input_type -> chronos.ResetAffinityQueueRequest
-	32, // 28: chronos.WorkerService.ShutdownWorker:input_type -> chronos.ShutdownWorkerRequest
-	34, // 29: chronos.WorkerService.RecordWorkerHeartbeat:input_type -> chronos.RecordWorkerHeartbeatRequest
-	36, // 30: chronos.WorkerService.ListWorkers:input_type -> chronos.ListWorkersRequest
-	38, // 31: chronos.WorkerService.DescribeWorker:input_type -> chronos.DescribeWorkerRequest
-	40, // 32: chronos.WorkerService.CountWorkers:input_type -> chronos.CountWorkersRequest
-	42, // 33: chronos.WorkerService.GetWorkerSettings:input_type -> chronos.GetWorkerSettingsRequest
-	44, // 34: chronos.WorkerService.UpdateWorkerSettings:input_type -> chronos.UpdateWorkerSettingsRequest
-	46, // 35: chronos.WorkerService.DescribeTaskQueue:input_type -> chronos.DescribeTaskQueueRequest
-	48, // 36: chronos.WorkerService.ListTaskQueuePartitions:input_type -> chronos.ListTaskQueuePartitionsRequest
-	50, // 37: chronos.WorkerService.UpdateTaskQueueConfig:input_type -> chronos.UpdateTaskQueueConfigRequest
-	52, // 38: chronos.WorkerService.GetSystemInfo:input_type -> chronos.GetSystemInfoRequest
-	2,  // 39: chronos.WorkerService.PollWorkflowTasks:output_type -> chronos.PollWorkflowTasksResponse
-	5,  // 40: chronos.WorkerService.CompleteWorkflowTask:output_type -> chronos.CompleteWorkflowTaskResponse
-	7,  // 41: chronos.WorkerService.FailWorkflowTask:output_type -> chronos.FailWorkflowTaskResponse
-	9,  // 42: chronos.WorkerService.TimeoutWorkflowTask:output_type -> chronos.TimeoutWorkflowTaskResponse
-	11, // 43: chronos.WorkerService.CompleteQueryTask:output_type -> chronos.CompleteQueryTaskResponse
-	13, // 44: chronos.WorkerService.PollActivityTasks:output_type -> chronos.PollActivityTasksResponse
-	15, // 45: chronos.WorkerService.RecordHeartbeat:output_type -> chronos.RecordHeartbeatResponse
-	17, // 46: chronos.WorkerService.RecordHeartbeatById:output_type -> chronos.RecordHeartbeatByIdResponse
-	19, // 47: chronos.WorkerService.CompleteActivity:output_type -> chronos.CompleteActivityResponse
-	21, // 48: chronos.WorkerService.CompleteActivityById:output_type -> chronos.CompleteActivityByIdResponse
-	23, // 49: chronos.WorkerService.FailActivity:output_type -> chronos.FailActivityResponse
-	25, // 50: chronos.WorkerService.FailActivityById:output_type -> chronos.FailActivityByIdResponse
-	27, // 51: chronos.WorkerService.CancelActivity:output_type -> chronos.CancelActivityResponse
-	29, // 52: chronos.WorkerService.CancelActivityById:output_type -> chronos.CancelActivityByIdResponse
-	31, // 53: chronos.WorkerService.ResetAffinityQueue:output_type -> chronos.ResetAffinityQueueResponse
-	33, // 54: chronos.WorkerService.ShutdownWorker:output_type -> chronos.ShutdownWorkerResponse
-	35, // 55: chronos.WorkerService.RecordWorkerHeartbeat:output_type -> chronos.RecordWorkerHeartbeatResponse
-	37, // 56: chronos.WorkerService.ListWorkers:output_type -> chronos.ListWorkersResponse
-	39, // 57: chronos.WorkerService.DescribeWorker:output_type -> chronos.DescribeWorkerResponse
-	41, // 58: chronos.WorkerService.CountWorkers:output_type -> chronos.CountWorkersResponse
-	43, // 59: chronos.WorkerService.GetWorkerSettings:output_type -> chronos.GetWorkerSettingsResponse
-	45, // 60: chronos.WorkerService.UpdateWorkerSettings:output_type -> chronos.UpdateWorkerSettingsResponse
-	47, // 61: chronos.WorkerService.DescribeTaskQueue:output_type -> chronos.DescribeTaskQueueResponse
-	49, // 62: chronos.WorkerService.ListTaskQueuePartitions:output_type -> chronos.ListTaskQueuePartitionsResponse
-	51, // 63: chronos.WorkerService.UpdateTaskQueueConfig:output_type -> chronos.UpdateTaskQueueConfigResponse
-	53, // 64: chronos.WorkerService.GetSystemInfo:output_type -> chronos.GetSystemInfoResponse
-	39, // [39:65] is the sub-list for method output_type
-	13, // [13:39] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	54, // 12: chronos.FailActivityByIdRequest.failure:type_name -> chronos.Payload
+	1,  // 13: chronos.DescribeTaskQueueResponse.pollers:type_name -> chronos.PollerSample
+	0,  // 14: chronos.WorkerService.PollWorkflowTasks:input_type -> chronos.PollWorkflowTasksRequest
+	4,  // 15: chronos.WorkerService.CompleteWorkflowTask:input_type -> chronos.CompleteWorkflowTaskRequest
+	6,  // 16: chronos.WorkerService.FailWorkflowTask:input_type -> chronos.FailWorkflowTaskRequest
+	8,  // 17: chronos.WorkerService.TimeoutWorkflowTask:input_type -> chronos.TimeoutWorkflowTaskRequest
+	10, // 18: chronos.WorkerService.CompleteQueryTask:input_type -> chronos.CompleteQueryTaskRequest
+	12, // 19: chronos.WorkerService.PollActivityTasks:input_type -> chronos.PollActivityTasksRequest
+	14, // 20: chronos.WorkerService.RecordHeartbeat:input_type -> chronos.RecordHeartbeatRequest
+	16, // 21: chronos.WorkerService.RecordHeartbeatById:input_type -> chronos.RecordHeartbeatByIdRequest
+	18, // 22: chronos.WorkerService.CompleteActivity:input_type -> chronos.CompleteActivityRequest
+	20, // 23: chronos.WorkerService.CompleteActivityById:input_type -> chronos.CompleteActivityByIdRequest
+	22, // 24: chronos.WorkerService.FailActivity:input_type -> chronos.FailActivityRequest
+	24, // 25: chronos.WorkerService.FailActivityById:input_type -> chronos.FailActivityByIdRequest
+	26, // 26: chronos.WorkerService.CancelActivity:input_type -> chronos.CancelActivityRequest
+	28, // 27: chronos.WorkerService.CancelActivityById:input_type -> chronos.CancelActivityByIdRequest
+	30, // 28: chronos.WorkerService.ResetAffinityQueue:input_type -> chronos.ResetAffinityQueueRequest
+	32, // 29: chronos.WorkerService.ShutdownWorker:input_type -> chronos.ShutdownWorkerRequest
+	34, // 30: chronos.WorkerService.RecordWorkerHeartbeat:input_type -> chronos.RecordWorkerHeartbeatRequest
+	36, // 31: chronos.WorkerService.ListWorkers:input_type -> chronos.ListWorkersRequest
+	38, // 32: chronos.WorkerService.DescribeWorker:input_type -> chronos.DescribeWorkerRequest
+	40, // 33: chronos.WorkerService.CountWorkers:input_type -> chronos.CountWorkersRequest
+	42, // 34: chronos.WorkerService.GetWorkerSettings:input_type -> chronos.GetWorkerSettingsRequest
+	44, // 35: chronos.WorkerService.UpdateWorkerSettings:input_type -> chronos.UpdateWorkerSettingsRequest
+	46, // 36: chronos.WorkerService.DescribeTaskQueue:input_type -> chronos.DescribeTaskQueueRequest
+	48, // 37: chronos.WorkerService.ListTaskQueuePartitions:input_type -> chronos.ListTaskQueuePartitionsRequest
+	50, // 38: chronos.WorkerService.UpdateTaskQueueConfig:input_type -> chronos.UpdateTaskQueueConfigRequest
+	52, // 39: chronos.WorkerService.GetSystemInfo:input_type -> chronos.GetSystemInfoRequest
+	2,  // 40: chronos.WorkerService.PollWorkflowTasks:output_type -> chronos.PollWorkflowTasksResponse
+	5,  // 41: chronos.WorkerService.CompleteWorkflowTask:output_type -> chronos.CompleteWorkflowTaskResponse
+	7,  // 42: chronos.WorkerService.FailWorkflowTask:output_type -> chronos.FailWorkflowTaskResponse
+	9,  // 43: chronos.WorkerService.TimeoutWorkflowTask:output_type -> chronos.TimeoutWorkflowTaskResponse
+	11, // 44: chronos.WorkerService.CompleteQueryTask:output_type -> chronos.CompleteQueryTaskResponse
+	13, // 45: chronos.WorkerService.PollActivityTasks:output_type -> chronos.PollActivityTasksResponse
+	15, // 46: chronos.WorkerService.RecordHeartbeat:output_type -> chronos.RecordHeartbeatResponse
+	17, // 47: chronos.WorkerService.RecordHeartbeatById:output_type -> chronos.RecordHeartbeatByIdResponse
+	19, // 48: chronos.WorkerService.CompleteActivity:output_type -> chronos.CompleteActivityResponse
+	21, // 49: chronos.WorkerService.CompleteActivityById:output_type -> chronos.CompleteActivityByIdResponse
+	23, // 50: chronos.WorkerService.FailActivity:output_type -> chronos.FailActivityResponse
+	25, // 51: chronos.WorkerService.FailActivityById:output_type -> chronos.FailActivityByIdResponse
+	27, // 52: chronos.WorkerService.CancelActivity:output_type -> chronos.CancelActivityResponse
+	29, // 53: chronos.WorkerService.CancelActivityById:output_type -> chronos.CancelActivityByIdResponse
+	31, // 54: chronos.WorkerService.ResetAffinityQueue:output_type -> chronos.ResetAffinityQueueResponse
+	33, // 55: chronos.WorkerService.ShutdownWorker:output_type -> chronos.ShutdownWorkerResponse
+	35, // 56: chronos.WorkerService.RecordWorkerHeartbeat:output_type -> chronos.RecordWorkerHeartbeatResponse
+	37, // 57: chronos.WorkerService.ListWorkers:output_type -> chronos.ListWorkersResponse
+	39, // 58: chronos.WorkerService.DescribeWorker:output_type -> chronos.DescribeWorkerResponse
+	41, // 59: chronos.WorkerService.CountWorkers:output_type -> chronos.CountWorkersResponse
+	43, // 60: chronos.WorkerService.GetWorkerSettings:output_type -> chronos.GetWorkerSettingsResponse
+	45, // 61: chronos.WorkerService.UpdateWorkerSettings:output_type -> chronos.UpdateWorkerSettingsResponse
+	47, // 62: chronos.WorkerService.DescribeTaskQueue:output_type -> chronos.DescribeTaskQueueResponse
+	49, // 63: chronos.WorkerService.ListTaskQueuePartitions:output_type -> chronos.ListTaskQueuePartitionsResponse
+	51, // 64: chronos.WorkerService.UpdateTaskQueueConfig:output_type -> chronos.UpdateTaskQueueConfigResponse
+	53, // 65: chronos.WorkerService.GetSystemInfo:output_type -> chronos.GetSystemInfoResponse
+	40, // [40:66] is the sub-list for method output_type
+	14, // [14:40] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_chronos_worker_service_proto_init() }

@@ -196,6 +196,36 @@ func (c *Client) FailActivity(ctx context.Context, token []byte, failure convert
 	return nil
 }
 
+// CompleteActivityByID completes one workflow activity by
+// activity ID (section 7.4 async completion, A04). An empty
+// runID resolves the current run; a second completion is
+// rejected (first terminal outcome wins, DECISIONS §69).
+func (c *Client) CompleteActivityByID(ctx context.Context, workflowID, activityID, runID string, result converter.Payload) error {
+	callCtx, cancel, err := c.CallContext(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	return c.TranslateError(c.wire.CompleteActivityByID(callCtx, wire.ActivityByIDRequest{
+		Namespace: c.opts.Namespace, WorkflowID: workflowID,
+		ActivityID: activityID, RunID: runID, Result: result.Data,
+	}))
+}
+
+// FailActivityByID fails one workflow activity by activity ID
+// through the retry policy (section 7.4, A04).
+func (c *Client) FailActivityByID(ctx context.Context, workflowID, activityID, runID string, failure converter.Payload) error {
+	callCtx, cancel, err := c.CallContext(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	return c.TranslateError(c.wire.FailActivityByID(callCtx, wire.ActivityByIDRequest{
+		Namespace: c.opts.Namespace, WorkflowID: workflowID,
+		ActivityID: activityID, RunID: runID, Failure: failure.Data,
+	}))
+}
+
 // ActivityTask is one delivered activity task (section 7.4).
 type ActivityTask struct {
 	// Token is the opaque completion credential (I6).

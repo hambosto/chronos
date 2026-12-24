@@ -153,6 +153,7 @@ message CompleteActivityByIdRequest {
   string workflow_id = 2;
   string activity_id = 3;
   Payload result = 4;
+  string run_id = 5;
 }
 
 message CompleteActivityByIdResponse {}
@@ -170,6 +171,8 @@ message FailActivityByIdRequest {
   string workflow_id = 2;
   string activity_id = 3;
   string failure_type = 4;
+  Payload failure = 5;
+  string run_id = 6;
 }
 
 message FailActivityByIdResponse {}

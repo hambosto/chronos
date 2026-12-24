@@ -194,6 +194,49 @@ func (w *Wire) RecordHeartbeatByID(
 	}, nil
 }
 
+// ActivityByIDRequest carries one by-ID completion or
+// failure (plain values; empty RunID resolves the current run).
+type ActivityByIDRequest struct {
+	Namespace  string
+	WorkflowID string
+	ActivityID string
+	RunID      string
+	Result     []byte
+	Failure    []byte
+}
+
+// CompleteActivityByID completes one activity by ID.
+func (w *Wire) CompleteActivityByID(ctx context.Context, req ActivityByIDRequest) error {
+	_, workerClient := w.Clients()
+	_, err := workerClient.CompleteActivityById(ctx, &chronos.CompleteActivityByIdRequest{
+		Namespace:  req.Namespace,
+		WorkflowId: req.WorkflowID,
+		ActivityId: req.ActivityID,
+		Result:     &chronos.Payload{Data: req.Result},
+		RunId:      req.RunID,
+	})
+	if err != nil {
+		return w.Translate(err)
+	}
+	return nil
+}
+
+// FailActivityByID fails one activity by ID.
+func (w *Wire) FailActivityByID(ctx context.Context, req ActivityByIDRequest) error {
+	_, workerClient := w.Clients()
+	_, err := workerClient.FailActivityById(ctx, &chronos.FailActivityByIdRequest{
+		Namespace:  req.Namespace,
+		WorkflowId: req.WorkflowID,
+		ActivityId: req.ActivityID,
+		Failure:    &chronos.Payload{Data: req.Failure},
+		RunId:      req.RunID,
+	})
+	if err != nil {
+		return w.Translate(err)
+	}
+	return nil
+}
+
 // Command is one completion command (plain values).
 type Command struct {
 	Kind            string

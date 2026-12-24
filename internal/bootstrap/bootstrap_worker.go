@@ -47,6 +47,17 @@ func (a WorkerAdapter) RecordHeartbeatByID(ctx context.Context, in execution.Hea
 	return a.Engine.RecordHeartbeatByID(ctx, in)
 }
 
+// CompleteActivityByID completes one activity by ID through
+// the engine.
+func (a WorkerAdapter) CompleteActivityByID(ctx context.Context, in execution.ActivityCompleteByIDRequest) error {
+	return a.Engine.CompleteActivityByID(ctx, in)
+}
+
+// FailActivityByID fails one activity by ID through the engine.
+func (a WorkerAdapter) FailActivityByID(ctx context.Context, in execution.ActivityFailByIDRequest) error {
+	return a.Engine.FailActivityByID(ctx, in)
+}
+
 // DescribeTaskQueue reads stats through the dispatcher.
 func (a WorkerAdapter) DescribeTaskQueue(ctx context.Context, in dispatch.DescribeRequest) (execution.QueueDescription, error) {
 	return a.Dispatcher.DescribeTaskQueue(ctx, in)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect/v2"
 	chronos "github.com/hambosto/chronos/api/chronos"
@@ -38,6 +39,10 @@ type WorkerPort interface {
 	RecordHeartbeat(ctx context.Context, in execution.HeartbeatRequest) (execution.HeartbeatResponse, error)
 	// RecordHeartbeatByID stores heartbeat details by ID.
 	RecordHeartbeatByID(ctx context.Context, in execution.HeartbeatByIDRequest) (execution.HeartbeatResponse, error)
+	// CompleteActivityByID completes one activity by ID.
+	CompleteActivityByID(ctx context.Context, in execution.ActivityCompleteByIDRequest) error
+	// FailActivityByID fails one activity by ID.
+	FailActivityByID(ctx context.Context, in execution.ActivityFailByIDRequest) error
 }
 
 // WorkerNamespaces resolves namespace names for the handler.
@@ -298,6 +303,62 @@ func (h WorkerHandler) RecordHeartbeatById(ctx context.Context, req *chronos.Rec
 		CancelRequested: response.CancelRequested,
 		Paused:          response.Paused,
 	}, nil
+}
+
+// CompleteActivityById completes one open activity addressed
+// by workflow/activity ID (optional run ID).
+func (h WorkerHandler) CompleteActivityById(ctx context.Context, req *chronos.CompleteActivityByIdRequest) (*chronos.CompleteActivityByIdResponse, error) {
+	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
+		return nil, err
+	}
+	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err != nil {
+		return nil, AdminError(err)
+	}
+	var runID uuid.UUID
+	if req.GetRunId() != "" {
+		parsed, parseErr := uuid.Parse(req.GetRunId())
+		if parseErr != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+		}
+		runID = parsed
+	}
+	if err := h.Worker.CompleteActivityByID(ctx, execution.ActivityCompleteByIDRequest{
+		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(),
+		ActivityID: req.GetActivityId(), RunID: runID,
+		Result: req.GetResult().GetData(),
+	}); err != nil {
+		return nil, WorkerError(err)
+	}
+	return &chronos.CompleteActivityByIdResponse{}, nil
+}
+
+// FailActivityById fails one open activity addressed by
+// workflow/activity ID through the retry policy.
+func (h WorkerHandler) FailActivityById(ctx context.Context, req *chronos.FailActivityByIdRequest) (*chronos.FailActivityByIdResponse, error) {
+	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
+		return nil, err
+	}
+	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err != nil {
+		return nil, AdminError(err)
+	}
+	var runID uuid.UUID
+	if req.GetRunId() != "" {
+		parsed, parseErr := uuid.Parse(req.GetRunId())
+		if parseErr != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+		}
+		runID = parsed
+	}
+	if err := h.Worker.FailActivityByID(ctx, execution.ActivityFailByIDRequest{
+		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(),
+		ActivityID: req.GetActivityId(), RunID: runID,
+		Failure: req.GetFailure().GetData(), FailureType: req.GetFailureType(),
+	}); err != nil {
+		return nil, WorkerError(err)
+	}
+	return &chronos.FailActivityByIdResponse{}, nil
 }
 
 // WorkerError translates engine/dispatch sentinels to wire codes
