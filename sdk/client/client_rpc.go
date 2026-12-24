@@ -226,6 +226,33 @@ func (c *Client) FailActivityByID(ctx context.Context, workflowID, activityID, r
 	}))
 }
 
+// CancelActivity requests cancellation for the token's open
+// activity (section 7.4): wait=true records the workflow's
+// wait-for-cancellation option; at most one request event is
+// ever recorded per activity.
+func (c *Client) CancelActivity(ctx context.Context, token []byte, wait bool) error {
+	callCtx, cancel, err := c.CallContext(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	return c.TranslateError(c.wire.CancelActivity(callCtx, token, wait))
+}
+
+// CancelActivityByID requests cancellation for one workflow
+// activity addressed by activity ID (section 7.4).
+func (c *Client) CancelActivityByID(ctx context.Context, workflowID, activityID, runID string, wait bool) error {
+	callCtx, cancel, err := c.CallContext(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	return c.TranslateError(c.wire.CancelActivityByID(callCtx, wire.CancelActivityByIDRequest{
+		Namespace: c.opts.Namespace, WorkflowID: workflowID,
+		ActivityID: activityID, RunID: runID, WaitForCancellation: wait,
+	}))
+}
+
 // ActivityTask is one delivered activity task (section 7.4).
 type ActivityTask struct {
 	// Token is the opaque completion credential (I6).

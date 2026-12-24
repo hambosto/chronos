@@ -12,16 +12,6 @@ import (
 // honestly: M2.4 owns the workflow-task poll/complete/fail/timeout
 // and describe surface only.
 
-// CancelActivity is not implemented yet (M3.6).
-func (h WorkerHandler) CancelActivity(_ context.Context, _ *chronos.CancelActivityRequest) (*chronos.CancelActivityResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
-}
-
-// CancelActivityById is not implemented yet (M3.6).
-func (h WorkerHandler) CancelActivityById(_ context.Context, _ *chronos.CancelActivityByIdRequest) (*chronos.CancelActivityByIdResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
-}
-
 // ResetAffinityQueue is not implemented yet (M13a.25).
 func (h WorkerHandler) ResetAffinityQueue(_ context.Context, _ *chronos.ResetAffinityQueueRequest) (*chronos.ResetAffinityQueueResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")

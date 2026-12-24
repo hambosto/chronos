@@ -179,6 +179,7 @@ message FailActivityByIdResponse {}
 
 message CancelActivityRequest {
   bytes task_token = 1;
+  bool wait_for_cancellation = 2;
 }
 
 message CancelActivityResponse {}
@@ -187,6 +188,8 @@ message CancelActivityByIdRequest {
   string namespace = 1;
   string workflow_id = 2;
   string activity_id = 3;
+  bool wait_for_cancellation = 4;
+  string run_id = 5;
 }
 
 message CancelActivityByIdResponse {}

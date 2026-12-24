@@ -154,6 +154,21 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task client.ActivityTa
 		if errors.Is(runErr, activity.ErrCompletionPending) {
 			return nil
 		}
+		if errors.Is(context.Cause(actCtx), activity.ErrCanceled) { //nolint:contextcheck // actCtx is the activity.Context (WithCancelCause inside); checker cannot see through the type
+			failure, ferr := json.Marshal(map[string]any{
+				"type":    "CanceledError",
+				"message": "activity canceled",
+			})
+			if ferr != nil {
+				return fmt.Errorf("worker: encode canceled failure: %w", ferr)
+			}
+			if cerr := w.client.FailActivity(ctx, task.Token, converter.Payload{
+				Metadata: map[string]string{"encoding": "json"}, Data: failure,
+			}); cerr != nil {
+				return fmt.Errorf("worker: fail canceled activity: %w", cerr)
+			}
+			return nil
+		}
 		failureConv, convOK := w.client.Converter().(interface {
 			ToFailure(v any) (converter.Payload, error)
 		})

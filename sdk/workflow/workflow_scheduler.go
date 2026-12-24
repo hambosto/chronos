@@ -108,13 +108,14 @@ func Sleep(ctx Context, _ time.Duration) {
 // confined to the calling goroutine: Spawn before Run, never
 // concurrently, single-use (fresh scheduler per task).
 type Scheduler struct {
-	sched         *coroutine.Scheduler
-	info          ExecutionInfo
-	now           time.Time
-	recorded      []RecordedActivity
-	recordedIndex int
-	commands      []Command
-	activitySeq   int
+	sched          *coroutine.Scheduler
+	info           ExecutionInfo
+	now            time.Time
+	recorded       []RecordedActivity
+	recordedIndex  int
+	commands       []Command
+	activitySeq    int
+	pendingCancels map[string]bool
 }
 
 // NewScheduler constructs a scheduler for one task execution.
@@ -122,6 +123,7 @@ func NewScheduler(info ExecutionInfo, now time.Time) *Scheduler {
 	return &Scheduler{
 		sched: coroutine.New(), info: info, now: now,
 		recorded: []RecordedActivity{}, commands: []Command{},
+		pendingCancels: map[string]bool{},
 	}
 }
 

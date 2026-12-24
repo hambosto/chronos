@@ -310,7 +310,7 @@ func (s *Service) LockedActivityByID(
 		return Execution{}, nil, MutableState{}, "", err
 	}
 	act, open := mutable.Activities[activityID]
-	if !open || act.Status != ActivityStatusRunning {
+	if !open {
 		return Execution{}, nil, MutableState{}, "", ErrStaleActivityToken
 	}
 	return row, act, mutable, activityID, nil

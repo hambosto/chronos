@@ -1,0 +1,178 @@
+package execution
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"uuid"
+
+	"github.com/hambosto/chronos/internal/persistence"
+)
+
+// CancelActivityRequest carries one cancellation request by
+// task token (section 7.4): the boolean wait option decides
+// whether the workflow waits for acknowledgement (DECISIONS
+// §69 — no try/wait/abandon type list for activities).
+type CancelActivityRequest struct {
+	Token               []byte
+	WaitForCancellation bool
+}
+
+// CancelActivityByIDRequest carries one cancellation request
+// addressed by workflow/activity ID (optional run ID).
+type CancelActivityByIDRequest struct {
+	NamespaceID         uuid.UUID
+	WorkflowID          string
+	ActivityID          string
+	RunID               uuid.UUID
+	WaitForCancellation bool
+}
+
+// RequestCancelActivityState records a cancellation request
+// against one open activity in the caller's transaction
+// (section 7.4): at most one ActivityCancelRequested event per
+// activity; the flag rides the next heartbeat. When a workflow
+// task is outstanding the event buffers behind its completion
+// (section 7.2.5); otherwise it appends directly followed by
+// a fresh workflow task. Returns changed=false when the
+// request was already recorded (the duplicate appends
+// nothing). The caller owns the execution lock; completedID is
+// the workflow-task-completed event attributing the request
+// (external requests pass the next event ID).
+func (s *Service) RequestCancelActivityState(
+	ctx context.Context,
+	tx Tx,
+	row Execution,
+	mutable MutableState,
+	act *ActivityState,
+	completedID int64,
+) (bool, error) {
+	if act.CancelRequested {
+		return false, nil
+	}
+	now := tx.Now()
+	data, err := json.Marshal(map[string]any{
+		"scheduled_event_id":               act.ScheduledEventID,
+		"workflow_task_completed_event_id": completedID,
+	})
+	if err != nil {
+		return false, fmt.Errorf("execution: cancel requested data: %w", err)
+	}
+	act.CancelRequested = true
+	previousVersion := row.DbVersion
+	row.DbVersion++
+	if mutable.WorkflowTask != nil {
+		// Buffered behind the outstanding task (section
+		// 7.2.5): no dense ID is consumed until completion
+		// flushes the buffer; the flag folds now so replay
+		// and heartbeats see the request.
+		mutable.BufferedEvents = append(mutable.BufferedEvents, BufferedEvent{
+			Type: EventActivityCancelRequested, Data: data,
+		})
+		mutable.WorkflowTask.DbVersion = row.DbVersion
+		encoded, err := mutable.Encode()
+		if err != nil {
+			return false, err
+		}
+		row.MutableState = encoded
+		if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDbVersion: previousVersion}); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+	requestedID := row.NextEventID
+	act.LatestCancelRequestedID = requestedID
+	row.NextEventID = requestedID + 1
+	row.HistoryLength++
+	row.HistoryBytes += int64(len(data))
+	mutable.AppendEventRef(requestedID, EventActivityCancelRequested)
+	scheduledID := requestedID + 1
+	batch := []persistence.Event{
+		{
+			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+			EventID: requestedID, Type: EventActivityCancelRequested,
+			Timestamp: now, Data: data,
+		},
+		{
+			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+			EventID: scheduledID, Type: EventWorkflowTaskScheduled,
+			Timestamp: now, Data: []byte("{}"),
+		},
+	}
+	if err := tx.AppendEvents(ctx, batch); err != nil {
+		return false, err
+	}
+	if err := tx.InsertQueueTask(ctx, QueueTask{
+		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
+		WorkflowID: row.WorkflowID, RunID: row.RunID,
+		ScheduledEventID: scheduledID, Attempt: 1,
+		Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+	}); err != nil {
+		return false, err
+	}
+	if err := tx.RecordQueueEvent(ctx, QueueEvent{
+		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
+		Event: "add", At: now,
+	}); err != nil {
+		return false, err
+	}
+	mutable.AppendEventRef(scheduledID, EventWorkflowTaskScheduled)
+	row.NextEventID = scheduledID + 1
+	row.HistoryLength++
+	row.HistoryBytes += 2
+	encoded, err := mutable.Encode()
+	if err != nil {
+		return false, err
+	}
+	row.MutableState = encoded
+	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDbVersion: previousVersion}); err != nil {
+		return false, err
+	}
+	if err := s.SyncCatalog(ctx, tx, CatalogKey{
+		NamespaceID: row.NamespaceID, RunID: row.RunID,
+	}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
+		return false, err
+	}
+	if err := tx.NotifyTasks(ctx, row.TaskQueue); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// CancelActivity requests cancellation for the token's open
+// activity (section 7.4): recorded at most once per activity;
+// the running attempt learns on its next heartbeat.
+func (s *Service) CancelActivity(ctx context.Context, in CancelActivityRequest) error {
+	if ctx == nil {
+		return persistence.ErrNilContext
+	}
+	decoded, err := DecodeActivityTaskToken(in.Token)
+	if err != nil {
+		return err
+	}
+	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+		row, act, mutable, _, err := s.LockedActivity(ctx, tx, decoded)
+		if err != nil {
+			return err
+		}
+		_, err = s.RequestCancelActivityState(ctx, tx, row, mutable, act, row.NextEventID)
+		return err
+	})
+}
+
+// CancelActivityByID requests cancellation for one open
+// activity addressed by workflow/activity ID (optional run
+// ID; empty resolves the current run).
+func (s *Service) CancelActivityByID(ctx context.Context, in CancelActivityByIDRequest) error {
+	if ctx == nil {
+		return persistence.ErrNilContext
+	}
+	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+		row, act, mutable, _, err := s.LockedActivityByID(ctx, tx, in.NamespaceID, in.WorkflowID, in.ActivityID, in.RunID)
+		if err != nil {
+			return err
+		}
+		_, err = s.RequestCancelActivityState(ctx, tx, row, mutable, act, row.NextEventID)
+		return err
+	})
+}

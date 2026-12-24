@@ -237,6 +237,45 @@ func (w *Wire) FailActivityByID(ctx context.Context, req ActivityByIDRequest) er
 	return nil
 }
 
+// CancelActivityByIDRequest carries one by-ID cancellation
+// (plain values; empty RunID resolves the current run).
+type CancelActivityByIDRequest struct {
+	Namespace           string
+	WorkflowID          string
+	ActivityID          string
+	RunID               string
+	WaitForCancellation bool
+}
+
+// CancelActivity requests cancellation by task token.
+func (w *Wire) CancelActivity(ctx context.Context, token []byte, wait bool) error {
+	_, workerClient := w.Clients()
+	_, err := workerClient.CancelActivity(ctx, &chronos.CancelActivityRequest{
+		TaskToken:           token,
+		WaitForCancellation: wait,
+	})
+	if err != nil {
+		return w.Translate(err)
+	}
+	return nil
+}
+
+// CancelActivityByID requests cancellation by ID.
+func (w *Wire) CancelActivityByID(ctx context.Context, req CancelActivityByIDRequest) error {
+	_, workerClient := w.Clients()
+	_, err := workerClient.CancelActivityById(ctx, &chronos.CancelActivityByIdRequest{
+		Namespace:           req.Namespace,
+		WorkflowId:          req.WorkflowID,
+		ActivityId:          req.ActivityID,
+		WaitForCancellation: req.WaitForCancellation,
+		RunId:               req.RunID,
+	})
+	if err != nil {
+		return w.Translate(err)
+	}
+	return nil
+}
+
 // Command is one completion command (plain values).
 type Command struct {
 	Kind            string

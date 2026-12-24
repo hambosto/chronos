@@ -129,6 +129,34 @@ func (c Command) ScheduleAttributes() (ActivityAttributes, error) {
 	return attrs, nil
 }
 
+// CancelAttributes is the RequestCancelActivity command
+// payload (Appendix D.1) in JSON wire form.
+type CancelAttributes struct {
+	ScheduledEventID    int64  `json:"scheduled_event_id"`
+	ActivityID          string `json:"activity_id"`
+	WaitForCancellation bool   `json:"wait_for_cancellation"`
+}
+
+// CancelAttributes decodes one RequestCancelActivity
+// command's attributes from its Result payload (method on
+// Command so the decode rule lives with the command type).
+func (c Command) CancelAttributes() (CancelAttributes, error) {
+	var attrs CancelAttributes
+	if len(c.Result) == 0 {
+		return attrs, fmt.Errorf("execution: %w: empty RequestCancelActivity attributes", ErrInvalidCommand)
+	}
+	if err := json.Unmarshal(c.Result, &attrs); err != nil {
+		return attrs, fmt.Errorf("execution: %w: %w", ErrInvalidCommand, err)
+	}
+	if attrs.ScheduledEventID <= 0 && attrs.ActivityID == "" {
+		return attrs, fmt.Errorf("execution: %w: BadRequestCancelActivityAttributes: scheduled_event_id or activity_id is required", ErrInvalidCommand)
+	}
+	if attrs.ScheduledEventID < 0 {
+		return attrs, fmt.Errorf("execution: %w: BadRequestCancelActivityAttributes: negative scheduled_event_id", ErrInvalidCommand)
+	}
+	return attrs, nil
+}
+
 // Normalize applies the Appendix B timeout defaulting in
 // place: start-to-close defaults from schedule-to-close when
 // unset. The at-least-one rule is validated by the caller. A

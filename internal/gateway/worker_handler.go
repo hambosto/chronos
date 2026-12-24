@@ -43,6 +43,10 @@ type WorkerPort interface {
 	CompleteActivityByID(ctx context.Context, in execution.ActivityCompleteByIDRequest) error
 	// FailActivityByID fails one activity by ID.
 	FailActivityByID(ctx context.Context, in execution.ActivityFailByIDRequest) error
+	// CancelActivity requests cancellation by token.
+	CancelActivity(ctx context.Context, in execution.CancelActivityRequest) error
+	// CancelActivityByID requests cancellation by ID.
+	CancelActivityByID(ctx context.Context, in execution.CancelActivityByIDRequest) error
 }
 
 // WorkerNamespaces resolves namespace names for the handler.
@@ -359,6 +363,48 @@ func (h WorkerHandler) FailActivityById(ctx context.Context, req *chronos.FailAc
 		return nil, WorkerError(err)
 	}
 	return &chronos.FailActivityByIdResponse{}, nil
+}
+
+// CancelActivity requests cancellation for the token's open
+// activity (at most once per activity, section 7.4).
+func (h WorkerHandler) CancelActivity(ctx context.Context, req *chronos.CancelActivityRequest) (*chronos.CancelActivityResponse, error) {
+	if _, ok := VerifiedKeyFromContext(ctx); !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+	}
+	if err := h.Worker.CancelActivity(ctx, execution.CancelActivityRequest{
+		Token: req.GetTaskToken(), WaitForCancellation: req.GetWaitForCancellation(),
+	}); err != nil {
+		return nil, WorkerError(err)
+	}
+	return &chronos.CancelActivityResponse{}, nil
+}
+
+// CancelActivityById requests cancellation for one open
+// activity addressed by workflow/activity ID.
+func (h WorkerHandler) CancelActivityById(ctx context.Context, req *chronos.CancelActivityByIdRequest) (*chronos.CancelActivityByIdResponse, error) {
+	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
+		return nil, err
+	}
+	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err != nil {
+		return nil, AdminError(err)
+	}
+	var runID uuid.UUID
+	if req.GetRunId() != "" {
+		parsed, parseErr := uuid.Parse(req.GetRunId())
+		if parseErr != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+		}
+		runID = parsed
+	}
+	if err := h.Worker.CancelActivityByID(ctx, execution.CancelActivityByIDRequest{
+		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(),
+		ActivityID: req.GetActivityId(), RunID: runID,
+		WaitForCancellation: req.GetWaitForCancellation(),
+	}); err != nil {
+		return nil, WorkerError(err)
+	}
+	return &chronos.CancelActivityByIdResponse{}, nil
 }
 
 // WorkerError translates engine/dispatch sentinels to wire codes

@@ -90,6 +90,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		// event, so a bad command aborts with no partial history.
 		terminal := ""
 		schedules := map[int]ActivityAttributes{}
+		cancels := map[int]CancelAttributes{}
 		batchActivities := map[string]bool{}
 		completedEventID := row.NextEventID
 		for index, command := range in.Commands {
@@ -111,11 +112,40 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 				}
 				batchActivities[attrs.ActivityID] = true
 				schedules[index] = attrs
+			case "RequestCancelActivity":
+				attrs, err := command.CancelAttributes()
+				if err != nil {
+					return err
+				}
+				if _, _, open := mutable.ActivityByScheduled(attrs.ScheduledEventID); !open && attrs.ActivityID == "" {
+					// A same-batch schedule can be the
+					// target (scheduled earlier in this
+					// batch): its event ID is assigned at
+					// apply time in command order.
+					found := false
+					for prior := range index {
+						if priorAttrs, ok := schedules[prior]; ok && priorAttrs.ActivityID == attrs.ActivityID {
+							found = true
+						}
+					}
+					if !found {
+						return fmt.Errorf("execution: %w: BadRequestCancelActivityAttributes: unknown scheduled event %d", ErrInvalidCommand, attrs.ScheduledEventID)
+					}
+				}
+				cancels[index] = attrs
 			default:
 				return fmt.Errorf("execution: %w: %s", ErrInvalidCommand, command.Kind)
 			}
 		}
 		scheduledAny := len(schedules) > 0
+		waitingCancel := false
+		for _, attrs := range cancels {
+			if attrs.WaitForCancellation {
+				if act, _, found := mutable.ActivityByScheduled(attrs.ScheduledEventID); found && !act.CancelRequested {
+					waitingCancel = true
+				}
+			}
+		}
 		notifyQueues := map[string]bool{}
 		completedData, err := json.Marshal(struct {
 			ScheduledEventID int64 `json:"scheduled_event_id"`
@@ -248,6 +278,33 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 					}
 				}
 				notifyQueues[attrs.TaskQueue] = true
+			case "RequestCancelActivity":
+				attrs := cancels[index]
+				target, _, found := mutable.ActivityByScheduled(attrs.ScheduledEventID)
+				if !found && attrs.ActivityID != "" {
+					target, found = mutable.Activities[attrs.ActivityID]
+				}
+				if found {
+					data, err := json.Marshal(map[string]any{
+						"scheduled_event_id":               target.ScheduledEventID,
+						"workflow_task_completed_event_id": completedEventID,
+					})
+					if err != nil {
+						return fmt.Errorf("execution: cancel requested data: %w", err)
+					}
+					if !target.CancelRequested {
+						batch = append(batch, persistence.Event{
+							NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
+							RunID: decoded.RunID, EventID: nextID, Type: EventActivityCancelRequested,
+							Timestamp: now, Data: data,
+						})
+						target.CancelRequested = true
+						target.LatestCancelRequestedID = nextID
+						nextID++
+						historyLen++
+						historyBytes += int64(len(data))
+					}
+				}
 			case "CompleteWorkflow":
 				data, err := json.Marshal(map[string]any{"result": command.Result})
 				if err != nil {
@@ -286,7 +343,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			}
 		}
 		closeStatus := terminal
-		if terminal == "" && !scheduledAny {
+		if terminal == "" && !scheduledAny && !waitingCancel {
 			batch = append(batch, persistence.Event{
 				NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
 				RunID: decoded.RunID, EventID: nextID, Type: EventWorkflowTaskScheduled,

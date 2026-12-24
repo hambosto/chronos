@@ -109,6 +109,28 @@ type RecordedActivity struct {
 	Canceled bool
 }
 
+// CanceledError is the typed cancellation failure an activity
+// future resolves with when the activity was canceled
+// (Appendix B; the workflow decides whether to wait, section
+// 7.4 — a canceled activity may still succeed instead).
+type CanceledError struct {
+	// ActivityID is the workflow-scoped activity ID.
+	ActivityID string
+	// ActivityType is the activity type name.
+	ActivityType string
+	// ScheduledEventID is the ActivityScheduled event ID.
+	ScheduledEventID int64
+}
+
+// Error returns the cancellation message.
+func (e *CanceledError) Error() string { return "activity canceled" }
+
+// Is reports this error matches ErrCanceled-shaped identity
+// for workflow code branching on cancellation.
+func (e *CanceledError) Is(target error) bool {
+	return target == ErrCanceled
+}
+
 // ActivityError is the typed terminal-activity failure seen by
 // workflow code (Appendix B): identity, retry state, and the
 // recorded failure as cause.
@@ -170,6 +192,46 @@ func (e *TimeoutError) Error() string {
 	return "activity timeout: " + string(e.Kind)
 }
 
+// RequestCancelActivity records a cancellation request for
+// one open activity (section 7.4): the server appends
+// ActivityCancelRequested at most once per activity and the
+// running attempt learns on its next heartbeat. wait records
+// the boolean wait-for-cancellation option (the workflow
+// waits for acknowledgement/timeout before proceeding; with
+// wait=false the workflow proceeds immediately and a canceled
+// activity may still succeed).
+func RequestCancelActivity(ctx Context, activityID string, wait bool) error {
+	scope, ok := ctx.(*SchedulerScope)
+	if !ok || scope.sched == nil {
+		return ErrNoScheduler
+	}
+	if activityID == "" {
+		return ErrActivityTypeRequired
+	}
+	scope.sched.pendingCancels[activityID] = wait
+	// Replay: an already-recorded activity's cancel was
+	// recorded when it first ran; re-emitting would duplicate
+	// the request (server dedups to one event, but the wire
+	// attrs carry no scheduled ID yet). Consume silently.
+	for _, rec := range scope.sched.recorded {
+		if rec.ActivityID == activityID {
+			return nil
+		}
+	}
+	attrs, err := json.Marshal(map[string]any{
+		"scheduled_event_id":    0,
+		"activity_id":           activityID,
+		"wait_for_cancellation": wait,
+	})
+	if err != nil {
+		return fmt.Errorf("workflow: encode cancel attrs: %w", err)
+	}
+	scope.sched.commands = append(scope.sched.commands, Command{
+		Kind: "RequestCancelActivity", Attrs: attrs,
+	})
+	return nil
+}
+
 // ExecuteActivity schedules an activity by type name (or
 // function value, named after the function) and returns its
 // future (section 9.2). The single arg is the activity input.
@@ -215,6 +277,22 @@ func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) *Future[T]
 	if activityID == "" {
 		activityID = strconv.Itoa(seq + 1)
 	}
+	// A pending same-task cancellation request for this
+	// activity (from RequestCancelActivity) rides ahead of the
+	// schedule in command order.
+	if pending, pendingOK := sched.pendingCancels[activityID]; pendingOK {
+		delete(sched.pendingCancels, activityID)
+		attrs, err := json.Marshal(map[string]any{
+			"scheduled_event_id":    0,
+			"activity_id":           activityID,
+			"wait_for_cancellation": pending,
+		})
+		if err != nil {
+			settable.ResolveFirst(nil, NewApplicationError("cancel attrs encode failed", "PayloadsTooLarge", true))
+			return future
+		}
+		sched.commands = append(sched.commands, Command{Kind: "RequestCancelActivity", Attrs: attrs})
+	}
 	// Recorded-outcome feeding: consume the next recorded
 	// schedule positionally (section 7.3).
 	if sched.recordedIndex < len(sched.recorded) {
@@ -226,6 +304,16 @@ func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) *Future[T]
 		}
 		sched.recordedIndex++
 		switch {
+		case !rec.HasResult && !rec.TimedOut && !rec.Canceled && len(rec.Failure) == 0:
+			// Recorded but unfinished (still running when
+			// this task was claimed): leave the future
+			// pending — Get parks to the task boundary.
+		case rec.Canceled:
+			settable.ResolveFirst(nil, &CanceledError{
+				ActivityID:       rec.ActivityID,
+				ActivityType:     rec.ActivityType,
+				ScheduledEventID: rec.ScheduledEventID,
+			})
 		case rec.HasResult:
 			var zero T
 			if err := json.Unmarshal(rec.Result, &zero); err != nil {
@@ -252,6 +340,14 @@ func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) *Future[T]
 			failureType := rec.FailureType
 			if failureType == "" {
 				failureType = attrs.Type
+			}
+			if failureType == "CanceledError" {
+				settable.ResolveFirst(nil, &CanceledError{
+					ActivityID:       rec.ActivityID,
+					ActivityType:     rec.ActivityType,
+					ScheduledEventID: rec.ScheduledEventID,
+				})
+				return future
 			}
 			cause := NewApplicationError(attrs.Message, failureType, false)
 			settable.ResolveFirst(nil, &ActivityError{

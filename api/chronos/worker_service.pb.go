@@ -1518,10 +1518,11 @@ func (*FailActivityByIdResponse) Descriptor() ([]byte, []int) {
 }
 
 type CancelActivityRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TaskToken     []byte                 `protobuf:"bytes,1,opt,name=task_token,json=taskToken,proto3" json:"task_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	TaskToken           []byte                 `protobuf:"bytes,1,opt,name=task_token,json=taskToken,proto3" json:"task_token,omitempty"`
+	WaitForCancellation bool                   `protobuf:"varint,2,opt,name=wait_for_cancellation,json=waitForCancellation,proto3" json:"wait_for_cancellation,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *CancelActivityRequest) Reset() {
@@ -1561,6 +1562,13 @@ func (x *CancelActivityRequest) GetTaskToken() []byte {
 	return nil
 }
 
+func (x *CancelActivityRequest) GetWaitForCancellation() bool {
+	if x != nil {
+		return x.WaitForCancellation
+	}
+	return false
+}
+
 type CancelActivityResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1598,12 +1606,14 @@ func (*CancelActivityResponse) Descriptor() ([]byte, []int) {
 }
 
 type CancelActivityByIdRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Namespace     string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
-	WorkflowId    string                 `protobuf:"bytes,2,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
-	ActivityId    string                 `protobuf:"bytes,3,opt,name=activity_id,json=activityId,proto3" json:"activity_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Namespace           string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	WorkflowId          string                 `protobuf:"bytes,2,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
+	ActivityId          string                 `protobuf:"bytes,3,opt,name=activity_id,json=activityId,proto3" json:"activity_id,omitempty"`
+	WaitForCancellation bool                   `protobuf:"varint,4,opt,name=wait_for_cancellation,json=waitForCancellation,proto3" json:"wait_for_cancellation,omitempty"`
+	RunId               string                 `protobuf:"bytes,5,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *CancelActivityByIdRequest) Reset() {
@@ -1653,6 +1663,20 @@ func (x *CancelActivityByIdRequest) GetWorkflowId() string {
 func (x *CancelActivityByIdRequest) GetActivityId() string {
 	if x != nil {
 		return x.ActivityId
+	}
+	return ""
+}
+
+func (x *CancelActivityByIdRequest) GetWaitForCancellation() bool {
+	if x != nil {
+		return x.WaitForCancellation
+	}
+	return false
+}
+
+func (x *CancelActivityByIdRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
 	}
 	return ""
 }
@@ -2924,17 +2948,20 @@ const file_chronos_worker_service_proto_rawDesc = "" +
 	"\ffailure_type\x18\x04 \x01(\tR\vfailureType\x12*\n" +
 	"\afailure\x18\x05 \x01(\v2\x10.chronos.PayloadR\afailure\x12\x15\n" +
 	"\x06run_id\x18\x06 \x01(\tR\x05runId\"\x1a\n" +
-	"\x18FailActivityByIdResponse\"6\n" +
+	"\x18FailActivityByIdResponse\"j\n" +
 	"\x15CancelActivityRequest\x12\x1d\n" +
 	"\n" +
-	"task_token\x18\x01 \x01(\fR\ttaskToken\"\x18\n" +
-	"\x16CancelActivityResponse\"{\n" +
+	"task_token\x18\x01 \x01(\fR\ttaskToken\x122\n" +
+	"\x15wait_for_cancellation\x18\x02 \x01(\bR\x13waitForCancellation\"\x18\n" +
+	"\x16CancelActivityResponse\"\xc6\x01\n" +
 	"\x19CancelActivityByIdRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
 	"workflowId\x12\x1f\n" +
 	"\vactivity_id\x18\x03 \x01(\tR\n" +
-	"activityId\"\x1c\n" +
+	"activityId\x122\n" +
+	"\x15wait_for_cancellation\x18\x04 \x01(\bR\x13waitForCancellation\x12\x15\n" +
+	"\x06run_id\x18\x05 \x01(\tR\x05runId\"\x1c\n" +
 	"\x1aCancelActivityByIdResponse\"O\n" +
 	"\x19ResetAffinityQueueRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x14\n" +

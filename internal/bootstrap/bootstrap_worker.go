@@ -58,6 +58,17 @@ func (a WorkerAdapter) FailActivityByID(ctx context.Context, in execution.Activi
 	return a.Engine.FailActivityByID(ctx, in)
 }
 
+// CancelActivity requests cancellation through the engine.
+func (a WorkerAdapter) CancelActivity(ctx context.Context, in execution.CancelActivityRequest) error {
+	return a.Engine.CancelActivity(ctx, in)
+}
+
+// CancelActivityByID requests cancellation by ID through the
+// engine.
+func (a WorkerAdapter) CancelActivityByID(ctx context.Context, in execution.CancelActivityByIDRequest) error {
+	return a.Engine.CancelActivityByID(ctx, in)
+}
+
 // DescribeTaskQueue reads stats through the dispatcher.
 func (a WorkerAdapter) DescribeTaskQueue(ctx context.Context, in dispatch.DescribeRequest) (execution.QueueDescription, error) {
 	return a.Dispatcher.DescribeTaskQueue(ctx, in)
