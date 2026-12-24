@@ -210,6 +210,23 @@ func (s *Service) VerifyMutableState(ctx context.Context, in VerifyRequest) erro
 				if event.Type == EventExecutionTerminated {
 					rebuilt.CompletedCleanly = false
 				}
+				if event.Type == EventUpdateAccepted {
+					if v, updateOK := attrs["update_id"].(string); updateOK {
+						if rebuilt.AcceptedUpdates == nil {
+							rebuilt.AcceptedUpdates = map[string]int64{}
+						}
+						rebuilt.AcceptedUpdates[v] = event.EventID
+					}
+				}
+				if event.Type == EventUpdateCompleted {
+					if v, updateOK := attrs["update_id"].(string); updateOK {
+						delete(rebuilt.AcceptedUpdates, v)
+						if rebuilt.CompletedUpdates == nil {
+							rebuilt.CompletedUpdates = map[string]bool{}
+						}
+						rebuilt.CompletedUpdates[v] = true
+					}
+				}
 				rebuilt.AppendEventRef(event.EventID, event.Type)
 			}
 			if len(page) < 1000 {
@@ -240,6 +257,14 @@ func (s *Service) VerifyMutableState(ctx context.Context, in VerifyRequest) erro
 		// query (section 7.6), not history-derived state.
 		rebuilt.BufferedQuery = nil
 		persisted.BufferedQuery = nil
+		// PendingUpdates are likewise delivery state; only
+		// AcceptedUpdates (from UpdateAccepted events) is
+		// history-derived and compared below.
+		rebuilt.PendingUpdates = nil
+		persisted.PendingUpdates = nil
+		// AcceptedUpdates is normalized to nil on both sides
+		// by the Encode path (empty maps omit); no-op kept
+		// for clarity of the comparison below.
 		rebuiltJSON, err := rebuilt.Encode()
 		if err != nil {
 			return fmt.Errorf("execution: marshal rebuilt: %w", err)

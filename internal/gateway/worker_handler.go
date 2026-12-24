@@ -116,6 +116,12 @@ func (h WorkerHandler) PollWorkflowTasks(ctx context.Context, req *chronos.PollW
 		resp.QueryType = claimed.QueryType
 		resp.QueryInput = &chronos.Payload{Data: claimed.QueryInput}
 	}
+	for _, delivery := range claimed.Updates {
+		resp.Updates = append(resp.Updates, &chronos.UpdateDelivery{
+			UpdateId: delivery.UpdateID, Name: delivery.Name,
+			Input: &chronos.Payload{Data: delivery.Input},
+		})
+	}
 	return resp, nil
 }
 
@@ -146,9 +152,11 @@ func (h WorkerHandler) CompleteWorkflowTask(ctx context.Context, req *chronos.Co
 	commands := make([]execution.Command, 0, len(req.GetCommands()))
 	for _, command := range req.GetCommands() {
 		commands = append(commands, execution.Command{
-			Kind:    command.GetKind(),
-			Result:  command.GetResult().GetData(),
-			Failure: command.GetFailure().GetData(),
+			Kind:     command.GetKind(),
+			Result:   command.GetResult().GetData(),
+			Failure:  command.GetFailure().GetData(),
+			UpdateID: command.GetUpdateId(),
+			Outcome:  command.GetOutcome(),
 		})
 	}
 	if err := h.Worker.CompleteWorkflowTask(ctx, execution.CompleteRequest{

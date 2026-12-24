@@ -307,6 +307,23 @@ func TestArchitectureBoundaries(t *testing.T) {
 						t.Errorf("%s: assigned helper closure (section 18.2: inline, owning-type method, or documented public API)", f)
 					}
 				}
+				// Blank-assignment scan (section 22, DECISIONS):
+				// a statement `_ = x` discarding a plain value
+				// to silence the compiler is banned — delete or
+				// wire the value instead. Sanctioned shapes
+				// (never flagged): discarding a call result
+				// (`_ = p.Close()`, `_ = tx.Rollback(...)`, which
+				// carries a //nolint:errcheck justification) and
+				// the map-presence / multi-return idiom
+				// (`_, ok := m[k]`, `_, err := f()`) where the
+				// blank is one LHS of several.
+				if len(assign.Lhs) == 1 {
+					if ident, isIdent := assign.Lhs[0].(*ast.Ident); isIdent && ident.Name == "_" {
+						if _, isCall := assign.Rhs[0].(*ast.CallExpr); !isCall {
+							t.Errorf("%s: blank assignment `_ = ...` discards a value (section 22: delete or wire the value, never silence the compiler)", f)
+						}
+					}
+				}
 				return true
 			})
 			if strings.HasSuffix(f, "_test.go") {

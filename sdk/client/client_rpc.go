@@ -41,6 +41,13 @@ func (c *Client) PollWorkflowTask(ctx context.Context, queue, identity string, t
 			Data:    converter.Payload{Metadata: event.Metadata, Data: event.Data},
 		})
 	}
+	updates := make([]Update, 0, len(task.Updates))
+	for _, delivery := range task.Updates {
+		updates = append(updates, Update{
+			UpdateID: delivery.UpdateID, Name: delivery.Name,
+			Input: converter.Payload{Data: delivery.Input},
+		})
+	}
 	return Task{
 		Token:            task.Token,
 		WorkflowID:       task.WorkflowID,
@@ -54,7 +61,18 @@ func (c *Client) PollWorkflowTask(ctx context.Context, queue, identity string, t
 		QueryType:        task.QueryType,
 		QueryInput:       converter.Payload{Data: task.QueryInput},
 		QueryOnly:        task.QueryOnly,
+		Updates:          updates,
 	}, nil
+}
+
+// Update is one pending update attached to a delivered task.
+type Update struct {
+	// UpdateID is the dedupe identity within the run.
+	UpdateID string
+	// Name is the registered update-handler name.
+	Name string
+	// Input is the update input payload.
+	Input converter.Payload
 }
 
 // CompleteQueryTask records one query answer for the worker
@@ -83,6 +101,8 @@ func (c *Client) CompleteWorkflowTask(ctx context.Context, token []byte, command
 			ResultData:      command.Result.Data,
 			FailureMetadata: command.Failure.Metadata,
 			FailureData:     command.Failure.Data,
+			UpdateID:        command.UpdateID,
+			Outcome:         command.Outcome,
 		})
 	}
 	if err := c.wire.CompleteWorkflowTask(callCtx, token, wireCommands); err != nil {
@@ -326,6 +346,8 @@ type Task struct {
 	// QueryOnly marks a speculative closed-workflow query
 	// delivery (no workflow-task lifecycle to complete).
 	QueryOnly bool
+	// Updates are the pending updates this task carries.
+	Updates []Update
 }
 
 // Command is one completion command (Appendix D.1 core set).
@@ -338,4 +360,10 @@ type Command struct {
 	Result converter.Payload
 	// Failure carries the FailWorkflow failure payload.
 	Failure converter.Payload
+	// UpdateID identifies the update an UpdateResponse
+	// command answers (empty for other kinds).
+	UpdateID string
+	// Outcome is the update response outcome (accepted/
+	// rejected/completed) for UpdateResponse commands.
+	Outcome string
 }

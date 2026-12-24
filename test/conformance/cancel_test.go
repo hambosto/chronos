@@ -266,7 +266,6 @@ func TestConformance_A05_cancel(t *testing.T) {
 	// complete the activity so the workflow can finish.
 	// (Manual poll: the activity completes from here.)
 	donePayload, err := cl.Converter().ToPayload("dup-complete")
-	_ = donePayload
 	if err != nil {
 		t.Fatal(err)
 	}

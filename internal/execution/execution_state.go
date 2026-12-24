@@ -42,6 +42,9 @@ type MutableState struct {
 	HasCompletedTask bool                      `json:"has_completed_task,omitempty"`
 	CompletedCleanly bool                      `json:"completed_cleanly,omitempty"`
 	FailedAttempt    int32                     `json:"failed_attempt,omitempty"`
+	PendingUpdates   []PendingUpdate           `json:"pending_updates,omitempty"`
+	AcceptedUpdates  map[string]int64          `json:"accepted_updates,omitempty"`
+	CompletedUpdates map[string]bool           `json:"completed_updates,omitempty"`
 	Activities       map[string]*ActivityState `json:"activities,omitempty"`
 	Timers           map[string]*TimerState    `json:"timers,omitempty"`
 }

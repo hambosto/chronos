@@ -79,14 +79,16 @@ type StartRequest struct {
 // (section 18a.6); persistence is reached only through its narrow
 // one-method port, inside the one transaction each operation opens.
 type Service struct {
-	persistence  Persistence
-	mu           sync.Mutex
-	queryWaiters map[string]chan QueryOutcome
+	persistence      Persistence
+	mu               sync.Mutex
+	queryWaiters     map[string]chan QueryOutcome
+	updateWaiters    map[string]chan UpdateOutcome
+	bufferedOutcomes map[string][]UpdateOutcome
 }
 
 // New constructs the execution service over its persistence port.
 func New(persistence Persistence) *Service {
-	return &Service{persistence: persistence, queryWaiters: map[string]chan QueryOutcome{}}
+	return &Service{persistence: persistence, queryWaiters: map[string]chan QueryOutcome{}, updateWaiters: map[string]chan UpdateOutcome{}}
 }
 
 // NormalizeStart validates one start request and applies its

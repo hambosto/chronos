@@ -306,7 +306,9 @@ func TestConformance_W05_queries(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("complete wf-qraw terminal: %v", err)
 	}
-	_ = runRaw
+	if runRaw == (uuid.UUID{}) {
+		t.Fatal("start wf-qraw returned zero run id")
+	}
 
 	// --- Closed before first task completes: reject.
 	runClosed, err := engine.StartWorkflow(ctx, execution.StartRequest{
@@ -344,7 +346,9 @@ func TestConformance_W05_queries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("start wf-qfail: %v", err)
 	}
-	_ = runFail
+	if runFail == (uuid.UUID{}) {
+		t.Fatal("start wf-qfail returned zero run id")
+	}
 	for attempt := int32(1); attempt <= 3; attempt++ {
 		claim, err := dispatcher.Poll(ctx, dispatch.PollRequest{
 			NamespaceID: nsID, Queue: "q-query-fail", Identity: "raw-1", Timeout: 10 * time.Second,

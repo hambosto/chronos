@@ -258,6 +258,68 @@ type SignalOrStartRequest struct {
 	IndexedAttributes        map[string]string
 }
 
+// UpdateRequest carries one update call (plain values).
+type UpdateRequest struct {
+	Namespace     string
+	WorkflowID    string
+	RunID         string
+	Name          string
+	InputMetadata map[string]string
+	InputData     []byte
+	Identity      string
+	RequestID     string
+	WaitStage     string
+}
+
+// UpdateResponse carries one update outcome (plain values).
+type UpdateResponse struct {
+	UpdateID     string
+	Stage        string
+	OutcomeData  []byte
+	FailureData  []byte
+	RejectReason string
+}
+
+// UpdateWorkflow registers or attaches to one update and
+// waits for the configured stage (plain values, §7.6).
+func (w *Wire) UpdateWorkflow(ctx context.Context, req UpdateRequest) (UpdateResponse, error) {
+	workflowClient, _ := w.Clients()
+	resp, err := workflowClient.UpdateWorkflow(ctx, &chronos.UpdateWorkflowRequest{
+		Namespace: req.Namespace, WorkflowId: req.WorkflowID, RunId: req.RunID,
+		UpdateName: req.Name,
+		Input:      &chronos.Payload{Metadata: req.InputMetadata, Data: req.InputData},
+		RequestId:  req.RequestID,
+		Identity:   req.Identity,
+		WaitStage:  req.WaitStage,
+	})
+	if err != nil {
+		return UpdateResponse{}, w.Translate(err)
+	}
+	return UpdateResponse{
+		UpdateID: resp.GetUpdateId(), Stage: resp.GetStage(),
+		OutcomeData:  resp.GetOutcome().GetData(),
+		FailureData:  resp.GetFailure().GetData(),
+		RejectReason: resp.GetRejectReason(),
+	}, nil
+}
+
+// PollUpdate reads one update's stage (plain values, §7.6).
+func (w *Wire) PollUpdate(ctx context.Context, namespace, workflowID, runID, updateID string) (UpdateResponse, error) {
+	workflowClient, _ := w.Clients()
+	resp, err := workflowClient.PollUpdate(ctx, &chronos.PollUpdateRequest{
+		Namespace: namespace, WorkflowId: workflowID, RunId: runID, UpdateId: updateID,
+	})
+	if err != nil {
+		return UpdateResponse{}, w.Translate(err)
+	}
+	return UpdateResponse{
+		UpdateID: updateID, Stage: resp.GetStage(),
+		OutcomeData:  resp.GetOutcome().GetData(),
+		FailureData:  resp.GetFailure().GetData(),
+		RejectReason: resp.GetRejectReason(),
+	}, nil
+}
+
 // QueryWorkflow runs one query and returns the answer
 // payload (plain values, section 7.6).
 func (w *Wire) QueryWorkflow(ctx context.Context, namespace, workflowID, runID, queryType string, inputMetadata map[string]string, inputData []byte) (map[string]string, []byte, error) {

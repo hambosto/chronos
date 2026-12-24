@@ -19,5 +19,5 @@ Generated from `proto/chronos/` by `scripts/generate_api_docs.py` (run via `make
 | [release_service](release_service.md) | 1 | 38 |
 | [schedule_service](schedule_service.md) | 1 | 16 |
 | [trigger_service](trigger_service.md) | 1 | 8 |
-| [worker_service](worker_service.md) | 1 | 54 |
+| [worker_service](worker_service.md) | 1 | 55 |
 | [workflow_service](workflow_service.md) | 1 | 60 |

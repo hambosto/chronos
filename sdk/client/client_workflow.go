@@ -61,6 +61,101 @@ func (c *Client) SignalWorkflow(ctx context.Context, workflowID, name string, in
 	}))
 }
 
+// UpdateOptions carries one update call (section 7.6).
+// RequestID is required: it is the update identity within
+// the run (dedupe never crosses rollover).
+type UpdateOptions struct {
+	// RequestID is the required dedupe identity.
+	RequestID string
+	// WaitStage selects when the call returns: "accepted"
+	// (default completed) or "completed".
+	WaitStage string
+	// Headers ride on the update record.
+	Headers map[string]string
+}
+
+// UpdateResponse is the SDK view of one update outcome.
+type UpdateResponse struct {
+	// UpdateID is the update identity.
+	UpdateID string
+	// Stage is admitted/accepted/completed/rejected.
+	Stage string
+	// Outcome is the decoded handler result (completed only).
+	Outcome any
+	// Failure is the decoded handler failure (completed
+	// failure and rejections).
+	Failure error
+	// RejectReason is the validator rejection text.
+	RejectReason string
+}
+
+// UpdateWorkflow sends one update and waits for the
+// configured stage (section 7.6). A validator rejection
+// returns a rejected-stage response with Failure set and a
+// nil error; wire/engine failures return errors.
+func (c *Client) UpdateWorkflow(ctx context.Context, workflowID, name string, input any, opts UpdateOptions) (UpdateResponse, error) {
+	callCtx, cancel, err := c.CallContext(ctx)
+	if err != nil {
+		return UpdateResponse{}, err
+	}
+	defer cancel()
+	if workflowID == "" || name == "" || opts.RequestID == "" {
+		return UpdateResponse{}, fmt.Errorf("client: workflow id, update name and request id are required: %w", ErrServer)
+	}
+	payload, err := c.opts.PayloadConverter.ToPayload(input)
+	if err != nil {
+		return UpdateResponse{}, err
+	}
+	resp, err := c.wire.UpdateWorkflow(callCtx, wire.UpdateRequest{
+		Namespace: c.opts.Namespace, WorkflowID: workflowID,
+		Name: name, InputMetadata: payload.Metadata, InputData: payload.Data,
+		Identity: c.opts.Identity, RequestID: opts.RequestID,
+		WaitStage: opts.WaitStage,
+	})
+	if err != nil {
+		return UpdateResponse{}, c.TranslateError(err)
+	}
+	out := UpdateResponse{UpdateID: resp.UpdateID, Stage: resp.Stage, RejectReason: resp.RejectReason}
+	if len(resp.OutcomeData) > 0 && (resp.Stage == "completed") {
+		var value any
+		if derr := c.opts.PayloadConverter.FromPayload(converter.Payload{Data: resp.OutcomeData}, &value); derr == nil {
+			out.Outcome = value
+		}
+	}
+	if len(resp.FailureData) > 0 {
+		var failureText string
+		if derr := c.opts.PayloadConverter.FromPayload(converter.Payload{Data: resp.FailureData}, &failureText); derr == nil && failureText != "" {
+			out.Failure = fmt.Errorf("client: update failed: %s", failureText)
+		} else {
+			out.Failure = fmt.Errorf("client: update failed: %s", resp.FailureData)
+		}
+	}
+	return out, nil
+}
+
+// UpdateWorkflow sends one update through this handle.
+func (h *WorkflowHandle) UpdateWorkflow(ctx context.Context, name string, input any, opts UpdateOptions) (UpdateResponse, error) {
+	return h.client.UpdateWorkflow(ctx, h.id, name, input, opts)
+}
+
+// PollUpdate reads one update's stage by update ID.
+func (c *Client) PollUpdate(ctx context.Context, workflowID, updateID string) (UpdateResponse, error) {
+	callCtx, cancel, err := c.CallContext(ctx)
+	if err != nil {
+		return UpdateResponse{}, err
+	}
+	defer cancel()
+	resp, err := c.wire.PollUpdate(callCtx, c.opts.Namespace, workflowID, "", updateID)
+	if err != nil {
+		return UpdateResponse{}, c.TranslateError(err)
+	}
+	out := UpdateResponse{UpdateID: resp.UpdateID, Stage: resp.Stage, RejectReason: resp.RejectReason}
+	if len(resp.FailureData) > 0 {
+		out.Failure = fmt.Errorf("client: update failed: %s", resp.FailureData)
+	}
+	return out, nil
+}
+
 // SignalWorkflow delivers one signal through this handle.
 func (h *WorkflowHandle) SignalWorkflow(ctx context.Context, name string, input any, opts SignalOptions) error {
 	return h.client.SignalWorkflow(ctx, h.id, name, input, opts)

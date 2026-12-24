@@ -41,6 +41,16 @@ func (f FakeEngine) QueryWorkflow(_ context.Context, _ execution.QueryRequest) (
 	return execution.QueryOutcome{AnswerData: []byte(`"ok"`)}, nil
 }
 
+// UpdateWorkflow returns a fixed completed outcome.
+func (f FakeEngine) UpdateWorkflow(_ context.Context, req execution.UpdateRequest) (execution.UpdateResponse, error) {
+	return execution.UpdateResponse{UpdateID: req.UpdateID, Stage: execution.UpdateStageCompleted}, nil
+}
+
+// PollUpdate returns a fixed admitted stage.
+func (f FakeEngine) PollUpdate(_ context.Context, req execution.UpdateRequest) (execution.UpdateResponse, error) {
+	return execution.UpdateResponse{UpdateID: req.UpdateID, Stage: execution.UpdateStageAdmitted}, nil
+}
+
 // DescribeWorkflow returns a fixed description.
 func (f FakeEngine) DescribeWorkflow(_ context.Context, _ execution.DescribeRequest) (execution.Description, error) {
 	return execution.Description{HistoryLength: 2, NextEventID: 3, State: "running", Status: "running"}, nil

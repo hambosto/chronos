@@ -37,7 +37,17 @@ type CompleteRequest struct {
 // D.1). Kinds outside the M2.2 core set fail the whole completion
 // with their Bad* cause before any event is appended.
 type Command struct {
-	Kind    string
+	Kind     string
+	Result   json.RawMessage
+	Failure  json.RawMessage
+	UpdateID string
+	Outcome  string
+}
+
+// CommandResponse is one validated update response held
+// for the apply phase (section 7.6).
+type CommandResponse struct {
+	Outcome string
 	Result  json.RawMessage
 	Failure json.RawMessage
 }
@@ -93,6 +103,8 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		cancels := map[int]CancelAttributes{}
 		timers := map[int]TimerAttributes{}
 		timerCancels := map[int]TimerCancelAttributes{}
+		updateResponses := map[string][]CommandResponse{}
+		updateOrder := []string{}
 		batchActivities := map[string]bool{}
 		batchTimers := map[string]bool{}
 		batchTimerCancels := map[string]bool{}
@@ -157,6 +169,41 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 				}
 				batchTimerCancels[attrs.TimerID] = true
 				timerCancels[index] = attrs
+			case "UpdateResponse":
+				if command.UpdateID == "" {
+					return fmt.Errorf("execution: %w: BadUpdateMessage: missing update id", ErrInvalidCommand)
+				}
+				switch command.Outcome {
+				case "accepted", "rejected", "completed":
+				default:
+					return fmt.Errorf("execution: %w: BadUpdateMessage: unknown outcome %q", ErrInvalidCommand, command.Outcome)
+				}
+				known := false
+				if _, ok := mutable.AcceptedUpdates[command.UpdateID]; ok {
+					known = true
+				}
+				for _, pending := range mutable.PendingUpdates {
+					if pending.UpdateID == command.UpdateID {
+						known = true
+					}
+				}
+				if !known {
+					replayed := false
+					for _, ref := range mutable.Events {
+						if ref.Type == EventUpdateAccepted || ref.Type == EventUpdateCompleted {
+							replayed = true
+						}
+					}
+					if !replayed {
+						return fmt.Errorf("execution: %w: BadUpdateMessage: unknown update %s", ErrInvalidCommand, command.UpdateID)
+					}
+				}
+				if _, seen := updateResponses[command.UpdateID]; !seen {
+					updateOrder = append(updateOrder, command.UpdateID)
+				}
+				updateResponses[command.UpdateID] = append(updateResponses[command.UpdateID], CommandResponse{
+					Outcome: command.Outcome, Result: command.Result, Failure: command.Failure,
+				})
 			default:
 				return fmt.Errorf("execution: %w: %s", ErrInvalidCommand, command.Kind)
 			}
@@ -554,7 +601,121 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 				nextID++
 				historyLen++
 				historyBytes += int64(len("{}"))
+			case "UpdateResponse":
+				// Applied after the command loop (acceptance
+				// and completion events append in batch
+				// order below, after terminal events).
 			}
+		}
+		// UpdateResponse outcomes append after terminal events
+		// (section 7.6): accepted appends UpdateAccepted and
+		// records acceptance; completed appends UpdateCompleted
+		// with its outcome; a rejection writes no event.
+		type updateWake struct {
+			updateID string
+			outcome  UpdateOutcome
+		}
+		wakes := []updateWake{}
+		for _, updateID := range updateOrder {
+			for _, response := range updateResponses[updateID] {
+				switch response.Outcome {
+				case "accepted":
+					data, marshalErr := json.Marshal(struct {
+						UpdateID          string `json:"update_id"`
+						AcceptedRequestID string `json:"accepted_request_message_id"`
+						SequencingEventID int64  `json:"sequencing_event_id"`
+					}{
+						UpdateID:          updateID,
+						AcceptedRequestID: updateID,
+						SequencingEventID: completedEventID,
+					})
+					if marshalErr != nil {
+						return fmt.Errorf("execution: update accepted data: %w", marshalErr)
+					}
+					batch = append(batch, persistence.Event{
+						NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
+						RunID: decoded.RunID, EventID: nextID, Type: EventUpdateAccepted,
+						Timestamp: now, Data: data,
+					})
+					if mutable.AcceptedUpdates == nil {
+						mutable.AcceptedUpdates = map[string]int64{}
+					}
+					mutable.AcceptedUpdates[updateID] = nextID
+					nextID++
+					historyLen++
+					historyBytes += int64(len(data))
+					wakes = append(wakes, updateWake{updateID: updateID, outcome: UpdateOutcome{
+						Stage: UpdateStageAccepted,
+					}})
+				case "rejected":
+					wakes = append(wakes, updateWake{updateID: updateID, outcome: UpdateOutcome{
+						Stage: UpdateStageRejected, FailureData: []byte(response.Failure),
+						RejectReason: string(response.Failure),
+					}})
+				case "completed":
+					outcomeValue := json.RawMessage(response.Result)
+					if len(response.Failure) > 0 {
+						outcomeValue = json.RawMessage(response.Failure)
+					}
+					data, marshalErr := json.Marshal(struct {
+						UpdateID        string          `json:"update_id"`
+						AcceptedEventID int64           `json:"accepted_event_id"`
+						Outcome         json.RawMessage `json:"outcome"`
+					}{
+						UpdateID:        updateID,
+						AcceptedEventID: completedEventID,
+						Outcome:         outcomeValue,
+					})
+					if marshalErr != nil {
+						return fmt.Errorf("execution: update completed data: %w", marshalErr)
+					}
+					batch = append(batch, persistence.Event{
+						NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
+						RunID: decoded.RunID, EventID: nextID, Type: EventUpdateCompleted,
+						Timestamp: now, Data: data,
+					})
+					nextID++
+					historyLen++
+					historyBytes += int64(len(data))
+					wakes = append(wakes, updateWake{updateID: updateID, outcome: UpdateOutcome{
+						Stage: UpdateStageCompleted, OutcomeData: []byte(response.Result),
+						FailureData: []byte(response.Failure),
+					}})
+				}
+			}
+		}
+		if len(updateResponses) > 0 {
+			kept := mutable.PendingUpdates[:0]
+			for _, pending := range mutable.PendingUpdates {
+				if _, addressed := updateResponses[pending.UpdateID]; !addressed {
+					kept = append(kept, pending)
+				}
+			}
+			mutable.PendingUpdates = kept
+			for updateID := range mutable.AcceptedUpdates {
+				for _, response := range updateResponses[updateID] {
+					if response.Outcome == "completed" {
+						delete(mutable.AcceptedUpdates, updateID)
+						if mutable.CompletedUpdates == nil {
+							mutable.CompletedUpdates = map[string]bool{}
+						}
+						mutable.CompletedUpdates[updateID] = true
+					}
+				}
+			}
+			for _, updateID := range updateOrder {
+				for _, response := range updateResponses[updateID] {
+					if response.Outcome == "completed" {
+						if mutable.CompletedUpdates == nil {
+							mutable.CompletedUpdates = map[string]bool{}
+						}
+						mutable.CompletedUpdates[updateID] = true
+					}
+				}
+			}
+			// Close after acceptance: wake accepted-but-open
+			// updates with AcceptedUpdateCompletedWorkflow
+			// below, once closeStatus is known.
 		}
 		closeStatus := terminal
 		// Reschedule only when this task flushed buffered
@@ -588,7 +749,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			}); err != nil {
 				return err
 			}
-		} else if terminal == "" && !scheduledAny && mutable.BufferedQuery != nil {
+		} else if terminal == "" && !scheduledAny && (mutable.BufferedQuery != nil || len(mutable.PendingUpdates) > 0) {
 			// A buffered query needs a carrier task once
 			// this task completes (section 7.6 dispatch
 			// after completion); nothing else schedules one.
@@ -679,7 +840,31 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 					return err
 				}
 			}
+			// Accepted-but-open updates close with the
+			// workflow (section 7.6): terminal outcome
+			// AcceptedUpdateCompletedWorkflow. Accepted in
+			// this very batch and completed in it already
+			// resolved above; pending-unanswered updates
+			// resolve not-found.
+			for _, wake := range wakes {
+				s.WakeUpdate(wake.updateID, wake.outcome)
+			}
+			for updateID := range mutable.AcceptedUpdates {
+				s.WakeUpdate(updateID, UpdateOutcome{
+					Stage:       UpdateStageCompleted,
+					FailureData: []byte(`{"type":"AcceptedUpdateCompletedWorkflow","message":"workflow closed after update acceptance"}`),
+				})
+			}
+			for _, pending := range mutable.PendingUpdates {
+				s.WakeUpdate(pending.UpdateID, UpdateOutcome{
+					Stage:        UpdateStageRejected,
+					RejectReason: fmt.Sprintf("execution: %s", ErrUpdateNotFound),
+				})
+			}
 			return nil
+		}
+		for _, wake := range wakes {
+			s.WakeUpdate(wake.updateID, wake.outcome)
 		}
 		if err := tx.NotifyTasks(ctx, row.TaskQueue); err != nil {
 			return err

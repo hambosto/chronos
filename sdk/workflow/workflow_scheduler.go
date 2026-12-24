@@ -108,6 +108,7 @@ type Scheduler struct {
 	recordedSignals []RecordedSignal
 	signalChannels  map[string]*SignalChannel
 	queryHandlers   map[string]QueryHandlerFunc
+	updateHandlers  map[string]UpdateHandlerEntry
 	commands        []Command
 	activitySeq     int
 	timerSeq        int
@@ -120,8 +121,9 @@ func NewScheduler(info ExecutionInfo, now time.Time) *Scheduler {
 		sched: coroutine.New(), info: info, now: now,
 		recorded: []RecordedActivity{}, recordedTimers: []RecordedTimer{},
 		recordedSignals: []RecordedSignal{}, signalChannels: map[string]*SignalChannel{},
-		queryHandlers: map[string]QueryHandlerFunc{},
-		commands:      []Command{}, pendingCancels: map[string]bool{},
+		queryHandlers:  map[string]QueryHandlerFunc{},
+		updateHandlers: map[string]UpdateHandlerEntry{},
+		commands:       []Command{}, pendingCancels: map[string]bool{},
 	}
 }
 

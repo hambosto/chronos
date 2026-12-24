@@ -64,12 +64,21 @@ message PollWorkflowTasksResponse {
   string query_type = 11;
   Payload query_input = 12;
   bool query_only = 13;
+  repeated UpdateDelivery updates = 14;
+}
+
+message UpdateDelivery {
+  string update_id = 1;
+  string name = 2;
+  Payload input = 3;
 }
 
 message WorkflowTaskCommand {
   string kind = 1;
   Payload result = 2;
   Payload failure = 3;
+  string update_id = 4;
+  string outcome = 5;
 }
 
 message CompleteWorkflowTaskRequest {

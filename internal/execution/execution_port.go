@@ -51,6 +51,12 @@ const (
 	EventTimerStarted               = "TimerStarted"
 	EventTimerFired                 = "TimerFired"
 	EventTimerCanceled              = "TimerCanceled"
+	EventUpdateAccepted             = "UpdateAccepted"
+	EventUpdateCompleted            = "UpdateCompleted"
+	EventUpdateAdmitted             = "UpdateAdmitted"
+	EventAnnotationsModified        = "AnnotationsModified"
+	EventIndexedAttributesUpserted  = "IndexedAttributesUpserted"
+	EventMarkerRecorded             = "MarkerRecorded"
 )
 
 // Activity statuses in mutable state (section 7.4): scheduled

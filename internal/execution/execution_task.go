@@ -46,6 +46,7 @@ type ClaimedTask struct {
 	QueryType          string
 	QueryInput         []byte
 	QueryOnly          bool
+	Updates            []UpdateDelivery
 }
 
 // ClaimWorkflowTask runs claim attempts until one valid task is
@@ -245,6 +246,11 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 				out.QueryID = mutable.BufferedQuery.QueryID
 				out.QueryType = mutable.BufferedQuery.Type
 				out.QueryInput = mutable.BufferedQuery.Input
+			}
+			for _, pending := range mutable.PendingUpdates {
+				out.Updates = append(out.Updates, UpdateDelivery{
+					UpdateID: pending.UpdateID, Name: pending.Name, Input: pending.Input,
+				})
 			}
 			return nil
 		}

@@ -22,6 +22,8 @@ type WorkflowEngine interface {
 	SignalWorkflow(ctx context.Context, in execution.SignalRequest) error
 	SignalOrStartWorkflow(ctx context.Context, in execution.SignalOrStartRequest) (uuid.UUID, error)
 	QueryWorkflow(ctx context.Context, in execution.QueryRequest) (execution.QueryOutcome, error)
+	UpdateWorkflow(ctx context.Context, in execution.UpdateRequest) (execution.UpdateResponse, error)
+	PollUpdate(ctx context.Context, in execution.UpdateRequest) (execution.UpdateResponse, error)
 	DescribeWorkflow(ctx context.Context, in execution.DescribeRequest) (execution.Description, error)
 	GetHistory(ctx context.Context, in execution.HistoryRequest) ([]persistence.Event, error)
 }
@@ -188,6 +190,76 @@ func (h WorkflowHandler) QueryWorkflow(ctx context.Context, req *chronos.QueryWo
 	}, nil
 }
 
+// UpdateWorkflow registers or attaches to one update and
+// waits for the configured stage (section 7.6): validator
+// rejections return a rejected stage with the failure bytes;
+// acceptance/completion carry their outcomes.
+func (h WorkflowHandler) UpdateWorkflow(ctx context.Context, req *chronos.UpdateWorkflowRequest) (*chronos.UpdateWorkflowResponse, error) {
+	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
+		return nil, err
+	}
+	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err != nil {
+		return nil, AdminError(err)
+	}
+	var runID uuid.UUID
+	if req.GetRunId() != "" {
+		parsed, parseErr := uuid.Parse(req.GetRunId())
+		if parseErr != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+		}
+		runID = parsed
+	}
+	resp, err := h.Engine.UpdateWorkflow(ctx, execution.UpdateRequest{
+		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
+		Name: req.GetUpdateName(), Input: req.GetInput().GetData(),
+		Identity: req.GetIdentity(), RequestID: req.GetRequestId(),
+		UpdateID: req.GetRequestId(), Headers: req.GetHeaders(),
+		WaitStage: req.GetWaitStage(),
+	})
+	if err != nil {
+		return nil, ExecutionError(err)
+	}
+	return &chronos.UpdateWorkflowResponse{
+		UpdateId: resp.UpdateID, Stage: resp.Stage,
+		Outcome:      &chronos.Payload{Data: resp.OutcomeData},
+		Failure:      &chronos.Payload{Data: resp.FailureData},
+		RejectReason: resp.RejectReason,
+	}, nil
+}
+
+// PollUpdate reads one update's stage (section 7.6).
+func (h WorkflowHandler) PollUpdate(ctx context.Context, req *chronos.PollUpdateRequest) (*chronos.PollUpdateResponse, error) {
+	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
+		return nil, err
+	}
+	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err != nil {
+		return nil, AdminError(err)
+	}
+	var runID uuid.UUID
+	if req.GetRunId() != "" {
+		parsed, parseErr := uuid.Parse(req.GetRunId())
+		if parseErr != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+		}
+		runID = parsed
+	}
+	resp, err := h.Engine.PollUpdate(ctx, execution.UpdateRequest{
+		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
+		UpdateID: req.GetUpdateId(), RequestID: req.GetUpdateId(),
+	})
+	if err != nil {
+		return nil, ExecutionError(err)
+	}
+	return &chronos.PollUpdateResponse{
+		Stage:        resp.Stage,
+		Outcome:      &chronos.Payload{Data: resp.OutcomeData},
+		Failure:      &chronos.Payload{Data: resp.FailureData},
+		RejectReason: resp.RejectReason,
+	}, nil
+}
+
 // DescribeWorkflow describes one execution.
 func (h WorkflowHandler) DescribeWorkflow(ctx context.Context, req *chronos.DescribeWorkflowRequest) (*chronos.DescribeWorkflowResponse, error) {
 	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
@@ -270,6 +342,12 @@ func ExecutionError(err error) error {
 		return Exhausted("engine.maxBufferedQueries", err.Error())
 	case errors.Is(err, execution.ErrQueryRejected), errors.Is(err, execution.ErrQueryFailed):
 		return connect.NewError(connect.CodeFailedPrecondition, err.Error())
+	case errors.Is(err, execution.ErrInvalidUpdate):
+		return connect.NewError(connect.CodeInvalidArgument, err.Error())
+	case errors.Is(err, execution.ErrUpdateNotFound):
+		return connect.NewError(connect.CodeNotFound, "update not found")
+	case errors.Is(err, execution.ErrBusyWorkflowUpdate):
+		return Exhausted("BusyWorkflow", err.Error())
 	case errors.Is(err, execution.ErrLimitExceeded):
 		cause := "PayloadsTooLarge"
 		return Exhausted(cause, err.Error())

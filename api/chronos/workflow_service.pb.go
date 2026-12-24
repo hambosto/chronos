@@ -796,6 +796,10 @@ type UpdateWorkflowRequest struct {
 	UpdateName    string                 `protobuf:"bytes,3,opt,name=update_name,json=updateName,proto3" json:"update_name,omitempty"`
 	Input         *Payload               `protobuf:"bytes,4,opt,name=input,proto3" json:"input,omitempty"`
 	RequestId     string                 `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	RunId         string                 `protobuf:"bytes,6,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	WaitStage     string                 `protobuf:"bytes,7,opt,name=wait_stage,json=waitStage,proto3" json:"wait_stage,omitempty"`
+	Identity      string                 `protobuf:"bytes,8,opt,name=identity,proto3" json:"identity,omitempty"`
+	Headers       map[string]string      `protobuf:"bytes,9,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -865,8 +869,41 @@ func (x *UpdateWorkflowRequest) GetRequestId() string {
 	return ""
 }
 
+func (x *UpdateWorkflowRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *UpdateWorkflowRequest) GetWaitStage() string {
+	if x != nil {
+		return x.WaitStage
+	}
+	return ""
+}
+
+func (x *UpdateWorkflowRequest) GetIdentity() string {
+	if x != nil {
+		return x.Identity
+	}
+	return ""
+}
+
+func (x *UpdateWorkflowRequest) GetHeaders() map[string]string {
+	if x != nil {
+		return x.Headers
+	}
+	return nil
+}
+
 type UpdateWorkflowResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	UpdateId      string                 `protobuf:"bytes,1,opt,name=update_id,json=updateId,proto3" json:"update_id,omitempty"`
+	Stage         string                 `protobuf:"bytes,2,opt,name=stage,proto3" json:"stage,omitempty"`
+	Outcome       *Payload               `protobuf:"bytes,3,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	Failure       *Payload               `protobuf:"bytes,4,opt,name=failure,proto3" json:"failure,omitempty"`
+	RejectReason  string                 `protobuf:"bytes,5,opt,name=reject_reason,json=rejectReason,proto3" json:"reject_reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -901,11 +938,47 @@ func (*UpdateWorkflowResponse) Descriptor() ([]byte, []int) {
 	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{11}
 }
 
+func (x *UpdateWorkflowResponse) GetUpdateId() string {
+	if x != nil {
+		return x.UpdateId
+	}
+	return ""
+}
+
+func (x *UpdateWorkflowResponse) GetStage() string {
+	if x != nil {
+		return x.Stage
+	}
+	return ""
+}
+
+func (x *UpdateWorkflowResponse) GetOutcome() *Payload {
+	if x != nil {
+		return x.Outcome
+	}
+	return nil
+}
+
+func (x *UpdateWorkflowResponse) GetFailure() *Payload {
+	if x != nil {
+		return x.Failure
+	}
+	return nil
+}
+
+func (x *UpdateWorkflowResponse) GetRejectReason() string {
+	if x != nil {
+		return x.RejectReason
+	}
+	return ""
+}
+
 type PollUpdateRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Namespace     string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
 	WorkflowId    string                 `protobuf:"bytes,2,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
 	UpdateId      string                 `protobuf:"bytes,3,opt,name=update_id,json=updateId,proto3" json:"update_id,omitempty"`
+	RunId         string                 `protobuf:"bytes,4,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -961,8 +1034,19 @@ func (x *PollUpdateRequest) GetUpdateId() string {
 	return ""
 }
 
+func (x *PollUpdateRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
 type PollUpdateResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	Stage         string                 `protobuf:"bytes,1,opt,name=stage,proto3" json:"stage,omitempty"`
+	Outcome       *Payload               `protobuf:"bytes,2,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	Failure       *Payload               `protobuf:"bytes,3,opt,name=failure,proto3" json:"failure,omitempty"`
+	RejectReason  string                 `protobuf:"bytes,4,opt,name=reject_reason,json=rejectReason,proto3" json:"reject_reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -995,6 +1079,34 @@ func (x *PollUpdateResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use PollUpdateResponse.ProtoReflect.Descriptor instead.
 func (*PollUpdateResponse) Descriptor() ([]byte, []int) {
 	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *PollUpdateResponse) GetStage() string {
+	if x != nil {
+		return x.Stage
+	}
+	return ""
+}
+
+func (x *PollUpdateResponse) GetOutcome() *Payload {
+	if x != nil {
+		return x.Outcome
+	}
+	return nil
+}
+
+func (x *PollUpdateResponse) GetFailure() *Payload {
+	if x != nil {
+		return x.Failure
+	}
+	return nil
+}
+
+func (x *PollUpdateResponse) GetRejectReason() string {
+	if x != nil {
+		return x.RejectReason
+	}
+	return ""
 }
 
 type CancelWorkflowRequest struct {
@@ -3250,7 +3362,7 @@ const file_chronos_workflow_service_proto_rawDesc = "" +
 	"\x05input\x18\x04 \x01(\v2\x10.chronos.PayloadR\x05input\x12\x15\n" +
 	"\x06run_id\x18\x05 \x01(\tR\x05runId\"A\n" +
 	"\x15QueryWorkflowResponse\x12(\n" +
-	"\x06answer\x18\x01 \x01(\v2\x10.chronos.PayloadR\x06answer\"\xbe\x01\n" +
+	"\x06answer\x18\x01 \x01(\v2\x10.chronos.PayloadR\x06answer\"\x93\x03\n" +
 	"\x15UpdateWorkflowRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
@@ -3259,14 +3371,32 @@ const file_chronos_workflow_service_proto_rawDesc = "" +
 	"updateName\x12&\n" +
 	"\x05input\x18\x04 \x01(\v2\x10.chronos.PayloadR\x05input\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x05 \x01(\tR\trequestId\"\x18\n" +
-	"\x16UpdateWorkflowResponse\"o\n" +
+	"request_id\x18\x05 \x01(\tR\trequestId\x12\x15\n" +
+	"\x06run_id\x18\x06 \x01(\tR\x05runId\x12\x1d\n" +
+	"\n" +
+	"wait_stage\x18\a \x01(\tR\twaitStage\x12\x1a\n" +
+	"\bidentity\x18\b \x01(\tR\bidentity\x12E\n" +
+	"\aheaders\x18\t \x03(\v2+.chronos.UpdateWorkflowRequest.HeadersEntryR\aheaders\x1a:\n" +
+	"\fHeadersEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc8\x01\n" +
+	"\x16UpdateWorkflowResponse\x12\x1b\n" +
+	"\tupdate_id\x18\x01 \x01(\tR\bupdateId\x12\x14\n" +
+	"\x05stage\x18\x02 \x01(\tR\x05stage\x12*\n" +
+	"\aoutcome\x18\x03 \x01(\v2\x10.chronos.PayloadR\aoutcome\x12*\n" +
+	"\afailure\x18\x04 \x01(\v2\x10.chronos.PayloadR\afailure\x12#\n" +
+	"\rreject_reason\x18\x05 \x01(\tR\frejectReason\"\x86\x01\n" +
 	"\x11PollUpdateRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
 	"workflowId\x12\x1b\n" +
-	"\tupdate_id\x18\x03 \x01(\tR\bupdateId\"\x14\n" +
-	"\x12PollUpdateResponse\"\x85\x01\n" +
+	"\tupdate_id\x18\x03 \x01(\tR\bupdateId\x12\x15\n" +
+	"\x06run_id\x18\x04 \x01(\tR\x05runId\"\xa7\x01\n" +
+	"\x12PollUpdateResponse\x12\x14\n" +
+	"\x05stage\x18\x01 \x01(\tR\x05stage\x12*\n" +
+	"\aoutcome\x18\x02 \x01(\v2\x10.chronos.PayloadR\aoutcome\x12*\n" +
+	"\afailure\x18\x03 \x01(\v2\x10.chronos.PayloadR\afailure\x12#\n" +
+	"\rreject_reason\x18\x04 \x01(\tR\frejectReason\"\x85\x01\n" +
 	"\x15CancelWorkflowRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
@@ -3435,7 +3565,7 @@ func file_chronos_workflow_service_proto_rawDescGZIP() []byte {
 	return file_chronos_workflow_service_proto_rawDescData
 }
 
-var file_chronos_workflow_service_proto_msgTypes = make([]protoimpl.MessageInfo, 67)
+var file_chronos_workflow_service_proto_msgTypes = make([]protoimpl.MessageInfo, 68)
 var file_chronos_workflow_service_proto_goTypes = []any{
 	(*StartWorkflowRequest)(nil),            // 0: chronos.StartWorkflowRequest
 	(*StartWorkflowResponse)(nil),           // 1: chronos.StartWorkflowResponse
@@ -3504,91 +3634,97 @@ var file_chronos_workflow_service_proto_goTypes = []any{
 	nil,                                     // 64: chronos.SignalOrStartWorkflowRequest.AnnotationsEntry
 	nil,                                     // 65: chronos.SignalOrStartWorkflowRequest.IndexedAttributesEntry
 	nil,                                     // 66: chronos.SignalOrStartWorkflowRequest.HeadersEntry
-	(*Payload)(nil),                         // 67: chronos.Payload
+	nil,                                     // 67: chronos.UpdateWorkflowRequest.HeadersEntry
+	(*Payload)(nil),                         // 68: chronos.Payload
 }
 var file_chronos_workflow_service_proto_depIdxs = []int32{
-	67, // 0: chronos.StartWorkflowRequest.input:type_name -> chronos.Payload
+	68, // 0: chronos.StartWorkflowRequest.input:type_name -> chronos.Payload
 	60, // 1: chronos.StartWorkflowRequest.annotations:type_name -> chronos.StartWorkflowRequest.AnnotationsEntry
 	61, // 2: chronos.StartWorkflowRequest.indexed_attributes:type_name -> chronos.StartWorkflowRequest.IndexedAttributesEntry
 	62, // 3: chronos.StartWorkflowRequest.headers:type_name -> chronos.StartWorkflowRequest.HeadersEntry
-	67, // 4: chronos.SignalWorkflowRequest.input:type_name -> chronos.Payload
+	68, // 4: chronos.SignalWorkflowRequest.input:type_name -> chronos.Payload
 	63, // 5: chronos.SignalWorkflowRequest.headers:type_name -> chronos.SignalWorkflowRequest.HeadersEntry
-	67, // 6: chronos.SignalOrStartWorkflowRequest.input:type_name -> chronos.Payload
+	68, // 6: chronos.SignalOrStartWorkflowRequest.input:type_name -> chronos.Payload
 	64, // 7: chronos.SignalOrStartWorkflowRequest.annotations:type_name -> chronos.SignalOrStartWorkflowRequest.AnnotationsEntry
 	65, // 8: chronos.SignalOrStartWorkflowRequest.indexed_attributes:type_name -> chronos.SignalOrStartWorkflowRequest.IndexedAttributesEntry
 	66, // 9: chronos.SignalOrStartWorkflowRequest.headers:type_name -> chronos.SignalOrStartWorkflowRequest.HeadersEntry
-	67, // 10: chronos.SignalOrStartWorkflowRequest.start_input:type_name -> chronos.Payload
-	67, // 11: chronos.QueryWorkflowRequest.input:type_name -> chronos.Payload
-	67, // 12: chronos.QueryWorkflowResponse.answer:type_name -> chronos.Payload
-	67, // 13: chronos.UpdateWorkflowRequest.input:type_name -> chronos.Payload
-	67, // 14: chronos.GetHistoryResponse.events:type_name -> chronos.Payload
-	67, // 15: chronos.GetHistoryReverseResponse.events:type_name -> chronos.Payload
-	67, // 16: chronos.GetArchivedHistoryResponse.events:type_name -> chronos.Payload
-	0,  // 17: chronos.WorkflowService.StartWorkflow:input_type -> chronos.StartWorkflowRequest
-	2,  // 18: chronos.WorkflowService.ExecuteMultiOperation:input_type -> chronos.ExecuteMultiOperationRequest
-	4,  // 19: chronos.WorkflowService.SignalWorkflow:input_type -> chronos.SignalWorkflowRequest
-	6,  // 20: chronos.WorkflowService.SignalOrStartWorkflow:input_type -> chronos.SignalOrStartWorkflowRequest
-	8,  // 21: chronos.WorkflowService.QueryWorkflow:input_type -> chronos.QueryWorkflowRequest
-	10, // 22: chronos.WorkflowService.UpdateWorkflow:input_type -> chronos.UpdateWorkflowRequest
-	12, // 23: chronos.WorkflowService.PollUpdate:input_type -> chronos.PollUpdateRequest
-	14, // 24: chronos.WorkflowService.CancelWorkflow:input_type -> chronos.CancelWorkflowRequest
-	16, // 25: chronos.WorkflowService.TerminateWorkflow:input_type -> chronos.TerminateWorkflowRequest
-	18, // 26: chronos.WorkflowService.ResetWorkflow:input_type -> chronos.ResetWorkflowRequest
-	20, // 27: chronos.WorkflowService.DeleteWorkflow:input_type -> chronos.DeleteWorkflowRequest
-	22, // 28: chronos.WorkflowService.PauseWorkflow:input_type -> chronos.PauseWorkflowRequest
-	24, // 29: chronos.WorkflowService.UnpauseWorkflow:input_type -> chronos.UnpauseWorkflowRequest
-	26, // 30: chronos.WorkflowService.UpdateWorkflowOptions:input_type -> chronos.UpdateWorkflowOptionsRequest
-	28, // 31: chronos.WorkflowService.DescribeWorkflow:input_type -> chronos.DescribeWorkflowRequest
-	30, // 32: chronos.WorkflowService.GetHistory:input_type -> chronos.GetHistoryRequest
-	32, // 33: chronos.WorkflowService.GetHistoryReverse:input_type -> chronos.GetHistoryReverseRequest
-	34, // 34: chronos.WorkflowService.ListWorkflows:input_type -> chronos.ListWorkflowsRequest
-	36, // 35: chronos.WorkflowService.ScanWorkflows:input_type -> chronos.ScanWorkflowsRequest
-	38, // 36: chronos.WorkflowService.ListOpenWorkflows:input_type -> chronos.ListOpenWorkflowsRequest
-	40, // 37: chronos.WorkflowService.ListClosedWorkflows:input_type -> chronos.ListClosedWorkflowsRequest
-	42, // 38: chronos.WorkflowService.CountWorkflows:input_type -> chronos.CountWorkflowsRequest
-	44, // 39: chronos.WorkflowService.ListArchivedExecutions:input_type -> chronos.ListArchivedExecutionsRequest
-	46, // 40: chronos.WorkflowService.GetArchivedHistory:input_type -> chronos.GetArchivedHistoryRequest
-	48, // 41: chronos.WorkflowService.PollWorkflowVirtualTime:input_type -> chronos.PollWorkflowVirtualTimeRequest
-	50, // 42: chronos.WorkflowService.CreateActivityRule:input_type -> chronos.CreateActivityRuleRequest
-	52, // 43: chronos.WorkflowService.DescribeActivityRule:input_type -> chronos.DescribeActivityRuleRequest
-	54, // 44: chronos.WorkflowService.DeleteActivityRule:input_type -> chronos.DeleteActivityRuleRequest
-	56, // 45: chronos.WorkflowService.ListActivityRules:input_type -> chronos.ListActivityRulesRequest
-	58, // 46: chronos.WorkflowService.TriggerActivityRule:input_type -> chronos.TriggerActivityRuleRequest
-	1,  // 47: chronos.WorkflowService.StartWorkflow:output_type -> chronos.StartWorkflowResponse
-	3,  // 48: chronos.WorkflowService.ExecuteMultiOperation:output_type -> chronos.ExecuteMultiOperationResponse
-	5,  // 49: chronos.WorkflowService.SignalWorkflow:output_type -> chronos.SignalWorkflowResponse
-	7,  // 50: chronos.WorkflowService.SignalOrStartWorkflow:output_type -> chronos.SignalOrStartWorkflowResponse
-	9,  // 51: chronos.WorkflowService.QueryWorkflow:output_type -> chronos.QueryWorkflowResponse
-	11, // 52: chronos.WorkflowService.UpdateWorkflow:output_type -> chronos.UpdateWorkflowResponse
-	13, // 53: chronos.WorkflowService.PollUpdate:output_type -> chronos.PollUpdateResponse
-	15, // 54: chronos.WorkflowService.CancelWorkflow:output_type -> chronos.CancelWorkflowResponse
-	17, // 55: chronos.WorkflowService.TerminateWorkflow:output_type -> chronos.TerminateWorkflowResponse
-	19, // 56: chronos.WorkflowService.ResetWorkflow:output_type -> chronos.ResetWorkflowResponse
-	21, // 57: chronos.WorkflowService.DeleteWorkflow:output_type -> chronos.DeleteWorkflowResponse
-	23, // 58: chronos.WorkflowService.PauseWorkflow:output_type -> chronos.PauseWorkflowResponse
-	25, // 59: chronos.WorkflowService.UnpauseWorkflow:output_type -> chronos.UnpauseWorkflowResponse
-	27, // 60: chronos.WorkflowService.UpdateWorkflowOptions:output_type -> chronos.UpdateWorkflowOptionsResponse
-	29, // 61: chronos.WorkflowService.DescribeWorkflow:output_type -> chronos.DescribeWorkflowResponse
-	31, // 62: chronos.WorkflowService.GetHistory:output_type -> chronos.GetHistoryResponse
-	33, // 63: chronos.WorkflowService.GetHistoryReverse:output_type -> chronos.GetHistoryReverseResponse
-	35, // 64: chronos.WorkflowService.ListWorkflows:output_type -> chronos.ListWorkflowsResponse
-	37, // 65: chronos.WorkflowService.ScanWorkflows:output_type -> chronos.ScanWorkflowsResponse
-	39, // 66: chronos.WorkflowService.ListOpenWorkflows:output_type -> chronos.ListOpenWorkflowsResponse
-	41, // 67: chronos.WorkflowService.ListClosedWorkflows:output_type -> chronos.ListClosedWorkflowsResponse
-	43, // 68: chronos.WorkflowService.CountWorkflows:output_type -> chronos.CountWorkflowsResponse
-	45, // 69: chronos.WorkflowService.ListArchivedExecutions:output_type -> chronos.ListArchivedExecutionsResponse
-	47, // 70: chronos.WorkflowService.GetArchivedHistory:output_type -> chronos.GetArchivedHistoryResponse
-	49, // 71: chronos.WorkflowService.PollWorkflowVirtualTime:output_type -> chronos.PollWorkflowVirtualTimeResponse
-	51, // 72: chronos.WorkflowService.CreateActivityRule:output_type -> chronos.CreateActivityRuleResponse
-	53, // 73: chronos.WorkflowService.DescribeActivityRule:output_type -> chronos.DescribeActivityRuleResponse
-	55, // 74: chronos.WorkflowService.DeleteActivityRule:output_type -> chronos.DeleteActivityRuleResponse
-	57, // 75: chronos.WorkflowService.ListActivityRules:output_type -> chronos.ListActivityRulesResponse
-	59, // 76: chronos.WorkflowService.TriggerActivityRule:output_type -> chronos.TriggerActivityRuleResponse
-	47, // [47:77] is the sub-list for method output_type
-	17, // [17:47] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	68, // 10: chronos.SignalOrStartWorkflowRequest.start_input:type_name -> chronos.Payload
+	68, // 11: chronos.QueryWorkflowRequest.input:type_name -> chronos.Payload
+	68, // 12: chronos.QueryWorkflowResponse.answer:type_name -> chronos.Payload
+	68, // 13: chronos.UpdateWorkflowRequest.input:type_name -> chronos.Payload
+	67, // 14: chronos.UpdateWorkflowRequest.headers:type_name -> chronos.UpdateWorkflowRequest.HeadersEntry
+	68, // 15: chronos.UpdateWorkflowResponse.outcome:type_name -> chronos.Payload
+	68, // 16: chronos.UpdateWorkflowResponse.failure:type_name -> chronos.Payload
+	68, // 17: chronos.PollUpdateResponse.outcome:type_name -> chronos.Payload
+	68, // 18: chronos.PollUpdateResponse.failure:type_name -> chronos.Payload
+	68, // 19: chronos.GetHistoryResponse.events:type_name -> chronos.Payload
+	68, // 20: chronos.GetHistoryReverseResponse.events:type_name -> chronos.Payload
+	68, // 21: chronos.GetArchivedHistoryResponse.events:type_name -> chronos.Payload
+	0,  // 22: chronos.WorkflowService.StartWorkflow:input_type -> chronos.StartWorkflowRequest
+	2,  // 23: chronos.WorkflowService.ExecuteMultiOperation:input_type -> chronos.ExecuteMultiOperationRequest
+	4,  // 24: chronos.WorkflowService.SignalWorkflow:input_type -> chronos.SignalWorkflowRequest
+	6,  // 25: chronos.WorkflowService.SignalOrStartWorkflow:input_type -> chronos.SignalOrStartWorkflowRequest
+	8,  // 26: chronos.WorkflowService.QueryWorkflow:input_type -> chronos.QueryWorkflowRequest
+	10, // 27: chronos.WorkflowService.UpdateWorkflow:input_type -> chronos.UpdateWorkflowRequest
+	12, // 28: chronos.WorkflowService.PollUpdate:input_type -> chronos.PollUpdateRequest
+	14, // 29: chronos.WorkflowService.CancelWorkflow:input_type -> chronos.CancelWorkflowRequest
+	16, // 30: chronos.WorkflowService.TerminateWorkflow:input_type -> chronos.TerminateWorkflowRequest
+	18, // 31: chronos.WorkflowService.ResetWorkflow:input_type -> chronos.ResetWorkflowRequest
+	20, // 32: chronos.WorkflowService.DeleteWorkflow:input_type -> chronos.DeleteWorkflowRequest
+	22, // 33: chronos.WorkflowService.PauseWorkflow:input_type -> chronos.PauseWorkflowRequest
+	24, // 34: chronos.WorkflowService.UnpauseWorkflow:input_type -> chronos.UnpauseWorkflowRequest
+	26, // 35: chronos.WorkflowService.UpdateWorkflowOptions:input_type -> chronos.UpdateWorkflowOptionsRequest
+	28, // 36: chronos.WorkflowService.DescribeWorkflow:input_type -> chronos.DescribeWorkflowRequest
+	30, // 37: chronos.WorkflowService.GetHistory:input_type -> chronos.GetHistoryRequest
+	32, // 38: chronos.WorkflowService.GetHistoryReverse:input_type -> chronos.GetHistoryReverseRequest
+	34, // 39: chronos.WorkflowService.ListWorkflows:input_type -> chronos.ListWorkflowsRequest
+	36, // 40: chronos.WorkflowService.ScanWorkflows:input_type -> chronos.ScanWorkflowsRequest
+	38, // 41: chronos.WorkflowService.ListOpenWorkflows:input_type -> chronos.ListOpenWorkflowsRequest
+	40, // 42: chronos.WorkflowService.ListClosedWorkflows:input_type -> chronos.ListClosedWorkflowsRequest
+	42, // 43: chronos.WorkflowService.CountWorkflows:input_type -> chronos.CountWorkflowsRequest
+	44, // 44: chronos.WorkflowService.ListArchivedExecutions:input_type -> chronos.ListArchivedExecutionsRequest
+	46, // 45: chronos.WorkflowService.GetArchivedHistory:input_type -> chronos.GetArchivedHistoryRequest
+	48, // 46: chronos.WorkflowService.PollWorkflowVirtualTime:input_type -> chronos.PollWorkflowVirtualTimeRequest
+	50, // 47: chronos.WorkflowService.CreateActivityRule:input_type -> chronos.CreateActivityRuleRequest
+	52, // 48: chronos.WorkflowService.DescribeActivityRule:input_type -> chronos.DescribeActivityRuleRequest
+	54, // 49: chronos.WorkflowService.DeleteActivityRule:input_type -> chronos.DeleteActivityRuleRequest
+	56, // 50: chronos.WorkflowService.ListActivityRules:input_type -> chronos.ListActivityRulesRequest
+	58, // 51: chronos.WorkflowService.TriggerActivityRule:input_type -> chronos.TriggerActivityRuleRequest
+	1,  // 52: chronos.WorkflowService.StartWorkflow:output_type -> chronos.StartWorkflowResponse
+	3,  // 53: chronos.WorkflowService.ExecuteMultiOperation:output_type -> chronos.ExecuteMultiOperationResponse
+	5,  // 54: chronos.WorkflowService.SignalWorkflow:output_type -> chronos.SignalWorkflowResponse
+	7,  // 55: chronos.WorkflowService.SignalOrStartWorkflow:output_type -> chronos.SignalOrStartWorkflowResponse
+	9,  // 56: chronos.WorkflowService.QueryWorkflow:output_type -> chronos.QueryWorkflowResponse
+	11, // 57: chronos.WorkflowService.UpdateWorkflow:output_type -> chronos.UpdateWorkflowResponse
+	13, // 58: chronos.WorkflowService.PollUpdate:output_type -> chronos.PollUpdateResponse
+	15, // 59: chronos.WorkflowService.CancelWorkflow:output_type -> chronos.CancelWorkflowResponse
+	17, // 60: chronos.WorkflowService.TerminateWorkflow:output_type -> chronos.TerminateWorkflowResponse
+	19, // 61: chronos.WorkflowService.ResetWorkflow:output_type -> chronos.ResetWorkflowResponse
+	21, // 62: chronos.WorkflowService.DeleteWorkflow:output_type -> chronos.DeleteWorkflowResponse
+	23, // 63: chronos.WorkflowService.PauseWorkflow:output_type -> chronos.PauseWorkflowResponse
+	25, // 64: chronos.WorkflowService.UnpauseWorkflow:output_type -> chronos.UnpauseWorkflowResponse
+	27, // 65: chronos.WorkflowService.UpdateWorkflowOptions:output_type -> chronos.UpdateWorkflowOptionsResponse
+	29, // 66: chronos.WorkflowService.DescribeWorkflow:output_type -> chronos.DescribeWorkflowResponse
+	31, // 67: chronos.WorkflowService.GetHistory:output_type -> chronos.GetHistoryResponse
+	33, // 68: chronos.WorkflowService.GetHistoryReverse:output_type -> chronos.GetHistoryReverseResponse
+	35, // 69: chronos.WorkflowService.ListWorkflows:output_type -> chronos.ListWorkflowsResponse
+	37, // 70: chronos.WorkflowService.ScanWorkflows:output_type -> chronos.ScanWorkflowsResponse
+	39, // 71: chronos.WorkflowService.ListOpenWorkflows:output_type -> chronos.ListOpenWorkflowsResponse
+	41, // 72: chronos.WorkflowService.ListClosedWorkflows:output_type -> chronos.ListClosedWorkflowsResponse
+	43, // 73: chronos.WorkflowService.CountWorkflows:output_type -> chronos.CountWorkflowsResponse
+	45, // 74: chronos.WorkflowService.ListArchivedExecutions:output_type -> chronos.ListArchivedExecutionsResponse
+	47, // 75: chronos.WorkflowService.GetArchivedHistory:output_type -> chronos.GetArchivedHistoryResponse
+	49, // 76: chronos.WorkflowService.PollWorkflowVirtualTime:output_type -> chronos.PollWorkflowVirtualTimeResponse
+	51, // 77: chronos.WorkflowService.CreateActivityRule:output_type -> chronos.CreateActivityRuleResponse
+	53, // 78: chronos.WorkflowService.DescribeActivityRule:output_type -> chronos.DescribeActivityRuleResponse
+	55, // 79: chronos.WorkflowService.DeleteActivityRule:output_type -> chronos.DeleteActivityRuleResponse
+	57, // 80: chronos.WorkflowService.ListActivityRules:output_type -> chronos.ListActivityRulesResponse
+	59, // 81: chronos.WorkflowService.TriggerActivityRule:output_type -> chronos.TriggerActivityRuleResponse
+	52, // [52:82] is the sub-list for method output_type
+	22, // [22:52] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_chronos_workflow_service_proto_init() }
@@ -3603,7 +3739,7 @@ func file_chronos_workflow_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_chronos_workflow_service_proto_rawDesc), len(file_chronos_workflow_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   67,
+			NumMessages:   68,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

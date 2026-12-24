@@ -193,6 +193,61 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 			},
 		})
 	}
+	// Update resolution (section 7.6): each pending update
+	// this task carries is validated, accepted, and completed
+	// in delivery order; a missing handler rejects, a handler
+	// failure completes with a failure outcome, and a
+	// validator rejection completes the batch as rejected
+	// with no history event server-side.
+	for _, delivery := range task.Updates {
+		entry, ok := sched.UpdateHandlerFor(delivery.Name)
+		if !ok {
+			failure, ferr := w.UpdateFailurePayload(fmt.Errorf("no update handler registered for %q", delivery.Name))
+			if ferr != nil {
+				return ferr
+			}
+			commands = append(commands, client.Command{
+				Kind: "UpdateResponse", UpdateID: delivery.UpdateID,
+				Outcome: "rejected", Failure: failure,
+			})
+			continue
+		}
+		result, handlerErr := sched.RunUpdateHandler(entry, delivery.Input.Data)
+		if handlerErr != nil && errors.Is(handlerErr, workflow.ErrUpdateRejected) {
+			failure, ferr := w.UpdateFailurePayload(handlerErr)
+			if ferr != nil {
+				return ferr
+			}
+			commands = append(commands, client.Command{
+				Kind: "UpdateResponse", UpdateID: delivery.UpdateID,
+				Outcome: "rejected", Failure: failure,
+			})
+			continue
+		}
+		commands = append(commands, client.Command{
+			Kind: "UpdateResponse", UpdateID: delivery.UpdateID, Outcome: "accepted",
+			Result: converter.Payload{Metadata: map[string]string{"encoding": "json"}, Data: []byte(`{}`)},
+		})
+		if handlerErr != nil {
+			failure, ferr := w.UpdateFailurePayload(handlerErr)
+			if ferr != nil {
+				return ferr
+			}
+			commands = append(commands, client.Command{
+				Kind: "UpdateResponse", UpdateID: delivery.UpdateID,
+				Outcome: "completed", Failure: failure,
+			})
+			continue
+		}
+		resultPayload, err := w.client.Converter().ToPayload(result)
+		if err != nil {
+			return fmt.Errorf("worker: encode update result: %w", err)
+		}
+		commands = append(commands, client.Command{
+			Kind: "UpdateResponse", UpdateID: delivery.UpdateID,
+			Outcome: "completed", Result: resultPayload,
+		})
+	}
 	if runErr != nil {
 		failureConv, convOK := w.client.Converter().(interface {
 			ToFailure(v any) (converter.Payload, error)
@@ -216,6 +271,18 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 		return fmt.Errorf("worker: complete: %w", cerr)
 	}
 	return nil
+}
+
+// UpdateFailurePayload encodes one update failure via the
+// client's failure converter.
+func (w *Worker) UpdateFailurePayload(err error) (converter.Payload, error) {
+	failureConv, ok := w.client.Converter().(interface {
+		ToFailure(v any) (converter.Payload, error)
+	})
+	if !ok {
+		return converter.Payload{}, fmt.Errorf("worker: converter lacks failure support")
+	}
+	return failureConv.ToFailure(err)
 }
 
 // RunQueryHandler invokes one query handler, converting a

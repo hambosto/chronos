@@ -30,6 +30,14 @@ type Task struct {
 	QueryType        string
 	QueryInput       []byte
 	QueryOnly        bool
+	Updates          []Update
+}
+
+// Update is one pending update attached to a task.
+type Update struct {
+	UpdateID string
+	Name     string
+	Input    []byte
 }
 
 // PollWorkflowTasks long-polls one workflow task queue. An empty
@@ -61,6 +69,13 @@ func (w *Wire) PollWorkflowTasks(ctx context.Context, req PollRequest) (Task, er
 			Data:     payload.GetData(),
 		})
 	}
+	updates := make([]Update, 0, len(resp.GetUpdates()))
+	for _, delivery := range resp.GetUpdates() {
+		updates = append(updates, Update{
+			UpdateID: delivery.GetUpdateId(), Name: delivery.GetName(),
+			Input: delivery.GetInput().GetData(),
+		})
+	}
 	return Task{
 		Token:            resp.GetTaskToken(),
 		WorkflowID:       resp.GetWorkflowId(),
@@ -74,6 +89,7 @@ func (w *Wire) PollWorkflowTasks(ctx context.Context, req PollRequest) (Task, er
 		QueryType:        resp.GetQueryType(),
 		QueryInput:       resp.GetQueryInput().GetData(),
 		QueryOnly:        resp.GetQueryOnly(),
+		Updates:          updates,
 	}, nil
 }
 
@@ -306,6 +322,8 @@ type Command struct {
 	ResultData      []byte
 	FailureMetadata map[string]string
 	FailureData     []byte
+	UpdateID        string
+	Outcome         string
 }
 
 // CompleteWorkflowTask applies one completion.
@@ -313,9 +331,11 @@ func (w *Wire) CompleteWorkflowTask(ctx context.Context, token []byte, commands 
 	wireCommands := make([]*chronos.WorkflowTaskCommand, 0, len(commands))
 	for _, command := range commands {
 		wireCommands = append(wireCommands, &chronos.WorkflowTaskCommand{
-			Kind:    command.Kind,
-			Result:  &chronos.Payload{Metadata: command.ResultMetadata, Data: command.ResultData},
-			Failure: &chronos.Payload{Metadata: command.FailureMetadata, Data: command.FailureData},
+			Kind:     command.Kind,
+			Result:   &chronos.Payload{Metadata: command.ResultMetadata, Data: command.ResultData},
+			Failure:  &chronos.Payload{Metadata: command.FailureMetadata, Data: command.FailureData},
+			UpdateId: command.UpdateID,
+			Outcome:  command.Outcome,
 		})
 	}
 	_, workerClient := w.Clients()

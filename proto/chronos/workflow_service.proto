@@ -126,17 +126,33 @@ message UpdateWorkflowRequest {
   string update_name = 3;
   Payload input = 4;
   string request_id = 5;
+  string run_id = 6;
+  string wait_stage = 7;
+  string identity = 8;
+  map<string, string> headers = 9;
 }
 
-message UpdateWorkflowResponse {}
+message UpdateWorkflowResponse {
+  string update_id = 1;
+  string stage = 2;
+  Payload outcome = 3;
+  Payload failure = 4;
+  string reject_reason = 5;
+}
 
 message PollUpdateRequest {
   string namespace = 1;
   string workflow_id = 2;
   string update_id = 3;
+  string run_id = 4;
 }
 
-message PollUpdateResponse {}
+message PollUpdateResponse {
+  string stage = 1;
+  Payload outcome = 2;
+  Payload failure = 3;
+  string reject_reason = 4;
+}
 
 message CancelWorkflowRequest {
   string namespace = 1;
