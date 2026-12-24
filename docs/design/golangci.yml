@@ -1,162 +1,62 @@
-# Canonical lint configuration (PRD section 18.13). Validate with:
-#   golangci-lint config verify -c docs/design/golangci.yml
-# Run with: golangci-lint run -c docs/design/golangci.yml ./...
-#
-# Every enabled linter is justified inline. Disabled-by-default linters
-# stay disabled unless a justification is added here with the enable.
+# Curated lint config — linters picked by the owner from lint.md
+# (all-aggressive catalogue run), aggressive sub-settings retained
+# for picked linters. Everything not listed here is OFF, including
+# the zero-hit appendix linters (errcheck, unused, ...).
+# Validate with: golangci-lint config verify
+# Run with: golangci-lint run ./...
 version: "2"
 run:
-  timeout: 10m
+  timeout: 15m
   modules-download-mode: readonly
 linters:
   default: none
   enable:
-    - errcheck        # unchecked errors lose data silently
-    - govet           # printf, struct tags, shadow-adjacent mistakes
-    - staticcheck     # the standard Go analyzer set (SA/QF/ST/U checks)
-    - ineffassign     # dead assignments hide logic errors
-    - unused          # dead code must not ship (sketches path excluded, see below)
-    - revive          # exported naming/comments, receivers, package comments
-    - gocritic        # diagnostic/style bug patterns beyond staticcheck
-    - errorlint       # %w wrapping, errors.Is/As vs == and string matching
-    - contextcheck    # context passed onward, never dropped at boundaries
-    - noctx           # http.NewRequest-without-context and similar
-    - bodyclose       # response bodies always closed
-    - sqlclosecheck   # *sql.Rows always closed (and pgx rows via rowserrcheck)
-    - rowserrcheck    # rows.Err() always checked
-    - exhaustive      # switch statements over enums must be total
-    - paralleltest    # tests call t.Parallel unless a documented reason applies
-    - tparallel       # t.Parallel paired correctly with range/subtests
-    - misspell        # spelling in comments and identifiers
-    - unparam         # params/results that are always the same value
-    - gosec           # security audit (crypto, SQL, file perms, rand); G115 never excluded — conversions go through safecast (section 18.2)
-    - depguard        # encodes the section 17.2 dependency graph
-    - forbidigo       # banned calls: fmt.Print*, time.Now/Sleep in engine/domain (use DB now()/event time)
-    - nilerr          # a nil error must never be returned as a failure
-    - forcetypeassert # type assertions must use comma-ok (section 18.2)
-    - errname         # error types follow XError/ErrX naming (section 18.1)
-    - godot           # doc comments end with a period
-    - thelper         # test helpers call t.Helper() first (section 18.11)
-    - usetesting      # t.Context()/modern testing APIs (section 18.11)
-    - testifylint     # testify assertion correctness + section 18.11 allow-list
-    - nolintlint      # every //nolint names its linter and justifies itself (section 18.13)
-    - copyloopvar     # no loop-variable shadow copies (Go 1.22+ semantics)
-    - durationcheck   # durations compared/multiplied correctly
-    - reassign        # pointer fields are never reassigned behind a caller's back
-    - modernize       # Go-version idioms backstop; `go fix` (18.7) is primary
+    - wrapcheck        # errors crossing package/interface boundaries are wrapped
+    - exhaustruct      # composite literals set every field
+    - exhaustruct_v5   # exhaustruct for test code
+    - govet            # enable-all analyzers incl. fieldalignment, shadow
+    - goconst          # repeated literals become constants
+    - gocritic         # all tags: diagnostic/experimental/opinionated/performance/style
+    - mnd              # magic numbers become constants
+    - varnamelen       # identifiers long enough for their scope
+    - revive           # confidence 0: every finding reported
+    - gosec            # low/low, no exclusions (G101/G401/G115 report)
+    - nestif           # deeply nested ifs flattened
+    - staticcheck      # all checks (SA/QF/ST/U)
+    - dupl             # duplicated blocks extracted
+    - protogetter      # proto fields via nil-safe getters
+    - gochecknoglobals # no package-level variables
+    - gomoddirectives  # no replace directives in go.mod
+    - interfacebloat   # interfaces split at >10 methods
+    - unconvert        # redundant conversions removed
+    - err113           # dynamic errors become sentinels
   settings:
-    errcheck:
-      # pgx Tx.Rollback deferred after Commit is a deliberate no-op
-      # error; sites carry //nolint:errcheck with that reason.
-      check-blank: true
-      check-type-assertions: true # comma-ok assertions only (section 18.2)
-      exclude-functions:
-        - tx.Rollback
-    nolintlint:
-      require-explanation: true # //nolint:<linter> // reason, always (section 18.13)
-      require-specific: true
+    govet:
+      enable-all: true
+    staticcheck:
+      checks: ["all"]
+    gocritic:
+      enabled-tags: [diagnostic, experimental, opinionated, performance, style]
     revive:
-      rules:
-        - name: exported
-        - name: package-comments
-        - name: var-naming
-          arguments:
-            - [ID, URL, HTTP, HTTPS, SQL, JSON, XML, API, SDK, RPC, TLS, UUID]
-        - name: receiver-naming
-        - name: indent-error-flow
+      confidence: 0
     gosec:
-      excludes:
-        # API keys are high-entropy (crypto/rand, section 18.9), so
-        # SHA-256 lookup hashing is correct; G401 flags the algorithm.
-        - G401
-        # DSN/secret field names trigger hardcoded-credential heuristics;
-        # values come from env/file only and are never logged.
-        - G101
-    forbidigo:
-      forbid:
-        - pattern: 'fmt\.Print.*'
-          msg: "use the injected *zap.Logger (section 18.9)"
-        - pattern: 'zap\.(L|S)\('
-          msg: "use the injected *zap.Logger, never zap globals (section 18.9)"
-        - pattern: '\btime\.Now\b'
-          msg: "use database now() or event-carried time, never the app wall-clock (section 18.6)"
-        - pattern: '\btime\.Sleep\b'
-          msg: "use DB timers, context, or synctest bubbles (section 18.6); never sleep in tests"
-    depguard:
-      rules:
-        server-must-not-import-sdk:
-          deny:
-            - pkg: 'github.com/hambosto/chronos/sdk/**'
-              desc: "server code must not import the SDK (section 17.2)"
-        sdk-must-not-import-server:
-          deny:
-            - pkg: 'github.com/hambosto/chronos/internal/**'
-              desc: "core SDK must not import server internals (section 17.2)"
-            - pkg: 'github.com/hambosto/chronos/api/**'
-              desc: "api types are confined to sdk/proxy in the SDK (section 9.7)"
-            - pkg: 'github.com/stretchr/testify/mock/**'
-              desc: "no testify/mock — hand-written fakes only (sections 17/18.11)"
-            - pkg: 'github.com/stretchr/testify/suite/**'
-              desc: "no testify/suite — table-driven tests + TestMain only (section 18.11)"
-        no-dumping-grounds:
-          deny:
-            - pkg: '**/utils/**'
-              desc: "no utils package; name packages by responsibility (section 18.1)"
-            - pkg: '**/common/**'
-              desc: "no common package; name packages by responsibility (section 18.1)"
-            - pkg: '**/helpers/**'
-              desc: "no helpers package; name packages by responsibility (section 18.1)"
-            - pkg: '**/types/**'
-              desc: "no types package; types live with their owner (section 18.1)"
-    exhaustive:
-      check:
-        - switch
-        - mapliteral
-  exclusions:
-    rules:
-      # Generated protobuf (api module): exhaustive/errcheck/style cannot be hand-fixed.
-      - path: 'chronos/'
-        linters:
-          - exhaustruct
-          - exhaustive
-          - errcheck
-          - revive
-          - gosec
-          - gocritic
-          - paralleltest
-          - tparallel
-      # T10 wire-compatibility layer legitimately carries wire spellings.
-      - path: 'internal/wire/'
-        linters:
-          - revive
-          - gocritic
-      # Embedded migration SQL files are data, not Go.
-      - path: 'migrations/'
-        linters:
-          - revive
-      # Design sketches declare signatures with stub bodies; unused
-      # parameters/fields are the point of the artifact. Everything
-      # else (vet/staticcheck/revive/...) still applies to them.
-      - path: 'sketches/'
-        linters:
-          - unparam
-          - unused
-          - paralleltest
-          - tparallel
-      # Parity-mandated names (order.OrderWorkflow, virtual.*
-      # types) stutter by design; the spec names win over the rule.
-      - path: 'sketches/'
-        text: 'stutters'
-        linters:
-          - revive
+      confidence: low
+      severity: low
+    nestif:
+      min-complexity: 5
+    dupl:
+      threshold: 100
+    mnd:
+      checks: [argument, assign, case, condition, operation, return]
+    goconst:
+      min-len: 3
+      min-occurrences: 2
+    varnamelen:
+      min-name-length: 3
 formatters:
   enable:
-    - gofumpt # stricter gofmt; the repo style (section 18)
-    - goimports # import grouping: stdlib first, then external
-  settings:
-    gofumpt:
-      extra:
-        group-params: true
+    - gofumpt
+    - goimports
 issues:
-  max-issues-per-linter: 50
-  max-same-issues: 5
+  max-issues-per-linter: 0
+  max-same-issues: 0
