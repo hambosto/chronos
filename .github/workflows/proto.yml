@@ -51,7 +51,7 @@ jobs:
       - name: buf lint
         run: buf lint
       - name: buf format
-        run: buf format -d proto
+        run: buf format -d --exit-code proto
       - name: Breaking
         if: github.event_name == 'pull_request'
         env:

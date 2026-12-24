@@ -5,10 +5,12 @@ WORKDIR /src
 # (DECISIONS section 55), so both module files must be present before
 # `go mod download`.
 COPY go.mod go.sum ./
+COPY sdk/go.mod sdk/go.sum ./sdk/
 COPY api/go.mod api/go.sum ./api/
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
+COPY sdk ./sdk
 COPY api ./api
 RUN CGO_ENABLED=0 go build -trimpath -o /out/chronos ./cmd/chronos
 
