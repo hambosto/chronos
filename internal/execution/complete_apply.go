@@ -21,7 +21,7 @@ import (
 // activity queues to notify. The caller holds the execution lock
 // and validated the batch (ValidateCommands); queue/timer rows
 // insert in the same transaction.
-func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutable MutableState, commands []Command, validated ValidatedCommands, batch []persistence.Event, nextID, historyLen, historyBytes int64, now time.Time, completedEventID int64) ([]persistence.Event, int64, int64, int64, map[string]bool, error) {
+func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutable *MutableState, commands []Command, validated ValidatedCommands, batch []persistence.Event, nextID, historyLen, historyBytes int64, now time.Time, completedEventID int64) ([]persistence.Event, int64, int64, int64, map[string]bool, error) {
 	notifyQueues := map[string]bool{}
 	for index, command := range commands {
 		switch command.Kind {
@@ -332,7 +332,7 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 // wakeIDs/wakeOutcomes for the caller to fire after commit
 // (DECISIONS section 74). Pending updates the batch addressed
 // leave mutable state; completed ones record for dedupe.
-func (s *Service) ApplyUpdateResponses(row Execution, mutable MutableState, validated ValidatedCommands, batch []persistence.Event, nextID, historyLen, historyBytes int64, now time.Time, completedEventID int64, wakeIDs *[]string, wakeOutcomes *[]UpdateOutcome) ([]persistence.Event, int64, int64, int64, error) {
+func (s *Service) ApplyUpdateResponses(row Execution, mutable *MutableState, validated ValidatedCommands, batch []persistence.Event, nextID, historyLen, historyBytes int64, now time.Time, completedEventID int64, wakeIDs *[]string, wakeOutcomes *[]UpdateOutcome) ([]persistence.Event, int64, int64, int64, error) {
 	for _, updateID := range validated.UpdateOrder {
 		for _, response := range validated.UpdateResponses[updateID] {
 			switch response.Outcome {

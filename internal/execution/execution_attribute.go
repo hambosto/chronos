@@ -131,7 +131,7 @@ func (s *Service) SyncCatalogAttributes(
 	tx Tx,
 	namespaceID uuid.UUID,
 	runID uuid.UUID,
-	mutable MutableState,
+	mutable *MutableState,
 	touchedAnnotations, touchedIndexed bool,
 ) error {
 	if !touchedAnnotations && !touchedIndexed {
