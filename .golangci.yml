@@ -54,6 +54,8 @@ linters:
       min-occurrences: 2
     varnamelen:
       min-name-length: 3
+    gomoddirectives:
+      replace-local: true # in-repo api/sdk module replaces are the rolling-release wiring (DECISIONS §84)
     importas:
       no-extra-aliases: true # aliases must be allowlisted under alias: (none yet)
   exclusions:
