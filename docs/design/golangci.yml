@@ -12,8 +12,7 @@ linters:
   default: none
   enable:
     - wrapcheck        # errors crossing package/interface boundaries are wrapped
-    - exhaustruct      # composite literals set every field
-    - exhaustruct_v5   # exhaustruct for test code
+    - exhaustruct_v5   # composite literals set every field (replaces deprecated exhaustruct)
     - govet            # enable-all analyzers incl. fieldalignment, shadow
     - goconst          # repeated literals become constants
     - gocritic         # all tags: diagnostic/experimental/opinionated/performance/style
@@ -30,6 +29,8 @@ linters:
     - interfacebloat   # interfaces split at >10 methods
     - unconvert        # redundant conversions removed
     - err113           # dynamic errors become sentinels
+    - modernize        # Go-version idioms (go fix gate is primary)
+    - importas         # no unapproved aliases (unnecessary aliases removed)
   settings:
     govet:
       enable-all: true
@@ -53,10 +54,21 @@ linters:
       min-occurrences: 2
     varnamelen:
       min-name-length: 3
+    importas:
+      no-extra-aliases: true # aliases must be allowlisted under alias: (none yet)
+  exclusions:
+    generated: lax # generated files (sqlc, protoc) excluded even if header wording drifts
+    paths:
+      - '.*\.pb\.go$' # protobuf output (api module)
+      - 'internal/persistence/query/.*\.go$' # sqlc output
 formatters:
   enable:
     - gofumpt
     - goimports
+    - gci # import grouping: stdlib | third-party | own module
+  settings:
+    gci:
+      sections: [standard, default, "prefix(github.com/hambosto/chronos)"]
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0
