@@ -34,6 +34,7 @@ linters:
   settings:
     govet:
       enable-all: true
+      disable: [shadow] # TEMPORARY: err-shadow findings deferred by owner decision; re-enable with the err-naming sweep
     staticcheck:
       checks: ["all"]
     gocritic:
