@@ -34,22 +34,46 @@ type ClaimedActivity struct {
 	HeartbeatTimeoutNs int64
 }
 
-// ClaimActivityTask runs claim attempts until one valid activity
-// is dispatched or the queue drains (section 7.4): inside one
-// transaction it claims a due activity row FOR UPDATE SKIP
-// LOCKED, validates the open activity and attempt against
-// mutable state, records ActivityStarted immediately when no
-// retry policy is present (deferred to the terminal append
-// otherwise), and leases the row until start-to-close so a
-// crashed attempt becomes due for redelivery. Stale rows are
-// deleted and the loop continues in the same transaction.
+// ClaimActivityTask runs claim attempts until one valid
+// activity is dispatched or the queue drains (section 7.4).
+// Each attempt is its own transaction (ClaimActivityTaskOnce)
+// so a resolved crashed attempt commits before the next claim
+// probes the queue — returning ErrTaskNotAvailable from the
+// same transaction would roll the resolution back.
 func (s *Service) ClaimActivityTask(ctx context.Context, in ClaimRequest) (ClaimedActivity, error) {
 	if ctx == nil {
 		return ClaimedActivity{}, persistence.ErrNilContext
 	}
+	for {
+		claimed, dispatched, err := s.ClaimActivityTaskOnce(ctx, in)
+		if err != nil {
+			return ClaimedActivity{}, err
+		}
+		if dispatched {
+			return claimed, nil
+		}
+	}
+}
+
+// ClaimActivityTaskOnce makes one claim attempt in one
+// transaction: claim a due activity row FOR UPDATE SKIP LOCKED,
+// validate the open activity and attempt against mutable
+// state, and dispatch (recording ActivityStarted immediately
+// when no retry policy is present — deferred to the terminal
+// append otherwise — and leasing the row until start-to-close
+// so a crashed attempt becomes due for redelivery). Stale rows
+// are deleted and crashed attempts resolved in the same
+// transaction; dispatched=false tells the caller to attempt
+// again (progress was committed), ErrTaskNotAvailable means
+// the queue has no due row.
+func (s *Service) ClaimActivityTaskOnce(ctx context.Context, in ClaimRequest) (ClaimedActivity, bool, error) {
+	if ctx == nil {
+		return ClaimedActivity{}, false, persistence.ErrNilContext
+	}
 	var out ClaimedActivity
+	dispatched := false
 	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		for {
+		{
 			claimed, err := tx.ClaimActivityTask(ctx, persistence.ClaimRequest{
 				NamespaceID: in.NamespaceID, Queue: in.Queue, Limit: 1,
 			})
@@ -70,7 +94,7 @@ func (s *Service) ClaimActivityTask(ctx context.Context, in ClaimRequest) (Claim
 					if err := tx.DeleteQueueTask(ctx, claimed.ID); err != nil {
 						return fmt.Errorf("execution: drop stale activity task: %w", err)
 					}
-					continue
+					return nil
 				}
 				return fmt.Errorf("execution: lock claimed execution: %w", err)
 			}
@@ -78,7 +102,7 @@ func (s *Service) ClaimActivityTask(ctx context.Context, in ClaimRequest) (Claim
 			if err != nil {
 				return err
 			}
-			act, _, found := mutable.ActivityByScheduled(claimed.ScheduledEventID)
+			act, actID, found := mutable.ActivityByScheduled(claimed.ScheduledEventID)
 			claimedAttempt, cerr := safecast.Convert[int32](claimed.Attempt)
 			if cerr != nil {
 				return fmt.Errorf("execution: attempt overflow: %w", cerr)
@@ -90,18 +114,20 @@ func (s *Service) ClaimActivityTask(ctx context.Context, in ClaimRequest) (Claim
 				if err := tx.DeleteQueueTask(ctx, claimed.ID); err != nil {
 					return fmt.Errorf("execution: drop stale activity task: %w", err)
 				}
-				continue
+				return nil
 			}
 			now := tx.Now()
 			if act.Status == ActivityStatusRunning {
 				// Lease lapse: the previous attempt was abandoned
 				// (worker crash before completion, section 7.4
-				// at-least-once). Count it as a start-to-close
-				// timeout and redispatch as the next attempt.
-				act.Attempt++
-				act.LastFailure = json.RawMessage(`{"type":"TimeoutError","kind":"START_TO_CLOSE","message":"start-to-close timeout"}`)
-				act.LastFailureType = "TimeoutError"
-				act.LastFailureRetryState = RetryStateTimeout
+				// at-least-once). Resolve it as a start-to-close
+				// timeout through the retry policy (requeue or
+				// terminal), then claim the next due row.
+				failure := json.RawMessage(`{"type":"TimeoutError","kind":"START_TO_CLOSE","message":"start-to-close timeout"}`)
+				if _, err := s.ResolveActivityFailure(ctx, tx, row, mutable, act, actID, failure, "TimeoutError", TimeoutKindStartToClose); err != nil {
+					return fmt.Errorf("execution: resolve crashed attempt: %w", err)
+				}
+				return nil
 			}
 			act.Status = ActivityStatusRunning
 			act.Identity = in.Identity
@@ -176,11 +202,12 @@ func (s *Service) ClaimActivityTask(ctx context.Context, in ClaimRequest) (Claim
 				StartToCloseNs: act.StartToCloseNs, ScheduleToCloseNs: act.ScheduleToCloseNs,
 				HeartbeatTimeoutNs: act.HeartbeatTimeoutNs,
 			}
+			dispatched = true
 			return nil
 		}
 	})
 	if err != nil {
-		return ClaimedActivity{}, err
+		return ClaimedActivity{}, false, err
 	}
-	return out, nil
+	return out, dispatched, nil
 }

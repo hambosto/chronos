@@ -43,6 +43,9 @@ func (s *Service) ValidateScheduleActivity(attrs ActivityAttributes, mutable Mut
 			policy.MaximumIntervalNs < 0 || policy.MaximumAttempts < 0 {
 			return fmt.Errorf("execution: %w: BadScheduleActivityAttributes: invalid retry policy", ErrInvalidCommand)
 		}
+		if policy.MaximumIntervalNs < policy.InitialIntervalNs {
+			return fmt.Errorf("execution: %w: BadScheduleActivityAttributes: maximum interval below initial interval", ErrInvalidCommand)
+		}
 	}
 	if batch[attrs.ActivityID] {
 		return fmt.Errorf("execution: %w: ScheduleActivityDuplicateId: %s", ErrInvalidCommand, attrs.ActivityID)

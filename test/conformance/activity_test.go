@@ -326,6 +326,7 @@ func TestConformance_M31_activity(t *testing.T) {
 	if err := cw1.RegisterWorkflow("CrashCharge", func(wctx workflow.Context, input any) (any, error) {
 		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
 			StartToCloseTimeout: time.Second,
+			RetryPolicy:         &workflow.RetryPolicy{InitialInterval: 100 * time.Millisecond, MaximumAttempts: 5},
 		})
 		result, err := workflow.ExecuteActivity(ctx2, "CrashAct", input).Get(wctx)
 		if err != nil {
@@ -367,6 +368,7 @@ func TestConformance_M31_activity(t *testing.T) {
 	if err := cw2.RegisterWorkflow("CrashCharge", func(wctx workflow.Context, input any) (any, error) {
 		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
 			StartToCloseTimeout: time.Second,
+			RetryPolicy:         &workflow.RetryPolicy{InitialInterval: 100 * time.Millisecond, MaximumAttempts: 5},
 		})
 		result, err := workflow.ExecuteActivity(ctx2, "CrashAct", input).Get(wctx)
 		if err != nil {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/hambosto/chronos/internal/persistence"
 )
@@ -49,10 +50,9 @@ func (s *Service) CompleteActivity(ctx context.Context, in ActivityCompleteReque
 	})
 }
 
-// FailActivity records a terminal activity failure. M3.1 core:
-// every failure is terminal (retry-policy evaluation lands
-// with A01 at M3.2, which routes retries through the same
-// locked-activity validation).
+// FailActivity resolves one activity failure through the
+// retry policy (A01): retryable failures requeue silently,
+// terminal failures append the final event.
 func (s *Service) FailActivity(ctx context.Context, in ActivityFailRequest) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
@@ -78,16 +78,109 @@ func (s *Service) FailActivity(ctx context.Context, in ActivityFailRequest) erro
 		if failureType == "" {
 			failureType = "ApplicationError"
 		}
-		retryState := RetryStatePolicyNotSet
-		if act.HasRetryPolicy() {
-			retryState = RetryStateMaximumAttempts
-		}
 		failure := in.Failure
 		if len(failure) == 0 {
 			failure = []byte("null")
 		}
-		return s.AppendActivityTerminal(ctx, tx, row, mutable, act, key, EventActivityFailed, json.RawMessage(failure), failureType, retryState)
+		_, resolveErr := s.ResolveActivityFailure(ctx, tx, row, mutable, act, key, json.RawMessage(failure), failureType, "")
+		return resolveErr
 	})
+}
+
+// ResolveActivityFailure applies the retry policy to one
+// failed attempt inside the caller's transaction (section 7.4,
+// A01): non-retryable types and exhausted attempts append the
+// terminal event (ActivityFailed, or ActivityTimedOut when
+// timeoutKind is set); otherwise the attempt requeues at the
+// exact backoff (next-retry-delay override wins) with no
+// history event. Returns done=true when the activity closed
+// (terminal append, possibly buffered), false when it requeued.
+func (s *Service) ResolveActivityFailure(
+	ctx context.Context,
+	tx Tx,
+	row Execution,
+	mutable MutableState,
+	act *ActivityState,
+	key string,
+	failure json.RawMessage,
+	failureType string,
+	timeoutKind string,
+) (bool, error) {
+	terminalType := EventActivityFailed
+	if timeoutKind != "" {
+		terminalType = EventActivityTimedOut
+	}
+	if !act.HasRetryPolicy() {
+		err := s.AppendActivityTerminal(ctx, tx, row, mutable, act, key, terminalType, failure, failureType, RetryStatePolicyNotSet)
+		return err == nil, err
+	}
+	policy := act.RetryPolicy
+	var failureAttrs struct {
+		NonRetryable     bool  `json:"non_retryable"`
+		NextRetryDelayNs int64 `json:"next_retry_delay_ns"`
+	}
+	decodeOK := json.Unmarshal(failure, &failureAttrs) == nil
+	nonRetryable := decodeOK && failureAttrs.NonRetryable
+	for _, listed := range policy.NonRetryableErrorTypes {
+		if listed == failureType {
+			nonRetryable = true
+		}
+	}
+	exhausted := policy.MaximumAttempts > 0 && act.Attempt >= policy.MaximumAttempts
+	if nonRetryable || exhausted {
+		retryState := RetryStateMaximumAttempts
+		if nonRetryable {
+			retryState = RetryStateNonRetryableFailure
+		} else if timeoutKind != "" {
+			retryState = RetryStateTimeout
+		}
+		err := s.AppendActivityTerminal(ctx, tx, row, mutable, act, key, terminalType, failure, failureType, retryState)
+		return err == nil, err
+	}
+	delay := policy.NextInterval(act.Attempt)
+	if decodeOK && failureAttrs.NextRetryDelayNs > 0 {
+		delay = time.Duration(failureAttrs.NextRetryDelayNs)
+	}
+	now := tx.Now()
+	act.Attempt++
+	act.Status = ActivityStatusScheduled
+	act.LastFailure = failure
+	act.LastFailureType = failureType
+	act.LastFailureRetryState = RetryStateInProgress
+	if err := tx.DeleteActivityQueueTaskByScheduled(ctx, Key{
+		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+	}, act.ScheduledEventID); err != nil {
+		return false, fmt.Errorf("execution: delete activity queue row: %w", err)
+	}
+	if err := tx.InsertQueueTask(ctx, QueueTask{
+		NamespaceID: row.NamespaceID, Queue: act.TaskQueue, Kind: KindActivity,
+		WorkflowID: row.WorkflowID, RunID: row.RunID,
+		ScheduledEventID: act.ScheduledEventID, Attempt: act.Attempt,
+		Priority: 6 - act.Priority, FairnessWeight: 1, Vtime: 0,
+		VisibleAt: now.Add(delay),
+	}); err != nil {
+		return false, err
+	}
+	if err := tx.RecordQueueEvent(ctx, QueueEvent{
+		NamespaceID: row.NamespaceID, Queue: act.TaskQueue, Kind: KindActivity,
+		Event: "add", At: now,
+	}); err != nil {
+		return false, err
+	}
+	encoded, err := mutable.Encode()
+	if err != nil {
+		return false, err
+	}
+	previousVersion := row.DbVersion
+	row.DbVersion++
+	row.MutableState = encoded
+	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDbVersion: previousVersion}); err != nil {
+		return false, err
+	}
+	if err := tx.NotifyTasks(ctx, act.TaskQueue); err != nil {
+		return false, err
+	}
+	return false, nil
 }
 
 // LockedActivity locks the execution for one activity token and

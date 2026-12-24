@@ -3,6 +3,7 @@ package workflow
 import (
 	"errors"
 	"sync"
+	"time"
 
 	"github.com/hambosto/chronos/sdk/internal/coroutine"
 )
@@ -14,11 +15,12 @@ var ErrSettableClosed = errors.New("workflow: future already set")
 // (section 18a.2: fields unexported, constructor-only, category
 // zero maps to Normal).
 type ApplicationError struct {
-	message      string
-	errType      string
-	nonRetryable bool
-	category     ApplicationErrorCategory
-	cause        error
+	message        string
+	errType        string
+	nonRetryable   bool
+	category       ApplicationErrorCategory
+	nextRetryDelay time.Duration
+	cause          error
 }
 
 // ApplicationErrorCategory classifies an ApplicationError.
@@ -58,6 +60,19 @@ func (e *ApplicationError) IsNonRetryable() bool { return e.nonRetryable }
 
 // Category returns the error category.
 func (e *ApplicationError) Category() ApplicationErrorCategory { return e.category }
+
+// NextRetryDelay returns the server retry override carried
+// by this error (zero = policy-computed backoff, Appendix B).
+func (e *ApplicationError) NextRetryDelay() time.Duration { return e.nextRetryDelay }
+
+// WithNextRetryDelay returns a copy carrying a next-retry-delay
+// override (Appendix B): the server uses it instead of the
+// computed backoff interval for this failure.
+func (e *ApplicationError) WithNextRetryDelay(delay time.Duration) *ApplicationError {
+	copied := *e
+	copied.nextRetryDelay = delay
+	return &copied
+}
 
 // Unwrap returns the underlying cause when present.
 func (e *ApplicationError) Unwrap() error { return e.cause }

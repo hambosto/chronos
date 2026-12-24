@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -118,9 +119,11 @@ func (c Command) ScheduleAttributes() (ActivityAttributes, error) {
 	return attrs, nil
 }
 
-// Normalize applies the Appendix B timeout defaulting in place:
-// start-to-close defaults from schedule-to-close when unset.
-// The at-least-one rule is validated by the caller.
+// Normalize applies the Appendix B timeout defaulting in
+// place: start-to-close defaults from schedule-to-close when
+// unset. The at-least-one rule is validated by the caller. A
+// present retry policy materializes Appendix B defaults (the
+// server is the authority; zero wire fields mean unset).
 func (a *ActivityAttributes) Normalize() {
 	if a.StartToCloseNs == 0 {
 		a.StartToCloseNs = a.ScheduleToCloseNs
@@ -128,4 +131,29 @@ func (a *ActivityAttributes) Normalize() {
 	if a.Priority == 0 {
 		a.Priority = 3
 	}
+	if a.RetryPolicy != nil {
+		policy := a.RetryPolicy
+		if policy.InitialIntervalNs == 0 {
+			policy.InitialIntervalNs = int64(time.Second)
+		}
+		if policy.BackoffCoefficient == 0 {
+			policy.BackoffCoefficient = 2.0
+		}
+		if policy.MaximumIntervalNs == 0 {
+			policy.MaximumIntervalNs = 100 * policy.InitialIntervalNs
+		}
+	}
+}
+
+// NextInterval computes the exact retry delay after the given
+// 1-based attempt failed (section 7.4): min(maximum interval,
+// initial · coefficient^(attempt-1)), no server jitter. The
+// cap comparison happens in float space so huge attempt counts
+// saturate at the maximum instead of overflowing.
+func (p *RetryPolicyState) NextInterval(attempt int32) time.Duration {
+	interval := float64(p.InitialIntervalNs) * math.Pow(p.BackoffCoefficient, float64(attempt-1))
+	if interval >= float64(p.MaximumIntervalNs) {
+		return time.Duration(p.MaximumIntervalNs)
+	}
+	return time.Duration(interval)
 }

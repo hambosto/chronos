@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 )
 
 // ErrPayloadValidation reports a payload conversion failure.
@@ -101,6 +102,12 @@ func (c JSONConverter) ToFailure(v any) (Payload, error) {
 		attrs := map[string]any{"message": err.Error()}
 		if typed, typedOK := err.(interface{ Type() string }); typedOK && typed.Type() != "" {
 			attrs["type"] = typed.Type()
+		}
+		if nonRetryable, nrOK := err.(interface{ IsNonRetryable() bool }); nrOK && nonRetryable.IsNonRetryable() {
+			attrs["non_retryable"] = true
+		}
+		if delay, delayOK := err.(interface{ NextRetryDelay() time.Duration }); delayOK && delay.NextRetryDelay() > 0 {
+			attrs["next_retry_delay_ns"] = int64(delay.NextRetryDelay())
 		}
 		data, marshalErr := json.Marshal(attrs)
 		if marshalErr != nil {
