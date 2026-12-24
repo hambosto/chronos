@@ -110,6 +110,7 @@ type Scheduler struct {
 	recordedMarkers []RecordedMarker
 	markerIndex     int
 	markerSeq       int
+	suppressedChanges map[string]bool
 	queryHandlers   map[string]QueryHandlerFunc
 	updateHandlers  map[string]UpdateHandlerEntry
 	commands        []Command
