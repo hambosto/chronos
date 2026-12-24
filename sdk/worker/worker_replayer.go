@@ -149,6 +149,7 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 	sched.SetRecordedActivities(r.RecordedActivitiesFromHistory(recordedEvents))
 	sched.SetRecordedTimers(r.RecordedTimersFromHistory(recordedEvents))
 	sched.SetRecordedSignals(r.RecordedSignalsFromHistory(recordedEvents))
+	sched.SetRecordedMarkers(r.RecordedMarkersFromHistory(recordedEvents))
 	var result any
 	var runErr error
 	returned := false
@@ -311,6 +312,31 @@ func (r *WorkflowReplayer) RecordedSignalsFromHistory(events []client.HistoryEve
 		}
 		out = append(out, workflow.RecordedSignal{
 			EventID: event.EventID, Name: attrs.Name, Input: []byte(attrs.Input),
+		})
+	}
+	return out
+}
+
+// RecordedMarkersFromHistory folds MarkerRecorded events
+// into the recorded-marker feeding list (section 7.3).
+// Shared by live task execution and replay.
+func (r *WorkflowReplayer) RecordedMarkersFromHistory(events []client.HistoryEvent) []workflow.RecordedMarker {
+	out := []workflow.RecordedMarker{}
+	for _, event := range events {
+		if event.Type != "MarkerRecorded" {
+			continue
+		}
+		var attrs struct {
+			MarkerName string          `json:"marker_name"`
+			Details    json.RawMessage `json:"details"`
+			Failure    json.RawMessage `json:"failure"`
+		}
+		if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+			continue
+		}
+		out = append(out, workflow.RecordedMarker{
+			EventID: event.EventID, Key: attrs.MarkerName, Name: attrs.MarkerName,
+			Details: []byte(attrs.Details), Failure: []byte(attrs.Failure),
 		})
 	}
 	return out

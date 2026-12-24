@@ -1,0 +1,155 @@
+package workflow
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+)
+
+// ErrMarkerMismatch reports a recorded marker whose details
+// do not match the value workflow code produced on replay
+// (section 7.3 non-determinism).
+var ErrMarkerMismatch = errors.New("workflow: marker mismatch")
+
+// RecordedMarker is one MarkerRecorded event already in
+// the delivered history (recorded-outcome feeding, section
+// 7.3): the worker builds these from history before running
+// workflow code.
+type RecordedMarker struct {
+	// Key is the marker identity (family:name) used for positional matching.
+	Key string
+	// EventID is the MarkerRecorded event ID.
+	EventID int64
+	// Name is the marker family name (RecordedEffect,
+	// RefreshableEffect, VersionGate, ...).
+	Name string
+	// Details is the recorded marker details payload.
+	Details []byte
+	// Failure is the recorded marker failure payload, when
+	// the marker recorded a failure.
+	Failure []byte
+}
+
+// Recorded runs fn once and records its result as a marker
+// (section 7.3): on replay the recorded value is fed back
+// and fn does NOT re-run. A marker recorded on an earlier
+// task is matched positionally by (name, sequence).
+func Recorded[T any](ctx Context, name string, fn func() (T, error)) (T, error) {
+	var zero T
+	scope, ok := ctx.(*SchedulerScope)
+	if !ok || scope.sched == nil {
+		return zero, ErrNoScheduler
+	}
+	sched := scope.sched
+	key := "RecordedEffect:" + name
+	if rec, found := sched.nextRecordedMarker(key); found {
+		var value T
+		if len(rec.Failure) > 0 && string(rec.Failure) != "null" {
+			return zero, fmt.Errorf("workflow: recorded effect %q failed: %s: %w", name, rec.Failure, ErrMarkerMismatch)
+		}
+		if err := json.Unmarshal(rec.Details, &value); err != nil {
+			return zero, fmt.Errorf("workflow: recorded effect %q decode: %w", name, err)
+		}
+		return value, nil
+	}
+	value, err := fn()
+	attrs := map[string]any{"marker_name": key}
+	if err != nil {
+		failureBytes, merr := json.Marshal(map[string]any{"message": err.Error()})
+		if merr != nil {
+			return zero, merr
+		}
+		attrs["failure"] = json.RawMessage(failureBytes)
+		attrs["details"] = json.RawMessage("null")
+	} else {
+		details, merr := json.Marshal(value)
+		if merr != nil {
+			return zero, merr
+		}
+		attrs["details"] = json.RawMessage(details)
+		attrs["failure"] = json.RawMessage("null")
+	}
+	encoded, merr := json.Marshal(attrs)
+	if merr != nil {
+		return zero, merr
+	}
+	sched.commands = append(sched.commands, Command{Kind: "RecordMarker", Attrs: encoded})
+	sched.markerSeq++
+	return value, err
+}
+
+// RecordedRefreshable runs fn and records its result,
+// re-running ONLY when the recorded details changed since
+// the last recorded value for this name (section 7.3):
+// replay feeds the recorded value when unchanged; a value
+// different from the last recorded one re-executes and
+// records a fresh marker.
+func RecordedRefreshable[T any](ctx Context, name string, fn func() (T, error)) (T, error) {
+	var zero T
+	scope, ok := ctx.(*SchedulerScope)
+	if !ok || scope.sched == nil {
+		return zero, ErrNoScheduler
+	}
+	sched := scope.sched
+	key := "RefreshableEffect:" + name
+	// Last recorded value for this name in this execution.
+	// (Positional consumption mirrors Recorded; the refresh
+	// check compares against it.)
+	if rec, found := sched.peekRecordedMarker(key); found {
+		var recordedValue T
+		if len(rec.Failure) == 0 || string(rec.Failure) == "null" {
+			if err := json.Unmarshal(rec.Details, &recordedValue); err == nil {
+				fresh, ferr := fn()
+				if ferr == nil {
+					freshBytes, _ := json.Marshal(fresh)
+					recordedBytes, _ := json.Marshal(recordedValue)
+					if string(freshBytes) == string(recordedBytes) {
+						sched.consumeRecordedMarker(key)
+						return recordedValue, nil
+					}
+					// Changed: fall through to record fresh.
+					sched.consumeRecordedMarker(key)
+					attrs := map[string]any{
+						"marker_name": key,
+						"details":     json.RawMessage(freshBytes),
+						"failure":     json.RawMessage("null"),
+					}
+					encoded, merr := json.Marshal(attrs)
+					if merr != nil {
+						return zero, merr
+					}
+					sched.commands = append(sched.commands, Command{Kind: "RecordMarker", Attrs: encoded})
+					sched.markerSeq++
+					return fresh, nil
+				}
+				// fn errored on refresh-check: feed recorded.
+				sched.consumeRecordedMarker(key)
+				return recordedValue, nil
+			}
+		}
+	}
+	value, err := fn()
+	attrs := map[string]any{"marker_name": key}
+	if err != nil {
+		failureBytes, merr := json.Marshal(map[string]any{"message": err.Error()})
+		if merr != nil {
+			return zero, merr
+		}
+		attrs["failure"] = json.RawMessage(failureBytes)
+		attrs["details"] = json.RawMessage("null")
+	} else {
+		details, merr := json.Marshal(value)
+		if merr != nil {
+			return zero, merr
+		}
+		attrs["details"] = json.RawMessage(details)
+		attrs["failure"] = json.RawMessage("null")
+	}
+	encoded, merr := json.Marshal(attrs)
+	if merr != nil {
+		return zero, merr
+	}
+	sched.commands = append(sched.commands, Command{Kind: "RecordMarker", Attrs: encoded})
+	sched.markerSeq++
+	return value, err
+}

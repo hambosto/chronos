@@ -105,6 +105,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		timerCancels := map[int]TimerCancelAttributes{}
 		updateResponses := map[string][]CommandResponse{}
 		updateOrder := []string{}
+		markers := map[int]MarkerAttributes{}
 		batchActivities := map[string]bool{}
 		batchTimers := map[string]bool{}
 		batchTimerCancels := map[string]bool{}
@@ -204,6 +205,12 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 				updateResponses[command.UpdateID] = append(updateResponses[command.UpdateID], CommandResponse{
 					Outcome: command.Outcome, Result: command.Result, Failure: command.Failure,
 				})
+			case "RecordMarker":
+				attrs, err := command.MarkerAttributes()
+				if err != nil {
+					return err
+				}
+				markers[index] = attrs
 			default:
 				return fmt.Errorf("execution: %w: %s", ErrInvalidCommand, command.Kind)
 			}
@@ -601,6 +608,30 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 				nextID++
 				historyLen++
 				historyBytes += int64(len("{}"))
+			case "RecordMarker":
+				attrs := markers[index]
+				data, err := json.Marshal(struct {
+					MarkerName                   string            `json:"marker_name"`
+					Details                      json.RawMessage   `json:"details"`
+					Header                       map[string]string `json:"header"`
+					Failure                      json.RawMessage   `json:"failure"`
+					WorkflowTaskCompletedEventID int64             `json:"workflow_task_completed_event_id"`
+				}{
+					MarkerName: attrs.Name, Details: attrs.Details,
+					Header: attrs.Headers, Failure: attrs.Failure,
+					WorkflowTaskCompletedEventID: completedEventID,
+				})
+				if err != nil {
+					return fmt.Errorf("execution: marker data: %w", err)
+				}
+				batch = append(batch, persistence.Event{
+					NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
+					RunID: decoded.RunID, EventID: nextID, Type: EventMarkerRecorded,
+					Timestamp: now, Data: data,
+				})
+				nextID++
+				historyLen++
+				historyBytes += int64(len(data))
 			case "UpdateResponse":
 				// Applied after the command loop (acceptance
 				// and completion events append in batch

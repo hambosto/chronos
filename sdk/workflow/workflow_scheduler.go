@@ -107,6 +107,9 @@ type Scheduler struct {
 	timerIndex      int
 	recordedSignals []RecordedSignal
 	signalChannels  map[string]*SignalChannel
+	recordedMarkers []RecordedMarker
+	markerIndex     int
+	markerSeq       int
 	queryHandlers   map[string]QueryHandlerFunc
 	updateHandlers  map[string]UpdateHandlerEntry
 	commands        []Command
@@ -121,6 +124,7 @@ func NewScheduler(info ExecutionInfo, now time.Time) *Scheduler {
 		sched: coroutine.New(), info: info, now: now,
 		recorded: []RecordedActivity{}, recordedTimers: []RecordedTimer{},
 		recordedSignals: []RecordedSignal{}, signalChannels: map[string]*SignalChannel{},
+		recordedMarkers: []RecordedMarker{},
 		queryHandlers:  map[string]QueryHandlerFunc{},
 		updateHandlers: map[string]UpdateHandlerEntry{},
 		commands:       []Command{}, pendingCancels: map[string]bool{},
@@ -169,6 +173,59 @@ func (s *Scheduler) SetRecordedSignals(recorded []RecordedSignal) {
 	if s.recordedSignals == nil {
 		s.recordedSignals = []RecordedSignal{}
 	}
+}
+
+// SetRecordedMarkers installs the recorded-marker feeding
+// list built from delivered history (section 7.3). Defensive
+// copy.
+func (s *Scheduler) SetRecordedMarkers(recorded []RecordedMarker) {
+	s.recordedMarkers = slices.Clone(recorded)
+	if s.recordedMarkers == nil {
+		s.recordedMarkers = []RecordedMarker{}
+	}
+	s.markerIndex = 0
+}
+
+// nextRecordedMarker consumes the next recorded marker when
+// its key matches (positional feeding, section 7.3).
+func (s *Scheduler) nextRecordedMarker(key string) (RecordedMarker, bool) {
+	if s.markerIndex >= len(s.recordedMarkers) {
+		return RecordedMarker{}, false
+	}
+	rec := s.recordedMarkers[s.markerIndex]
+	if rec.Key != key {
+		return RecordedMarker{}, false
+	}
+	s.markerIndex++
+	return rec, true
+}
+
+// peekRecordedMarker returns the next recorded marker for
+// key without consuming it when it does not match (absent
+// returns false).
+func (s *Scheduler) peekRecordedMarker(key string) (RecordedMarker, bool) {
+	if s.markerIndex >= len(s.recordedMarkers) {
+		return RecordedMarker{}, false
+	}
+	rec := s.recordedMarkers[s.markerIndex]
+	if rec.Key != key {
+		return RecordedMarker{}, false
+	}
+	return rec, true
+}
+
+// consumeRecordedMarker advances past the next marker when
+// it matches key.
+func (s *Scheduler) consumeRecordedMarker(key string) {
+	if s.markerIndex < len(s.recordedMarkers) && s.recordedMarkers[s.markerIndex].Key == key {
+		s.markerIndex++
+	}
+}
+
+// UnconsumedMarkers reports recorded markers workflow code
+// never reached (replay mismatch detection, section 7.3).
+func (s *Scheduler) UnconsumedMarkers() int {
+	return len(s.recordedMarkers) - s.markerIndex
 }
 
 // UnconsumedTimers reports recorded timers workflow code
