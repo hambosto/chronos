@@ -166,22 +166,22 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 			Timestamp: now, Data: []byte(`{}`),
 		},
 	}
-	if appendErr := tx.AppendEvents(ctx, batch); appendErr != nil {
-		return appendErr
+	if err := tx.AppendEvents(ctx, batch); err != nil {
+		return err
 	}
-	if insertErr := tx.InsertQueueTask(ctx, QueueTask{
+	if err := tx.InsertQueueTask(ctx, QueueTask{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: scheduledID, Attempt: state.Attempt + 1,
 		Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
-	}); insertErr != nil {
-		return insertErr
+	}); err != nil {
+		return err
 	}
-	if recordErr := tx.RecordQueueEvent(ctx, QueueEvent{
+	if err := tx.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		Event: "add", At: now,
-	}); recordErr != nil {
-		return recordErr
+	}); err != nil {
+		return err
 	}
 	previousVersion := row.DBVersion
 	row.DBVersion++

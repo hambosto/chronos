@@ -98,8 +98,8 @@ func (s *Service) Terminate(ctx context.Context, tx Tx, in TerminateRequest) err
 	historySize := row.HistoryBytes
 	catalog.HistoryLength = &historyLen
 	catalog.HistorySizeBytes = &historySize
-	if updateErr := tx.UpdateCatalog(ctx, catalog); updateErr != nil {
-		return updateErr
+	if err := tx.UpdateCatalog(ctx, catalog); err != nil {
+		return err
 	}
 	current, err := tx.LockCurrent(ctx, CurrentKey{
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID,

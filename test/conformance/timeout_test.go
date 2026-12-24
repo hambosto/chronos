@@ -470,8 +470,8 @@ func TestConformance_A02_timer_restart(t *testing.T) {
 	h := NewHarness(t, addr)
 	ctx := h.Context()
 	runCtx1, runCancel1 := context.WithCancel(ctx)
-	firstErr := make(chan error, 1)
-	go func() { firstErr <- h.Server().Run(runCtx1) }()
+	runErr1 := make(chan error, 1)
+	go func() { runErr1 <- h.Server().Run(runCtx1) }()
 	for i := 0; i < 50; i++ {
 		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
 		if dialErr == nil {
@@ -542,7 +542,7 @@ func TestConformance_A02_timer_restart(t *testing.T) {
 	}
 	runCancel1()
 	select {
-	case <-firstErr:
+	case <-runErr1:
 	case <-time.After(15 * time.Second):
 		t.Fatal("server1 did not stop")
 	}
@@ -560,12 +560,12 @@ func TestConformance_A02_timer_restart(t *testing.T) {
 		t.Fatalf("server2 New: %v", err)
 	}
 	runCtx2, runCancel2 := context.WithCancel(ctx)
-	secondErr := make(chan error, 1)
-	go func() { secondErr <- server2.Run(runCtx2) }()
+	runErr2 := make(chan error, 1)
+	go func() { runErr2 <- server2.Run(runCtx2) }()
 	t.Cleanup(func() {
 		runCancel2()
 		select {
-		case <-secondErr:
+		case <-runErr2:
 		case <-time.After(10 * time.Second):
 			t.Error("server2 did not stop")
 		}

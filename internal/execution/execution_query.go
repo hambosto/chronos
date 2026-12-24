@@ -100,15 +100,15 @@ func (s *Service) QueryWorkflow(ctx context.Context, in QueryRequest) (QueryOutc
 	defer s.UnregisterQueryWaiter(in.QueryID)
 	var direct *QueryOutcome
 	err = s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, signalErr := s.SignalTarget(ctx, tx, SignalRequest{
+		row, err := s.SignalTarget(ctx, tx, SignalRequest{
 			NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
 		})
-		if signalErr != nil {
-			return signalErr
+		if err != nil {
+			return err
 		}
-		mutable, decodeErr := DecodeMutableState(row.MutableState)
-		if decodeErr != nil {
-			return decodeErr
+		mutable, err := DecodeMutableState(row.MutableState)
+		if err != nil {
+			return err
 		}
 		if in.Type == "__chronos_metadata" {
 			answer := row.UserMetadata
@@ -136,22 +136,22 @@ func (s *Service) QueryWorkflow(ctx context.Context, in QueryRequest) (QueryOutc
 			// through a phantom queue row (no lifecycle
 			// events append, section 7.6).
 			mutable.BufferedQuery = buffered
-			if insertErr := tx.InsertQueueTask(ctx, QueueTask{
+			if err := tx.InsertQueueTask(ctx, QueueTask{
 				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 				WorkflowID: row.WorkflowID, RunID: row.RunID,
 				ScheduledEventID: row.NextEventID, Attempt: 1,
 				Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
-			}); insertErr != nil {
-				return insertErr
+			}); err != nil {
+				return err
 			}
-			if recordErr := tx.RecordQueueEvent(ctx, QueueEvent{
+			if err := tx.RecordQueueEvent(ctx, QueueEvent{
 				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 				Event: "add", At: now,
-			}); recordErr != nil {
-				return recordErr
+			}); err != nil {
+				return err
 			}
-			if persistErr := s.PersistQueryBuffer(ctx, tx, row, mutable); persistErr != nil {
-				return persistErr
+			if err := s.PersistQueryBuffer(ctx, tx, row, mutable); err != nil {
+				return err
 			}
 			return tx.NotifyTasks(ctx, row.TaskQueue)
 		}
@@ -171,37 +171,37 @@ func (s *Service) QueryWorkflow(ctx context.Context, in QueryRequest) (QueryOutc
 			}
 			scheduledEvent = &event
 			mutable.AppendEventRef(row.NextEventID, EventWorkflowTaskScheduled)
-			if insertErr := tx.InsertQueueTask(ctx, QueueTask{
+			if err := tx.InsertQueueTask(ctx, QueueTask{
 				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 				WorkflowID: row.WorkflowID, RunID: row.RunID,
 				ScheduledEventID: row.NextEventID, Attempt: 1,
 				Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
-			}); insertErr != nil {
-				return insertErr
+			}); err != nil {
+				return err
 			}
-			if recordErr := tx.RecordQueueEvent(ctx, QueueEvent{
+			if err := tx.RecordQueueEvent(ctx, QueueEvent{
 				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 				Event: "add", At: now,
-			}); recordErr != nil {
-				return recordErr
+			}); err != nil {
+				return err
 			}
 		}
 		if scheduledEvent != nil {
-			if appendErr := tx.AppendEvents(ctx, []persistence.Event{*scheduledEvent}); appendErr != nil {
-				return appendErr
+			if err := tx.AppendEvents(ctx, []persistence.Event{*scheduledEvent}); err != nil {
+				return err
 			}
 			row.NextEventID++
 			row.HistoryLength++
 			row.HistoryBytes += 2
 		}
-		if persistErr := s.PersistQueryBuffer(ctx, tx, row, mutable); persistErr != nil {
-			return persistErr
+		if err := s.PersistQueryBuffer(ctx, tx, row, mutable); err != nil {
+			return err
 		}
 		if scheduledEvent != nil {
-			if syncErr := s.SyncCatalog(ctx, tx, CatalogKey{
+			if err := s.SyncCatalog(ctx, tx, CatalogKey{
 				NamespaceID: row.NamespaceID, RunID: row.RunID,
-			}, row.HistoryLength, row.HistoryBytes, "", nil); syncErr != nil {
-				return syncErr
+			}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
+				return err
 			}
 			return tx.NotifyTasks(ctx, row.TaskQueue)
 		}
@@ -224,15 +224,15 @@ func (s *Service) QueryWorkflow(ctx context.Context, in QueryRequest) (QueryOutc
 		// later query is not stuck behind it. Cleanup is
 		// best-effort; the caller sees its own ctx error.
 		if cleanupErr := s.persistence.Transact(context.WithoutCancel(ctx), func(ctx context.Context, tx Tx) error {
-			row, signalErr := s.SignalTarget(ctx, tx, SignalRequest{
+			row, err := s.SignalTarget(ctx, tx, SignalRequest{
 				NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
 			})
-			if signalErr != nil {
-				return signalErr
+			if err != nil {
+				return err
 			}
-			mutable, decodeErr := DecodeMutableState(row.MutableState)
-			if decodeErr != nil {
-				return decodeErr
+			mutable, err := DecodeMutableState(row.MutableState)
+			if err != nil {
+				return err
 			}
 			if mutable.BufferedQuery == nil || mutable.BufferedQuery.QueryID != in.QueryID {
 				return nil
@@ -258,18 +258,18 @@ func (s *Service) CompleteQueryTask(ctx context.Context, in CompleteQueryRequest
 		return err
 	}
 	err = s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, lockErr := tx.LockExecution(ctx, Key{
+		row, err := tx.LockExecution(ctx, Key{
 			NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
 		})
-		if lockErr != nil {
-			if errors.Is(lockErr, persistence.ErrNoRows) {
+		if err != nil {
+			if errors.Is(err, persistence.ErrNoRows) {
 				return ErrQueryNotFound
 			}
-			return fmt.Errorf("execution: lock execution: %w", lockErr)
+			return fmt.Errorf("execution: lock execution: %w", err)
 		}
-		mutable, lockErr := DecodeMutableState(row.MutableState)
-		if lockErr != nil {
-			return lockErr
+		mutable, err := DecodeMutableState(row.MutableState)
+		if err != nil {
+			return err
 		}
 		if mutable.BufferedQuery == nil || mutable.BufferedQuery.QueryID != in.QueryID {
 			return ErrQueryNotFound

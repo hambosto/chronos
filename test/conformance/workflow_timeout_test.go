@@ -266,8 +266,8 @@ func TestConformance_W13_timeouts_restart(t *testing.T) {
 	h := NewHarness(t, addr)
 	ctx := h.Context()
 	runCtx1, runCancel1 := context.WithCancel(ctx)
-	firstErr := make(chan error, 1)
-	go func() { firstErr <- h.Server().Run(runCtx1) }()
+	runErr1 := make(chan error, 1)
+	go func() { runErr1 <- h.Server().Run(runCtx1) }()
 	for i := 0; i < 50; i++ {
 		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
 		if dialErr == nil {
@@ -290,7 +290,7 @@ func TestConformance_W13_timeouts_restart(t *testing.T) {
 	}
 	// Stop the server before the due time; let it pass while
 	// down; the replacement server fires the overdue row.
-	h.StopTimerServer(runCancel1, firstErr)
+	h.StopTimerServer(runCancel1, runErr1)
 	time.Sleep(3500 * time.Millisecond)
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
 		"persistence.dsn": h.DSN(),
@@ -305,9 +305,9 @@ func TestConformance_W13_timeouts_restart(t *testing.T) {
 		t.Fatalf("server2 New: %v", err)
 	}
 	runCtx2, runCancel2 := context.WithCancel(ctx)
-	secondErr := make(chan error, 1)
-	go func() { secondErr <- server2.Run(runCtx2) }()
-	t.Cleanup(func() { h.StopTimerServer(runCancel2, secondErr) })
+	runErr2 := make(chan error, 1)
+	go func() { runErr2 <- server2.Run(runCtx2) }()
+	t.Cleanup(func() { h.StopTimerServer(runCancel2, runErr2) })
 	for i := 0; i < 50; i++ {
 		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
 		if dialErr == nil {

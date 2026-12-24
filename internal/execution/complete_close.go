@@ -76,22 +76,22 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, tx Tx, row Executio
 	nextID++
 	historyLen++
 	historyBytes += 2
-	if insertErr := tx.InsertQueueTask(ctx, QueueTask{
+	if err := tx.InsertQueueTask(ctx, QueueTask{
 		NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
 		ScheduledEventID: scheduledID, Attempt: state.Attempt + 1,
 		Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
-	}); insertErr != nil {
-		return insertErr
+	}); err != nil {
+		return err
 	}
-	if recordErr := tx.RecordQueueEvent(ctx, QueueEvent{
+	if err := tx.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		Event: "add", At: now,
-	}); recordErr != nil {
-		return recordErr
+	}); err != nil {
+		return err
 	}
-	if appendErr := tx.AppendEvents(ctx, batch); appendErr != nil {
-		return appendErr
+	if err := tx.AppendEvents(ctx, batch); err != nil {
+		return err
 	}
 	previousVersion := row.DBVersion
 	row.DBVersion++
@@ -170,13 +170,13 @@ func (s *Service) ScheduleNextTask(ctx context.Context, tx Tx, row Execution, mu
 	nextID++
 	historyLen++
 	historyBytes += 2
-	if insertErr := tx.InsertQueueTask(ctx, QueueTask{
+	if err := tx.InsertQueueTask(ctx, QueueTask{
 		NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
 		ScheduledEventID: scheduledID, Attempt: attempt,
 		Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
-	}); insertErr != nil {
-		return nil, 0, 0, 0, insertErr
+	}); err != nil {
+		return nil, 0, 0, 0, err
 	}
 	if err := tx.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,

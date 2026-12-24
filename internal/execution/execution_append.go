@@ -86,8 +86,8 @@ func (s *Service) AppendEvents(ctx context.Context, in AppendRequest) error {
 		if verdict := limits.CheckHistorySize(historyBytes); verdict.Level == settings.LevelError {
 			return fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 		}
-		if appendErr := tx.AppendEvents(ctx, batch); appendErr != nil {
-			return appendErr
+		if err := tx.AppendEvents(ctx, batch); err != nil {
+			return err
 		}
 		// Fold the appended events into persisted mutable state in the
 		// same transaction (never append events without state).
@@ -153,8 +153,8 @@ func (s *Service) VerifyMutableState(ctx context.Context, in VerifyRequest) erro
 			}
 			for _, event := range page {
 				var attrs map[string]any
-				if unmarshalErr := json.Unmarshal(event.Data, &attrs); unmarshalErr != nil {
-					return fmt.Errorf("execution: decode event %d: %w", event.EventID, unmarshalErr)
+				if err := json.Unmarshal(event.Data, &attrs); err != nil {
+					return fmt.Errorf("execution: decode event %d: %w", event.EventID, err)
 				}
 				if event.Type == EventExecutionStarted {
 					if v, ok := attrs["identity"].(string); ok {

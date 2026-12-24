@@ -44,11 +44,11 @@ func TestGatewayLifecycle(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Errorf("health via httptest = %d, want 200", resp.StatusCode)
 	}
-	if _, discardErr := io.Copy(io.Discard, resp.Body); discardErr != nil {
-		t.Fatal(discardErr)
+	if _, err := io.Copy(io.Discard, resp.Body); err != nil {
+		t.Fatal(err)
 	}
-	if closeErr := resp.Body.Close(); closeErr != nil {
-		t.Fatal(closeErr)
+	if err := resp.Body.Close(); err != nil {
+		t.Fatal(err)
 	}
 	ts.Close()
 
@@ -58,15 +58,15 @@ func TestGatewayLifecycle(t *testing.T) {
 	go func() { done <- server.ListenAndServe() }()
 	drainCtx, drainCancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer drainCancel()
-	if shutdownErr := server.Shutdown(drainCtx, 5*time.Second); shutdownErr != nil {
-		t.Errorf("Shutdown err = %v, want nil", shutdownErr)
+	if err := server.Shutdown(drainCtx, 5*time.Second); err != nil {
+		t.Errorf("Shutdown err = %v, want nil", err)
 	}
 	select {
-	case doneErr := <-done:
-		if doneErr != nil && doneErr.Error() != "http: Server closed" {
+	case err := <-done:
+		if err != nil && err.Error() != "http: Server closed" {
 			// ListenAndServe returns ErrServerClosed after Shutdown;
 			// accept either nil-equivalent or that error.
-			t.Logf("ListenAndServe returned: %v", doneErr)
+			t.Logf("ListenAndServe returned: %v", err)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("ListenAndServe did not return after Shutdown")

@@ -149,10 +149,10 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 			}
 		} else if handler, ok := sched.QueryHandlerFor(task.QueryType); !ok {
 			handlerErr = fmt.Errorf("%w for %q", ErrQueryHandlerNotRegistered, task.QueryType)
-		} else if queryAnswer, herr := w.RunQueryHandler(handler, task.QueryInput.Data); herr != nil {
+		} else if result, herr := w.RunQueryHandler(handler, task.QueryInput.Data); herr != nil {
 			handlerErr = herr
 		} else {
-			answer, err = w.client.Converter().ToPayload(queryAnswer)
+			answer, err = w.client.Converter().ToPayload(result)
 			if err != nil {
 				return fmt.Errorf("worker: encode query answer: %w", err)
 			}
@@ -212,7 +212,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 			})
 			continue
 		}
-		updateResult, handlerErr := sched.RunUpdateHandler(entry, delivery.Input.Data)
+		result, handlerErr := sched.RunUpdateHandler(entry, delivery.Input.Data)
 		if handlerErr != nil && errors.Is(handlerErr, workflow.ErrUpdateRejected) {
 			failure, ferr := w.UpdateFailurePayload(handlerErr)
 			if ferr != nil {
@@ -239,7 +239,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 			})
 			continue
 		}
-		resultPayload, err := w.client.Converter().ToPayload(updateResult)
+		resultPayload, err := w.client.Converter().ToPayload(result)
 		if err != nil {
 			return fmt.Errorf("worker: encode update result: %w", err)
 		}

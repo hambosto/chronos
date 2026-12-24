@@ -131,15 +131,15 @@ func (s *Service) UpdateWorkflow(ctx context.Context, in UpdateRequest) (UpdateR
 	defer s.UnregisterUpdateWaiter(in.UpdateID)
 	alreadyAccepted := &UpdateResponse{}
 	err = s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, signalErr := s.SignalTarget(ctx, tx, SignalRequest{
+		row, err := s.SignalTarget(ctx, tx, SignalRequest{
 			NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
 		})
-		if signalErr != nil {
-			return signalErr
+		if err != nil {
+			return err
 		}
-		mutable, decodeErr := DecodeMutableState(row.MutableState)
-		if decodeErr != nil {
-			return decodeErr
+		mutable, err := DecodeMutableState(row.MutableState)
+		if err != nil {
+			return err
 		}
 		if slices.ContainsFunc(mutable.PendingUpdates, func(p PendingUpdate) bool {
 			return p.UpdateID == in.UpdateID
@@ -187,33 +187,33 @@ func (s *Service) UpdateWorkflow(ctx context.Context, in UpdateRequest) (UpdateR
 		if pendingScheduled == 0 && !started {
 			scheduledEvent = true
 			mutable.AppendEventRef(row.NextEventID, EventWorkflowTaskScheduled)
-			if appendErr := tx.AppendEvents(ctx, []persistence.Event{{
+			if err := tx.AppendEvents(ctx, []persistence.Event{{
 				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 				EventID: row.NextEventID, Type: EventWorkflowTaskScheduled,
 				Timestamp: now, Data: []byte(`{}`),
-			}}); appendErr != nil {
-				return appendErr
+			}}); err != nil {
+				return err
 			}
-			if insertErr := tx.InsertQueueTask(ctx, QueueTask{
+			if err := tx.InsertQueueTask(ctx, QueueTask{
 				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 				WorkflowID: row.WorkflowID, RunID: row.RunID,
 				ScheduledEventID: row.NextEventID, Attempt: 1,
 				Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
-			}); insertErr != nil {
-				return insertErr
+			}); err != nil {
+				return err
 			}
 			row.NextEventID++
 			row.HistoryLength++
 			row.HistoryBytes += 2
 		}
-		if persistErr := s.PersistQueryBuffer(ctx, tx, row, mutable); persistErr != nil {
-			return persistErr
+		if err := s.PersistQueryBuffer(ctx, tx, row, mutable); err != nil {
+			return err
 		}
 		if scheduledEvent {
-			if syncErr := s.SyncCatalog(ctx, tx, CatalogKey{
+			if err := s.SyncCatalog(ctx, tx, CatalogKey{
 				NamespaceID: row.NamespaceID, RunID: row.RunID,
-			}, row.HistoryLength, row.HistoryBytes, "", nil); syncErr != nil {
-				return syncErr
+			}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
+				return err
 			}
 			return tx.NotifyTasks(ctx, row.TaskQueue)
 		}
@@ -276,15 +276,15 @@ func (s *Service) PollUpdate(ctx context.Context, in UpdateRequest) (UpdateRespo
 	}
 	resp := UpdateResponse{UpdateID: in.UpdateID}
 	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, signalErr := s.SignalTarget(ctx, tx, SignalRequest{
+		row, err := s.SignalTarget(ctx, tx, SignalRequest{
 			NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
 		})
-		if signalErr != nil {
-			return signalErr
+		if err != nil {
+			return err
 		}
-		mutable, decodeErr := DecodeMutableState(row.MutableState)
-		if decodeErr != nil {
-			return decodeErr
+		mutable, err := DecodeMutableState(row.MutableState)
+		if err != nil {
+			return err
 		}
 		resp.Stage = UpdateStageAdmitted
 		if slices.ContainsFunc(mutable.PendingUpdates, func(p PendingUpdate) bool {

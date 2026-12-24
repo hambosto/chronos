@@ -65,8 +65,8 @@ func SeedBootstrapAdminKey(ctx context.Context, svc *authentication.Service) err
 	envKey := os.Getenv("CHRONOS_BOOTSTRAP_ADMIN_KEY")
 	if envKey == "" {
 		raw := make([]byte, 32)
-		if _, readErr := rand.Read(raw); readErr != nil {
-			return fmt.Errorf("bootstrap: admin key: %w", readErr)
+		if _, err := rand.Read(raw); err != nil {
+			return fmt.Errorf("bootstrap: admin key: %w", err)
 		}
 		envKey = base64.RawURLEncoding.EncodeToString(raw)
 		fmt.Fprintln(os.Stderr, "chronos bootstrap admin key (print once):", envKey)
