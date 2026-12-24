@@ -128,17 +128,29 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 	if err != nil {
 		return err
 	}
-	data := []byte(`{}`)
-	if cause != "" {
-		encodedData, err := json.Marshal(struct {
-			ScheduledEventID int64  `json:"scheduled_event_id"`
-			Attempt          int32  `json:"attempt"`
-			Cause            string `json:"cause"`
-		}{ScheduledEventID: state.ScheduledEventID, Attempt: state.Attempt, Cause: cause})
-		if err != nil {
-			return fmt.Errorf("execution: failure data: %w", err)
-		}
-		data = encodedData
+	// Appendix C field shapes: both events carry scheduled
+	// and started IDs; timed-out adds timeout_type (the
+	// task's start-to-close bound), failed adds cause,
+	// identity, and the reset-linkage fields (populated by
+	// reset, M7 — null until then).
+	attrs := map[string]any{
+		"scheduled_event_id": state.ScheduledEventID,
+		"started_event_id":   state.StartedEventID,
+	}
+	if eventType == EventWorkflowTaskTimedOut {
+		attrs["timeout_type"] = TimeoutKindStartToClose
+	} else {
+		attrs["attempt"] = state.Attempt
+		attrs["cause"] = cause
+		attrs["failure"] = nil
+		attrs["identity"] = mutable.Identity
+		attrs["base_run_id"] = nil
+		attrs["new_run_id"] = nil
+		attrs["fork_event_version"] = nil
+	}
+	data, err := json.Marshal(attrs)
+	if err != nil {
+		return fmt.Errorf("execution: task outcome data: %w", err)
 	}
 	failedID := row.NextEventID
 	scheduledID := failedID + 1

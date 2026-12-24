@@ -164,6 +164,14 @@ type WorkflowOptions struct {
 	// TaskTimeout bounds one workflow task; 0 means the server
 	// default (10s, capped 120s at the engine).
 	TaskTimeout time.Duration
+	// ExecutionTimeout bounds the whole execution chain
+	// including retries and rollovers (Appendix B); 0 means
+	// unlimited. Firing closes the chain with
+	// ExecutionTimedOut.
+	ExecutionTimeout time.Duration
+	// RunTimeout bounds one run; 0 means the execution
+	// timeout (Appendix B).
+	RunTimeout time.Duration
 }
 
 // WorkflowHandle identifies one started execution.
@@ -257,15 +265,17 @@ func (c *Client) ExecuteWorkflow(ctx context.Context, opts WorkflowOptions) (*Wo
 		return nil, err
 	}
 	runID, err := c.wire.StartWorkflow(callCtx, wire.StartRequest{
-		Namespace:          c.opts.Namespace,
-		WorkflowID:         opts.ID,
-		TaskQueue:          opts.TaskQueue,
-		WorkflowType:       opts.WorkflowType,
-		InputMetadata:      input.Metadata,
-		InputData:          input.Data,
-		RequestID:          opts.RequestID,
-		Identity:           c.opts.Identity,
-		TaskTimeoutSeconds: int64(opts.TaskTimeout / time.Second),
+		Namespace:               c.opts.Namespace,
+		WorkflowID:              opts.ID,
+		TaskQueue:               opts.TaskQueue,
+		WorkflowType:            opts.WorkflowType,
+		InputMetadata:           input.Metadata,
+		InputData:               input.Data,
+		RequestID:               opts.RequestID,
+		Identity:                c.opts.Identity,
+		TaskTimeoutSeconds:      int64(opts.TaskTimeout / time.Second),
+		ExecutionTimeoutSeconds: int64(opts.ExecutionTimeout / time.Second),
+		RunTimeoutSeconds:       int64(opts.RunTimeout / time.Second),
 	})
 	if err != nil {
 		return nil, c.TranslateError(err)

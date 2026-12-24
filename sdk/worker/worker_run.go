@@ -105,8 +105,21 @@ func (w *Worker) Run(ctx context.Context) error {
 			execCtx, execCancel = context.WithTimeout(runCtx, task.TaskTimeout)
 		}
 		err = w.ExecuteTask(execCtx, task)
+		// The task blew its start-to-close bound (section
+		// 7.2.6): record WorkflowTaskTimedOut so the server
+		// reschedules the next attempt immediately.
+		timedOut := err != nil && execCancel != nil &&
+			errors.Is(execCtx.Err(), context.DeadlineExceeded) && runCtx.Err() == nil
 		if execCancel != nil {
 			execCancel()
+		}
+		if timedOut {
+			if terr := w.client.TimeoutWorkflowTask(runCtx, task.Token); terr != nil {
+				w.logger.Error("record workflow task timeout failed",
+					zap.String("workflow_id", task.WorkflowID),
+					zap.String("run_id", task.RunID),
+					zap.Error(terr))
+			}
 		}
 		if err != nil {
 			w.logger.Error("workflow task execution failed",

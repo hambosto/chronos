@@ -16,6 +16,11 @@ type TerminateRequest struct {
 	Execution Execution
 	Status    string
 	Reason    string
+	// EventType overrides the terminal event type (empty
+	// keeps ExecutionTerminated); EventData overrides the
+	// event data (empty keeps the reason/status shape).
+	EventType string
+	EventData []byte
 }
 
 // CloseRequest identifies one execution closed by CloseExecution.
@@ -37,9 +42,17 @@ func (s *Service) Terminate(ctx context.Context, tx Tx, in TerminateRequest) err
 		return ErrExecutionClosed
 	}
 	now := tx.Now()
-	reasonData, err := json.Marshal(map[string]any{"reason": in.Reason, "status": in.Status})
-	if err != nil {
-		return fmt.Errorf("execution: terminated data: %w", err)
+	eventType := in.EventType
+	if eventType == "" {
+		eventType = EventExecutionTerminated
+	}
+	eventData := in.EventData
+	if len(eventData) == 0 {
+		var err error
+		eventData, err = json.Marshal(map[string]any{"reason": in.Reason, "status": in.Status})
+		if err != nil {
+			return fmt.Errorf("execution: terminated data: %w", err)
+		}
 	}
 	row := in.Execution
 	row.State = StateClosed
@@ -47,12 +60,12 @@ func (s *Service) Terminate(ctx context.Context, tx Tx, in TerminateRequest) err
 	row.CloseTime = &now
 	row.NextEventID++
 	row.HistoryLength++
-	row.HistoryBytes += int64(len(reasonData))
+	row.HistoryBytes += int64(len(eventData))
 	row.DbVersion++
 	if err := tx.AppendEvents(ctx, []persistence.Event{{
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-		EventID: in.Execution.NextEventID, Type: EventExecutionTerminated,
-		Timestamp: now, Data: reasonData,
+		EventID: in.Execution.NextEventID, Type: eventType,
+		Timestamp: now, Data: eventData,
 	}}); err != nil {
 		return err
 	}
@@ -68,7 +81,7 @@ func (s *Service) Terminate(ctx context.Context, tx Tx, in TerminateRequest) err
 	}
 	// Fold the terminal event into persisted mutable state.
 	if mutable, decodeErr := DecodeMutableState(row.MutableState); decodeErr == nil {
-		mutable.AppendEventRef(in.Execution.NextEventID, EventExecutionTerminated)
+		mutable.AppendEventRef(in.Execution.NextEventID, eventType)
 		encoded, merr := mutable.Encode()
 		if merr != nil {
 			return fmt.Errorf("execution: marshal mutable state: %w", merr)

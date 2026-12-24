@@ -119,29 +119,33 @@ func (w *Wire) Translate(err error) error {
 
 // StartRequest carries one workflow start (plain values).
 type StartRequest struct {
-	Namespace          string
-	WorkflowID         string
-	TaskQueue          string
-	WorkflowType       string
-	InputMetadata      map[string]string
-	InputData          []byte
-	RequestID          string
-	Identity           string
-	TaskTimeoutSeconds int64
+	Namespace               string
+	WorkflowID              string
+	TaskQueue               string
+	WorkflowType            string
+	InputMetadata           map[string]string
+	InputData               []byte
+	RequestID               string
+	Identity                string
+	TaskTimeoutSeconds      int64
+	ExecutionTimeoutSeconds int64
+	RunTimeoutSeconds       int64
 }
 
 // StartWorkflow starts a workflow and returns the run ID.
 func (w *Wire) StartWorkflow(ctx context.Context, req StartRequest) (string, error) {
 	workflowClient, _ := w.Clients()
 	resp, err := workflowClient.StartWorkflow(ctx, &chronos.StartWorkflowRequest{
-		Namespace:          req.Namespace,
-		WorkflowId:         req.WorkflowID,
-		TaskQueue:          req.TaskQueue,
-		WorkflowType:       req.WorkflowType,
-		Input:              &chronos.Payload{Metadata: req.InputMetadata, Data: req.InputData},
-		RequestId:          req.RequestID,
-		Identity:           req.Identity,
-		TaskTimeoutSeconds: req.TaskTimeoutSeconds,
+		Namespace:               req.Namespace,
+		WorkflowId:              req.WorkflowID,
+		TaskQueue:               req.TaskQueue,
+		WorkflowType:            req.WorkflowType,
+		Input:                   &chronos.Payload{Metadata: req.InputMetadata, Data: req.InputData},
+		RequestId:               req.RequestID,
+		Identity:                req.Identity,
+		TaskTimeoutSeconds:      req.TaskTimeoutSeconds,
+		ExecutionTimeoutSeconds: req.ExecutionTimeoutSeconds,
+		RunTimeoutSeconds:       req.RunTimeoutSeconds,
 	})
 	if err != nil {
 		return "", w.Translate(err)

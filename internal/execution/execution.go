@@ -137,11 +137,19 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 	if err != nil {
 		return uuid.UUID{}, fmt.Errorf("execution: task timeout: %w", ErrInvalidPolicy)
 	}
+	if execTimeout < 0 || runTimeout < 0 || taskTimeout < 0 {
+		return uuid.UUID{}, fmt.Errorf("execution: negative timeout: %w", ErrInvalidPolicy)
+	}
 	if taskTimeout == 0 {
 		taskTimeout = 10
 	}
 	if taskTimeout > 120 {
 		return uuid.UUID{}, fmt.Errorf("execution: task timeout exceeds 120 seconds: %w", ErrInvalidPolicy)
+	}
+	// Run timeout defaults to the execution timeout
+	// (Appendix B; DECISIONS section 70(4)).
+	if runTimeout == 0 && execTimeout > 0 {
+		runTimeout = execTimeout
 	}
 	var result uuid.UUID
 	err = s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
@@ -348,7 +356,7 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 		if execTimeout > 0 {
 			if err := tx.InsertTimer(ctx, Timer{
 				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
-				Kind:   "execution_timeout",
+				Kind:   TimerExecutionTimeout,
 				FireAt: now.Add(time.Duration(execTimeout) * time.Second), Version: 0,
 			}); err != nil {
 				return err
@@ -357,7 +365,7 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 		if runTimeout > 0 {
 			if err := tx.InsertTimer(ctx, Timer{
 				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
-				Kind:   "run_timeout",
+				Kind:   TimerRunTimeout,
 				FireAt: now.Add(time.Duration(runTimeout) * time.Second), Version: 0,
 			}); err != nil {
 				return err

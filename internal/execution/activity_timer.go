@@ -111,7 +111,13 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 		if err := tx.DeleteTimerTask(ctx, timer.ID); err != nil {
 			return fmt.Errorf("execution: delete timer task: %w", err)
 		}
-		if timer.EventID == nil || row.State == StateClosed {
+		if row.State == StateClosed {
+			return nil
+		}
+		if timer.Kind == TimerExecutionTimeout || timer.Kind == TimerRunTimeout {
+			return s.ApplyExecutionTimeout(ctx, tx, row, timer.Kind)
+		}
+		if timer.EventID == nil {
 			return nil
 		}
 		mutable, err := DecodeMutableState(row.MutableState)

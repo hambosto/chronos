@@ -38,6 +38,7 @@ const (
 	EventWorkflowExecutionCompleted = "WorkflowExecutionCompleted"
 	EventWorkflowExecutionFailed    = "WorkflowExecutionFailed"
 	EventWorkflowExecutionCanceled  = "WorkflowExecutionCanceled"
+	EventExecutionTimedOut          = "ExecutionTimedOut"
 	EventExecutionTerminated        = "ExecutionTerminated"
 	EventSignaled                   = "Signaled"
 	EventActivityScheduled          = "ActivityScheduled"
@@ -81,6 +82,17 @@ const (
 // TimerUser is the timer_tasks kind for durable user timers
 // (section 7.5 StartTimer rows; linked by TimerStarted event).
 const TimerUser = "user_timer"
+
+// Workflow timeout timer kinds (timer_tasks rows armed at
+// start, Appendix B) and their ExecutionTimedOut timeout_type
+// spellings (DECISIONS section 70(4)).
+const (
+	TimerExecutionTimeout = "execution_timeout"
+	TimerRunTimeout       = "run_timeout"
+
+	TimeoutTypeExecution = "EXECUTION"
+	TimeoutTypeRun       = "RUN"
+)
 
 // Activity retry states (Appendix B; recorded on terminal events).
 const (
