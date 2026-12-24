@@ -115,11 +115,17 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task client.ActivityTa
 			return fmt.Errorf("worker: decode activity input: %w", derr)
 		}
 	}
-	actCtx := activity.WithInfo(ctx, activity.AttemptInfo{
+	actCtx := activity.NewContext(ctx, activity.AttemptInfo{
 		ActivityID: task.ActivityID, ActivityType: task.ActivityType,
 		Attempt: task.Attempt, WorkflowID: task.WorkflowID, RunID: task.RunID,
 		ScheduledEventID: task.ScheduledEventID, StartedEventID: task.StartedEventID,
-	})
+		HeartbeatTimeout: task.HeartbeatTimeout,
+		HeartbeatDetails: task.HeartbeatDetails.Data,
+	}, func(details []byte) (bool, bool, error) {
+		return w.client.RecordHeartbeat(ctx, task.Token, converter.Payload{
+			Metadata: map[string]string{"encoding": "json"}, Data: details,
+		})
+	}, w.logger)
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			w.logger.Error("activity panicked",
@@ -143,7 +149,7 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task client.ActivityTa
 			err = nil
 		}
 	}()
-	result, runErr := fn(actCtx, decodedInput)
+	result, runErr := fn(actCtx, decodedInput) //nolint:contextcheck // actCtx derives via activity.NewContext (WithCancelCause inside; checker cannot see through the Context type)
 	if runErr != nil {
 		if errors.Is(runErr, activity.ErrCompletionPending) {
 			return nil

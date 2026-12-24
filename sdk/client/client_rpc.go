@@ -131,7 +131,40 @@ func (c *Client) PollActivityTask(ctx context.Context, queue, identity string, t
 		Attempt:          task.Attempt,
 		Input:            converter.Payload{Data: task.Input},
 		StartToClose:     task.StartToClose,
+		HeartbeatDetails: converter.Payload{Data: task.HeartbeatDetails},
+		HeartbeatTimeout: task.HeartbeatTimeout,
 	}, nil
+}
+
+// RecordHeartbeat stores heartbeat details for the token's
+// running attempt and returns the cancel/paused flags
+// (section 7.4).
+func (c *Client) RecordHeartbeat(ctx context.Context, token []byte, details converter.Payload) (cancelRequested, paused bool, err error) {
+	callCtx, cancel, err := c.CallContext(ctx)
+	if err != nil {
+		return false, false, err
+	}
+	defer cancel()
+	flags, err := c.wire.RecordHeartbeat(callCtx, token, details.Data)
+	if err != nil {
+		return false, false, c.TranslateError(err)
+	}
+	return flags.CancelRequested, flags.Paused, nil
+}
+
+// RecordHeartbeatByID stores heartbeat details addressed by
+// workflow and activity ID (section 7.4).
+func (c *Client) RecordHeartbeatByID(ctx context.Context, workflowID, activityID string, details converter.Payload) (cancelRequested, paused bool, err error) {
+	callCtx, cancel, err := c.CallContext(ctx)
+	if err != nil {
+		return false, false, err
+	}
+	defer cancel()
+	flags, err := c.wire.RecordHeartbeatByID(callCtx, c.opts.Namespace, workflowID, activityID, details.Data)
+	if err != nil {
+		return false, false, c.TranslateError(err)
+	}
+	return flags.CancelRequested, flags.Paused, nil
 }
 
 // CompleteActivity applies one activity completion by token
@@ -186,6 +219,11 @@ type ActivityTask struct {
 	Input converter.Payload
 	// StartToClose bounds this attempt (zero = unbounded).
 	StartToClose time.Duration
+	// HeartbeatDetails is the last recorded heartbeat payload
+	// from earlier attempts (resume state).
+	HeartbeatDetails converter.Payload
+	// HeartbeatTimeout bounds the gap between heartbeats.
+	HeartbeatTimeout time.Duration
 }
 
 // Task is one delivered workflow task (section 7.2 step 2).

@@ -115,6 +115,8 @@ message PollActivityTasksResponse {
   int32 attempt = 9;
   Payload input = 10;
   int64 start_to_close_timeout_ns = 11;
+  Payload heartbeat_details = 12;
+  int64 heartbeat_timeout_ns = 13;
 }
 
 message RecordHeartbeatRequest {
@@ -122,7 +124,10 @@ message RecordHeartbeatRequest {
   Payload details = 2;
 }
 
-message RecordHeartbeatResponse {}
+message RecordHeartbeatResponse {
+  bool cancel_requested = 1;
+  bool paused = 2;
+}
 
 message RecordHeartbeatByIdRequest {
   string namespace = 1;
@@ -131,7 +136,10 @@ message RecordHeartbeatByIdRequest {
   Payload details = 4;
 }
 
-message RecordHeartbeatByIdResponse {}
+message RecordHeartbeatByIdResponse {
+  bool cancel_requested = 1;
+  bool paused = 2;
+}
 
 message CompleteActivityRequest {
   bytes task_token = 1;

@@ -34,6 +34,10 @@ type WorkerPort interface {
 	CompleteActivity(ctx context.Context, in execution.ActivityCompleteRequest) error
 	// FailActivity records one activity failure by token.
 	FailActivity(ctx context.Context, in execution.ActivityFailRequest) error
+	// RecordHeartbeat stores heartbeat details by token.
+	RecordHeartbeat(ctx context.Context, in execution.HeartbeatRequest) (execution.HeartbeatResponse, error)
+	// RecordHeartbeatByID stores heartbeat details by ID.
+	RecordHeartbeatByID(ctx context.Context, in execution.HeartbeatByIDRequest) (execution.HeartbeatResponse, error)
 }
 
 // WorkerNamespaces resolves namespace names for the handler.
@@ -222,6 +226,8 @@ func (h WorkerHandler) PollActivityTasks(ctx context.Context, req *chronos.PollA
 		Attempt:               claimed.Attempt,
 		Input:                 &chronos.Payload{Data: claimed.Input},
 		StartToCloseTimeoutNs: claimed.StartToCloseNs,
+		HeartbeatDetails:      &chronos.Payload{Data: claimed.HeartbeatDetails},
+		HeartbeatTimeoutNs:    claimed.HeartbeatTimeoutNs,
 	}, nil
 }
 
@@ -251,6 +257,47 @@ func (h WorkerHandler) FailActivity(ctx context.Context, req *chronos.FailActivi
 		return nil, WorkerError(err)
 	}
 	return &chronos.FailActivityResponse{}, nil
+}
+
+// RecordHeartbeat stores heartbeat details for the token's
+// running attempt and returns the cancel/paused flags.
+func (h WorkerHandler) RecordHeartbeat(ctx context.Context, req *chronos.RecordHeartbeatRequest) (*chronos.RecordHeartbeatResponse, error) {
+	if _, ok := VerifiedKeyFromContext(ctx); !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+	}
+	response, err := h.Worker.RecordHeartbeat(ctx, execution.HeartbeatRequest{
+		Token: req.GetTaskToken(), Details: req.GetDetails().GetData(),
+	})
+	if err != nil {
+		return nil, WorkerError(err)
+	}
+	return &chronos.RecordHeartbeatResponse{
+		CancelRequested: response.CancelRequested,
+		Paused:          response.Paused,
+	}, nil
+}
+
+// RecordHeartbeatById stores heartbeat details addressed by
+// workflow and activity ID.
+func (h WorkerHandler) RecordHeartbeatById(ctx context.Context, req *chronos.RecordHeartbeatByIdRequest) (*chronos.RecordHeartbeatByIdResponse, error) {
+	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
+		return nil, err
+	}
+	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err != nil {
+		return nil, AdminError(err)
+	}
+	response, err := h.Worker.RecordHeartbeatByID(ctx, execution.HeartbeatByIDRequest{
+		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(),
+		ActivityID: req.GetActivityId(), Details: req.GetDetails().GetData(),
+	})
+	if err != nil {
+		return nil, WorkerError(err)
+	}
+	return &chronos.RecordHeartbeatByIdResponse{
+		CancelRequested: response.CancelRequested,
+		Paused:          response.Paused,
+	}, nil
 }
 
 // WorkerError translates engine/dispatch sentinels to wire codes

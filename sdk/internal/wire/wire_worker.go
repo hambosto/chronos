@@ -81,6 +81,8 @@ type ActivityTask struct {
 	Attempt          int32
 	Input            []byte
 	StartToClose     time.Duration
+	HeartbeatDetails []byte
+	HeartbeatTimeout time.Duration
 }
 
 // PollActivityTasks long-polls one activity task queue. An
@@ -110,6 +112,8 @@ func (w *Wire) PollActivityTasks(ctx context.Context, req PollRequest) (Activity
 		Attempt:          resp.GetAttempt(),
 		Input:            resp.GetInput().GetData(),
 		StartToClose:     time.Duration(resp.GetStartToCloseTimeoutNs()),
+		HeartbeatDetails: resp.GetHeartbeatDetails().GetData(),
+		HeartbeatTimeout: time.Duration(resp.GetHeartbeatTimeoutNs()),
 	}, nil
 }
 
@@ -142,6 +146,52 @@ func (w *Wire) FailActivity(ctx context.Context, token []byte, failureType strin
 		return w.Translate(err)
 	}
 	return nil
+}
+
+// HeartbeatFlags is the server heartbeat response (plain
+// values): cancellation and pause state for the attempt.
+type HeartbeatFlags struct {
+	CancelRequested bool
+	Paused          bool
+}
+
+// RecordHeartbeat stores heartbeat details by task token.
+func (w *Wire) RecordHeartbeat(ctx context.Context, token, details []byte) (HeartbeatFlags, error) {
+	_, workerClient := w.Clients()
+	resp, err := workerClient.RecordHeartbeat(ctx, &chronos.RecordHeartbeatRequest{
+		TaskToken: token,
+		Details:   &chronos.Payload{Data: details},
+	})
+	if err != nil {
+		return HeartbeatFlags{}, w.Translate(err)
+	}
+	return HeartbeatFlags{
+		CancelRequested: resp.GetCancelRequested(),
+		Paused:          resp.GetPaused(),
+	}, nil
+}
+
+// RecordHeartbeatByID stores heartbeat details by workflow
+// and activity ID.
+func (w *Wire) RecordHeartbeatByID(
+	ctx context.Context,
+	namespace, workflowID, activityID string,
+	details []byte,
+) (HeartbeatFlags, error) {
+	_, workerClient := w.Clients()
+	resp, err := workerClient.RecordHeartbeatById(ctx, &chronos.RecordHeartbeatByIdRequest{
+		Namespace:  namespace,
+		WorkflowId: workflowID,
+		ActivityId: activityID,
+		Details:    &chronos.Payload{Data: details},
+	})
+	if err != nil {
+		return HeartbeatFlags{}, w.Translate(err)
+	}
+	return HeartbeatFlags{
+		CancelRequested: resp.GetCancelRequested(),
+		Paused:          resp.GetPaused(),
+	}, nil
 }
 
 // Command is one completion command (plain values).

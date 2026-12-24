@@ -36,6 +36,17 @@ func (a WorkerAdapter) FailActivity(ctx context.Context, in execution.ActivityFa
 	return a.Engine.FailActivity(ctx, in)
 }
 
+// RecordHeartbeat stores heartbeat details through the engine.
+func (a WorkerAdapter) RecordHeartbeat(ctx context.Context, in execution.HeartbeatRequest) (execution.HeartbeatResponse, error) {
+	return a.Engine.RecordHeartbeat(ctx, in)
+}
+
+// RecordHeartbeatByID stores heartbeat details by ID through
+// the engine.
+func (a WorkerAdapter) RecordHeartbeatByID(ctx context.Context, in execution.HeartbeatByIDRequest) (execution.HeartbeatResponse, error) {
+	return a.Engine.RecordHeartbeatByID(ctx, in)
+}
+
 // DescribeTaskQueue reads stats through the dispatcher.
 func (a WorkerAdapter) DescribeTaskQueue(ctx context.Context, in dispatch.DescribeRequest) (execution.QueueDescription, error) {
 	return a.Dispatcher.DescribeTaskQueue(ctx, in)

@@ -12,16 +12,6 @@ import (
 // honestly: M2.4 owns the workflow-task poll/complete/fail/timeout
 // and describe surface only.
 
-// RecordHeartbeat is not implemented yet (M3.4).
-func (h WorkerHandler) RecordHeartbeat(_ context.Context, _ *chronos.RecordHeartbeatRequest) (*chronos.RecordHeartbeatResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
-}
-
-// RecordHeartbeatById is not implemented yet (M3.4).
-func (h WorkerHandler) RecordHeartbeatById(_ context.Context, _ *chronos.RecordHeartbeatByIdRequest) (*chronos.RecordHeartbeatByIdResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
-}
-
 // CompleteActivityById is not implemented yet (M3.5).
 func (h WorkerHandler) CompleteActivityById(_ context.Context, _ *chronos.CompleteActivityByIdRequest) (*chronos.CompleteActivityByIdResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
