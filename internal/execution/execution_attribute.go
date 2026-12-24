@@ -3,10 +3,12 @@ package execution
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"uuid"
 
+	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/settings"
 )
 
@@ -112,6 +114,46 @@ func (s *Service) ValidateIndexedUpsert(ctx context.Context, tx Tx, namespaceID 
 	}
 	if total > limits.IndexedTotalBytes {
 		return fmt.Errorf("execution: %w: BadIndexedAttributes: total size exceeds limit", ErrInvalidCommand)
+	}
+	return nil
+}
+
+// SyncCatalogAttributes rewrites the catalog annotation and
+// indexed-attribute columns from mutable state when a batch
+// touched them, inside the caller's transaction (section 7.6,
+// X07: catalog rides the same commit as history). A missing
+// catalog row is a no-op (the execution row is the record);
+// other lock failures abort the completion. touchedAnnotations
+// and touchedIndexed report whether the batch modified either
+// family (the validated per-command maps' non-emptiness).
+func (s *Service) SyncCatalogAttributes(ctx context.Context, tx Tx, namespaceID uuid.UUID, runID uuid.UUID, mutable MutableState, touchedAnnotations, touchedIndexed bool) error {
+	if !touchedAnnotations && !touchedIndexed {
+		return nil
+	}
+	key := CatalogKey{NamespaceID: namespaceID, RunID: runID}
+	catalog, err := tx.LockCatalog(ctx, key)
+	if err != nil {
+		if errors.Is(err, persistence.ErrNoRows) {
+			return nil
+		}
+		return fmt.Errorf("execution: lock catalog for upsert: %w", err)
+	}
+	if touchedAnnotations {
+		encoded, merr := json.Marshal(mutable.Annotations)
+		if merr != nil {
+			return fmt.Errorf("execution: catalog annotations: %w", merr)
+		}
+		catalog.Annotations = encoded
+	}
+	if touchedIndexed {
+		encoded, merr := json.Marshal(mutable.IndexedAttributes)
+		if merr != nil {
+			return fmt.Errorf("execution: catalog indexed attributes: %w", merr)
+		}
+		catalog.IndexedAttributes = encoded
+	}
+	if err := tx.UpdateCatalog(ctx, catalog); err != nil {
+		return fmt.Errorf("execution: catalog upsert update: %w", err)
 	}
 	return nil
 }

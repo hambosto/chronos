@@ -195,3 +195,50 @@ func (p *RetryPolicyState) NextInterval(attempt int32) time.Duration {
 	}
 	return time.Duration(interval)
 }
+
+// TerminalData builds one terminal activity event's attributes
+// (Appendix C shapes per terminal kind).
+func (a *ActivityState) TerminalData(
+	terminalType string,
+	payload json.RawMessage,
+	failureType string,
+	retryState string,
+) ([]byte, error) {
+	var data []byte
+	var err error
+	switch terminalType {
+	case EventActivityCompleted:
+		data, err = json.Marshal(map[string]any{
+			"result":             payload,
+			"scheduled_event_id": a.ScheduledEventID,
+			"started_event_id":   a.StartedEventID,
+			"identity":           a.Identity,
+		})
+	case EventActivityCanceled:
+		data, err = json.Marshal(map[string]any{
+			"details":                          payload,
+			"latest_cancel_requested_event_id": a.LatestCancelRequestedID,
+			"scheduled_event_id":               a.ScheduledEventID,
+			"started_event_id":                 a.StartedEventID,
+			"identity":                         a.Identity,
+		})
+	default:
+		attrs := map[string]any{
+			"failure":            payload,
+			"scheduled_event_id": a.ScheduledEventID,
+			"started_event_id":   a.StartedEventID,
+			"retry_state":        retryState,
+		}
+		if failureType != "" {
+			attrs["failure_type"] = failureType
+		}
+		if terminalType == EventActivityFailed {
+			attrs["identity"] = a.Identity
+		}
+		data, err = json.Marshal(attrs)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("execution: terminal data: %w", err)
+	}
+	return data, nil
+}
