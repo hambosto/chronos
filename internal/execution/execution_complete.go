@@ -69,7 +69,13 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 	if err != nil {
 		return err
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+	// Update wakes fire only after the transaction commits
+	// (section 7.6): a rolled-back completion must not deliver
+	// outcomes for events that never landed, mirroring
+	// CompleteQueryTask.
+	var wakeIDs []string
+	var wakeOutcomes []UpdateOutcome
+	err = s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
 		row, err := tx.LockExecution(ctx, Key{
 			NamespaceID: decoded.NamespaceID,
 			WorkflowID:  decoded.WorkflowID,
@@ -137,20 +143,8 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 				if err != nil {
 					return err
 				}
-				if _, _, open := mutable.ActivityByScheduled(attrs.ScheduledEventID); !open && attrs.ActivityID == "" {
-					// A same-batch schedule can be the
-					// target (scheduled earlier in this
-					// batch): its event ID is assigned at
-					// apply time in command order.
-					found := false
-					for prior := range index {
-						if priorAttrs, ok := schedules[prior]; ok && priorAttrs.ActivityID == attrs.ActivityID {
-							found = true
-						}
-					}
-					if !found {
-						return fmt.Errorf("execution: %w: BadRequestCancelActivityAttributes: unknown scheduled event %d", ErrInvalidCommand, attrs.ScheduledEventID)
-					}
+				if err := s.ValidateCancelActivity(attrs, mutable, batchActivities); err != nil {
+					return err
 				}
 				cancels[index] = attrs
 			case "StartTimer":
@@ -710,11 +704,6 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		// (section 7.6): accepted appends UpdateAccepted and
 		// records acceptance; completed appends UpdateCompleted
 		// with its outcome; a rejection writes no event.
-		type updateWake struct {
-			updateID string
-			outcome  UpdateOutcome
-		}
-		wakes := []updateWake{}
 		for _, updateID := range updateOrder {
 			for _, response := range updateResponses[updateID] {
 				switch response.Outcome {
@@ -743,14 +732,16 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 					nextID++
 					historyLen++
 					historyBytes += int64(len(data))
-					wakes = append(wakes, updateWake{updateID: updateID, outcome: UpdateOutcome{
+					wakeIDs = append(wakeIDs, updateID)
+					wakeOutcomes = append(wakeOutcomes, UpdateOutcome{
 						Stage: UpdateStageAccepted,
-					}})
+					})
 				case "rejected":
-					wakes = append(wakes, updateWake{updateID: updateID, outcome: UpdateOutcome{
+					wakeIDs = append(wakeIDs, updateID)
+					wakeOutcomes = append(wakeOutcomes, UpdateOutcome{
 						Stage: UpdateStageRejected, FailureData: []byte(response.Failure),
 						RejectReason: string(response.Failure),
-					}})
+					})
 				case "completed":
 					outcomeValue := json.RawMessage(response.Result)
 					if len(response.Failure) > 0 {
@@ -776,10 +767,11 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 					nextID++
 					historyLen++
 					historyBytes += int64(len(data))
-					wakes = append(wakes, updateWake{updateID: updateID, outcome: UpdateOutcome{
+					wakeIDs = append(wakeIDs, updateID)
+					wakeOutcomes = append(wakeOutcomes, UpdateOutcome{
 						Stage: UpdateStageCompleted, OutcomeData: []byte(response.Result),
 						FailureData: []byte(response.Failure),
-					}})
+					})
 				}
 			}
 		}
@@ -975,25 +967,21 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			// this very batch and completed in it already
 			// resolved above; pending-unanswered updates
 			// resolve not-found.
-			for _, wake := range wakes {
-				s.WakeUpdate(wake.updateID, wake.outcome)
-			}
 			for updateID := range mutable.AcceptedUpdates {
-				s.WakeUpdate(updateID, UpdateOutcome{
+				wakeIDs = append(wakeIDs, updateID)
+				wakeOutcomes = append(wakeOutcomes, UpdateOutcome{
 					Stage:       UpdateStageCompleted,
 					FailureData: []byte(`{"type":"AcceptedUpdateCompletedWorkflow","message":"workflow closed after update acceptance"}`),
 				})
 			}
 			for _, pending := range mutable.PendingUpdates {
-				s.WakeUpdate(pending.UpdateID, UpdateOutcome{
+				wakeIDs = append(wakeIDs, pending.UpdateID)
+				wakeOutcomes = append(wakeOutcomes, UpdateOutcome{
 					Stage:        UpdateStageRejected,
 					RejectReason: fmt.Sprintf("execution: %s", ErrUpdateNotFound),
 				})
 			}
 			return nil
-		}
-		for _, wake := range wakes {
-			s.WakeUpdate(wake.updateID, wake.outcome)
 		}
 		if err := tx.NotifyTasks(ctx, row.TaskQueue); err != nil {
 			return err
@@ -1005,4 +993,11 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	for index, updateID := range wakeIDs {
+		s.WakeUpdate(updateID, wakeOutcomes[index])
+	}
+	return nil
 }

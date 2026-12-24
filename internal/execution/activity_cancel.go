@@ -139,6 +139,29 @@ func (s *Service) RequestCancelActivityState(
 	return true, nil
 }
 
+// ValidateCancelActivity checks one RequestCancelActivity
+// command's target (section 7.4, Appendix D.2): it must
+// resolve to an open activity by scheduled event ID or by
+// activity ID, or to a schedule earlier in the same command
+// batch. An unknown target aborts the whole completion with
+// BadRequestCancelActivityAttributes before any event appends.
+func (s *Service) ValidateCancelActivity(attrs CancelAttributes, mutable MutableState, batch map[string]bool) error {
+	if attrs.ScheduledEventID > 0 {
+		if _, _, open := mutable.ActivityByScheduled(attrs.ScheduledEventID); open {
+			return nil
+		}
+	}
+	if attrs.ActivityID != "" {
+		if _, ok := mutable.Activities[attrs.ActivityID]; ok {
+			return nil
+		}
+		if batch[attrs.ActivityID] {
+			return nil
+		}
+	}
+	return fmt.Errorf("execution: %w: BadRequestCancelActivityAttributes: unknown activity %q scheduled event %d", ErrInvalidCommand, attrs.ActivityID, attrs.ScheduledEventID)
+}
+
 // CancelActivity requests cancellation for the token's open
 // activity (section 7.4): recorded at most once per activity;
 // the running attempt learns on its next heartbeat.
