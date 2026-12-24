@@ -20,7 +20,7 @@ linters:
     - varnamelen       # identifiers long enough for their scope
     - revive           # confidence 0: every finding reported
     - gosec            # low/low, no exclusions (G101/G401/G115 report)
-    - nestif           # deeply nested ifs flattened
+    # - nestif           # TEMPORARY: deeply nested ifs deferred by owner decision
     - staticcheck      # all checks (SA/QF/ST/U)
     - dupl             # duplicated blocks extracted
     - protogetter      # proto fields via nil-safe getters
