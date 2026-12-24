@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"uuid"
 
 	"github.com/ccoveille/go-safecast/v2"
@@ -157,6 +158,14 @@ func (s *Service) VerifyMutableState(ctx context.Context, in VerifyRequest) erro
 					if v, ok := attrs["identity"].(string); ok {
 						rebuilt.Identity = v
 					}
+					if v, ok := attrs["annotations"].(map[string]any); ok && len(v) > 0 {
+						rebuilt.Annotations = map[string]string{}
+						for key, raw := range v {
+							if text, isText := raw.(string); isText {
+								rebuilt.Annotations[key] = text
+							}
+						}
+					}
 					if v, ok := attrs["input"]; ok {
 						raw, marshalErr := json.Marshal(v)
 						if marshalErr != nil {
@@ -209,6 +218,30 @@ func (s *Service) VerifyMutableState(ctx context.Context, in VerifyRequest) erro
 				}
 				if event.Type == EventExecutionTerminated {
 					rebuilt.CompletedCleanly = false
+				}
+				if event.Type == EventAnnotationsModified {
+					if v, ok := attrs["upserted_annotations"].(map[string]any); ok {
+						if rebuilt.Annotations == nil {
+							rebuilt.Annotations = map[string]string{}
+						}
+						for key, raw := range v {
+							if text, isText := raw.(string); isText {
+								if text == "" {
+									delete(rebuilt.Annotations, key)
+								} else {
+									rebuilt.Annotations[key] = text
+								}
+							}
+						}
+					}
+				}
+				if event.Type == EventIndexedAttributesUpserted {
+					if v, ok := attrs["indexed_attributes"].(map[string]any); ok {
+						if rebuilt.IndexedAttributes == nil {
+							rebuilt.IndexedAttributes = map[string]any{}
+						}
+						maps.Copy(rebuilt.IndexedAttributes, v)
+					}
 				}
 				if event.Type == EventUpdateAccepted {
 					if v, updateOK := attrs["update_id"].(string); updateOK {

@@ -120,6 +120,20 @@ func (r Repositories) UpdateCatalog(ctx context.Context, in execution.Catalog) e
 	return r.Catalog.UpdateRow(ctx, in)
 }
 
+// ListIndexedAttributeDefs returns one namespace's registered
+// typed attributes (W14 validation input).
+func (r Repositories) ListIndexedAttributeDefs(ctx context.Context, in execution.CatalogKey) ([]execution.IndexedAttributeDef, error) {
+	rows, err := r.Catalog.ListDefs(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]execution.IndexedAttributeDef, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, execution.IndexedAttributeDef{Name: row.Name, Type: row.Type})
+	}
+	return out, nil
+}
+
 // DeleteQueueTask deletes one claimed/stale queue row by id.
 func (r Repositories) DeleteQueueTask(ctx context.Context, id int64) error {
 	return r.TaskQueues.Delete(ctx, id)

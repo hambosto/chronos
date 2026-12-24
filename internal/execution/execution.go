@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"sync"
 	"time"
 	"uuid"
@@ -330,25 +331,30 @@ func (s *Service) StartInTx(ctx context.Context, tx Tx, req StartRequest) (uuid.
 			return fmt.Errorf("execution: indexed attributes: %w", err)
 		}
 		startedData, err := json.Marshal(struct {
-			WorkflowType string            `json:"workflow_type"`
-			TaskQueue    string            `json:"task_queue"`
-			Input        json.RawMessage   `json:"input"`
-			Identity     string            `json:"identity"`
-			RequestID    string            `json:"request_id"`
-			Headers      map[string]string `json:"headers"`
+			WorkflowType      string            `json:"workflow_type"`
+			TaskQueue         string            `json:"task_queue"`
+			Input             json.RawMessage   `json:"input"`
+			Identity          string            `json:"identity"`
+			RequestID         string            `json:"request_id"`
+			Headers           map[string]string `json:"headers"`
+			Annotations       map[string]string `json:"annotations"`
+			IndexedAttributes map[string]string `json:"indexed_attributes"`
 		}{
 			WorkflowType: req.WorkflowType, TaskQueue: req.TaskQueue,
 			Input: json.RawMessage(req.Input), Identity: req.Identity,
 			RequestID: req.RequestID, Headers: req.Headers,
+			Annotations: req.Annotations, IndexedAttributes: req.IndexedAttributes,
 		})
 		if err != nil {
 			return fmt.Errorf("execution: started data: %w", err)
 		}
+		startAnnotations := maps.Clone(req.Annotations)
 		mutableJSON, err := MutableState{
-			RequestID: req.RequestID,
-			Input:     json.RawMessage(req.Input),
-			Identity:  req.Identity,
-			Headers:   req.Headers,
+			RequestID:   req.RequestID,
+			Input:       json.RawMessage(req.Input),
+			Identity:    req.Identity,
+			Headers:     req.Headers,
+			Annotations: startAnnotations,
 			Events: []MutableEventRef{
 				{ID: 1, Type: EventExecutionStarted},
 				{ID: 2, Type: EventWorkflowTaskScheduled},

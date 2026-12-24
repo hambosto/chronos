@@ -130,7 +130,7 @@ func TestConformance_W12_versions(t *testing.T) {
 	// with future events remaining, returns -1 (min -1),
 	// records nothing later this run, and a second call
 	// stays suppressed.
-	h.RunTimerWorker(cl, "version-queue-absent", "version-worker-old", func(w *worker.Worker) error {
+	oldWorker, _ := h.RunTimerWorker(cl, "version-queue-absent", "version-worker-old", func(w *worker.Worker) error {
 		return w.RegisterWorkflow("AbsentGateWF", func(wctx workflow.Context, _ any) (any, error) {
 			if err := workflow.Sleep(wctx, 200*time.Millisecond); err != nil {
 				return nil, err
@@ -170,9 +170,11 @@ func TestConformance_W12_versions(t *testing.T) {
 			return fmt.Sprintf("%d,%d:%s", version, version2, finish), nil
 		})
 	})
-	// Wait for the new-code worker to appear as a poller so
-	// it (not the still-running old-code worker) claims the
-	// finish-signal task deterministically.
+	// Stop the old-code worker so only new code can claim
+	// the finish-signal task (deploy simulation).
+	oldWorker.Stop()
+	time.Sleep(300 * time.Millisecond)
+	// Wait for the new-code worker to appear as a poller.
 	dispatcher := h.Server().Dispatcher()
 	for i := 0; i < 50; i++ {
 		desc, derr := dispatcher.DescribeTaskQueue(ctx, dispatchpkg.DescribeRequest{

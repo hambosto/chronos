@@ -157,6 +157,9 @@ type Tx interface {
 	InsertCatalog(ctx context.Context, in Catalog) error
 	// UpdateCatalog updates one catalog row.
 	UpdateCatalog(ctx context.Context, in Catalog) error
+	// ListIndexedAttributeDefs lists one namespace's
+	// registered typed attributes (W14 validation).
+	ListIndexedAttributeDefs(ctx context.Context, in CatalogKey) ([]IndexedAttributeDef, error)
 	// ClaimWorkflowTask claims one due workflow queue row lock-first
 	// (FOR UPDATE SKIP LOCKED) inside the caller's transaction.
 	ClaimWorkflowTask(ctx context.Context, req persistence.ClaimRequest) (persistence.ClaimedTask, error)
@@ -243,6 +246,13 @@ type RequestIDKey struct {
 	NamespaceID uuid.UUID
 	WorkflowID  string
 	RequestID   string
+}
+
+// IndexedAttributeDef is one registered typed attribute
+// (section 7.11; CRUD lands M7.2).
+type IndexedAttributeDef struct {
+	Name string
+	Type string
 }
 
 // CatalogKey identifies one catalog row.

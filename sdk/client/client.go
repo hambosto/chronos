@@ -281,6 +281,8 @@ func (c *Client) ExecuteWorkflow(ctx context.Context, opts WorkflowOptions) (*Wo
 		TaskTimeoutSeconds:      int64(opts.TaskTimeout / time.Second),
 		ExecutionTimeoutSeconds: int64(opts.ExecutionTimeout / time.Second),
 		RunTimeoutSeconds:       int64(opts.RunTimeout / time.Second),
+		Annotations:             opts.Annotations,
+		IndexedAttributes:       opts.IndexedAttributes,
 	})
 	if err != nil {
 		return nil, c.TranslateError(err)

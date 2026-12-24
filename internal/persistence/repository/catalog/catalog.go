@@ -63,6 +63,16 @@ func (r Repository) InsertRow(ctx context.Context, in execution.Catalog) error {
 	return nil
 }
 
+// ListDefs returns every indexed-attribute definition
+// registered for one namespace (section 7.11, W14).
+func (r Repository) ListDefs(ctx context.Context, namespaceID execution.CatalogKey) ([]query.IndexedAttributeDef, error) {
+	rows, err := r.q.ListIndexedAttributeDefs(ctx, namespaceID.NamespaceID)
+	if err != nil {
+		return nil, fmt.Errorf("catalog: list defs: %w", err)
+	}
+	return rows, nil
+}
+
 // UpdateRow updates one catalog row; zero rows affected means the row is gone.
 func (r Repository) UpdateRow(ctx context.Context, in execution.Catalog) error {
 	n, err := r.q.UpdateCatalog(ctx, query.UpdateCatalogParams{

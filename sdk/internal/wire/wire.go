@@ -130,6 +130,8 @@ type StartRequest struct {
 	TaskTimeoutSeconds      int64
 	ExecutionTimeoutSeconds int64
 	RunTimeoutSeconds       int64
+	Annotations             map[string]string
+	IndexedAttributes       map[string]string
 }
 
 // StartWorkflow starts a workflow and returns the run ID.
@@ -146,6 +148,8 @@ func (w *Wire) StartWorkflow(ctx context.Context, req StartRequest) (string, err
 		TaskTimeoutSeconds:      req.TaskTimeoutSeconds,
 		ExecutionTimeoutSeconds: req.ExecutionTimeoutSeconds,
 		RunTimeoutSeconds:       req.RunTimeoutSeconds,
+		Annotations:             req.Annotations,
+		IndexedAttributes:       req.IndexedAttributes,
 	})
 	if err != nil {
 		return "", w.Translate(err)

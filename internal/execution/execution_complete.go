@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"time"
 
 	"github.com/hambosto/chronos/internal/persistence"
@@ -106,6 +107,8 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		updateResponses := map[string][]CommandResponse{}
 		updateOrder := []string{}
 		markers := map[int]MarkerAttributes{}
+		annotationMods := map[int]map[string]string{}
+		indexedUpserts := map[int]map[string]any{}
 		batchActivities := map[string]bool{}
 		batchTimers := map[string]bool{}
 		batchTimerCancels := map[string]bool{}
@@ -211,6 +214,21 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 					return err
 				}
 				markers[index] = attrs
+			case "ModifyAnnotations":
+				mods, err := command.AnnotationAttributes()
+				if err != nil {
+					return err
+				}
+				annotationMods[index] = mods
+			case "UpsertIndexedAttributes":
+				upserts, err := command.IndexedAttributes()
+				if err != nil {
+					return err
+				}
+				if err := s.ValidateIndexedUpsert(ctx, tx, decoded.NamespaceID, upserts); err != nil {
+					return err
+				}
+				indexedUpserts[index] = upserts
 			default:
 				return fmt.Errorf("execution: %w: %s", ErrInvalidCommand, command.Kind)
 			}
@@ -608,6 +626,56 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 				nextID++
 				historyLen++
 				historyBytes += int64(len("{}"))
+			case "ModifyAnnotations":
+				mods := annotationMods[index]
+				for key, value := range mods {
+					if value == "" {
+						delete(mutable.Annotations, key)
+					} else {
+						if mutable.Annotations == nil {
+							mutable.Annotations = map[string]string{}
+						}
+						mutable.Annotations[key] = value
+					}
+				}
+				data, err := json.Marshal(struct {
+					UpsertedAnnotations map[string]string `json:"upserted_annotations"`
+				}{UpsertedAnnotations: mods})
+				if err != nil {
+					return fmt.Errorf("execution: annotations data: %w", err)
+				}
+				batch = append(batch, persistence.Event{
+					NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
+					RunID: decoded.RunID, EventID: nextID, Type: EventAnnotationsModified,
+					Timestamp: now, Data: data,
+				})
+				nextID++
+				historyLen++
+				historyBytes += int64(len(data))
+			case "UpsertIndexedAttributes":
+				upserts := indexedUpserts[index]
+				if mutable.IndexedAttributes == nil {
+					mutable.IndexedAttributes = map[string]any{}
+				}
+				maps.Copy(mutable.IndexedAttributes, upserts)
+				data, err := json.Marshal(struct {
+					IndexedAttributes            map[string]any `json:"indexed_attributes"`
+					WorkflowTaskCompletedEventID int64          `json:"workflow_task_completed_event_id"`
+				}{
+					IndexedAttributes:            upserts,
+					WorkflowTaskCompletedEventID: completedEventID,
+				})
+				if err != nil {
+					return fmt.Errorf("execution: indexed attributes data: %w", err)
+				}
+				batch = append(batch, persistence.Event{
+					NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
+					RunID: decoded.RunID, EventID: nextID, Type: EventIndexedAttributesUpserted,
+					Timestamp: now, Data: data,
+				})
+				nextID++
+				historyLen++
+				historyBytes += int64(len(data))
 			case "RecordMarker":
 				attrs := markers[index]
 				data, err := json.Marshal(struct {
@@ -848,6 +916,36 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			NamespaceID: decoded.NamespaceID, RunID: decoded.RunID,
 		}, historyLen, historyBytes, closeStatus, closeTimePtr); err != nil {
 			return err
+		}
+		// Annotations/indexed attributes ride the same
+		// transaction (section 7.6): rewrite the catalog
+		// columns from mutable state when this batch touched
+		// them (X07).
+		if len(annotationMods) > 0 || len(indexedUpserts) > 0 {
+			catalog, err := tx.LockCatalog(ctx, CatalogKey{
+				NamespaceID: decoded.NamespaceID, RunID: decoded.RunID,
+			})
+			if err == nil {
+				if len(annotationMods) > 0 {
+					encoded, merr := json.Marshal(mutable.Annotations)
+					if merr != nil {
+						return fmt.Errorf("execution: catalog annotations: %w", merr)
+					}
+					catalog.Annotations = encoded
+				}
+				if len(indexedUpserts) > 0 {
+					encoded, merr := json.Marshal(mutable.IndexedAttributes)
+					if merr != nil {
+						return fmt.Errorf("execution: catalog indexed attributes: %w", merr)
+					}
+					catalog.IndexedAttributes = encoded
+				}
+				if err := tx.UpdateCatalog(ctx, catalog); err != nil {
+					return fmt.Errorf("execution: catalog upsert update: %w", err)
+				}
+			} else if !errors.Is(err, persistence.ErrNoRows) {
+				return fmt.Errorf("execution: lock catalog for upsert: %w", err)
+			}
 		}
 		if closeStatus != "" {
 			key := Key{

@@ -98,25 +98,25 @@ func Yield(ctx Context) {
 // confined to the calling goroutine: Spawn before Run, never
 // concurrently, single-use (fresh scheduler per task).
 type Scheduler struct {
-	sched           *coroutine.Scheduler
-	info            ExecutionInfo
-	now             time.Time
-	recorded        []RecordedActivity
-	recordedIndex   int
-	recordedTimers  []RecordedTimer
-	timerIndex      int
-	recordedSignals []RecordedSignal
-	signalChannels  map[string]*SignalChannel
-	recordedMarkers []RecordedMarker
-	markerIndex     int
-	markerSeq       int
+	sched             *coroutine.Scheduler
+	info              ExecutionInfo
+	now               time.Time
+	recorded          []RecordedActivity
+	recordedIndex     int
+	recordedTimers    []RecordedTimer
+	timerIndex        int
+	recordedSignals   []RecordedSignal
+	signalChannels    map[string]*SignalChannel
+	recordedMarkers   []RecordedMarker
+	markerIndex       int
+	markerSeq         int
 	suppressedChanges map[string]bool
-	queryHandlers   map[string]QueryHandlerFunc
-	updateHandlers  map[string]UpdateHandlerEntry
-	commands        []Command
-	activitySeq     int
-	timerSeq        int
-	pendingCancels  map[string]bool
+	queryHandlers     map[string]QueryHandlerFunc
+	updateHandlers    map[string]UpdateHandlerEntry
+	commands          []Command
+	activitySeq       int
+	timerSeq          int
+	pendingCancels    map[string]bool
 }
 
 // NewScheduler constructs a scheduler for one task execution.
@@ -126,9 +126,9 @@ func NewScheduler(info ExecutionInfo, now time.Time) *Scheduler {
 		recorded: []RecordedActivity{}, recordedTimers: []RecordedTimer{},
 		recordedSignals: []RecordedSignal{}, signalChannels: map[string]*SignalChannel{},
 		recordedMarkers: []RecordedMarker{},
-		queryHandlers:  map[string]QueryHandlerFunc{},
-		updateHandlers: map[string]UpdateHandlerEntry{},
-		commands:       []Command{}, pendingCancels: map[string]bool{},
+		queryHandlers:   map[string]QueryHandlerFunc{},
+		updateHandlers:  map[string]UpdateHandlerEntry{},
+		commands:        []Command{}, pendingCancels: map[string]bool{},
 	}
 }
 
