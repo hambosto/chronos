@@ -148,7 +148,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 				return fmt.Errorf("worker: encode stack trace: %w", err)
 			}
 		} else if handler, ok := sched.QueryHandlerFor(task.QueryType); !ok {
-			handlerErr = fmt.Errorf("no query handler registered for %q", task.QueryType)
+			handlerErr = fmt.Errorf("%w for %q", ErrQueryHandlerNotRegistered, task.QueryType)
 		} else if result, herr := w.RunQueryHandler(handler, task.QueryInput.Data); herr != nil {
 			handlerErr = herr
 		} else {
@@ -162,7 +162,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 				ToFailure(v any) (converter.Payload, error)
 			})
 			if !convOK {
-				return fmt.Errorf("worker: converter lacks failure support")
+				return ErrConverterLacksFailureSupport
 			}
 			failure, err = failureConv.ToFailure(handlerErr)
 			if err != nil {
@@ -202,7 +202,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 	for _, delivery := range task.Updates {
 		entry, ok := sched.UpdateHandlerFor(delivery.Name)
 		if !ok {
-			failure, ferr := w.UpdateFailurePayload(fmt.Errorf("no update handler registered for %q", delivery.Name))
+			failure, ferr := w.UpdateFailurePayload(fmt.Errorf("%w for %q", ErrUpdateHandlerNotRegistered, delivery.Name))
 			if ferr != nil {
 				return ferr
 			}
@@ -253,7 +253,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 			ToFailure(v any) (converter.Payload, error)
 		})
 		if !convOK {
-			return fmt.Errorf("worker: converter lacks failure support")
+			return ErrConverterLacksFailureSupport
 		}
 		failure, ferr := failureConv.ToFailure(runErr)
 		if ferr != nil {
@@ -280,7 +280,7 @@ func (w *Worker) UpdateFailurePayload(err error) (converter.Payload, error) {
 		ToFailure(v any) (converter.Payload, error)
 	})
 	if !ok {
-		return converter.Payload{}, fmt.Errorf("worker: converter lacks failure support")
+		return converter.Payload{}, ErrConverterLacksFailureSupport
 	}
 	return failureConv.ToFailure(err)
 }
@@ -292,7 +292,7 @@ func (w *Worker) RunQueryHandler(handler workflow.QueryHandlerFunc, input []byte
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			result = nil
-			err = fmt.Errorf("query handler panicked: %v", recovered)
+			err = fmt.Errorf("%w: %v", ErrQueryHandlerPanicked, recovered)
 		}
 	}()
 	return handler(input)

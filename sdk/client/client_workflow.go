@@ -115,9 +115,9 @@ func (c *Client) UpdateWorkflow(ctx context.Context, workflowID, name string, in
 	if len(resp.FailureData) > 0 {
 		var failureText string
 		if derr := c.opts.PayloadConverter.FromPayload(converter.Payload{Data: resp.FailureData}, &failureText); derr == nil && failureText != "" {
-			out.Failure = fmt.Errorf("client: update failed: %s", failureText)
+			out.Failure = fmt.Errorf("%w: %s", ErrUpdateFailed, failureText)
 		} else {
-			out.Failure = fmt.Errorf("client: update failed: %s", resp.FailureData)
+			out.Failure = fmt.Errorf("%w: %s", ErrUpdateFailed, resp.FailureData)
 		}
 	}
 	return out, nil
@@ -141,7 +141,7 @@ func (c *Client) PollUpdate(ctx context.Context, workflowID, updateID string) (U
 	}
 	out := UpdateResponse{UpdateID: resp.UpdateID, Stage: resp.Stage, RejectReason: resp.RejectReason}
 	if len(resp.FailureData) > 0 {
-		out.Failure = fmt.Errorf("client: update failed: %s", resp.FailureData)
+		out.Failure = fmt.Errorf("%w: %s", ErrUpdateFailed, resp.FailureData)
 	}
 	return out, nil
 }

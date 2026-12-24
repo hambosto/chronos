@@ -5,6 +5,7 @@ package queue
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 	"uuid"
@@ -12,6 +13,10 @@ import (
 	"github.com/hambosto/chronos/internal/execution"
 	"github.com/hambosto/chronos/internal/persistence/query"
 )
+
+// ErrOldestVisibleType reports an OldestVisibleAtNs result whose
+// COALESCE value is none of the expected numeric driver types.
+var ErrOldestVisibleType = errors.New("queue: oldest visible type")
 
 // Repository is the task-queue repository bound to one transaction
 // (constructed by the bundle with the tx-bound generated queries;
@@ -87,7 +92,7 @@ func (r Repository) BacklogStats(ctx context.Context, namespaceID uuid.UUID, que
 	case int:
 		oldestNs = int64(value)
 	default:
-		return 0, time.Time{}, fmt.Errorf("queue: oldest visible type")
+		return 0, time.Time{}, fmt.Errorf("%w: %T", ErrOldestVisibleType, raw)
 	}
 	if oldestNs == 0 {
 		return count, now, nil

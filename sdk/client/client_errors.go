@@ -35,6 +35,10 @@ var ErrContextRequired = errors.New("client: context is required")
 // calls.
 var ErrIdentityRequired = errors.New("client: worker identity is required")
 
+// ErrUpdateFailed matches a workflow update that completed with
+// a failure outcome; the failure detail rides wrapped (%s).
+var ErrUpdateFailed = errors.New("client: update failed")
+
 // ServerError carries a wire error detail. It unwraps to the
 // cause so context.Canceled/context.DeadlineExceeded stay
 // detectable via errors.Is.

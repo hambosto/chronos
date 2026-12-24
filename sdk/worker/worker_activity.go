@@ -172,7 +172,7 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task client.ActivityTa
 			ToFailure(v any) (converter.Payload, error)
 		})
 		if !convOK {
-			return fmt.Errorf("worker: converter lacks failure support")
+			return ErrConverterLacksFailureSupport
 		}
 		failure, ferr := failureConv.ToFailure(runErr)
 		if ferr != nil {

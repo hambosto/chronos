@@ -45,6 +45,22 @@ var ErrDuplicateActivity = errors.New("worker: activity already registered")
 // unregistered type.
 var ErrActivityNotRegistered = errors.New("worker: activity not registered")
 
+// ErrConverterLacksFailureSupport reports a payload converter
+// without failure encoding, needed to fail a task or query.
+var ErrConverterLacksFailureSupport = errors.New("worker: converter lacks failure support")
+
+// ErrQueryHandlerNotRegistered reports a query delivery with
+// no registered query handler; the query type rides wrapped (%q).
+var ErrQueryHandlerNotRegistered = errors.New("worker: no query handler registered")
+
+// ErrUpdateHandlerNotRegistered reports an update delivery with
+// no registered update handler; the update name rides wrapped (%q).
+var ErrUpdateHandlerNotRegistered = errors.New("worker: no update handler registered")
+
+// ErrQueryHandlerPanicked converts a panicking query handler
+// into a query failure; the recovered value rides wrapped (%v).
+var ErrQueryHandlerPanicked = errors.New("worker: query handler panicked")
+
 // WorkflowFunc is one registered workflow function shape (M2.4
 // core: context plus decoded input, output converts to the
 // CompleteWorkflow result).

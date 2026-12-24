@@ -10,6 +10,11 @@ import (
 // records no history event (section 7.6).
 var ErrUpdateRejected = errors.New("workflow: update rejected by validator")
 
+// ErrUpdateHandlerPanicked converts a panicking update handler
+// into a failed update outcome; the recovered value rides
+// wrapped (%v).
+var ErrUpdateHandlerPanicked = errors.New("workflow: update handler panicked")
+
 // UpdateHandlerFunc runs one accepted update (section 7.6):
 // input is the raw update input payload bytes; the returned
 // value becomes the completed outcome.
@@ -59,7 +64,7 @@ func (s *Scheduler) RunUpdateHandler(entry UpdateHandlerEntry, input []byte) (re
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			result = nil
-			err = fmt.Errorf("update handler panicked: %v", recovered)
+			err = fmt.Errorf("%w: %v", ErrUpdateHandlerPanicked, recovered)
 		}
 	}()
 	if entry.Validator != nil {
