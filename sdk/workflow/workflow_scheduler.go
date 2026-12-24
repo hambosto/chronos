@@ -98,17 +98,19 @@ func Yield(ctx Context) {
 // confined to the calling goroutine: Spawn before Run, never
 // concurrently, single-use (fresh scheduler per task).
 type Scheduler struct {
-	sched          *coroutine.Scheduler
-	info           ExecutionInfo
-	now            time.Time
-	recorded       []RecordedActivity
-	recordedIndex  int
-	recordedTimers []RecordedTimer
-	timerIndex     int
-	commands       []Command
-	activitySeq    int
-	timerSeq       int
-	pendingCancels map[string]bool
+	sched           *coroutine.Scheduler
+	info            ExecutionInfo
+	now             time.Time
+	recorded        []RecordedActivity
+	recordedIndex   int
+	recordedTimers  []RecordedTimer
+	timerIndex      int
+	recordedSignals []RecordedSignal
+	signalChannels  map[string]*SignalChannel
+	commands        []Command
+	activitySeq     int
+	timerSeq        int
+	pendingCancels  map[string]bool
 }
 
 // NewScheduler constructs a scheduler for one task execution.
@@ -116,6 +118,7 @@ func NewScheduler(info ExecutionInfo, now time.Time) *Scheduler {
 	return &Scheduler{
 		sched: coroutine.New(), info: info, now: now,
 		recorded: []RecordedActivity{}, recordedTimers: []RecordedTimer{},
+		recordedSignals: []RecordedSignal{}, signalChannels: map[string]*SignalChannel{},
 		commands: []Command{}, pendingCancels: map[string]bool{},
 	}
 }
@@ -152,6 +155,16 @@ func (s *Scheduler) SetRecordedTimers(recorded []RecordedTimer) {
 		s.recordedTimers = []RecordedTimer{}
 	}
 	s.timerIndex = 0
+}
+
+// SetRecordedSignals installs the recorded-signal feeding
+// list built from delivered history (section 7.6). Defensive
+// copy.
+func (s *Scheduler) SetRecordedSignals(recorded []RecordedSignal) {
+	s.recordedSignals = slices.Clone(recorded)
+	if s.recordedSignals == nil {
+		s.recordedSignals = []RecordedSignal{}
+	}
 }
 
 // UnconsumedTimers reports recorded timers workflow code

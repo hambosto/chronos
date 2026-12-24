@@ -161,6 +161,120 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 				return fmt.Errorf("execution: %w: %s", ErrInvalidCommand, command.Kind)
 			}
 		}
+		// Signal-while-closing (section 7.2.6/7.6): a signal
+		// buffered during a task that closes the workflow
+		// fails the task UnhandledCommand instead of applying
+		// its commands; buffered events flush in arrival
+		// order and a fresh task is scheduled. New signals
+		// during the retry are BusyWorkflow (ClosingRetry).
+		bufferedSignal := false
+		for _, entry := range mutable.BufferedEvents {
+			if entry.Type == EventSignaled {
+				bufferedSignal = true
+			}
+		}
+		if terminal != "" && bufferedSignal {
+			failedData, err := json.Marshal(map[string]any{
+				"scheduled_event_id": decoded.ScheduledEventID,
+				"started_event_id":   state.StartedEventID,
+				"attempt":            decoded.Attempt,
+				"cause":              "UnhandledCommand",
+				"failure":            nil,
+				"identity":           mutable.Identity,
+				"base_run_id":        nil,
+				"new_run_id":         nil,
+				"fork_event_version": nil,
+			})
+			if err != nil {
+				return fmt.Errorf("execution: unhandled data: %w", err)
+			}
+			batch := []persistence.Event{{
+				NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
+				RunID: decoded.RunID, EventID: row.NextEventID, Type: EventWorkflowTaskFailed,
+				Timestamp: now, Data: failedData,
+			}}
+			nextID := row.NextEventID + 1
+			historyLen := row.HistoryLength + 1
+			historyBytes := row.HistoryBytes + int64(len(failedData))
+			for _, entry := range mutable.BufferedEvents {
+				data := entry.Data
+				if len(data) == 0 {
+					data = []byte("null")
+				}
+				if entry.Type == EventSignaled {
+					var signalData map[string]any
+					if jsonErr := json.Unmarshal(data, &signalData); jsonErr == nil {
+						if name, nameOK := signalData["name"].(string); nameOK {
+							mutable.Signals = append(mutable.Signals, name)
+						}
+						if reqID, idOK := signalData["request_id"].(string); idOK && reqID != "" {
+							mutable.SignalRequestIDs = append(mutable.SignalRequestIDs, reqID)
+						}
+					}
+				}
+				batch = append(batch, persistence.Event{
+					NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
+					RunID: decoded.RunID, EventID: nextID, Type: entry.Type,
+					Timestamp: now, Data: data,
+				})
+				nextID++
+				historyLen++
+				historyBytes += int64(len(data))
+			}
+			batch = append(batch, persistence.Event{
+				NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
+				RunID: decoded.RunID, EventID: nextID, Type: EventWorkflowTaskScheduled,
+				Timestamp: now, Data: []byte(`{}`),
+			})
+			scheduledID := nextID
+			nextID++
+			historyLen++
+			historyBytes += 2
+			if err := tx.InsertQueueTask(ctx, QueueTask{
+				NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
+				WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
+				ScheduledEventID: scheduledID, Attempt: state.Attempt + 1,
+				Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+			}); err != nil {
+				return err
+			}
+			if err := tx.RecordQueueEvent(ctx, QueueEvent{
+				NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
+				Event: "add", At: now,
+			}); err != nil {
+				return err
+			}
+			if err := tx.AppendEvents(ctx, batch); err != nil {
+				return err
+			}
+			previousVersion := row.DbVersion
+			row.DbVersion++
+			row.NextEventID = nextID
+			row.HistoryLength = historyLen
+			row.HistoryBytes = historyBytes
+			mutable.BufferedEvents = nil
+			mutable.WorkflowTask = nil
+			mutable.ClosingRetry = true
+			for _, event := range batch {
+				mutable.AppendEventRef(event.EventID, event.Type)
+			}
+			encoded, err := mutable.Encode()
+			if err != nil {
+				return err
+			}
+			row.MutableState = encoded
+			if err := tx.UpdateExecution(ctx, Write{
+				Row: row, ExpectedDbVersion: previousVersion,
+			}); err != nil {
+				return err
+			}
+			if err := s.SyncCatalog(ctx, tx, CatalogKey{
+				NamespaceID: decoded.NamespaceID, RunID: decoded.RunID,
+			}, historyLen, historyBytes, "", nil); err != nil {
+				return err
+			}
+			return tx.NotifyTasks(ctx, row.TaskQueue)
+		}
 		scheduledAny := len(schedules) > 0
 		// A started timer blocks the workflow on its future:
 		// no immediate reschedule unless a cancel in this
@@ -191,6 +305,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		nextID := row.NextEventID + 1
 		historyLen := row.HistoryLength + 1
 		historyBytes := row.HistoryBytes + int64(len(batch[0].Data))
+		flushedCount := len(mutable.BufferedEvents)
 		for _, entry := range mutable.BufferedEvents {
 			eventType := entry.Type
 			if eventType == "" {
@@ -205,6 +320,9 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 				if jsonErr := json.Unmarshal(data, &signalData); jsonErr == nil {
 					if name, nameOK := signalData["name"].(string); nameOK {
 						mutable.Signals = append(mutable.Signals, name)
+					}
+					if reqID, idOK := signalData["request_id"].(string); idOK && reqID != "" {
+						mutable.SignalRequestIDs = append(mutable.SignalRequestIDs, reqID)
 					}
 				}
 			}
@@ -437,7 +555,13 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			}
 		}
 		closeStatus := terminal
-		if terminal == "" && !scheduledAny && (!startedTimer || canceledTimer) && !waitingCancel {
+		// Reschedule only when this task flushed buffered
+		// events or emitted commands (DECISIONS section
+		// 73(4)); a zero-command completion with nothing
+		// flushed parks idle (e.g. signal-blocked) instead
+		// of spinning fresh tasks forever.
+		if terminal == "" && !scheduledAny && (!startedTimer || canceledTimer) && !waitingCancel &&
+			(flushedCount > 0 || len(in.Commands) > 0) {
 			batch = append(batch, persistence.Event{
 				NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
 				RunID: decoded.RunID, EventID: nextID, Type: EventWorkflowTaskScheduled,
@@ -477,6 +601,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		}
 		mutable.BufferedEvents = nil
 		mutable.WorkflowTask = nil
+		mutable.ClosingRetry = false
 		for _, event := range batch {
 			mutable.AppendEventRef(event.EventID, event.Type)
 		}

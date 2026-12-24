@@ -28,16 +28,36 @@ type BufferedEvent struct {
 // field set is the on-disk contract; unknown keys from older
 // writers are dropped on re-marshal (single-writer engine).
 type MutableState struct {
-	RequestID      string                    `json:"request_id"`
-	Input          json.RawMessage           `json:"input"`
-	Identity       string                    `json:"identity"`
-	Headers        map[string]string         `json:"headers"`
-	Events         []MutableEventRef         `json:"events"`
-	WorkflowTask   *WorkflowTaskState        `json:"workflow_task,omitempty"`
-	BufferedEvents []BufferedEvent           `json:"buffered_events,omitempty"`
-	Signals        []string                  `json:"signals,omitempty"`
-	Activities     map[string]*ActivityState `json:"activities,omitempty"`
-	Timers         map[string]*TimerState    `json:"timers,omitempty"`
+	RequestID        string                    `json:"request_id"`
+	Input            json.RawMessage           `json:"input"`
+	Identity         string                    `json:"identity"`
+	Headers          map[string]string         `json:"headers"`
+	Events           []MutableEventRef         `json:"events"`
+	WorkflowTask     *WorkflowTaskState        `json:"workflow_task,omitempty"`
+	BufferedEvents   []BufferedEvent           `json:"buffered_events,omitempty"`
+	Signals          []string                  `json:"signals,omitempty"`
+	SignalRequestIDs []string                  `json:"signal_request_ids,omitempty"`
+	ClosingRetry     bool                      `json:"closing_retry,omitempty"`
+	Activities       map[string]*ActivityState `json:"activities,omitempty"`
+	Timers           map[string]*TimerState    `json:"timers,omitempty"`
+}
+
+// PendingScheduledID returns the latest unanswered
+// WorkflowTaskScheduled event ID from the index (0 when no
+// task is scheduled-not-started). Signal/query appends use it
+// to choose direct-append vs schedule (sections 7.2.5/7.6).
+func (s MutableState) PendingScheduledID() int64 {
+	var pending int64
+	for _, ref := range s.Events {
+		switch ref.Type {
+		case EventWorkflowTaskScheduled:
+			pending = ref.ID
+		case EventWorkflowTaskStarted, EventWorkflowTaskCompleted,
+			EventWorkflowTaskFailed, EventWorkflowTaskTimedOut:
+			pending = 0
+		}
+	}
+	return pending
 }
 
 // DecodeMutableState parses the persisted mutable-state JSON.

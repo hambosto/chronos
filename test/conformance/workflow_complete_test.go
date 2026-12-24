@@ -30,10 +30,11 @@ func TestConformance_M22_complete(t *testing.T) {
 	nsName := h.Namespace()
 	nsID := h.NamespaceID()
 
-	// Empty completion reschedules immediately; buffered events
-	// seeded during the outstanding task flush after
-	// WorkflowTaskCompleted in arrival order (§65 mechanism),
-	// then the completion's own commands apply in order (I4).
+	// Buffered events seeded during the outstanding task
+	// flush in arrival order (§65 mechanism; a closing task
+	// fails UnhandledCommand per §73(3) instead of applying
+	// its commands), then a clean completion's commands apply
+	// in order (I4).
 	runA, err := engine.StartWorkflow(ctx, execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-a",
 		WorkflowType: "Order", TaskQueue: "q-a",
@@ -61,17 +62,81 @@ func TestConformance_M22_complete(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("buffer second: %v", err)
 	}
+	// Completing a closing task with buffered signals fails
+	// it UnhandledCommand (§7.2.6/7.6, DECISIONS §73(3)): the
+	// buffered signals flush in arrival order after the
+	// failure and a fresh task is scheduled instead of the
+	// workflow closing.
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claimA1.Token,
 		Commands: []execution.Command{
 			{Kind: "CompleteWorkflow", Result: json.RawMessage(`{"ok":true}`)},
 		},
 	}); err != nil {
-		t.Fatalf("complete wf-a: %v", err)
+		t.Fatalf("complete wf-a closing: %v", err)
+	}
+	eventsA1, err := engine.GetHistory(ctx, execution.HistoryRequest{
+		NamespaceID: nsID, WorkflowID: "wf-a", RunID: runA,
+		FromEventID: 1, Limit: 100,
+	})
+	if err != nil {
+		t.Fatalf("history wf-a after closing task: %v", err)
+	}
+	gotA1 := make([]string, 0, len(eventsA1))
+	for _, event := range eventsA1 {
+		gotA1 = append(gotA1, event.Type)
+	}
+	wantA1 := []string{
+		"ExecutionStarted", "WorkflowTaskScheduled", "WorkflowTaskStarted",
+		"WorkflowTaskFailed", "Signaled", "Signaled", "WorkflowTaskScheduled",
+	}
+	if len(gotA1) != len(wantA1) {
+		t.Fatalf("wf-a closing history = %v, want %v", gotA1, wantA1)
+	}
+	for i := range wantA1 {
+		if gotA1[i] != wantA1[i] {
+			t.Errorf("wf-a closing event %d = %s, want %s (full %v)", i+1, gotA1[i], wantA1[i], gotA1)
+		}
+	}
+	var failedAttrs struct {
+		Cause string `json:"cause"`
+	}
+	if err := json.Unmarshal(eventsA1[3].Data, &failedAttrs); err != nil || failedAttrs.Cause != "UnhandledCommand" {
+		t.Errorf("wf-a failure cause = %q (err %v), want UnhandledCommand", failedAttrs.Cause, err)
+	}
+	for i, wantName := range []string{"first", "second"} {
+		var signalAttrs struct {
+			Name string `json:"name"`
+		}
+		if err := json.Unmarshal(eventsA1[4+i].Data, &signalAttrs); err != nil || signalAttrs.Name != wantName {
+			t.Errorf("wf-a flushed signal %d name = %q (err %v), want %q", i, signalAttrs.Name, err, wantName)
+		}
+	}
+	// New signals during the closing retry are BusyWorkflow.
+	if err := engine.SignalWorkflow(ctx, execution.SignalRequest{
+		NamespaceID: nsID, WorkflowID: "wf-a", Name: "late", Input: []byte(`{}`),
+	}); !errors.Is(err, execution.ErrBusyWorkflow) {
+		t.Errorf("signal during closing retry err = %v, want ErrBusyWorkflow", err)
+	}
+	claimA2, err := dispatcher.Poll(ctx, dispatch.PollRequest{
+		NamespaceID: nsID, Queue: "q-a", Identity: "worker-1",
+		Timeout: 10 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("poll q-a retry: %v", err)
+	}
+	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
+		Token: claimA2.Token,
+		Commands: []execution.Command{
+			{Kind: "CompleteWorkflow", Result: json.RawMessage(`{"ok":true}`)},
+		},
+	}); err != nil {
+		t.Fatalf("complete wf-a retry: %v", err)
 	}
 	wantA := []string{
 		"ExecutionStarted", "WorkflowTaskScheduled", "WorkflowTaskStarted",
-		"WorkflowTaskCompleted", "Signaled", "Signaled", "WorkflowExecutionCompleted",
+		"WorkflowTaskFailed", "Signaled", "Signaled", "WorkflowTaskScheduled",
+		"WorkflowTaskStarted", "WorkflowTaskCompleted", "WorkflowExecutionCompleted",
 	}
 	eventsA, err := engine.GetHistory(ctx, execution.HistoryRequest{
 		NamespaceID: nsID, WorkflowID: "wf-a", RunID: runA,
@@ -104,8 +169,10 @@ func TestConformance_M22_complete(t *testing.T) {
 		t.Errorf("double complete err = %v, want ErrStaleToken", err)
 	}
 
-	// Empty (zero-command) completion reschedules immediately at
-	// the next attempt (§7.2.6: fresh task, attempt incremented).
+	// Empty (zero-command) completion with nothing flushed
+	// does NOT reschedule (DECISIONS §73(4)): a task parked
+	// on a future event waits until a signal schedules its
+	// next task instead of spinning fresh attempts.
 	runB, err := engine.StartWorkflow(ctx, execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-b",
 		WorkflowType: "Order", TaskQueue: "q-b",
@@ -126,28 +193,56 @@ func TestConformance_M22_complete(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("complete wf-b empty: %v", err)
 	}
+	if _, err := dispatcher.Poll(ctx, dispatch.PollRequest{
+		NamespaceID: nsID, Queue: "q-b", Identity: "worker-1",
+		Timeout: 500 * time.Millisecond,
+	}); !errors.Is(err, dispatch.ErrPollTimeout) {
+		t.Errorf("poll q-b after empty completion err = %v, want ErrPollTimeout", err)
+	}
+	if err := engine.SignalWorkflow(ctx, execution.SignalRequest{
+		NamespaceID: nsID, WorkflowID: "wf-b", Name: "wake", Input: []byte(`{}`),
+	}); err != nil {
+		t.Fatalf("signal wf-b wake: %v", err)
+	}
 	claimB2, err := dispatcher.Poll(ctx, dispatch.PollRequest{
 		NamespaceID: nsID, Queue: "q-b", Identity: "worker-1",
 		Timeout: 10 * time.Second,
 	})
 	if err != nil {
-		t.Fatalf("poll q-b reschedule: %v", err)
+		t.Fatalf("poll q-b after signal: %v", err)
 	}
-	if claimB2.Attempt != 2 || claimB2.ScheduledEventID <= claimB1.ScheduledEventID {
-		t.Errorf("wf-b reschedule scheduled=%d attempt=%d, want > %d / 2",
+	if claimB2.Attempt != 1 || claimB2.ScheduledEventID <= claimB1.ScheduledEventID {
+		t.Errorf("wf-b signal task scheduled=%d attempt=%d, want > %d / 1",
 			claimB2.ScheduledEventID, claimB2.Attempt, claimB1.ScheduledEventID)
 	}
 
+	// Fail on attempt 1 records WorkflowTaskFailed and
+	// reschedules at attempt 2 (§7.2.6).
+	if err := engine.FailWorkflowTask(ctx, execution.FailRequest{
+		Token: claimB2.Token, Cause: "WorkerUnhandledFailure",
+	}); err != nil {
+		t.Fatalf("fail wf-b attempt 1: %v", err)
+	}
+	claimB3, err := dispatcher.Poll(ctx, dispatch.PollRequest{
+		NamespaceID: nsID, Queue: "q-b", Identity: "worker-1",
+		Timeout: 10 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("poll q-b attempt 2: %v", err)
+	}
+	if claimB3.Attempt != 2 {
+		t.Errorf("wf-b after attempt-1 failure attempt = %d, want 2", claimB3.Attempt)
+	}
 	// Fail on attempt > 1 with a non-UnhandledCommand cause is
 	// dropped (invalid argument, no event, §7.2.6); the task
 	// times out instead and still reschedules.
 	if err := engine.FailWorkflowTask(ctx, execution.FailRequest{
-		Token: claimB2.Token, Cause: "WorkerUnhandledFailure",
+		Token: claimB3.Token, Cause: "WorkerUnhandledFailure",
 	}); !errors.Is(err, execution.ErrWorkflowTaskAttemptDropped) {
 		t.Errorf("fail wf-b attempt 2 err = %v, want ErrWorkflowTaskAttemptDropped", err)
 	}
-	// The dropped failure appended nothing: history still ends at
-	// the attempt-2 Started event (event 6).
+	// The dropped failure appended nothing: history still ends
+	// at the attempt-2 Started event (event 10).
 	eventsB, err := engine.GetHistory(ctx, execution.HistoryRequest{
 		NamespaceID: nsID, WorkflowID: "wf-b", RunID: runB,
 		FromEventID: 1, Limit: 100,
@@ -161,7 +256,9 @@ func TestConformance_M22_complete(t *testing.T) {
 	}
 	wantB := []string{
 		"ExecutionStarted", "WorkflowTaskScheduled", "WorkflowTaskStarted",
-		"WorkflowTaskCompleted", "WorkflowTaskScheduled", "WorkflowTaskStarted",
+		"WorkflowTaskCompleted", "Signaled", "WorkflowTaskScheduled",
+		"WorkflowTaskStarted", "WorkflowTaskFailed", "WorkflowTaskScheduled",
+		"WorkflowTaskStarted",
 	}
 	if len(gotB) != len(wantB) {
 		t.Fatalf("wf-b history = %v, want %v", gotB, wantB)
@@ -174,43 +271,42 @@ func TestConformance_M22_complete(t *testing.T) {
 	// Attempt-2 fail with UnhandledCommand records and reschedules
 	// (§7.2.6 signal-while-closing path).
 	if err := engine.FailWorkflowTask(ctx, execution.FailRequest{
-		Token: claimB2.Token, Cause: "UnhandledCommand",
+		Token: claimB3.Token, Cause: "UnhandledCommand",
 	}); err != nil {
 		t.Fatalf("fail wf-b UnhandledCommand: %v", err)
-	}
-	claimB3, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-		NamespaceID: nsID, Queue: "q-b", Identity: "worker-1",
-		Timeout: 10 * time.Second,
-	})
-	if err != nil {
-		t.Fatalf("poll q-b attempt 3: %v", err)
-	}
-	if claimB3.Attempt != 3 {
-		t.Errorf("wf-b after UnhandledCommand attempt = %d, want 3", claimB3.Attempt)
-	}
-
-	// Timeout reschedules; after attempt 3 the start-to-close
-	// timeout gains the extended interval (5s base doubling,
-	// capped 10m, §7.2.6/§7.32). Attempt-3 claim shows offset 0.
-	if dt := claimB3.StartedTimeout(); dt != 10*time.Second {
-		t.Errorf("attempt-3 timeout = %v, want 10s base", dt)
-	}
-	if err := engine.TimeoutWorkflowTask(ctx, execution.TimeoutRequest{
-		Token: claimB3.Token,
-	}); err != nil {
-		t.Fatalf("timeout wf-b attempt 3: %v", err)
 	}
 	claimB4, err := dispatcher.Poll(ctx, dispatch.PollRequest{
 		NamespaceID: nsID, Queue: "q-b", Identity: "worker-1",
 		Timeout: 10 * time.Second,
 	})
 	if err != nil {
+		t.Fatalf("poll q-b attempt 3: %v", err)
+	}
+	if claimB4.Attempt != 3 {
+		t.Errorf("wf-b after UnhandledCommand attempt = %d, want 3", claimB4.Attempt)
+	}
+
+	// Timeout reschedules; after attempt 3 the start-to-close
+	// timeout gains the extended interval (5s base doubling,
+	// capped 10m, §7.2.6/§7.32). Attempt-3 claim shows offset 0.
+	if dt := claimB4.StartedTimeout(); dt != 10*time.Second {
+		t.Errorf("attempt-3 timeout = %v, want 10s base", dt)
+	}
+	if err := engine.TimeoutWorkflowTask(ctx, execution.TimeoutRequest{
+		Token: claimB4.Token,
+	}); err != nil {
+		t.Fatalf("timeout wf-b attempt 3: %v", err)
+	}
+	claimB5, err := dispatcher.Poll(ctx, dispatch.PollRequest{
+		NamespaceID: nsID, Queue: "q-b", Identity: "worker-1",
+		Timeout: 10 * time.Second,
+	})
+	if err != nil {
 		t.Fatalf("poll q-b attempt 4: %v", err)
 	}
-	if claimB4.Attempt != 4 {
-		t.Errorf("wf-b after timeout attempt = %d, want 4", claimB4.Attempt)
+	if claimB5.Attempt != 4 {
+		t.Errorf("wf-b after timeout attempt = %d, want 4", claimB5.Attempt)
 	}
-	claimB5 := claimB4
 	// First extension interval is 5s: attempt 4 timeout = 15s.
 	if dt := claimB5.StartedTimeout(); dt != 15*time.Second {
 		t.Errorf("attempt-4 timeout = %v, want 15s (10s + 5s extension)", dt)

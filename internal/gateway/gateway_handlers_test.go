@@ -28,6 +28,14 @@ func (f FakeEngine) StartWorkflow(_ context.Context, req execution.StartRequest)
 	return req.RunID, nil
 }
 
+// SignalWorkflow succeeds.
+func (f FakeEngine) SignalWorkflow(_ context.Context, _ execution.SignalRequest) error { return nil }
+
+// SignalOrStartWorkflow returns the minted start run ID.
+func (f FakeEngine) SignalOrStartWorkflow(_ context.Context, in execution.SignalOrStartRequest) (uuid.UUID, error) {
+	return in.Start.RunID, nil
+}
+
 // DescribeWorkflow returns a fixed description.
 func (f FakeEngine) DescribeWorkflow(_ context.Context, _ execution.DescribeRequest) (execution.Description, error) {
 	return execution.Description{HistoryLength: 2, NextEventID: 3, State: "running", Status: "running"}, nil
@@ -121,9 +129,11 @@ func TestWorkflowHandlerContracts(t *testing.T) {
 	}); connect.CodeOf(err) != connect.CodeResourceExhausted {
 		t.Errorf("limit start code = %v, want ResourceExhausted", connect.CodeOf(err))
 	}
-	// Unimplemented RPCs stay honestly unimplemented.
-	if _, err := handler.SignalWorkflow(writerCtx, &chronos.SignalWorkflowRequest{}); connect.CodeOf(err) != connect.CodeUnimplemented {
-		t.Errorf("signal code = %v, want Unimplemented", connect.CodeOf(err))
+	// Implemented signal RPCs serve through the engine port.
+	if _, err := handler.SignalWorkflow(writerCtx, &chronos.SignalWorkflowRequest{
+		Namespace: "team-a", WorkflowId: "wf-1", SignalName: "go",
+	}); err != nil {
+		t.Errorf("signal as writer: %v", err)
 	}
 }
 

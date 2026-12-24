@@ -188,6 +188,9 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 	row.HistoryLength += 2
 	row.HistoryBytes += int64(len(data)) + 2
 	mutable.WorkflowTask = nil
+	if eventType == EventWorkflowTaskFailed && cause == "UnhandledCommand" {
+		mutable.ClosingRetry = true
+	}
 	mutable.AppendEventRef(failedID, eventType)
 	mutable.AppendEventRef(scheduledID, EventWorkflowTaskScheduled)
 	encoded, err := mutable.Encode()

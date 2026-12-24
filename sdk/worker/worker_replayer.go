@@ -148,6 +148,7 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 	}
 	sched.SetRecordedActivities(r.RecordedActivitiesFromHistory(recordedEvents))
 	sched.SetRecordedTimers(r.RecordedTimersFromHistory(recordedEvents))
+	sched.SetRecordedSignals(r.RecordedSignalsFromHistory(recordedEvents))
 	var result any
 	var runErr error
 	returned := false
@@ -287,6 +288,30 @@ func (r *WorkflowReplayer) RecordedTimersFromHistory(events []client.HistoryEven
 				out[index].Canceled = event.Type == "TimerCanceled"
 			}
 		}
+	}
+	return out
+}
+
+// RecordedSignalsFromHistory folds Signaled events into the
+// recorded-signal feeding list (section 7.6): every signal
+// in arrival order. Shared by live task execution and
+// replay.
+func (r *WorkflowReplayer) RecordedSignalsFromHistory(events []client.HistoryEvent) []workflow.RecordedSignal {
+	out := []workflow.RecordedSignal{}
+	for _, event := range events {
+		if event.Type != "Signaled" {
+			continue
+		}
+		var attrs struct {
+			Name  string          `json:"name"`
+			Input json.RawMessage `json:"input"`
+		}
+		if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+			continue
+		}
+		out = append(out, workflow.RecordedSignal{
+			EventID: event.EventID, Name: attrs.Name, Input: []byte(attrs.Input),
+		})
 	}
 	return out
 }

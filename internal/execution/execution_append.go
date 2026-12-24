@@ -183,6 +183,15 @@ func (s *Service) VerifyMutableState(ctx context.Context, in VerifyRequest) erro
 					if v, ok := attrs["name"].(string); ok {
 						rebuilt.Signals = append(rebuilt.Signals, v)
 					}
+					if v, ok := attrs["request_id"].(string); ok && v != "" {
+						rebuilt.SignalRequestIDs = append(rebuilt.SignalRequestIDs, v)
+					}
+				}
+				if event.Type == EventWorkflowTaskFailed && attrs["cause"] == "UnhandledCommand" {
+					rebuilt.ClosingRetry = true
+				}
+				if event.Type == EventWorkflowTaskCompleted {
+					rebuilt.ClosingRetry = false
 				}
 				rebuilt.AppendEventRef(event.EventID, event.Type)
 			}

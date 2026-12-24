@@ -201,3 +201,87 @@ func (w *Wire) GetHistory(ctx context.Context, namespace, workflowID string) ([]
 	}
 	return events, nil
 }
+
+// SignalRequest carries one signal (plain values).
+type SignalRequest struct {
+	Namespace                string
+	WorkflowID               string
+	RunID                    string
+	Name                     string
+	InputMetadata            map[string]string
+	InputData                []byte
+	Identity                 string
+	RequestID                string
+	Headers                  map[string]string
+	SkipGenerateWorkflowTask bool
+}
+
+// SignalWorkflow delivers one signal (section 7.6).
+func (w *Wire) SignalWorkflow(ctx context.Context, req SignalRequest) error {
+	workflowClient, _ := w.Clients()
+	_, err := workflowClient.SignalWorkflow(ctx, &chronos.SignalWorkflowRequest{
+		Namespace: req.Namespace, WorkflowId: req.WorkflowID, RunId: req.RunID,
+		SignalName: req.Name,
+		Input:      &chronos.Payload{Metadata: req.InputMetadata, Data: req.InputData},
+		Identity:   req.Identity, RequestId: req.RequestID,
+		Headers:                  req.Headers,
+		SkipGenerateWorkflowTask: req.SkipGenerateWorkflowTask,
+	})
+	if err != nil {
+		return w.Translate(err)
+	}
+	return nil
+}
+
+// SignalOrStartRequest carries one signal-or-start (plain
+// values; Start fields apply only when a run is created).
+type SignalOrStartRequest struct {
+	Namespace                string
+	WorkflowID               string
+	Name                     string
+	InputMetadata            map[string]string
+	InputData                []byte
+	TaskQueue                string
+	WorkflowType             string
+	StartInputMetadata       map[string]string
+	StartInputData           []byte
+	RequestID                string
+	Identity                 string
+	Headers                  map[string]string
+	SkipGenerateWorkflowTask bool
+	TaskTimeoutSeconds       int64
+	ExecutionTimeoutSeconds  int64
+	RunTimeoutSeconds        int64
+	ReusePolicy              string
+	ConflictPolicy           string
+	Annotations              map[string]string
+	IndexedAttributes        map[string]string
+}
+
+// SignalOrStartWorkflow signals or atomically starts and
+// signals one workflow (section 7.6); returns the run ID.
+func (w *Wire) SignalOrStartWorkflow(ctx context.Context, req SignalOrStartRequest) (string, error) {
+	workflowClient, _ := w.Clients()
+	resp, err := workflowClient.SignalOrStartWorkflow(ctx, &chronos.SignalOrStartWorkflowRequest{
+		Namespace: req.Namespace, WorkflowId: req.WorkflowID,
+		SignalName: req.Name,
+		Input:      &chronos.Payload{Metadata: req.InputMetadata, Data: req.InputData},
+		TaskQueue:  req.TaskQueue, WorkflowType: req.WorkflowType,
+		StartInput:               &chronos.Payload{Metadata: req.StartInputMetadata, Data: req.StartInputData},
+		RequestId:                req.RequestID,
+		Identity:                 req.Identity,
+		Headers:                  req.Headers,
+		SkipGenerateWorkflowTask: req.SkipGenerateWorkflowTask,
+		TaskTimeoutSeconds:       req.TaskTimeoutSeconds,
+		ExecutionTimeoutSeconds:  req.ExecutionTimeoutSeconds,
+		RunTimeoutSeconds:        req.RunTimeoutSeconds,
+		IdReusePolicy:            req.ReusePolicy,
+		IdConflictPolicy:         req.ConflictPolicy,
+		Annotations:              req.Annotations,
+		IndexedAttributes:        req.IndexedAttributes,
+	})
+	if err != nil {
+		return "", w.Translate(err)
+	}
+	return resp.GetRunId(), nil
+}

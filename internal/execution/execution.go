@@ -86,20 +86,14 @@ func New(persistence Persistence) *Service {
 	return &Service{persistence: persistence}
 }
 
-// StartWorkflow runs the one-transaction start (section 7.1): inside a
-// single transaction it resolves the namespace, dedupes the transport
-// request_id, locks current_executions then the current execution,
-// applies the reuse/conflict policies, terminates a replaced run when
-// the policy requires it, and inserts the new execution, current
-// pointer, ExecutionStarted + WorkflowTaskScheduled events, queue
-// task, timeout timers and catalog row, finishing with the
-// in-transaction pg_notify wakeup delivered at commit.
-func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUID, error) {
-	if ctx == nil {
-		return uuid.UUID{}, persistence.ErrNilContext
-	}
+// NormalizeStart validates one start request and applies its
+// defaults (section 7.1/Appendix B): ID policies, timeout bounds
+// (task timeout 0 means 10s, over 120s rejected; run timeout
+// defaults to the execution timeout), payload and identifier
+// limits. Idempotent: StartInTx re-normalizes its input.
+func (s *Service) NormalizeStart(req StartRequest) (StartRequest, error) {
 	if req.RunID == (uuid.UUID{}) {
-		return uuid.UUID{}, ErrRunIDRequired
+		return StartRequest{}, ErrRunIDRequired
 	}
 	if req.ReusePolicy == "" {
 		req.ReusePolicy = ReuseAllowDuplicate
@@ -110,49 +104,107 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 	switch req.ReusePolicy {
 	case ReuseAllowDuplicate, ReuseAllowDuplicateFailedOnly, ReuseRejectDuplicate, ReuseTerminateIfRunning:
 	default:
-		return uuid.UUID{}, ErrInvalidPolicy
+		return StartRequest{}, ErrInvalidPolicy
 	}
 	switch req.ConflictPolicy {
 	case ConflictFail, ConflictUseExisting, ConflictTerminateExisting:
 	default:
-		return uuid.UUID{}, ErrInvalidPolicy
+		return StartRequest{}, ErrInvalidPolicy
 	}
 	if verdict := settings.Defaults().CheckPayload(int64(len(req.Input))); verdict.Level == settings.LevelError {
-		return uuid.UUID{}, fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
+		return StartRequest{}, fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 	}
 	for _, id := range []string{req.WorkflowID, req.WorkflowType, req.TaskQueue, req.Identity, req.RequestID} {
 		if verdict := settings.Defaults().CheckIdentifier(len(id)); verdict.Level == settings.LevelError {
-			return uuid.UUID{}, fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
+			return StartRequest{}, fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 		}
 	}
 	execTimeout, err := safecast.Convert[int32](req.ExecutionTimeoutSeconds)
 	if err != nil {
-		return uuid.UUID{}, fmt.Errorf("execution: execution timeout: %w", ErrInvalidPolicy)
+		return StartRequest{}, fmt.Errorf("execution: execution timeout: %w", ErrInvalidPolicy)
 	}
 	runTimeout, err := safecast.Convert[int32](req.RunTimeoutSeconds)
 	if err != nil {
-		return uuid.UUID{}, fmt.Errorf("execution: run timeout: %w", ErrInvalidPolicy)
+		return StartRequest{}, fmt.Errorf("execution: run timeout: %w", ErrInvalidPolicy)
 	}
 	taskTimeout, err := safecast.Convert[int32](req.TaskTimeoutSeconds)
 	if err != nil {
-		return uuid.UUID{}, fmt.Errorf("execution: task timeout: %w", ErrInvalidPolicy)
+		return StartRequest{}, fmt.Errorf("execution: task timeout: %w", ErrInvalidPolicy)
 	}
 	if execTimeout < 0 || runTimeout < 0 || taskTimeout < 0 {
-		return uuid.UUID{}, fmt.Errorf("execution: negative timeout: %w", ErrInvalidPolicy)
+		return StartRequest{}, fmt.Errorf("execution: negative timeout: %w", ErrInvalidPolicy)
 	}
 	if taskTimeout == 0 {
 		taskTimeout = 10
 	}
 	if taskTimeout > 120 {
-		return uuid.UUID{}, fmt.Errorf("execution: task timeout exceeds 120 seconds: %w", ErrInvalidPolicy)
+		return StartRequest{}, fmt.Errorf("execution: task timeout exceeds 120 seconds: %w", ErrInvalidPolicy)
 	}
 	// Run timeout defaults to the execution timeout
 	// (Appendix B; DECISIONS section 70(4)).
 	if runTimeout == 0 && execTimeout > 0 {
 		runTimeout = execTimeout
 	}
+	req.TaskTimeoutSeconds = int64(taskTimeout)
+	req.RunTimeoutSeconds = int64(runTimeout)
+	return req, nil
+}
+
+// StartWorkflow runs the one-transaction start (section 7.1) by
+// delegating to StartInTx inside its own transaction.
+func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUID, error) {
+	if ctx == nil {
+		return uuid.UUID{}, persistence.ErrNilContext
+	}
+	if req.RunID == (uuid.UUID{}) {
+		return uuid.UUID{}, ErrRunIDRequired
+	}
 	var result uuid.UUID
-	err = s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+		started, startErr := s.StartInTx(ctx, tx, req)
+		if startErr != nil {
+			return startErr
+		}
+		result = started
+		return nil
+	})
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	return result, nil
+}
+
+// StartInTx runs the one-transaction start body (section 7.1)
+// inside the caller's transaction: it resolves the namespace,
+// dedupes the transport request_id, locks current_executions
+// then the current execution, applies the reuse/conflict
+// policies, terminates a replaced run when the policy requires
+// it, and inserts the new execution, current pointer,
+// ExecutionStarted + WorkflowTaskScheduled events, queue task,
+// timeout timers and catalog row, finishing with the
+// in-transaction pg_notify wakeup delivered at commit. Shared
+// by StartWorkflow and SignalOrStartWorkflow (DECISIONS
+// section 73(3): one transaction start-if-absent + signal).
+func (s *Service) StartInTx(ctx context.Context, tx Tx, req StartRequest) (uuid.UUID, error) {
+	var result uuid.UUID
+	normalized, err := s.NormalizeStart(req)
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	req = normalized
+	execTimeout, convErr := safecast.Convert[int32](req.ExecutionTimeoutSeconds)
+	if convErr != nil {
+		return uuid.UUID{}, fmt.Errorf("execution: execution timeout: %w", ErrInvalidPolicy)
+	}
+	runTimeout, convErr := safecast.Convert[int32](req.RunTimeoutSeconds)
+	if convErr != nil {
+		return uuid.UUID{}, fmt.Errorf("execution: run timeout: %w", ErrInvalidPolicy)
+	}
+	taskTimeout, convErr := safecast.Convert[int32](req.TaskTimeoutSeconds)
+	if convErr != nil {
+		return uuid.UUID{}, fmt.Errorf("execution: task timeout: %w", ErrInvalidPolicy)
+	}
+	err = func() error {
 		nsID, err := tx.NamespaceID(ctx, req.Namespace)
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
@@ -386,7 +438,7 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 		}
 		result = req.RunID
 		return tx.NotifyTasks(ctx, req.TaskQueue)
-	})
+	}()
 	if err != nil {
 		return uuid.UUID{}, err
 	}

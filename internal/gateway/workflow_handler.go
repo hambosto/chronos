@@ -19,6 +19,8 @@ import (
 // (section 18.2): the M1 operations the workflow handler serves.
 type WorkflowEngine interface {
 	StartWorkflow(ctx context.Context, req execution.StartRequest) (uuid.UUID, error)
+	SignalWorkflow(ctx context.Context, in execution.SignalRequest) error
+	SignalOrStartWorkflow(ctx context.Context, in execution.SignalOrStartRequest) (uuid.UUID, error)
 	DescribeWorkflow(ctx context.Context, in execution.DescribeRequest) (execution.Description, error)
 	GetHistory(ctx context.Context, in execution.HistoryRequest) ([]persistence.Event, error)
 }
@@ -76,6 +78,81 @@ func (h WorkflowHandler) StartWorkflow(ctx context.Context, req *chronos.StartWo
 		return nil, ExecutionError(err)
 	}
 	return &chronos.StartWorkflowResponse{RunId: runID.String()}, nil
+}
+
+// SignalWorkflow delivers one signal to the current run
+// (section 7.6).
+func (h WorkflowHandler) SignalWorkflow(ctx context.Context, req *chronos.SignalWorkflowRequest) (*chronos.SignalWorkflowResponse, error) {
+	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
+		return nil, err
+	}
+	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err != nil {
+		return nil, AdminError(err)
+	}
+	var runID uuid.UUID
+	if req.GetRunId() != "" {
+		parsed, parseErr := uuid.Parse(req.GetRunId())
+		if parseErr != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+		}
+		runID = parsed
+	}
+	if err := h.Engine.SignalWorkflow(ctx, execution.SignalRequest{
+		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
+		Name: req.GetSignalName(), Input: req.GetInput().GetData(),
+		Identity: req.GetIdentity(), RequestID: req.GetRequestId(),
+		Headers: req.GetHeaders(), SkipGenerateWorkflowTask: req.GetSkipGenerateWorkflowTask(),
+	}); err != nil {
+		return nil, ExecutionError(err)
+	}
+	return &chronos.SignalWorkflowResponse{}, nil
+}
+
+// SignalOrStartWorkflow signals the current run or starts one
+// atomically (section 7.6). The conflict policy defaults to
+// use_existing for signal-or-start when unset.
+func (h WorkflowHandler) SignalOrStartWorkflow(ctx context.Context, req *chronos.SignalOrStartWorkflowRequest) (*chronos.SignalOrStartWorkflowResponse, error) {
+	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
+		return nil, err
+	}
+	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err != nil {
+		return nil, AdminError(err)
+	}
+	conflict := req.GetIdConflictPolicy()
+	if conflict == "" {
+		conflict = execution.ConflictUseExisting
+	}
+	var startInput []byte
+	if req.GetStartInput() != nil {
+		startInput = req.GetStartInput().GetData()
+	}
+	runID, err := h.Engine.SignalOrStartWorkflow(ctx, execution.SignalOrStartRequest{
+		Start: execution.StartRequest{
+			NamespaceID: ns.ID, Namespace: req.GetNamespace(),
+			WorkflowID: req.GetWorkflowId(), WorkflowType: req.GetWorkflowType(),
+			TaskQueue: req.GetTaskQueue(), RunID: uuid.NewV7(),
+			Input: startInput, RequestID: req.GetRequestId(),
+			ReusePolicy: req.GetIdReusePolicy(), ConflictPolicy: conflict,
+			ExecutionTimeoutSeconds: req.GetExecutionTimeoutSeconds(),
+			RunTimeoutSeconds:       req.GetRunTimeoutSeconds(),
+			TaskTimeoutSeconds:      req.GetTaskTimeoutSeconds(),
+			Annotations:             req.GetAnnotations(),
+			IndexedAttributes:       req.GetIndexedAttributes(),
+			Identity:                req.GetIdentity(), Headers: req.GetHeaders(),
+		},
+		Signal: execution.SignalRequest{
+			NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(),
+			Name: req.GetSignalName(), Input: req.GetInput().GetData(),
+			Identity: req.GetIdentity(), RequestID: req.GetRequestId(),
+			Headers: req.GetHeaders(), SkipGenerateWorkflowTask: req.GetSkipGenerateWorkflowTask(),
+		},
+	})
+	if err != nil {
+		return nil, ExecutionError(err)
+	}
+	return &chronos.SignalOrStartWorkflowResponse{RunId: runID.String()}, nil
 }
 
 // DescribeWorkflow describes one execution.
@@ -150,8 +227,12 @@ func ExecutionError(err error) error {
 		return connect.NewError(connect.CodeAlreadyExists, "workflow already started")
 	case errors.Is(err, execution.ErrNamespaceNotFound), errors.Is(err, administration.ErrNamespaceNotFound):
 		return connect.NewError(connect.CodeNotFound, "namespace not found")
-	case errors.Is(err, execution.ErrExecutionNotFound):
+	case errors.Is(err, execution.ErrExecutionNotFound), errors.Is(err, execution.ErrExecutionClosed):
 		return connect.NewError(connect.CodeNotFound, "execution not found")
+	case errors.Is(err, execution.ErrBusyWorkflow):
+		return Exhausted("BusyWorkflow", err.Error())
+	case errors.Is(err, execution.ErrInvalidSignal):
+		return connect.NewError(connect.CodeInvalidArgument, err.Error())
 	case errors.Is(err, execution.ErrLimitExceeded):
 		cause := "PayloadsTooLarge"
 		return Exhausted(cause, err.Error())

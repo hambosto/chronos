@@ -99,6 +99,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 	replayer := NewWorkflowReplayer()
 	sched.SetRecordedActivities(replayer.RecordedActivitiesFromHistory(task.History))
 	sched.SetRecordedTimers(replayer.RecordedTimersFromHistory(task.History))
+	sched.SetRecordedSignals(replayer.RecordedSignalsFromHistory(task.History))
 	var result any
 	var runErr error
 	completed := false

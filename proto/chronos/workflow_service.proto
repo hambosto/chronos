@@ -74,6 +74,11 @@ message SignalWorkflowRequest {
   string workflow_id = 2;
   string signal_name = 3;
   Payload input = 4;
+  string request_id = 5;
+  string run_id = 6;
+  string identity = 7;
+  map<string, string> headers = 8;
+  bool skip_generate_workflow_task = 9;
 }
 
 message SignalWorkflowResponse {}
@@ -83,6 +88,20 @@ message SignalOrStartWorkflowRequest {
   string workflow_id = 2;
   string signal_name = 3;
   Payload input = 4;
+  string task_queue = 5;
+  string workflow_type = 6;
+  string request_id = 7;
+  int64 execution_timeout_seconds = 8;
+  int64 run_timeout_seconds = 9;
+  int64 task_timeout_seconds = 10;
+  string id_reuse_policy = 11;
+  string id_conflict_policy = 12;
+  map<string, string> annotations = 13;
+  map<string, string> indexed_attributes = 14;
+  string identity = 15;
+  map<string, string> headers = 16;
+  bool skip_generate_workflow_task = 17;
+  Payload start_input = 18;
 }
 
 message SignalOrStartWorkflowResponse {

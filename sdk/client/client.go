@@ -172,6 +172,11 @@ type WorkflowOptions struct {
 	// RunTimeout bounds one run; 0 means the execution
 	// timeout (Appendix B).
 	RunTimeout time.Duration
+	// Annotations are workflow annotations set at start.
+	Annotations map[string]string
+	// IndexedAttributes are typed indexed attributes set at
+	// start (string form; workflow upserts land in M5.6).
+	IndexedAttributes map[string]string
 }
 
 // WorkflowHandle identifies one started execution.

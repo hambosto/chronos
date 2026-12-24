@@ -14,16 +14,6 @@ func (h WorkflowHandler) ExecuteMultiOperation(_ context.Context, _ *chronos.Exe
 	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
 }
 
-// SignalWorkflow is not implemented yet (later milestone).
-func (h WorkflowHandler) SignalWorkflow(_ context.Context, _ *chronos.SignalWorkflowRequest) (*chronos.SignalWorkflowResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
-}
-
-// SignalOrStartWorkflow is not implemented yet (later milestone).
-func (h WorkflowHandler) SignalOrStartWorkflow(_ context.Context, _ *chronos.SignalOrStartWorkflowRequest) (*chronos.SignalOrStartWorkflowResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
-}
-
 // QueryWorkflow is not implemented yet (later milestone).
 func (h WorkflowHandler) QueryWorkflow(_ context.Context, _ *chronos.QueryWorkflowRequest) (*chronos.QueryWorkflowResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
