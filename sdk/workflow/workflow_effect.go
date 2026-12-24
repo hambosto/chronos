@@ -101,8 +101,14 @@ func RecordedRefreshable[T any](ctx Context, name string, fn func() (T, error)) 
 			if err := json.Unmarshal(rec.Details, &recordedValue); err == nil {
 				fresh, ferr := fn()
 				if ferr == nil {
-					freshBytes, _ := json.Marshal(fresh)
-					recordedBytes, _ := json.Marshal(recordedValue)
+					freshBytes, merr := json.Marshal(fresh)
+					if merr != nil {
+						return zero, fmt.Errorf("workflow: refreshable effect encode: %w", merr)
+					}
+					recordedBytes, merr := json.Marshal(recordedValue)
+					if merr != nil {
+						return zero, fmt.Errorf("workflow: refreshable effect encode: %w", merr)
+					}
 					if string(freshBytes) == string(recordedBytes) {
 						sched.ConsumeRecordedMarker(key)
 						return recordedValue, nil

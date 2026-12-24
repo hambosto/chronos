@@ -126,7 +126,14 @@ func (s *Service) ValidateIndexedUpsert(ctx context.Context, tx Tx, namespaceID 
 // other lock failures abort the completion. touchedAnnotations
 // and touchedIndexed report whether the batch modified either
 // family (the validated per-command maps' non-emptiness).
-func (s *Service) SyncCatalogAttributes(ctx context.Context, tx Tx, namespaceID uuid.UUID, runID uuid.UUID, mutable MutableState, touchedAnnotations, touchedIndexed bool) error {
+func (s *Service) SyncCatalogAttributes(
+	ctx context.Context,
+	tx Tx,
+	namespaceID uuid.UUID,
+	runID uuid.UUID,
+	mutable MutableState,
+	touchedAnnotations, touchedIndexed bool,
+) error {
 	if !touchedAnnotations && !touchedIndexed {
 		return nil
 	}

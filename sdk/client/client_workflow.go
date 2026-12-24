@@ -165,7 +165,12 @@ func (h *WorkflowHandle) SignalWorkflow(ctx context.Context, name string, input 
 // (section 7.6): the server dispatches or buffers it under
 // its consistency rules, a worker handler answers, and the
 // decoded answer lands in out (nil out only checks success).
-func (c *Client) QueryWorkflow(ctx context.Context, workflowID, queryType string, input any, out any) error {
+func (c *Client) QueryWorkflow(
+	ctx context.Context,
+	workflowID, queryType string,
+	input any,
+	out any,
+) error {
 	callCtx, cancel, err := c.CallContext(ctx)
 	if err != nil {
 		return err
@@ -190,7 +195,12 @@ func (c *Client) QueryWorkflow(ctx context.Context, workflowID, queryType string
 
 // QueryWorkflow runs one query through this handle (the
 // current run is resolved server-side for closed handles).
-func (h *WorkflowHandle) QueryWorkflow(ctx context.Context, queryType string, input any, out any) error {
+func (h *WorkflowHandle) QueryWorkflow(
+	ctx context.Context,
+	queryType string,
+	input any,
+	out any,
+) error {
 	return h.client.QueryWorkflow(ctx, h.id, queryType, input, out)
 }
 

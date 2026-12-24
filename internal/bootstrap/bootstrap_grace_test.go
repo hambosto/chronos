@@ -8,12 +8,12 @@ import (
 	"github.com/hambosto/chronos/internal/bootstrap"
 )
 
-// blockingService mimics Server.Run: it only returns when its
+// BlockingService mimics Server.Run: it only returns when its
 // context is cancelled.
-type blockingService struct{}
+type BlockingService struct{}
 
-func (blockingService) Name() string { return "blocker" }
-func (blockingService) Run(ctx context.Context) error {
+func (BlockingService) Name() string { return "blocker" }
+func (BlockingService) Run(ctx context.Context) error {
 	<-ctx.Done()
 	return ctx.Err()
 }
@@ -27,7 +27,7 @@ func TestGraceTimerArmsAtShutdown(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- bootstrap.Run(ctx, []bootstrap.Service{blockingService{}}, 300*time.Millisecond)
+		done <- bootstrap.Run(ctx, []bootstrap.Service{BlockingService{}}, 300*time.Millisecond)
 	}()
 	select {
 	case err := <-done:

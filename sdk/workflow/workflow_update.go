@@ -64,7 +64,7 @@ func (s *Scheduler) RunUpdateHandler(entry UpdateHandlerEntry, input []byte) (re
 	}()
 	if entry.Validator != nil {
 		if verr := entry.Validator(input); verr != nil {
-			return nil, fmt.Errorf("%w: %v", ErrUpdateRejected, verr)
+			return nil, fmt.Errorf("%w: %w", ErrUpdateRejected, verr)
 		}
 	}
 	return entry.Handler(input)
