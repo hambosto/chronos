@@ -35,7 +35,7 @@ Every row has an ID and is in scope. The tier only sets build order: Tier 1 gate
 | A02 | Four timeouts: schedule-to-start, start-to-close, schedule-to-close, heartbeat | 1 |
 | A03 | Heartbeats with details and resume from the last heartbeat | 1 |
 | A04 | Async completion by task token | 1 |
-| A05 | Activity cancellation via heartbeat; cancellation types (try cancel, wait cancel, abandon) | 1 |
+| A05 | Activity cancellation via heartbeat; boolean wait-for-cancellation (§7.4 — no try/wait/abandon type list for activities) | 1 |
 | A06 | Inline activities | 2 |
 | A07 | Per-task-queue activity rate limit | 2 |
 | A08 | Activity pause and unpause: hold retries and interrupt a heartbeating attempt cooperatively, without a history event; pause counts toward schedule-to-close | 2 |
