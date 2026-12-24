@@ -24,7 +24,7 @@ func (BlockingService) Run(ctx context.Context) error {
 // promptly (drain within grace).
 func TestGraceTimerArmsAtShutdown(t *testing.T) {
 	t.Parallel()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
 		done <- bootstrap.Run(ctx, []bootstrap.Service{BlockingService{}}, 300*time.Millisecond)

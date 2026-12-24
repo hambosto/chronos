@@ -4,7 +4,8 @@ package conformance_test
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net"
@@ -330,7 +331,7 @@ func TestConformance_W06_updates(t *testing.T) {
 		if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 			Token: claim3.Token,
 			Commands: []execution.Command{
-				{Kind: "CompleteWorkflow", Result: json.RawMessage(`"closed"`)},
+				{Kind: "CompleteWorkflow", Result: jsontext.Value(`"closed"`)},
 			},
 		}); err != nil {
 			t.Fatalf("close wf-uraw: %v", err)
@@ -400,7 +401,7 @@ func TestConformance_W06_updates(t *testing.T) {
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claimP1.Token,
 		Commands: []execution.Command{
-			{Kind: "CompleteWorkflow", Result: json.RawMessage(`"done"`)},
+			{Kind: "CompleteWorkflow", Result: jsontext.Value(`"done"`)},
 		},
 	}); err != nil {
 		t.Fatalf("close wf-upending: %v", err)

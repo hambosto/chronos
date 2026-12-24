@@ -165,7 +165,7 @@ func TestConformance_M37_chaos(t *testing.T) {
 		t.Fatalf("toxiproxy start: %v", err)
 	}
 	defer func() {
-		termCtx, termCancel := context.WithTimeout(context.Background(), 30*time.Second)
+		termCtx, termCancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer termCancel()
 		if err := toxi.Terminate(termCtx); err != nil {
 			t.Errorf("toxiproxy terminate: %v", err)

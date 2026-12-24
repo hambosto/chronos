@@ -1,8 +1,10 @@
 package worker
 
 import (
+	"cmp"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"time"
@@ -27,16 +29,14 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 			continue
 		}
 		var attrs struct {
-			WorkflowType string          `json:"workflow_type"`
-			Input        json.RawMessage `json:"input"`
+			WorkflowType string         `json:"workflow_type"`
+			Input        jsontext.Value `json:"input"`
 		}
 		if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
 			continue
 		}
 		wfType = attrs.WorkflowType
-		if wfType == "" {
-			wfType = "unknown"
-		}
+		wfType = cmp.Or(wfType, "unknown")
 		input.Metadata = map[string]string{"encoding": "json"}
 		input.Data = attrs.Input
 		if len(input.Data) == 0 {
@@ -44,9 +44,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 		}
 		break
 	}
-	if wfType == "" {
-		wfType = task.WorkflowID
-	}
+	wfType = cmp.Or(wfType, task.WorkflowID)
 	fn, ok := w.WorkflowFuncFor(wfType)
 	if !ok {
 		// Alternate lookup by workflow ID (clients start with

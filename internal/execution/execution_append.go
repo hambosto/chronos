@@ -2,7 +2,7 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -167,7 +167,7 @@ func (s *Service) VerifyMutableState(ctx context.Context, in VerifyRequest) erro
 						}
 					}
 					if v, ok := attrs["input"]; ok {
-						raw, marshalErr := json.Marshal(v)
+						raw, marshalErr := json.Marshal(v, json.Deterministic(true))
 						if marshalErr != nil {
 							return fmt.Errorf("execution: rebuild input: %w", marshalErr)
 						}

@@ -1,10 +1,5 @@
 name: release
 
-run-name: >-
-  ${{ github.event_name == 'push'
-      && format('Rolling snapshot @ {0}', github.sha)
-      || format('Rolling snapshot manual @ {0}', github.ref_name) }}
-
 on:
   push:
     branches: [main]
@@ -30,12 +25,17 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Setup Go
-        uses: ./.github/actions/setup-go
+        uses: actions/setup-go@v7
         with:
-          cache-dependency-path: go.sum
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: |
+            go.sum
+            api/go.sum
+            sdk/go.sum
       - name: Install goreleaser
         run: go install github.com/goreleaser/goreleaser/v2@latest
-      - name: Validate config
+      - name: Validate
         run: goreleaser check
-      - name: Snapshot build
+      - name: Build
         run: goreleaser release --snapshot --clean

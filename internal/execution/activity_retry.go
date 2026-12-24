@@ -2,8 +2,10 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -22,7 +24,7 @@ func (s *Service) ResolveActivityFailure(
 	mutable MutableState,
 	act *ActivityState,
 	key string,
-	failure json.RawMessage,
+	failure jsontext.Value,
 	failureType string,
 	timeoutKind string,
 ) (bool, error) {
@@ -40,12 +42,8 @@ func (s *Service) ResolveActivityFailure(
 		NextRetryDelayNs int64 `json:"next_retry_delay_ns"`
 	}
 	decodeOK := json.Unmarshal(failure, &failureAttrs) == nil
-	nonRetryable := decodeOK && failureAttrs.NonRetryable
-	for _, listed := range policy.NonRetryableErrorTypes {
-		if listed == failureType {
-			nonRetryable = true
-		}
-	}
+	nonRetryable := decodeOK && failureAttrs.NonRetryable ||
+		slices.Contains(policy.NonRetryableErrorTypes, failureType)
 	exhausted := policy.MaximumAttempts > 0 && act.Attempt >= policy.MaximumAttempts
 	if nonRetryable || exhausted {
 		retryState := RetryStateMaximumAttempts

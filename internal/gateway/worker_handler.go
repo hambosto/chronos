@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -206,9 +207,7 @@ func (h WorkerHandler) DescribeTaskQueue(ctx context.Context, req *chronos.Descr
 		return nil, AdminError(err)
 	}
 	kind := req.GetKind()
-	if kind == "" {
-		kind = "workflow"
-	}
+	kind = cmp.Or(kind, "workflow")
 	desc, err := h.Worker.DescribeTaskQueue(ctx, dispatch.DescribeRequest{
 		NamespaceID: ns.ID, Queue: req.GetQueue(), Kind: kind,
 	})

@@ -1,8 +1,10 @@
 package execution
 
 import (
+	"cmp"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"uuid"
@@ -49,7 +51,7 @@ func (s *Service) CompleteActivityByID(ctx context.Context, in ActivityCompleteB
 		if len(result) == 0 {
 			result = []byte("null")
 		}
-		return s.AppendActivityTerminal(ctx, tx, row, mutable, act, actKey, EventActivityCompleted, json.RawMessage(result), "", "")
+		return s.AppendActivityTerminal(ctx, tx, row, mutable, act, actKey, EventActivityCompleted, jsontext.Value(result), "", "")
 	})
 }
 
@@ -73,14 +75,12 @@ func (s *Service) FailActivityByID(ctx context.Context, in ActivityFailByIDReque
 				failureType = attrs.Type
 			}
 		}
-		if failureType == "" {
-			failureType = "ApplicationError"
-		}
+		failureType = cmp.Or(failureType, "ApplicationError")
 		failure := in.Failure
 		if len(failure) == 0 {
 			failure = []byte("null")
 		}
-		_, resolveErr := s.ResolveActivityFailure(ctx, tx, row, mutable, act, actKey, json.RawMessage(failure), failureType, "")
+		_, resolveErr := s.ResolveActivityFailure(ctx, tx, row, mutable, act, actKey, jsontext.Value(failure), failureType, "")
 		return resolveErr
 	})
 }

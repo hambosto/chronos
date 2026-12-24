@@ -1,0 +1,159 @@
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main, impl/chronos]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  GOFLAGS: -mod=readonly
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  unit:
+    name: Unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - label: root
+            path: .
+            go-mod: go.mod
+            go-version: ["1.27", "stable"]
+          - label: api
+            path: api
+            go-mod: api/go.mod
+            go-version: ["1.27", "stable"]
+          - label: sdk
+            path: sdk
+            go-mod: sdk/go.mod
+            go-version: ["1.27", "stable"]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: chronos
+          POSTGRES_PASSWORD: chronos
+          POSTGRES_DB: chronos
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U chronos -d chronos"
+          --health-interval 2s --health-timeout 2s --health-retries 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go-version }}
+          cache: true
+          cache-dependency-path: |
+            go.sum
+            api/go.sum
+            sdk/go.sum
+      - name: Test
+        working-directory: ${{ matrix.path }}
+        env:
+          GOWORK: "off"
+        run: |
+          go build ./...
+          go test -shuffle=on -race -count=1 ./...
+
+  integration:
+    name: Integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        go-version: ["1.27", "stable"]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: chronos
+          POSTGRES_PASSWORD: chronos
+          POSTGRES_DB: chronos
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U chronos -d chronos"
+          --health-interval 2s --health-timeout 2s --health-retries 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go-version }}
+          cache: true
+          cache-dependency-path: |
+            go.sum
+            api/go.sum
+            sdk/go.sum
+      - name: Test
+        env:
+          GOWORK: "off"
+          CHRONOS_TEST_DATABASE_URL: postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable
+        run: go test -tags=integration -shuffle=on -race -count=1 ./...
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: chronos
+          POSTGRES_PASSWORD: chronos
+          POSTGRES_DB: chronos
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U chronos -d chronos"
+          --health-interval 2s --health-timeout 2s --health-retries 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: |
+            go.sum
+            api/go.sum
+            sdk/go.sum
+      - name: Coverage
+        env:
+          GOWORK: "off"
+          CHRONOS_TEST_DATABASE_URL: postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable
+        run: |
+          set -euo pipefail
+          go test -tags=integration -coverprofile=coverage.out -coverpkg=./internal/... ./...
+          total=$(go tool cover -func=coverage.out | tail -n 1 | awk '{print $3}' | tr -d '%')
+          echo "core coverage: $total%"
+          awk -v t="$total" 'BEGIN{ if (t < 75.0) { print "FAIL: coverage below floor"; exit 1 } }'

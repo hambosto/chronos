@@ -73,7 +73,7 @@ func TestGatewayContracts(t *testing.T) {
 	}
 	ts := httptest.NewServer(server.Handler())
 	t.Cleanup(ts.Close)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	// JSON codec: POST JSON to the procedure path.
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, ts.URL+"/chronos.HealthService/Check", strings.NewReader(`{"service":""}`))

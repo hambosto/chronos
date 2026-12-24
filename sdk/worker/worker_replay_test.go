@@ -2,7 +2,7 @@ package worker_test
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -40,7 +40,7 @@ func TestReplayHelloWorld(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join("..", "..", "test", "conformance", "testdata", "replay", "hello.json")
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	if err := replayer.ReplayWorkflowHistoryFromJSONFile(ctx, path); err != nil {
 		t.Fatalf("replay hello: %v", err)
@@ -66,7 +66,7 @@ func TestReplayNonDeterminism(t *testing.T) {
     {"event_id": 3, "type": "WorkflowExecutionCompleted", "event_time": "2026-12-23T00:00:00Z", "data": {"result": "hello world"}}
   ]
 }`)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	err := replayer.ReplayWorkflowHistory(ctx, history)
 	if !errors.Is(err, worker.ErrNonDeterminism) {
@@ -83,7 +83,7 @@ func TestReplayUnknownWorkflow(t *testing.T) {
 	t.Parallel()
 	replayer := worker.NewWorkflowReplayer()
 	history := []byte(`{"workflow_type":"Missing","workflow_id":"x","events":[{"event_id":1,"type":"ExecutionStarted","event_time":"2026-12-23T00:00:00Z","data":{}}]}`)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	if err := replayer.ReplayWorkflowHistory(ctx, history); !errors.Is(err, worker.ErrUnknownWorkflow) {
 		t.Errorf("err = %v, want ErrUnknownWorkflow", err)
@@ -108,7 +108,7 @@ func TestReplayFailureMatch(t *testing.T) {
     {"event_id": 2, "type": "WorkflowExecutionFailed", "event_time": "2026-12-23T00:00:01Z", "data": {"failure": {"message": "kaboom"}}}
   ]
 }`)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	if err := replayer.ReplayWorkflowHistory(ctx, history); err != nil {
 		t.Fatalf("replay failure match: %v", err)

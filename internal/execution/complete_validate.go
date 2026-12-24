@@ -3,6 +3,7 @@ package execution
 import (
 	"context"
 	"fmt"
+	"slices"
 	"uuid"
 )
 
@@ -106,22 +107,14 @@ func (s *Service) ValidateCommands(ctx context.Context, tx Tx, namespaceID uuid.
 			default:
 				return ValidatedCommands{}, fmt.Errorf("execution: %w: BadUpdateMessage: unknown outcome %q", ErrInvalidCommand, command.Outcome)
 			}
-			known := false
-			if _, ok := mutable.AcceptedUpdates[command.UpdateID]; ok {
-				known = true
-			}
-			for _, pending := range mutable.PendingUpdates {
-				if pending.UpdateID == command.UpdateID {
-					known = true
-				}
-			}
+			_, accepted := mutable.AcceptedUpdates[command.UpdateID]
+			known := accepted || slices.ContainsFunc(mutable.PendingUpdates, func(p PendingUpdate) bool {
+				return p.UpdateID == command.UpdateID
+			})
 			if !known {
-				replayed := false
-				for _, ref := range mutable.Events {
-					if ref.Type == EventUpdateAccepted || ref.Type == EventUpdateCompleted {
-						replayed = true
-					}
-				}
+				replayed := slices.ContainsFunc(mutable.Events, func(r MutableEventRef) bool {
+					return r.Type == EventUpdateAccepted || r.Type == EventUpdateCompleted
+				})
 				if !replayed {
 					return ValidatedCommands{}, fmt.Errorf("execution: %w: BadUpdateMessage: unknown update %s", ErrInvalidCommand, command.UpdateID)
 				}

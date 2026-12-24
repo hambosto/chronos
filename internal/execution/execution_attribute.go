@@ -2,7 +2,7 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"strings"
@@ -100,7 +100,7 @@ func (s *Service) ValidateIndexedUpsert(ctx context.Context, tx Tx, namespaceID 
 		if !known {
 			return fmt.Errorf("execution: %w: BadIndexedAttributes: unregistered attribute %q", ErrInvalidCommand, name)
 		}
-		encoded, merr := json.Marshal(value)
+		encoded, merr := json.Marshal(value, json.Deterministic(true))
 		if merr != nil {
 			return fmt.Errorf("execution: %w: BadIndexedAttributes: %q unencodable", ErrInvalidCommand, name)
 		}
@@ -146,14 +146,14 @@ func (s *Service) SyncCatalogAttributes(
 		return fmt.Errorf("execution: lock catalog for upsert: %w", err)
 	}
 	if touchedAnnotations {
-		encoded, merr := json.Marshal(mutable.Annotations)
+		encoded, merr := json.Marshal(mutable.Annotations, json.Deterministic(true))
 		if merr != nil {
 			return fmt.Errorf("execution: catalog annotations: %w", merr)
 		}
 		catalog.Annotations = encoded
 	}
 	if touchedIndexed {
-		encoded, merr := json.Marshal(mutable.IndexedAttributes)
+		encoded, merr := json.Marshal(mutable.IndexedAttributes, json.Deterministic(true))
 		if merr != nil {
 			return fmt.Errorf("execution: catalog indexed attributes: %w", merr)
 		}

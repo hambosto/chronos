@@ -4,7 +4,7 @@ package conformance_test
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net"
@@ -130,7 +130,7 @@ func TestConformance_W03_T05_replay(t *testing.T) {
 		events = append(events, eventDoc)
 	}
 	doc["events"] = events
-	docBytes, err := json.Marshal(doc)
+	docBytes, err := json.Marshal(doc, json.Deterministic(true))
 	if err != nil {
 		t.Fatal(err)
 	}

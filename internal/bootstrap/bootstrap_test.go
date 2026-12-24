@@ -44,7 +44,7 @@ func TestMain(m *testing.M) {
 
 func TestRunValidation(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	if err := bootstrap.Run(ctx, nil, 0); !errors.Is(err, bootstrap.ErrGraceMustBePositive) {
 		t.Errorf("zero grace err = %v, want ErrGraceMustBePositive", err)
 	}
@@ -61,7 +61,7 @@ func TestRunValidation(t *testing.T) {
 
 func TestRunServiceLifecycle(t *testing.T) {
 	t.Parallel()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	// One-line service fakes inline: no private named struct types
 	// (section 18.2): the run function literal is passed directly to
@@ -86,7 +86,7 @@ func TestNewServerInvalidConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Server.Addr = ""
-	if _, err := bootstrap.NewServer(context.Background(), cfg); !errors.Is(err, bootstrap.ErrConfigInvalid) {
+	if _, err := bootstrap.NewServer(t.Context(), cfg); !errors.Is(err, bootstrap.ErrConfigInvalid) {
 		t.Errorf("err = %v, want ErrConfigInvalid", err)
 	}
 }
@@ -102,7 +102,7 @@ func TestNewServerInvalidRole(t *testing.T) {
 	cfg.Server.Services = []string{"bogus"}
 	// Configuration validation rejects the unknown role first; the
 	// constructor role check is defense-in-depth behind it.
-	if _, err := bootstrap.NewServer(context.Background(), cfg); !errors.Is(err, bootstrap.ErrConfigInvalid) {
+	if _, err := bootstrap.NewServer(t.Context(), cfg); !errors.Is(err, bootstrap.ErrConfigInvalid) {
 		t.Errorf("err = %v, want ErrConfigInvalid", err)
 	}
 }
@@ -117,7 +117,7 @@ func TestNewServerUnreachableDB(t *testing.T) {
 	}
 	cfg.Persistence.DSN = "postgres://chronos:chronos@127.0.0.1:1/chronos?sslmode=disable"
 	cfg.Persistence.PingTimeout = 2 * time.Second
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	_, err = bootstrap.NewServer(ctx, cfg)
 	if !errors.Is(err, bootstrap.ErrDatabaseUnavailable) {
@@ -143,7 +143,7 @@ func TestServerHandlerWithPool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	server, err := bootstrap.NewServer(ctx, cfg)
 	if err != nil {
@@ -202,7 +202,7 @@ func TestServerHandlerWithPool(t *testing.T) {
 		t.Error("server must report ready after successful NewServer")
 	}
 	// Run with a cancellable ctx exercises the drain path.
-	runCtx, runCancel := context.WithCancel(context.Background())
+	runCtx, runCancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- server.Run(runCtx) }()
 	runCancel()

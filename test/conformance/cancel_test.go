@@ -157,8 +157,7 @@ func TestConformance_A05_cancel(t *testing.T) {
 			return nil, err
 		}
 		if _, err := future.Get(wctx); err != nil {
-			var canceled *workflow.CanceledError
-			if errors.As(err, &canceled) {
+			if _, ok := errors.AsType[*workflow.CanceledError](err); ok {
 				return "acknowledged-cancel", nil
 			}
 			return nil, err

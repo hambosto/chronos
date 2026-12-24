@@ -4,11 +4,12 @@ package conformance_test
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net"
 	"os"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/hambosto/chronos/internal/bootstrap"
 	"github.com/hambosto/chronos/internal/configuration"
+	"github.com/hambosto/chronos/sdk/client"
 	sdkclient "github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/converter"
 	"github.com/hambosto/chronos/sdk/worker"
@@ -327,14 +329,9 @@ func TestConformance_W07_restart(t *testing.T) {
 	startedDeadline := time.Now().Add(15 * time.Second)
 	for {
 		history, herr := cl.GetHistory(ctx, "sleep-restart-1")
-		found := false
-		if herr == nil {
-			for _, event := range history {
-				if event.Type == "TimerStarted" {
-					found = true
-				}
-			}
-		}
+		found := herr == nil && slices.ContainsFunc(history, func(e client.HistoryEvent) bool {
+			return e.Type == "TimerStarted"
+		})
 		if found {
 			break
 		}
@@ -479,7 +476,7 @@ func TestConformance_W07_latency(t *testing.T) {
 			attrs, mErr := json.Marshal(map[string]any{
 				"timer_id":                 strconv.Itoa(j + 1),
 				"start_to_fire_timeout_ns": int64(time.Duration(j+1) * step),
-			})
+			}, json.Deterministic(true))
 			if mErr != nil {
 				t.Fatal(mErr)
 			}

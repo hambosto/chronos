@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"errors"
+	"slices"
 	"sync"
 )
 
@@ -46,11 +47,8 @@ func (m *Mutex) Lock(ctx Context) error {
 		m.mu.Unlock()
 		if err := scope.scope.Park(); err != nil {
 			m.mu.Lock()
-			for i, id := range m.waiters {
-				if id == scope.scope.ID() {
-					m.waiters = append(m.waiters[:i], m.waiters[i+1:]...)
-					break
-				}
+			if i := slices.Index(m.waiters, scope.scope.ID()); i >= 0 {
+				m.waiters = slices.Delete(m.waiters, i, i+1)
 			}
 			m.mu.Unlock()
 			return err
@@ -131,11 +129,8 @@ func (w *WaitGroup) Wait(ctx Context) error {
 		w.mu.Unlock()
 		if err := scope.scope.Park(); err != nil {
 			w.mu.Lock()
-			for i, id := range w.waiters {
-				if id == scope.scope.ID() {
-					w.waiters = append(w.waiters[:i], w.waiters[i+1:]...)
-					break
-				}
+			if i := slices.Index(w.waiters, scope.scope.ID()); i >= 0 {
+				w.waiters = slices.Delete(w.waiters, i, i+1)
 			}
 			w.mu.Unlock()
 			return err

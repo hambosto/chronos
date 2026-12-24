@@ -2,7 +2,8 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"time"
@@ -27,9 +28,9 @@ type ClaimedActivity struct {
 	ScheduledEventID   int64
 	StartedEventID     int64
 	Attempt            int32
-	Input              json.RawMessage
-	HeartbeatDetails   json.RawMessage
-	LastFailure        json.RawMessage
+	Input              jsontext.Value
+	HeartbeatDetails   jsontext.Value
+	LastFailure        jsontext.Value
 	StartToCloseNs     int64
 	ScheduleToCloseNs  int64
 	HeartbeatTimeoutNs int64
@@ -124,7 +125,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, in ClaimRequest) (C
 				// at-least-once). Resolve it as a start-to-close
 				// timeout through the retry policy (requeue or
 				// terminal), then claim the next due row.
-				failure := json.RawMessage(`{"type":"TimeoutError","kind":"START_TO_CLOSE","message":"start-to-close timeout"}`)
+				failure := jsontext.Value(`{"type":"TimeoutError","kind":"START_TO_CLOSE","message":"start-to-close timeout"}`)
 				if _, err := s.ResolveActivityFailure(ctx, tx, row, mutable, act, actID, failure, "TimeoutError", TimeoutKindStartToClose); err != nil {
 					return fmt.Errorf("execution: resolve crashed attempt: %w", err)
 				}
@@ -139,7 +140,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, in ClaimRequest) (C
 					"identity":           act.Identity,
 					"attempt":            act.Attempt,
 					"last_failure":       act.LastFailure,
-				})
+				}, json.Deterministic(true))
 				if err != nil {
 					return fmt.Errorf("execution: started data: %w", err)
 				}

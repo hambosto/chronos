@@ -1,8 +1,9 @@
 package execution
 
 import (
+	"cmp"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"uuid"
@@ -43,13 +44,11 @@ func (s *Service) Terminate(ctx context.Context, tx Tx, in TerminateRequest) err
 	}
 	now := tx.Now()
 	eventType := in.EventType
-	if eventType == "" {
-		eventType = EventExecutionTerminated
-	}
+	eventType = cmp.Or(eventType, EventExecutionTerminated)
 	eventData := in.EventData
 	if len(eventData) == 0 {
 		var err error
-		eventData, err = json.Marshal(map[string]any{"reason": in.Reason, "status": in.Status})
+		eventData, err = json.Marshal(map[string]any{"reason": in.Reason, "status": in.Status}, json.Deterministic(true))
 		if err != nil {
 			return fmt.Errorf("execution: terminated data: %w", err)
 		}

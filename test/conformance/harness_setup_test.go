@@ -3,6 +3,7 @@
 package conformance_test
 
 import (
+	"cmp"
 	"context"
 	"os"
 	"testing"
@@ -46,9 +47,7 @@ func NewHarnessWithTimeout(t *testing.T, addr string, timeout time.Duration) *Ha
 	if dsn == "" {
 		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
 	}
-	if addr == "" {
-		addr = ":0"
-	}
+	addr = cmp.Or(addr, ":0")
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
 		"persistence.dsn": dsn,
 		"server.addr":     addr,

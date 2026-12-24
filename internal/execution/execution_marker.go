@@ -1,7 +1,8 @@
 package execution
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 )
 
@@ -10,9 +11,9 @@ import (
 // effects, refreshable effects, version gates).
 type MarkerAttributes struct {
 	Name    string            `json:"marker_name"`
-	Details json.RawMessage   `json:"details"`
+	Details jsontext.Value    `json:"details"`
 	Headers map[string]string `json:"header"`
-	Failure json.RawMessage   `json:"failure"`
+	Failure jsontext.Value    `json:"failure"`
 }
 
 // MarkerAttributes decodes one RecordMarker command's

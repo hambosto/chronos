@@ -1,7 +1,7 @@
 package workflow
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 )
 
 // RecordedSignal is one Signaled event already present in

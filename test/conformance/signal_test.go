@@ -3,9 +3,9 @@
 package conformance_test
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"net"
 	"strings"
@@ -173,18 +173,18 @@ func TestConformance_W04_signals(t *testing.T) {
 	}
 	for i, wantInput := range []string{`{"v":1}`, `{"v":2}`} {
 		var attrs struct {
-			Input json.RawMessage `json:"input"`
+			Input jsontext.Value `json:"input"`
 		}
 		if err := json.Unmarshal(rawEvents[4+i].Data, &attrs); err != nil {
 			t.Errorf("wf-raw flushed signal %d decode: %v", i, err)
 			continue
 		}
-		var compacted bytes.Buffer
-		if err := json.Compact(&compacted, attrs.Input); err != nil {
+		compacted := attrs.Input.Clone()
+		if err := compacted.Compact(); err != nil {
 			t.Errorf("wf-raw flushed signal %d compact: %v", i, err)
 			continue
 		}
-		if compacted.String() != wantInput {
+		if string(compacted) != wantInput {
 			t.Errorf("wf-raw flushed signal %d input = %s, want %s", i, compacted.String(), wantInput)
 		}
 	}
@@ -213,7 +213,7 @@ func TestConformance_W04_signals(t *testing.T) {
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claim3.Token,
 		Commands: []execution.Command{
-			{Kind: "CompleteWorkflow", Result: json.RawMessage(`"done"`)},
+			{Kind: "CompleteWorkflow", Result: jsontext.Value(`"done"`)},
 		},
 	}); err != nil {
 		t.Fatalf("complete wf-raw terminal: %v", err)
@@ -272,7 +272,7 @@ func TestConformance_W04_signals(t *testing.T) {
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claimSkip2.Token,
 		Commands: []execution.Command{
-			{Kind: "CompleteWorkflow", Result: json.RawMessage(`"done"`)},
+			{Kind: "CompleteWorkflow", Result: jsontext.Value(`"done"`)},
 		},
 	}); err != nil {
 		t.Fatalf("complete wf-skip terminal: %v", err)
@@ -321,7 +321,7 @@ func TestConformance_W04_signals(t *testing.T) {
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claimClose1.Token,
 		Commands: []execution.Command{
-			{Kind: "CompleteWorkflow", Result: json.RawMessage(`"early"`)},
+			{Kind: "CompleteWorkflow", Result: jsontext.Value(`"early"`)},
 		},
 	}); err != nil {
 		t.Fatalf("complete wf-close closing: %v", err)
@@ -363,7 +363,7 @@ func TestConformance_W04_signals(t *testing.T) {
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claimClose2.Token,
 		Commands: []execution.Command{
-			{Kind: "CompleteWorkflow", Result: json.RawMessage(`"after"`)},
+			{Kind: "CompleteWorkflow", Result: jsontext.Value(`"after"`)},
 		},
 	}); err != nil {
 		t.Fatalf("complete wf-close retry: %v", err)

@@ -56,7 +56,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 	if dsn == "" {
 		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
 	}
-	ctx := context.Background()
+	ctx := t.Context()
 	p, err := pool.Open(ctx, pool.Options{
 		DSN: dsn, MaxConns: 20, MinConns: 2, MaxConnLifetime: time.Hour,
 		MaxConnIdleTime: 30 * time.Minute, PingTimeout: 5 * time.Second,

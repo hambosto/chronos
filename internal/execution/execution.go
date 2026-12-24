@@ -6,8 +6,10 @@
 package execution
 
 import (
+	"cmp"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -101,12 +103,8 @@ func (s *Service) NormalizeStart(req StartRequest) (StartRequest, error) {
 	if req.RunID == (uuid.UUID{}) {
 		return StartRequest{}, ErrRunIDRequired
 	}
-	if req.ReusePolicy == "" {
-		req.ReusePolicy = ReuseAllowDuplicate
-	}
-	if req.ConflictPolicy == "" {
-		req.ConflictPolicy = ConflictFail
-	}
+	req.ReusePolicy = cmp.Or(req.ReusePolicy, ReuseAllowDuplicate)
+	req.ConflictPolicy = cmp.Or(req.ConflictPolicy, ConflictFail)
 	switch req.ReusePolicy {
 	case ReuseAllowDuplicate, ReuseAllowDuplicateFailedOnly, ReuseRejectDuplicate, ReuseTerminateIfRunning:
 	default:
@@ -140,9 +138,7 @@ func (s *Service) NormalizeStart(req StartRequest) (StartRequest, error) {
 	if execTimeout < 0 || runTimeout < 0 || taskTimeout < 0 {
 		return StartRequest{}, fmt.Errorf("execution: negative timeout: %w", ErrInvalidPolicy)
 	}
-	if taskTimeout == 0 {
-		taskTimeout = 10
-	}
+	taskTimeout = cmp.Or(taskTimeout, 10)
 	if taskTimeout > 120 {
 		return StartRequest{}, fmt.Errorf("execution: task timeout exceeds 120 seconds: %w", ErrInvalidPolicy)
 	}
@@ -322,18 +318,18 @@ func (s *Service) StartInTx(ctx context.Context, tx Tx, req StartRequest) (uuid.
 		}
 		// Insert the new run: execution row, current pointer, events
 		// 1–2, queue task, timeout timers, catalog row (section 7.1).
-		annotationsJSON, err := json.Marshal(req.Annotations)
+		annotationsJSON, err := json.Marshal(req.Annotations, json.Deterministic(true))
 		if err != nil {
 			return fmt.Errorf("execution: annotations: %w", err)
 		}
-		indexedJSON, err := json.Marshal(req.IndexedAttributes)
+		indexedJSON, err := json.Marshal(req.IndexedAttributes, json.Deterministic(true))
 		if err != nil {
 			return fmt.Errorf("execution: indexed attributes: %w", err)
 		}
 		startedData, err := json.Marshal(struct {
 			WorkflowType      string            `json:"workflow_type"`
 			TaskQueue         string            `json:"task_queue"`
-			Input             json.RawMessage   `json:"input"`
+			Input             jsontext.Value    `json:"input"`
 			Identity          string            `json:"identity"`
 			RequestID         string            `json:"request_id"`
 			Headers           map[string]string `json:"headers"`
@@ -341,17 +337,17 @@ func (s *Service) StartInTx(ctx context.Context, tx Tx, req StartRequest) (uuid.
 			IndexedAttributes map[string]string `json:"indexed_attributes"`
 		}{
 			WorkflowType: req.WorkflowType, TaskQueue: req.TaskQueue,
-			Input: json.RawMessage(req.Input), Identity: req.Identity,
+			Input: jsontext.Value(req.Input), Identity: req.Identity,
 			RequestID: req.RequestID, Headers: req.Headers,
 			Annotations: req.Annotations, IndexedAttributes: req.IndexedAttributes,
-		})
+		}, json.Deterministic(true))
 		if err != nil {
 			return fmt.Errorf("execution: started data: %w", err)
 		}
 		startAnnotations := maps.Clone(req.Annotations)
 		mutableJSON, err := MutableState{
 			RequestID:   req.RequestID,
-			Input:       json.RawMessage(req.Input),
+			Input:       jsontext.Value(req.Input),
 			Identity:    req.Identity,
 			Headers:     req.Headers,
 			Annotations: startAnnotations,

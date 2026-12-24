@@ -1,7 +1,8 @@
 package workflow
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 )
@@ -55,21 +56,21 @@ func Recorded[T any](ctx Context, name string, fn func() (T, error)) (T, error) 
 	value, err := fn()
 	attrs := map[string]any{"marker_name": key}
 	if err != nil {
-		failureBytes, merr := json.Marshal(map[string]any{"message": err.Error()})
+		failureBytes, merr := json.Marshal(map[string]any{"message": err.Error()}, json.Deterministic(true))
 		if merr != nil {
 			return zero, merr
 		}
-		attrs["failure"] = json.RawMessage(failureBytes)
-		attrs["details"] = json.RawMessage("null")
+		attrs["failure"] = jsontext.Value(failureBytes)
+		attrs["details"] = jsontext.Value("null")
 	} else {
-		details, merr := json.Marshal(value)
+		details, merr := json.Marshal(value, json.Deterministic(true))
 		if merr != nil {
 			return zero, merr
 		}
-		attrs["details"] = json.RawMessage(details)
-		attrs["failure"] = json.RawMessage("null")
+		attrs["details"] = jsontext.Value(details)
+		attrs["failure"] = jsontext.Value("null")
 	}
-	encoded, merr := json.Marshal(attrs)
+	encoded, merr := json.Marshal(attrs, json.Deterministic(true))
 	if merr != nil {
 		return zero, merr
 	}
@@ -101,11 +102,11 @@ func RecordedRefreshable[T any](ctx Context, name string, fn func() (T, error)) 
 			if err := json.Unmarshal(rec.Details, &recordedValue); err == nil {
 				fresh, ferr := fn()
 				if ferr == nil {
-					freshBytes, merr := json.Marshal(fresh)
+					freshBytes, merr := json.Marshal(fresh, json.Deterministic(true))
 					if merr != nil {
 						return zero, fmt.Errorf("workflow: refreshable effect encode: %w", merr)
 					}
-					recordedBytes, merr := json.Marshal(recordedValue)
+					recordedBytes, merr := json.Marshal(recordedValue, json.Deterministic(true))
 					if merr != nil {
 						return zero, fmt.Errorf("workflow: refreshable effect encode: %w", merr)
 					}
@@ -117,10 +118,10 @@ func RecordedRefreshable[T any](ctx Context, name string, fn func() (T, error)) 
 					sched.ConsumeRecordedMarker(key)
 					attrs := map[string]any{
 						"marker_name": key,
-						"details":     json.RawMessage(freshBytes),
-						"failure":     json.RawMessage("null"),
+						"details":     jsontext.Value(freshBytes),
+						"failure":     jsontext.Value("null"),
 					}
-					encoded, merr := json.Marshal(attrs)
+					encoded, merr := json.Marshal(attrs, json.Deterministic(true))
 					if merr != nil {
 						return zero, merr
 					}
@@ -137,21 +138,21 @@ func RecordedRefreshable[T any](ctx Context, name string, fn func() (T, error)) 
 	value, err := fn()
 	attrs := map[string]any{"marker_name": key}
 	if err != nil {
-		failureBytes, merr := json.Marshal(map[string]any{"message": err.Error()})
+		failureBytes, merr := json.Marshal(map[string]any{"message": err.Error()}, json.Deterministic(true))
 		if merr != nil {
 			return zero, merr
 		}
-		attrs["failure"] = json.RawMessage(failureBytes)
-		attrs["details"] = json.RawMessage("null")
+		attrs["failure"] = jsontext.Value(failureBytes)
+		attrs["details"] = jsontext.Value("null")
 	} else {
-		details, merr := json.Marshal(value)
+		details, merr := json.Marshal(value, json.Deterministic(true))
 		if merr != nil {
 			return zero, merr
 		}
-		attrs["details"] = json.RawMessage(details)
-		attrs["failure"] = json.RawMessage("null")
+		attrs["details"] = jsontext.Value(details)
+		attrs["failure"] = jsontext.Value("null")
 	}
-	encoded, merr := json.Marshal(attrs)
+	encoded, merr := json.Marshal(attrs, json.Deterministic(true))
 	if merr != nil {
 		return zero, merr
 	}

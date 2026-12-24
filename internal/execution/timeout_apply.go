@@ -2,7 +2,7 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 )
 
@@ -23,7 +23,7 @@ func (s *Service) ApplyExecutionTimeout(ctx context.Context, tx Tx, row Executio
 		"timeout_type": timeoutType,
 		"retry_state":  RetryStateTimeout,
 		"new_run_id":   nil,
-	})
+	}, json.Deterministic(true))
 	if err != nil {
 		return fmt.Errorf("execution: execution timed out data: %w", err)
 	}

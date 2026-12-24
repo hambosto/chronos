@@ -2,7 +2,7 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 
@@ -149,7 +149,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 		attrs["new_run_id"] = nil
 		attrs["fork_event_version"] = nil
 	}
-	data, err := json.Marshal(attrs)
+	data, err := json.Marshal(attrs, json.Deterministic(true))
 	if err != nil {
 		return fmt.Errorf("execution: task outcome data: %w", err)
 	}

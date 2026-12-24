@@ -1,6 +1,7 @@
 package workflow
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -41,11 +42,10 @@ func (s *Scheduler) QueryHandlerFor(name string) (QueryHandlerFunc, bool) {
 // QueryHandlerNames returns the registered query handler
 // names in deterministic order (stack-trace snapshots).
 func (s *Scheduler) QueryHandlerNames() []string {
-	names := make([]string, 0, len(s.queryHandlers))
-	for name := range s.queryHandlers {
-		names = append(names, name)
+	names := slices.Sorted(maps.Keys(s.queryHandlers))
+	if names == nil {
+		return []string{}
 	}
-	slices.Sort(names)
 	return names
 }
 

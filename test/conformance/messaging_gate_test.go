@@ -3,7 +3,6 @@
 package conformance_test
 
 import (
-	"context"
 	"fmt"
 	"path/filepath"
 	"testing"
@@ -65,7 +64,7 @@ func GateReplayWF(wctx workflow.Context, _ any) (any, error) {
 // markers and signals feed back positionally, and changed
 // code (different effect name) is detected.
 func TestConformance_M5_gate(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	path := filepath.Join("testdata", "replay", "signal_effect.json")
 	replayer := worker.NewWorkflowReplayer()
 	if err := replayer.RegisterWorkflow("SignalEffect", SignalEffectWF); err != nil {

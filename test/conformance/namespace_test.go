@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -34,7 +35,7 @@ func TestConformance_N01_namespaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
 	server, err := bootstrap.NewServer(ctx, cfg)
 	if err != nil {
@@ -105,12 +106,7 @@ func TestConformance_N01_namespaces(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
-	found := false
-	for _, n := range list {
-		if n.Name == name {
-			found = true
-		}
-	}
+	found := slices.ContainsFunc(list, func(n administration.Namespace) bool { return n.Name == name })
 	if !found {
 		t.Error("namespace missing from list")
 	}

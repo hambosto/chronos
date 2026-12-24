@@ -4,7 +4,8 @@ package conformance_test
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net"
@@ -301,7 +302,7 @@ func TestConformance_W05_queries(t *testing.T) {
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claim2.Token,
 		Commands: []execution.Command{
-			{Kind: "CompleteWorkflow", Result: json.RawMessage(`"done"`)},
+			{Kind: "CompleteWorkflow", Result: jsontext.Value(`"done"`)},
 		},
 	}); err != nil {
 		t.Fatalf("complete wf-qraw terminal: %v", err)

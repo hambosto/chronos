@@ -1,10 +1,12 @@
 package execution
 
 import (
+	"cmp"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"slices"
 	"uuid"
 
 	"github.com/hambosto/chronos/internal/persistence"
@@ -104,15 +106,11 @@ func (s *Service) UpdateWorkflow(ctx context.Context, in UpdateRequest) (UpdateR
 	if ctx == nil {
 		return UpdateResponse{}, persistence.ErrNilContext
 	}
-	if in.UpdateID == "" {
-		in.UpdateID = in.RequestID
-	}
+	in.UpdateID = cmp.Or(in.UpdateID, in.RequestID)
 	if in.Name == "" || in.UpdateID == "" {
 		return UpdateResponse{}, ErrInvalidUpdate
 	}
-	if in.WaitStage == "" {
-		in.WaitStage = UpdateStageCompleted
-	}
+	in.WaitStage = cmp.Or(in.WaitStage, UpdateStageCompleted)
 	switch in.WaitStage {
 	case UpdateStageAccepted, UpdateStageCompleted:
 	default:
@@ -143,13 +141,13 @@ func (s *Service) UpdateWorkflow(ctx context.Context, in UpdateRequest) (UpdateR
 		if err != nil {
 			return err
 		}
-		for _, pending := range mutable.PendingUpdates {
-			if pending.UpdateID == in.UpdateID {
-				if in.WaitStage == UpdateStageAccepted {
-					*alreadyAccepted = UpdateResponse{UpdateID: in.UpdateID, Stage: UpdateStageAdmitted}
-				}
-				return nil
+		if slices.ContainsFunc(mutable.PendingUpdates, func(p PendingUpdate) bool {
+			return p.UpdateID == in.UpdateID
+		}) {
+			if in.WaitStage == UpdateStageAccepted {
+				*alreadyAccepted = UpdateResponse{UpdateID: in.UpdateID, Stage: UpdateStageAdmitted}
 			}
+			return nil
 		}
 		if mutable.CompletedUpdates[in.UpdateID] {
 			*alreadyAccepted = UpdateResponse{UpdateID: in.UpdateID, Stage: UpdateStageCompleted}
@@ -289,10 +287,10 @@ func (s *Service) PollUpdate(ctx context.Context, in UpdateRequest) (UpdateRespo
 			return err
 		}
 		resp.Stage = UpdateStageAdmitted
-		for _, pending := range mutable.PendingUpdates {
-			if pending.UpdateID == in.UpdateID {
-				return nil
-			}
+		if slices.ContainsFunc(mutable.PendingUpdates, func(p PendingUpdate) bool {
+			return p.UpdateID == in.UpdateID
+		}) {
+			return nil
 		}
 		if _, ok := mutable.AcceptedUpdates[in.UpdateID]; ok {
 			resp.Stage = UpdateStageAccepted

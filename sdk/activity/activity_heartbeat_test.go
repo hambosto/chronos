@@ -17,7 +17,7 @@ func TestRecordHeartbeatThrottle(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		calls := 0
-		ctx := activity.NewContext(context.Background(), activity.AttemptInfo{
+		ctx := activity.NewContext(t.Context(), activity.AttemptInfo{
 			ActivityID: "a1", HeartbeatTimeout: time.Second,
 			HeartbeatDetails: []byte(`"progress-50"`),
 		}, func(details []byte) (bool, bool, error) {
@@ -44,7 +44,7 @@ func TestRecordHeartbeatThrottle(t *testing.T) {
 		if calls != 1 {
 			t.Fatalf("calls after throttled = %d, want 1", calls)
 		}
-		time.Sleep(900 * time.Millisecond) //nolint:forbidigo // synctest bubble: advances the fake clock (section 18.6)
+		synctest.Sleep(900 * time.Millisecond)
 		if err := activity.RecordHeartbeat(ctx, "three"); err != nil {
 			t.Fatalf("post-window heartbeat: %v", err)
 		}
@@ -55,7 +55,7 @@ func TestRecordHeartbeatThrottle(t *testing.T) {
 
 	// Cancel flag delivery: context cause is ErrCanceled.
 	synctest.Test(t, func(t *testing.T) {
-		ctx := activity.NewContext(context.Background(), activity.AttemptInfo{
+		ctx := activity.NewContext(t.Context(), activity.AttemptInfo{
 			ActivityID: "a2",
 		}, func(details []byte) (bool, bool, error) {
 			return true, false, nil
@@ -74,10 +74,10 @@ func TestRecordHeartbeatThrottle(t *testing.T) {
 	})
 
 	// Outside an activity context, accessors degrade safely.
-	if err := activity.RecordHeartbeat(context.Background(), "x"); !errors.Is(err, activity.ErrActivityNotRunning) {
+	if err := activity.RecordHeartbeat(t.Context(), "x"); !errors.Is(err, activity.ErrActivityNotRunning) {
 		t.Errorf("bare RecordHeartbeat err = %v, want ErrActivityNotRunning", err)
 	}
-	if activity.HasHeartbeatDetails(context.Background()) {
+	if activity.HasHeartbeatDetails(t.Context()) {
 		t.Error("HasHeartbeatDetails outside activity = true, want false")
 	}
 }

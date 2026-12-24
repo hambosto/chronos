@@ -1,7 +1,8 @@
 package workflow
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 )
 
@@ -61,10 +62,10 @@ func VersionGate(ctx Context, changeID string, minSupported, maxSupported int64)
 	}
 	attrs := map[string]any{
 		"marker_name": key,
-		"details":     json.RawMessage(fmt.Sprintf("%d", maxSupported)),
-		"failure":     json.RawMessage("null"),
+		"details":     jsontext.Value(fmt.Sprintf("%d", maxSupported)),
+		"failure":     jsontext.Value("null"),
 	}
-	encoded, err := json.Marshal(attrs)
+	encoded, err := json.Marshal(attrs, json.Deterministic(true))
 	if err != nil {
 		return 0, err
 	}
@@ -104,10 +105,10 @@ func ChangeGate(ctx Context, changeID string) (bool, error) {
 	}
 	attrs := map[string]any{
 		"marker_name": key,
-		"details":     json.RawMessage("true"),
-		"failure":     json.RawMessage("null"),
+		"details":     jsontext.Value("true"),
+		"failure":     jsontext.Value("null"),
 	}
-	encoded, err := json.Marshal(attrs)
+	encoded, err := json.Marshal(attrs, json.Deterministic(true))
 	if err != nil {
 		return false, err
 	}

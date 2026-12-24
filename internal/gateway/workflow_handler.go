@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -124,9 +125,7 @@ func (h WorkflowHandler) SignalOrStartWorkflow(ctx context.Context, req *chronos
 		return nil, AdminError(err)
 	}
 	conflict := req.GetIdConflictPolicy()
-	if conflict == "" {
-		conflict = execution.ConflictUseExisting
-	}
+	conflict = cmp.Or(conflict, execution.ConflictUseExisting)
 	var startInput []byte
 	if req.GetStartInput() != nil {
 		startInput = req.GetStartInput().GetData()

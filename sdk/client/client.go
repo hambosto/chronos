@@ -6,8 +6,10 @@
 package client
 
 import (
+	"cmp"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -35,12 +37,8 @@ func New(opts Options) (*Client, error) {
 	if err := opts.Validate(); err != nil {
 		return nil, fmt.Errorf("client options: %w", err)
 	}
-	if opts.Host == "" {
-		opts.Host = "localhost:7233"
-	}
-	if opts.Namespace == "" {
-		opts.Namespace = "default"
-	}
+	opts.Host = cmp.Or(opts.Host, "localhost:7233")
+	opts.Namespace = cmp.Or(opts.Namespace, "default")
 	if opts.PayloadConverter == nil {
 		opts.PayloadConverter = converter.NewJSONConverter()
 	}
@@ -220,7 +218,7 @@ func (h *WorkflowHandle) Get(ctx context.Context, out any) error {
 					// unwrap (raw, no re-marshal) before decoding.
 					raw := event.Data
 					var envelope struct {
-						Result json.RawMessage `json:"result"`
+						Result jsontext.Value `json:"result"`
 					}
 					if err := json.Unmarshal(raw.Data, &envelope); err == nil && envelope.Result != nil {
 						return h.client.opts.PayloadConverter.FromPayload(

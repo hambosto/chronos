@@ -1,7 +1,7 @@
 package workflow
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"strconv"
 	"time"
@@ -39,7 +39,7 @@ func (t *Timer) Cancel() {
 		return
 	}
 	t.cancelEmitted = true
-	attrs, err := json.Marshal(map[string]any{"timer_id": t.id})
+	attrs, err := json.Marshal(map[string]any{"timer_id": t.id}, json.Deterministic(true))
 	if err != nil {
 		return
 	}
@@ -115,7 +115,7 @@ func NewTimer(ctx Context, d time.Duration) *Timer {
 	attrs, err := json.Marshal(map[string]any{
 		"timer_id":                 timerID,
 		"start_to_fire_timeout_ns": int64(d),
-	})
+	}, json.Deterministic(true))
 	if err != nil {
 		settable.ResolveFirst(nil, NewApplicationError("timer attrs encode failed", "PayloadsTooLarge", true))
 		return timer

@@ -2,7 +2,8 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 
 	"github.com/hambosto/chronos/internal/persistence"
@@ -18,8 +19,8 @@ type MutableEventRef struct {
 // BufferedEvent is one event held during an outstanding workflow
 // task (section 7.2.5; flushed in arrival order on completion).
 type BufferedEvent struct {
-	Type string          `json:"type"`
-	Data json.RawMessage `json:"data"`
+	Type string         `json:"type"`
+	Data jsontext.Value `json:"data"`
 }
 
 // MutableState is the typed persisted mutable state (section 5:
@@ -29,7 +30,7 @@ type BufferedEvent struct {
 // writers are dropped on re-marshal (single-writer engine).
 type MutableState struct {
 	RequestID         string                    `json:"request_id"`
-	Input             json.RawMessage           `json:"input"`
+	Input             jsontext.Value            `json:"input"`
 	Identity          string                    `json:"identity"`
 	Headers           map[string]string         `json:"headers"`
 	Events            []MutableEventRef         `json:"events"`
@@ -37,11 +38,11 @@ type MutableState struct {
 	BufferedEvents    []BufferedEvent           `json:"buffered_events,omitempty"`
 	Signals           []string                  `json:"signals,omitempty"`
 	SignalRequestIDs  []string                  `json:"signal_request_ids,omitempty"`
-	ClosingRetry      bool                      `json:"closing_retry,omitempty"`
+	ClosingRetry      bool                      `json:"closing_retry,omitzero"`
 	BufferedQuery     *BufferedQueryState       `json:"buffered_query,omitempty"`
-	HasCompletedTask  bool                      `json:"has_completed_task,omitempty"`
-	CompletedCleanly  bool                      `json:"completed_cleanly,omitempty"`
-	FailedAttempt     int32                     `json:"failed_attempt,omitempty"`
+	HasCompletedTask  bool                      `json:"has_completed_task,omitzero"`
+	CompletedCleanly  bool                      `json:"completed_cleanly,omitzero"`
+	FailedAttempt     int32                     `json:"failed_attempt,omitzero"`
 	PendingUpdates    []PendingUpdate           `json:"pending_updates,omitempty"`
 	AcceptedUpdates   map[string]int64          `json:"accepted_updates,omitempty"`
 	CompletedUpdates  map[string]bool           `json:"completed_updates,omitempty"`
@@ -86,7 +87,7 @@ func (s MutableState) Encode() ([]byte, error) {
 	if s.Events == nil {
 		s.Events = []MutableEventRef{}
 	}
-	data, err := json.Marshal(s)
+	data, err := json.Marshal(s, json.Deterministic(true))
 	if err != nil {
 		return nil, fmt.Errorf("execution: marshal mutable state: %w", err)
 	}

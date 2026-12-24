@@ -2,7 +2,7 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"time"
@@ -30,7 +30,7 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, tx Tx, row Executio
 		"base_run_id":        nil,
 		"new_run_id":         nil,
 		"fork_event_version": nil,
-	})
+	}, json.Deterministic(true))
 	if err != nil {
 		return fmt.Errorf("execution: unhandled data: %w", err)
 	}

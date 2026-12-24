@@ -3,9 +3,9 @@
 package conformance_test
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
-	"math/rand"
+	"math/rand/v2"
 	"testing"
 	"uuid"
 
@@ -32,7 +32,7 @@ func TestConformance_I1I2I7_history(t *testing.T) {
 	}
 	// Dense appends 3,4,5 via the execution service.
 	for i := int64(3); i <= 5; i++ {
-		payload, _ := json.Marshal(map[string]any{"n": i})
+		payload, _ := json.Marshal(map[string]any{"n": i}, json.Deterministic(true))
 		if err := engine.AppendEvents(ctx, execution.AppendRequest{
 			NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID,
 			Events: []execution.AppendEvent{{EventID: i, Type: "WorkflowTaskStarted", Data: payload}},
@@ -56,7 +56,7 @@ func TestConformance_I1I2I7_history(t *testing.T) {
 	}
 	// Gap append is rejected with the density sentinel (I1).
 	{
-		payload, _ := json.Marshal(map[string]any{"n": 99})
+		payload, _ := json.Marshal(map[string]any{"n": 99}, json.Deterministic(true))
 		err := engine.AppendEvents(ctx, execution.AppendRequest{
 			NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID,
 			Events: []execution.AppendEvent{{EventID: 99, Type: "WorkflowTaskStarted", Data: payload}},
@@ -83,16 +83,16 @@ func TestConformance_I1I2I7_history(t *testing.T) {
 	}
 	// Property phase (I1/I2): seeded-random batches keep history
 	// dense, rebuild-equal, and gap appends always rejected.
-	rng := rand.New(rand.NewSource(42))
+	rng := rand.New(rand.NewPCG(42, 0))
 	eventTypes := []string{"WorkflowTaskStarted", "ActivityScheduled", "TimerStarted", "SignalReceived"}
 	nextID := int64(6)
 	for batch := 0; batch < 25; batch++ {
-		size := 1 + rng.Intn(3)
+		size := 1 + rng.IntN(3)
 		events := make([]execution.AppendEvent, 0, size)
 		for i := 0; i < size; i++ {
-			payload, _ := json.Marshal(map[string]any{"batch": batch, "seq": i})
+			payload, _ := json.Marshal(map[string]any{"batch": batch, "seq": i}, json.Deterministic(true))
 			events = append(events, execution.AppendEvent{
-				EventID: nextID, Type: eventTypes[rng.Intn(len(eventTypes))], Data: payload,
+				EventID: nextID, Type: eventTypes[rng.IntN(len(eventTypes))], Data: payload,
 			})
 			nextID++
 		}
@@ -106,8 +106,8 @@ func TestConformance_I1I2I7_history(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("property batch %d verify: %v", batch, err)
 		}
-		if rng.Intn(2) == 0 {
-			payload, _ := json.Marshal(map[string]any{"gap": batch})
+		if rng.IntN(2) == 0 {
+			payload, _ := json.Marshal(map[string]any{"gap": batch}, json.Deterministic(true))
 			err := engine.AppendEvents(ctx, execution.AppendRequest{
 				NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID,
 				Events: []execution.AppendEvent{{EventID: nextID + 5, Type: "WorkflowTaskStarted", Data: payload}},
@@ -139,7 +139,7 @@ func TestConformance_I1I2I7_history(t *testing.T) {
 		t.Fatalf("close: %v", err)
 	}
 	{
-		payload, _ := json.Marshal(map[string]any{"n": nextID})
+		payload, _ := json.Marshal(map[string]any{"n": nextID}, json.Deterministic(true))
 		err := engine.AppendEvents(ctx, execution.AppendRequest{
 			NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID,
 			Events: []execution.AppendEvent{{EventID: nextID, Type: "WorkflowTaskStarted", Data: payload}},

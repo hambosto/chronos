@@ -1,7 +1,7 @@
 package execution
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"uuid"
@@ -27,7 +27,7 @@ type WorkflowTaskToken struct {
 
 // Encode serializes the token for delivery to the worker.
 func (t WorkflowTaskToken) Encode() ([]byte, error) {
-	data, err := json.Marshal(t)
+	data, err := json.Marshal(t, json.Deterministic(true))
 	if err != nil {
 		return nil, fmt.Errorf("execution: encode task token: %w", err)
 	}
@@ -49,7 +49,7 @@ type ActivityTaskToken struct {
 
 // Encode serializes the activity token for delivery.
 func (t ActivityTaskToken) Encode() ([]byte, error) {
-	data, err := json.Marshal(t)
+	data, err := json.Marshal(t, json.Deterministic(true))
 	if err != nil {
 		return nil, fmt.Errorf("execution: encode activity token: %w", err)
 	}

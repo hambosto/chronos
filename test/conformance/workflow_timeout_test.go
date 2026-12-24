@@ -4,13 +4,15 @@ package conformance_test
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/hambosto/chronos/internal/bootstrap"
 	"github.com/hambosto/chronos/internal/configuration"
+	"github.com/hambosto/chronos/sdk/client"
 	sdkclient "github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/worker"
 	"github.com/hambosto/chronos/sdk/workflow"
@@ -236,14 +238,9 @@ func TestConformance_W13_timeouts(t *testing.T) {
 	busyDeadline := time.Now().Add(20 * time.Second)
 	for {
 		busyHistory, herr := cl.GetHistory(ctx, "busy-1")
-		found := false
-		if herr == nil {
-			for _, event := range busyHistory {
-				if event.Type == "WorkflowTaskTimedOut" {
-					found = true
-				}
-			}
-		}
+		found := herr == nil && slices.ContainsFunc(busyHistory, func(e client.HistoryEvent) bool {
+			return e.Type == "WorkflowTaskTimedOut"
+		})
 		if found {
 			break
 		}

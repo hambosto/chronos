@@ -2,7 +2,7 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 
 	"github.com/hambosto/chronos/internal/persistence"
@@ -30,7 +30,7 @@ func (s *Service) ApplyTimerFired(
 	}{
 		TimerID:        timer.ID,
 		StartedEventID: timer.ScheduledEventID,
-	})
+	}, json.Deterministic(true))
 	if err != nil {
 		return fmt.Errorf("execution: timer fired data: %w", err)
 	}

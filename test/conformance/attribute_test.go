@@ -4,7 +4,8 @@ package conformance_test
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"net"
 	"strings"
 	"testing"
@@ -200,7 +201,7 @@ func TestConformance_W14_attributes(t *testing.T) {
 	// Unregistered name.
 	unregistered := execution.Command{
 		Kind:   "UpsertIndexedAttributes",
-		Result: json.RawMessage(`{"indexed_attributes":{"Nope":"x"}}`),
+		Result: jsontext.Value(`{"indexed_attributes":{"Nope":"x"}}`),
 	}
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claim1.Token, Commands: []execution.Command{unregistered},
@@ -210,7 +211,7 @@ func TestConformance_W14_attributes(t *testing.T) {
 	// Wrong type (Int gets a string).
 	wrongType := execution.Command{
 		Kind:   "UpsertIndexedAttributes",
-		Result: json.RawMessage(`{"indexed_attributes":{"PriorityScore":"seven"}}`),
+		Result: jsontext.Value(`{"indexed_attributes":{"PriorityScore":"seven"}}`),
 	}
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claim1.Token, Commands: []execution.Command{wrongType},
@@ -220,7 +221,7 @@ func TestConformance_W14_attributes(t *testing.T) {
 	// Built-in name rejected.
 	builtin := execution.Command{
 		Kind:   "UpsertIndexedAttributes",
-		Result: json.RawMessage(`{"indexed_attributes":{"WorkflowId":"x"}}`),
+		Result: jsontext.Value(`{"indexed_attributes":{"WorkflowId":"x"}}`),
 	}
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claim1.Token, Commands: []execution.Command{builtin},
@@ -231,7 +232,7 @@ func TestConformance_W14_attributes(t *testing.T) {
 	longValue := strings.Repeat("x", 300)
 	longCmd := execution.Command{
 		Kind:   "UpsertIndexedAttributes",
-		Result: json.RawMessage(`{"indexed_attributes":{"CustomerId":"` + longValue + `"}}`),
+		Result: jsontext.Value(`{"indexed_attributes":{"CustomerId":"` + longValue + `"}}`),
 	}
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claim1.Token, Commands: []execution.Command{longCmd},
@@ -242,7 +243,7 @@ func TestConformance_W14_attributes(t *testing.T) {
 	// failed attempts (nothing appended by failures).
 	valid := execution.Command{
 		Kind:   "UpsertIndexedAttributes",
-		Result: json.RawMessage(`{"indexed_attributes":{"CustomerId":"c-99","DueAt":"2026-12-24T00:00:00Z","Tags":["a","b"],"Ratio":1.5}}`),
+		Result: jsontext.Value(`{"indexed_attributes":{"CustomerId":"c-99","DueAt":"2026-12-24T00:00:00Z","Tags":["a","b"],"Ratio":1.5}}`),
 	}
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claim1.Token, Commands: []execution.Command{valid},

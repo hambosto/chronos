@@ -2,7 +2,8 @@ package activity
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"time"
 )
@@ -16,7 +17,7 @@ const heartbeatThrottleFraction = 0.8
 // RecordHeartbeat reports progress details to the server,
 // extends the heartbeat timeout, and surfaces cancel/pause
 // flags as context causes (section 7.4, A03). Details encode
-// as JSON ([]byte and json.RawMessage pass through). Calls
+// as JSON ([]byte and jsontext.Value pass through). Calls
 // inside the 80% throttle window are local no-ops.
 func RecordHeartbeat(ctx context.Context, details any) error {
 	act, ok := ctx.(*Context)
@@ -29,10 +30,10 @@ func RecordHeartbeat(ctx context.Context, details any) error {
 		data = []byte("null")
 	case []byte:
 		data = value
-	case json.RawMessage:
+	case jsontext.Value:
 		data = value
 	default:
-		raw, err := json.Marshal(value)
+		raw, err := json.Marshal(value, json.Deterministic(true))
 		if err != nil {
 			return fmt.Errorf("activity: encode heartbeat details: %w", err)
 		}

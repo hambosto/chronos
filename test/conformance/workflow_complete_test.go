@@ -3,7 +3,8 @@
 package conformance_test
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"testing"
 	"time"
@@ -70,7 +71,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claimA1.Token,
 		Commands: []execution.Command{
-			{Kind: "CompleteWorkflow", Result: json.RawMessage(`{"ok":true}`)},
+			{Kind: "CompleteWorkflow", Result: jsontext.Value(`{"ok":true}`)},
 		},
 	}); err != nil {
 		t.Fatalf("complete wf-a closing: %v", err)
@@ -128,7 +129,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claimA2.Token,
 		Commands: []execution.Command{
-			{Kind: "CompleteWorkflow", Result: json.RawMessage(`{"ok":true}`)},
+			{Kind: "CompleteWorkflow", Result: jsontext.Value(`{"ok":true}`)},
 		},
 	}); err != nil {
 		t.Fatalf("complete wf-a retry: %v", err)
@@ -343,7 +344,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claimB5.Token,
 		Commands: []execution.Command{
-			{Kind: "FailWorkflow", Failure: json.RawMessage(`{"message":"boom"}`)},
+			{Kind: "FailWorkflow", Failure: jsontext.Value(`{"message":"boom"}`)},
 		},
 	}); err != nil {
 		t.Fatalf("fail-workflow wf-b: %v", err)

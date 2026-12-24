@@ -2,7 +2,8 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"uuid"
@@ -48,7 +49,7 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, in BufferRequest)
 		}
 		// Validate the payload is JSON (buffering must not store
 		// corrupt data that completion would later flush).
-		var compacted json.RawMessage
+		var compacted jsontext.Value
 		if err := json.Unmarshal(in.Data, &compacted); err != nil {
 			return fmt.Errorf("execution: buffer data: %w", err)
 		}

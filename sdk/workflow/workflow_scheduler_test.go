@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -29,15 +30,14 @@ func RunYieldWorkload(t *testing.T) []int {
 	sched := workflow.NewScheduler(workflow.ExecutionInfo{WorkflowID: "w"}, time.Unix(0, 0))
 	sched.Spawn(func(ctx workflow.Context) {
 		for i := range 10 {
-			index := i
 			workflow.Go(ctx, func(c workflow.Context) {
-				order = append(order, index)
+				order = append(order, i)
 				workflow.Yield(c)
-				order = append(order, index+100)
+				order = append(order, i+100)
 			})
 		}
 	})
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	if err := sched.Run(ctx); err != nil {
 		t.Fatalf("run: %v", err)
@@ -56,7 +56,7 @@ func RunTimerCase(t *testing.T, recorded []workflow.RecordedTimer, d time.Durati
 	sched.Spawn(func(ctx workflow.Context) {
 		getErr = workflow.NewTimer(ctx, d).Get(ctx)
 	})
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	if err := sched.RunToBoundary(ctx); err != nil {
 		t.Fatalf("run: %v", err)
@@ -112,7 +112,7 @@ func TestSchedulerStress(t *testing.T) {
 			})
 		}
 	})
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	if err := sched.Run(ctx); err != nil {
 		t.Fatalf("stress run: %v", err)
@@ -130,11 +130,11 @@ func TestSchedulerPanicRecovery(t *testing.T) {
 	sched.Spawn(func(ctx workflow.Context) {
 		panic("boom")
 	})
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	err := sched.Run(ctx)
-	var panicErr *coroutine.PanicError
-	if !errors.As(err, &panicErr) {
+	panicErr, ok := errors.AsType[*coroutine.PanicError](err)
+	if !ok {
 		t.Fatalf("run err = %v, want PanicError", err)
 	}
 	if panicErr.Value != "boom" {
@@ -202,7 +202,7 @@ func TestSchedulerPrimitives(t *testing.T) {
 			results = append(results, "wait err")
 		}
 	})
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	if err := sched.Run(ctx); err != nil {
 		t.Fatalf("primitives run: %v", err)
@@ -211,12 +211,7 @@ func TestSchedulerPrimitives(t *testing.T) {
 	if joined == "" || results[0] != "locked" {
 		t.Errorf("results = %v, want locked first", results)
 	}
-	foundFuture := false
-	for _, entry := range results {
-		if entry == "future=42" {
-			foundFuture = true
-		}
-	}
+	foundFuture := slices.Contains(results, "future=42")
 	if !foundFuture {
 		t.Errorf("results = %v, want future=42 present", results)
 	}

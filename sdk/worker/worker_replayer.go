@@ -1,8 +1,10 @@
 package worker
 
 import (
+	"cmp"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -37,7 +39,7 @@ type ReplayEvent struct {
 	// Type is the event type name.
 	Type string `json:"type"`
 	// Data is the event attributes (JSON object).
-	Data json.RawMessage `json:"data"`
+	Data jsontext.Value `json:"data"`
 	// EventTime is the recorded event timestamp (replay Now()).
 	EventTime time.Time `json:"event_time"`
 }
@@ -108,13 +110,7 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 		return fmt.Errorf("worker: %s: %w", document.WorkflowType, ErrUnknownWorkflow)
 	}
 	slices.SortFunc(document.Events, func(a, b ReplayEvent) int {
-		if a.EventID < b.EventID {
-			return -1
-		}
-		if a.EventID > b.EventID {
-			return 1
-		}
-		return 0
+		return cmp.Compare(a.EventID, b.EventID)
 	})
 	replay := &ReplayRun{
 		events: document.Events,
@@ -206,8 +202,8 @@ func (r *WorkflowReplayer) RecordedActivitiesFromHistory(events []client.History
 			})
 		case "ActivityCompleted":
 			var attrs struct {
-				Result           json.RawMessage `json:"result"`
-				ScheduledEventID int64           `json:"scheduled_event_id"`
+				Result           jsontext.Value `json:"result"`
+				ScheduledEventID int64          `json:"scheduled_event_id"`
 			}
 			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
 				continue
@@ -218,9 +214,9 @@ func (r *WorkflowReplayer) RecordedActivitiesFromHistory(events []client.History
 			}
 		case "ActivityFailed", "ActivityTimedOut":
 			var attrs struct {
-				Failure          json.RawMessage `json:"failure"`
-				ScheduledEventID int64           `json:"scheduled_event_id"`
-				RetryState       string          `json:"retry_state"`
+				Failure          jsontext.Value `json:"failure"`
+				ScheduledEventID int64          `json:"scheduled_event_id"`
+				RetryState       string         `json:"retry_state"`
 			}
 			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
 				continue
@@ -238,8 +234,8 @@ func (r *WorkflowReplayer) RecordedActivitiesFromHistory(events []client.History
 			}
 		case "ActivityCanceled":
 			var attrs struct {
-				Details          json.RawMessage `json:"details"`
-				ScheduledEventID int64           `json:"scheduled_event_id"`
+				Details          jsontext.Value `json:"details"`
+				ScheduledEventID int64          `json:"scheduled_event_id"`
 			}
 			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
 				continue
@@ -304,8 +300,8 @@ func (r *WorkflowReplayer) RecordedSignalsFromHistory(events []client.HistoryEve
 			continue
 		}
 		var attrs struct {
-			Name  string          `json:"name"`
-			Input json.RawMessage `json:"input"`
+			Name  string         `json:"name"`
+			Input jsontext.Value `json:"input"`
 		}
 		if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
 			continue
@@ -327,9 +323,9 @@ func (r *WorkflowReplayer) RecordedMarkersFromHistory(events []client.HistoryEve
 			continue
 		}
 		var attrs struct {
-			MarkerName string          `json:"marker_name"`
-			Details    json.RawMessage `json:"details"`
-			Failure    json.RawMessage `json:"failure"`
+			MarkerName string         `json:"marker_name"`
+			Details    jsontext.Value `json:"details"`
+			Failure    jsontext.Value `json:"failure"`
 		}
 		if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
 			continue
@@ -382,11 +378,11 @@ func (r *ReplayRun) CheckComplete(result any) error {
 	var attrs map[string]any
 	if err := json.Unmarshal(event.Data, &attrs); err == nil {
 		if recorded, ok := attrs["result"]; ok {
-			produced, produceErr := json.Marshal(result)
+			produced, produceErr := json.Marshal(result, json.Deterministic(true))
 			if produceErr != nil {
 				return fmt.Errorf("worker: encode replay result: %w", produceErr)
 			}
-			recordedBytes, recordErr := json.Marshal(recorded)
+			recordedBytes, recordErr := json.Marshal(recorded, json.Deterministic(true))
 			if recordErr != nil {
 				return fmt.Errorf("worker: encode recorded result: %w", recordErr)
 			}

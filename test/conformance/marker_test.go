@@ -4,7 +4,8 @@ package conformance_test
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"net"
 	"strings"
@@ -156,9 +157,9 @@ func TestConformance_W11_effects(t *testing.T) {
 		if event.Type == "MarkerRecorded" {
 			markerCount++
 			var attrs struct {
-				MarkerName string          `json:"marker_name"`
-				Details    json.RawMessage `json:"details"`
-				Failure    json.RawMessage `json:"failure"`
+				MarkerName string         `json:"marker_name"`
+				Details    jsontext.Value `json:"details"`
+				Failure    jsontext.Value `json:"failure"`
 			}
 			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
 				t.Errorf("marker decode: %v", err)
@@ -260,7 +261,7 @@ func TestConformance_W11_effects(t *testing.T) {
 			continue
 		}
 		var attrs struct {
-			Failure json.RawMessage `json:"failure"`
+			Failure jsontext.Value `json:"failure"`
 		}
 		if err := json.Unmarshal(event.Data.Data, &attrs); err == nil && len(attrs.Failure) > 0 && string(attrs.Failure) != "null" {
 			haveFailureMarker = true
@@ -296,7 +297,7 @@ func TestConformance_W11_effects(t *testing.T) {
 	err = engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claim.Token,
 		Commands: []execution.Command{
-			{Kind: "RecordMarker", Result: json.RawMessage(`{"details":"x"}`)},
+			{Kind: "RecordMarker", Result: jsontext.Value(`{"details":"x"}`)},
 		},
 	})
 	if err == nil || !strings.Contains(err.Error(), "BadRecordMarkerAttributes") {

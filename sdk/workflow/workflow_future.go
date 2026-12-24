@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -123,11 +124,8 @@ func (f *Future[T]) Get(ctx Context) (T, error) {
 		if err := scope.scope.Park(); err != nil {
 			// Remove our stale waiter entry (teardown path).
 			f.mu.Lock()
-			for i, id := range f.waiters {
-				if id == scope.scope.ID() {
-					f.waiters = append(f.waiters[:i], f.waiters[i+1:]...)
-					break
-				}
+			if i := slices.Index(f.waiters, scope.scope.ID()); i >= 0 {
+				f.waiters = slices.Delete(f.waiters, i, i+1)
 			}
 			f.mu.Unlock()
 			return zero, err

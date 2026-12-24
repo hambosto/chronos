@@ -2,7 +2,7 @@ package worker
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"sync"
@@ -62,9 +62,7 @@ func (w *Worker) RunActivityLoop(ctx context.Context) error {
 				return nil
 			}
 		}
-		wg.Add(1)
-		go func(task client.ActivityTask) {
-			defer wg.Done()
+		wg.Go(func() {
 			if slots != nil {
 				defer func() { <-slots }()
 			}
@@ -82,7 +80,7 @@ func (w *Worker) RunActivityLoop(ctx context.Context) error {
 			if execCancel != nil {
 				execCancel()
 			}
-		}(task)
+		})
 	}
 }
 
@@ -98,7 +96,7 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task client.ActivityTa
 		failure, ferr := json.Marshal(map[string]any{
 			"type":    "ActivityWorkerUnhandledFailure",
 			"message": fmt.Sprintf("%s: %s", ErrActivityNotRegistered.Error(), task.ActivityType),
-		})
+		}, json.Deterministic(true))
 		if ferr != nil {
 			return fmt.Errorf("worker: encode unregistered failure: %w", ferr)
 		}
@@ -135,7 +133,7 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task client.ActivityTa
 			failure, ferr := json.Marshal(map[string]any{
 				"type":    "ActivityWorkerUnhandledFailure",
 				"message": "activity panicked",
-			})
+			}, json.Deterministic(true))
 			if ferr != nil {
 				err = fmt.Errorf("worker: encode panic failure: %w", ferr)
 				return
@@ -158,7 +156,7 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task client.ActivityTa
 			failure, ferr := json.Marshal(map[string]any{
 				"type":    "CanceledError",
 				"message": "activity canceled",
-			})
+			}, json.Deterministic(true))
 			if ferr != nil {
 				return fmt.Errorf("worker: encode canceled failure: %w", ferr)
 			}

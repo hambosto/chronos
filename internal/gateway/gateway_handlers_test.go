@@ -90,7 +90,7 @@ func (f FakeAPIKeys) Revoke(_ context.Context, _ string) error { return nil }
 func TestWorkflowHandlerContracts(t *testing.T) {
 	t.Parallel()
 	handler := gateway.WorkflowHandler{Engine: FakeEngine{}, Admin: FakeNamespaces{}}
-	writerCtx := context.WithValue(context.Background(), gateway.VerifiedKeyContextKey{},
+	writerCtx := context.WithValue(t.Context(), gateway.VerifiedKeyContextKey{},
 		gateway.VerifiedKey{Name: "writer", Role: "writer", Namespaces: []string{"team-a"}})
 	resp, err := handler.StartWorkflow(writerCtx, &chronos.StartWorkflowRequest{
 		Namespace: "team-a", WorkflowId: "wf-1", WorkflowType: "T", TaskQueue: "q",
@@ -103,7 +103,7 @@ func TestWorkflowHandlerContracts(t *testing.T) {
 		t.Error("StartWorkflow must return a run id")
 	}
 	// Reader cannot start (write required).
-	readerCtx := context.WithValue(context.Background(), gateway.VerifiedKeyContextKey{},
+	readerCtx := context.WithValue(t.Context(), gateway.VerifiedKeyContextKey{},
 		gateway.VerifiedKey{Name: "reader", Role: "reader", Namespaces: []string{"team-a"}})
 	if _, err := handler.StartWorkflow(readerCtx, &chronos.StartWorkflowRequest{
 		Namespace: "team-a", WorkflowId: "wf-2", WorkflowType: "T", TaskQueue: "q",
@@ -111,7 +111,7 @@ func TestWorkflowHandlerContracts(t *testing.T) {
 		t.Errorf("reader start code = %v, want PermissionDenied (err %v)", connect.CodeOf(err), err)
 	}
 	// Wrong namespace scope is denied.
-	otherCtx := context.WithValue(context.Background(), gateway.VerifiedKeyContextKey{},
+	otherCtx := context.WithValue(t.Context(), gateway.VerifiedKeyContextKey{},
 		gateway.VerifiedKey{Name: "writer-b", Role: "writer", Namespaces: []string{"team-b"}})
 	if _, err := handler.StartWorkflow(otherCtx, &chronos.StartWorkflowRequest{
 		Namespace: "team-a", WorkflowId: "wf-3", WorkflowType: "T", TaskQueue: "q",
@@ -119,7 +119,7 @@ func TestWorkflowHandlerContracts(t *testing.T) {
 		t.Errorf("wrong-namespace start code = %v, want PermissionDenied", connect.CodeOf(err))
 	}
 	// No identity is unauthenticated.
-	if _, err := handler.StartWorkflow(context.Background(), &chronos.StartWorkflowRequest{
+	if _, err := handler.StartWorkflow(t.Context(), &chronos.StartWorkflowRequest{
 		Namespace: "team-a", WorkflowId: "wf-4", WorkflowType: "T", TaskQueue: "q",
 	}); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Errorf("anonymous start code = %v, want Unauthenticated", connect.CodeOf(err))
@@ -155,7 +155,7 @@ func TestWorkflowHandlerContracts(t *testing.T) {
 func TestNamespaceAndAdminHandlerContracts(t *testing.T) {
 	t.Parallel()
 	nsHandler := gateway.NamespaceHandler{Admin: FakeNamespaceAdmin{}}
-	sysCtx := context.WithValue(context.Background(), gateway.VerifiedKeyContextKey{},
+	sysCtx := context.WithValue(t.Context(), gateway.VerifiedKeyContextKey{},
 		gateway.VerifiedKey{Name: "sys", Role: "admin", Namespaces: []string{authentication.SystemNamespace}})
 	resp, err := nsHandler.RegisterNamespace(sysCtx, &chronos.RegisterNamespaceRequest{
 		Name: "team-x", RetentionSeconds: 3600,
@@ -167,7 +167,7 @@ func TestNamespaceAndAdminHandlerContracts(t *testing.T) {
 		t.Errorf("register resp = %+v", resp)
 	}
 	// Non-system key cannot register namespaces (cluster-scoped).
-	plainCtx := context.WithValue(context.Background(), gateway.VerifiedKeyContextKey{},
+	plainCtx := context.WithValue(t.Context(), gateway.VerifiedKeyContextKey{},
 		gateway.VerifiedKey{Name: "w", Role: "writer", Namespaces: []string{"team-x"}})
 	if _, err := nsHandler.RegisterNamespace(plainCtx, &chronos.RegisterNamespaceRequest{Name: "team-y"}); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("non-system register code = %v, want PermissionDenied", connect.CodeOf(err))

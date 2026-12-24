@@ -30,7 +30,7 @@ func TestRendezvousReceiverFirst(t *testing.T) {
 			got = -2
 		}
 	})
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	if err := sched.Run(ctx); err != nil {
 		t.Fatalf("run (rendezvous deadlock?): %v; got=%d", err, got)
@@ -61,7 +61,7 @@ func TestCloseDiscardsParkedSend(t *testing.T) {
 		workflow.Yield(ctx)
 		ch.Close()
 	})
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	if err := sched.Run(ctx); err != nil {
 		t.Fatalf("run: %v", err)

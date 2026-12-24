@@ -5,6 +5,7 @@
 package administration
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -88,9 +89,7 @@ func (s *Service) RegisterNamespace(ctx context.Context, in RegisterRequest) (uu
 		return uuid.UUID{}, fmt.Errorf("administration: %s: %w", verdict.Cause, ErrInvalidName)
 	}
 	retention := in.RetentionSeconds
-	if retention == 0 {
-		retention = DefaultRetentionSeconds
-	}
+	retention = cmp.Or(retention, DefaultRetentionSeconds)
 	if retention < 0 {
 		return uuid.UUID{}, ErrInvalidRetention
 	}

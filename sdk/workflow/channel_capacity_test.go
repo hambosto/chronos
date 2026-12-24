@@ -54,7 +54,7 @@ func TestChannelCapacityBlocks(t *testing.T) {
 			order = append(order, "recv2 wrong value")
 		}
 	})
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	if err := sched.Run(ctx); err != nil {
 		t.Fatalf("run: %v", err)

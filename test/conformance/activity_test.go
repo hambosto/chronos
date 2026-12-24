@@ -4,7 +4,8 @@ package conformance_test
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net"
@@ -166,12 +167,12 @@ func TestConformance_M31_activity(t *testing.T) {
 		replayEvents = append(replayEvents, map[string]any{
 			"event_id":   event.EventID,
 			"type":       event.Type,
-			"data":       json.RawMessage(data),
+			"data":       jsontext.Value(data),
 			"event_time": time.Unix(0, nanos).UTC().Format(time.RFC3339Nano),
 		})
 	}
 	document["events"] = replayEvents
-	documentJSON, err := json.Marshal(document)
+	documentJSON, err := json.Marshal(document, json.Deterministic(true))
 	if err != nil {
 		t.Fatalf("marshal replay doc: %v", err)
 	}

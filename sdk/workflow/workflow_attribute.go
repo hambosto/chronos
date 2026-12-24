@@ -1,7 +1,7 @@
 package workflow
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 )
 
 // UpsertAnnotations merges annotations into the workflow's
@@ -13,7 +13,7 @@ func UpsertAnnotations(ctx Context, annotations map[string]string) error {
 	if !ok || scope.sched == nil {
 		return ErrNoScheduler
 	}
-	encoded, err := json.Marshal(map[string]any{"annotations": annotations})
+	encoded, err := json.Marshal(map[string]any{"annotations": annotations}, json.Deterministic(true))
 	if err != nil {
 		return err
 	}
@@ -30,7 +30,7 @@ func UpsertIndexedAttributes(ctx Context, attributes map[string]any) error {
 	if !ok || scope.sched == nil {
 		return ErrNoScheduler
 	}
-	encoded, err := json.Marshal(map[string]any{"indexed_attributes": attributes})
+	encoded, err := json.Marshal(map[string]any{"indexed_attributes": attributes}, json.Deterministic(true))
 	if err != nil {
 		return err
 	}

@@ -1,7 +1,9 @@
 package execution
 
 import (
-	"encoding/json"
+	"cmp"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"math"
@@ -34,10 +36,10 @@ type ActivityState struct {
 	ID                      string            `json:"id"`
 	Type                    string            `json:"type"`
 	TaskQueue               string            `json:"task_queue"`
-	Input                   json.RawMessage   `json:"input"`
+	Input                   jsontext.Value    `json:"input"`
 	Headers                 map[string]string `json:"headers,omitempty"`
 	ScheduledEventID        int64             `json:"scheduled_event_id"`
-	StartedEventID          int64             `json:"started_event_id,omitempty"`
+	StartedEventID          int64             `json:"started_event_id,omitzero"`
 	WorkflowTaskCompletedID int64             `json:"workflow_task_completed_event_id"`
 	Attempt                 int32             `json:"attempt"`
 	Status                  string            `json:"status"`
@@ -48,15 +50,15 @@ type ActivityState struct {
 	ScheduleToCloseNs       int64             `json:"schedule_to_close_ns"`
 	HeartbeatTimeoutNs      int64             `json:"heartbeat_timeout_ns"`
 	RetryPolicy             *RetryPolicyState `json:"retry_policy,omitempty"`
-	LastFailure             json.RawMessage   `json:"last_failure,omitempty"`
+	LastFailure             jsontext.Value    `json:"last_failure,omitzero"`
 	LastFailureType         string            `json:"last_failure_type,omitempty"`
 	LastFailureRetryState   string            `json:"last_failure_retry_state,omitempty"`
-	HeartbeatDetails        json.RawMessage   `json:"heartbeat_details,omitempty"`
-	LastHeartbeatAtNs       int64             `json:"last_heartbeat_at_ns,omitempty"`
-	HeartbeatCount          int64             `json:"heartbeat_count,omitempty"`
-	CancelRequested         bool              `json:"cancel_requested,omitempty"`
-	LatestCancelRequestedID int64             `json:"latest_cancel_requested_id,omitempty"`
-	Paused                  bool              `json:"paused,omitempty"`
+	HeartbeatDetails        jsontext.Value    `json:"heartbeat_details,omitzero"`
+	LastHeartbeatAtNs       int64             `json:"last_heartbeat_at_ns,omitzero"`
+	HeartbeatCount          int64             `json:"heartbeat_count,omitzero"`
+	CancelRequested         bool              `json:"cancel_requested,omitzero"`
+	LatestCancelRequestedID int64             `json:"latest_cancel_requested_id,omitzero"`
+	Paused                  bool              `json:"paused,omitzero"`
 }
 
 // HasRetryPolicy reports whether a retry policy was present on
@@ -81,7 +83,7 @@ func (a *ActivityState) Lease() time.Duration {
 // TimerPayload is the timer_tasks payload linking one timer
 // row to its activity (the row columns carry the rest).
 func (a *ActivityState) TimerPayload() []byte {
-	data, err := json.Marshal(map[string]any{"activity_id": a.ID})
+	data, err := json.Marshal(map[string]any{"activity_id": a.ID}, json.Deterministic(true))
 	if err != nil {
 		return []byte(`{}`)
 	}
@@ -105,7 +107,7 @@ type ActivityAttributes struct {
 	ActivityID         string            `json:"activity_id"`
 	ActivityType       string            `json:"activity_type"`
 	TaskQueue          string            `json:"task_queue"`
-	Input              json.RawMessage   `json:"input"`
+	Input              jsontext.Value    `json:"input"`
 	Headers            map[string]string `json:"headers,omitempty"`
 	ScheduleToStartNs  int64             `json:"schedule_to_start_timeout_ns"`
 	StartToCloseNs     int64             `json:"start_to_close_timeout_ns"`
@@ -163,23 +165,13 @@ func (c Command) CancelAttributes() (CancelAttributes, error) {
 // present retry policy materializes Appendix B defaults (the
 // server is the authority; zero wire fields mean unset).
 func (a *ActivityAttributes) Normalize() {
-	if a.StartToCloseNs == 0 {
-		a.StartToCloseNs = a.ScheduleToCloseNs
-	}
-	if a.Priority == 0 {
-		a.Priority = 3
-	}
+	a.StartToCloseNs = cmp.Or(a.StartToCloseNs, a.ScheduleToCloseNs)
+	a.Priority = cmp.Or(a.Priority, 3)
 	if a.RetryPolicy != nil {
 		policy := a.RetryPolicy
-		if policy.InitialIntervalNs == 0 {
-			policy.InitialIntervalNs = int64(time.Second)
-		}
-		if policy.BackoffCoefficient == 0 {
-			policy.BackoffCoefficient = 2.0
-		}
-		if policy.MaximumIntervalNs == 0 {
-			policy.MaximumIntervalNs = 100 * policy.InitialIntervalNs
-		}
+		policy.InitialIntervalNs = cmp.Or(policy.InitialIntervalNs, int64(time.Second))
+		policy.BackoffCoefficient = cmp.Or(policy.BackoffCoefficient, 2.0)
+		policy.MaximumIntervalNs = cmp.Or(policy.MaximumIntervalNs, 100*policy.InitialIntervalNs)
 	}
 }
 
@@ -200,7 +192,7 @@ func (p *RetryPolicyState) NextInterval(attempt int32) time.Duration {
 // (Appendix C shapes per terminal kind).
 func (a *ActivityState) TerminalData(
 	terminalType string,
-	payload json.RawMessage,
+	payload jsontext.Value,
 	failureType string,
 	retryState string,
 ) ([]byte, error) {
@@ -213,7 +205,7 @@ func (a *ActivityState) TerminalData(
 			"scheduled_event_id": a.ScheduledEventID,
 			"started_event_id":   a.StartedEventID,
 			"identity":           a.Identity,
-		})
+		}, json.Deterministic(true))
 	case EventActivityCanceled:
 		data, err = json.Marshal(map[string]any{
 			"details":                          payload,
@@ -221,7 +213,7 @@ func (a *ActivityState) TerminalData(
 			"scheduled_event_id":               a.ScheduledEventID,
 			"started_event_id":                 a.StartedEventID,
 			"identity":                         a.Identity,
-		})
+		}, json.Deterministic(true))
 	default:
 		attrs := map[string]any{
 			"failure":            payload,
@@ -235,7 +227,7 @@ func (a *ActivityState) TerminalData(
 		if terminalType == EventActivityFailed {
 			attrs["identity"] = a.Identity
 		}
-		data, err = json.Marshal(attrs)
+		data, err = json.Marshal(attrs, json.Deterministic(true))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("execution: terminal data: %w", err)

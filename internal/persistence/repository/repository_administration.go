@@ -2,7 +2,7 @@ package repository
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 
@@ -22,7 +22,7 @@ import (
 // InsertNamespace inserts one namespace row.
 func (r Repositories) InsertNamespace(ctx context.Context, in administration.InsertNamespace) error {
 	ns := in.Namespace
-	dataJSON, err := json.Marshal(ns.Data)
+	dataJSON, err := json.Marshal(ns.Data, json.Deterministic(true))
 	if err != nil {
 		return fmt.Errorf("repository: marshal namespace data: %w", err)
 	}
@@ -73,7 +73,7 @@ func (r Repositories) ListNamespaces(ctx context.Context, in administration.List
 
 // UpdateNamespace updates one namespace row.
 func (r Repositories) UpdateNamespace(ctx context.Context, in administration.Namespace) error {
-	dataJSON, err := json.Marshal(in.Data)
+	dataJSON, err := json.Marshal(in.Data, json.Deterministic(true))
 	if err != nil {
 		return fmt.Errorf("repository: marshal namespace data: %w", err)
 	}

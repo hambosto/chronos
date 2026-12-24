@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
 	"time"
 	"uuid"
 )
@@ -17,7 +17,7 @@ type Event struct {
 	Type              string
 	Timestamp         time.Time
 	Version           int64
-	Data              json.RawMessage
-	EventGroupMarkers json.RawMessage
-	Principal         json.RawMessage
+	Data              jsontext.Value
+	EventGroupMarkers jsontext.Value
+	Principal         jsontext.Value
 }

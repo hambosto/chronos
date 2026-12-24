@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"errors"
+	"slices"
 	"sync"
 )
 
@@ -42,9 +43,7 @@ type PendingSend[T any] struct {
 // NewChannel creates a channel with the given buffer capacity
 // (0 = unbuffered rendezvous semantics via pending sends).
 func NewChannel[T any](capacity int) *Channel[T] {
-	if capacity < 0 {
-		capacity = 0
-	}
+	capacity = max(capacity, 0)
 	return &Channel[T]{buffer: make([]T, 0, capacity), capacity: capacity}
 }
 
@@ -93,11 +92,10 @@ func (c *Channel[T]) Send(ctx Context, v T) error {
 			// Remove our pending value so a later Receive cannot
 			// deliver a value whose sender already abandoned it.
 			c.mu.Lock()
-			for i, pending := range c.pending {
-				if pending.id == scope.scope.ID() {
-					c.pending = append(c.pending[:i], c.pending[i+1:]...)
-					break
-				}
+			if i := slices.IndexFunc(c.pending, func(p PendingSend[T]) bool {
+				return p.id == scope.scope.ID()
+			}); i >= 0 {
+				c.pending = slices.Delete(c.pending, i, i+1)
 			}
 			c.mu.Unlock()
 			return err
@@ -106,13 +104,9 @@ func (c *Channel[T]) Send(ctx Context, v T) error {
 		// Our value moved into the buffer during that take if
 		// capacity allowed, or we were paired directly.
 		c.mu.Lock()
-		stillPending := false
-		for _, pending := range c.pending {
-			if pending.id == scope.scope.ID() {
-				stillPending = true
-				break
-			}
-		}
+		stillPending := slices.ContainsFunc(c.pending, func(p PendingSend[T]) bool {
+			return p.id == scope.scope.ID()
+		})
 		c.mu.Unlock()
 		if !stillPending {
 			// Delivered — unless Close discarded us (tombstone).
@@ -187,11 +181,8 @@ func (c *Channel[T]) Receive(ctx Context) (T, bool, error) {
 		c.mu.Unlock()
 		if err := scope.scope.Park(); err != nil {
 			c.mu.Lock()
-			for i, id := range c.receivers {
-				if id == scope.scope.ID() {
-					c.receivers = append(c.receivers[:i], c.receivers[i+1:]...)
-					break
-				}
+			if i := slices.Index(c.receivers, scope.scope.ID()); i >= 0 {
+				c.receivers = slices.Delete(c.receivers, i, i+1)
 			}
 			c.mu.Unlock()
 			var zero T

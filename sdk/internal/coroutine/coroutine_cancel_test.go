@@ -35,7 +35,7 @@ func TestCancelJoinsCoroutines(t *testing.T) {
 		}
 		continued = true // must never run after cancel-teardown
 	})
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- sched.Run(ctx) }()
 	<-parked

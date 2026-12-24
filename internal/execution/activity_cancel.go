@@ -2,7 +2,7 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"uuid"
 
@@ -54,7 +54,7 @@ func (s *Service) RequestCancelActivityState(
 	data, err := json.Marshal(map[string]any{
 		"scheduled_event_id":               act.ScheduledEventID,
 		"workflow_task_completed_event_id": completedID,
-	})
+	}, json.Deterministic(true))
 	if err != nil {
 		return false, fmt.Errorf("execution: cancel requested data: %w", err)
 	}

@@ -2,7 +2,7 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
@@ -167,7 +167,7 @@ func (s *Service) ApplyActivityTimer(
 		return s.AppendActivityTerminal(
 			ctx, tx, row, mutable, act, actKey,
 			EventActivityTimedOut,
-			json.RawMessage(s.ActivityTimeoutFailure(TimeoutKindScheduleToStart)),
+			jsontext.Value(s.ActivityTimeoutFailure(TimeoutKindScheduleToStart)),
 			"TimeoutError", RetryStateTimeout,
 		)
 	case TimerActivityScheduleToClose:
@@ -175,7 +175,7 @@ func (s *Service) ApplyActivityTimer(
 		return s.AppendActivityTerminal(
 			ctx, tx, row, mutable, act, actKey,
 			EventActivityTimedOut,
-			json.RawMessage(s.ActivityTimeoutFailure(TimeoutKindScheduleToClose)),
+			jsontext.Value(s.ActivityTimeoutFailure(TimeoutKindScheduleToClose)),
 			"TimeoutError", RetryStateTimeout,
 		)
 	case TimerActivityStartToClose:
@@ -184,7 +184,7 @@ func (s *Service) ApplyActivityTimer(
 		}
 		_, err := s.ResolveActivityFailure(
 			ctx, tx, row, mutable, act, actKey,
-			json.RawMessage(s.ActivityTimeoutFailure(TimeoutKindStartToClose)),
+			jsontext.Value(s.ActivityTimeoutFailure(TimeoutKindStartToClose)),
 			"TimeoutError", TimeoutKindStartToClose,
 		)
 		return err
@@ -195,7 +195,7 @@ func (s *Service) ApplyActivityTimer(
 		}
 		_, err := s.ResolveActivityFailure(
 			ctx, tx, row, mutable, act, actKey,
-			json.RawMessage(s.ActivityTimeoutFailure(TimeoutKindHeartbeat)),
+			jsontext.Value(s.ActivityTimeoutFailure(TimeoutKindHeartbeat)),
 			"TimeoutError", TimeoutKindHeartbeat,
 		)
 		return err

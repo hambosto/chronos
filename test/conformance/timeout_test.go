@@ -4,15 +4,18 @@ package conformance_test
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"net"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/hambosto/chronos/internal/bootstrap"
 	"github.com/hambosto/chronos/internal/configuration"
+	"github.com/hambosto/chronos/sdk/client"
 	sdkclient "github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/converter"
 	"github.com/hambosto/chronos/sdk/worker"
@@ -127,8 +130,8 @@ func TestConformance_A02_timeouts(t *testing.T) {
 		case "ActivityTimedOut":
 			stsTimedOut++
 			var attrs struct {
-				Failure    json.RawMessage `json:"failure"`
-				RetryState string          `json:"retry_state"`
+				Failure    jsontext.Value `json:"failure"`
+				RetryState string         `json:"retry_state"`
 			}
 			if err := json.Unmarshal(event.Data.Data, &attrs); err == nil {
 				stsState = attrs.RetryState
@@ -316,8 +319,8 @@ func TestConformance_A02_timeouts(t *testing.T) {
 		case "ActivityTimedOut":
 			sctoTimedOut++
 			var attrs struct {
-				Failure    json.RawMessage `json:"failure"`
-				RetryState string          `json:"retry_state"`
+				Failure    jsontext.Value `json:"failure"`
+				RetryState string         `json:"retry_state"`
 			}
 			if err := json.Unmarshal(event.Data.Data, &attrs); err == nil {
 				sctoState = attrs.RetryState
@@ -386,8 +389,8 @@ func TestConformance_A02_timeouts(t *testing.T) {
 		case "ActivityTimedOut":
 			hbexTimedOut++
 			var attrs struct {
-				Failure    json.RawMessage `json:"failure"`
-				RetryState string          `json:"retry_state"`
+				Failure    jsontext.Value `json:"failure"`
+				RetryState string         `json:"retry_state"`
 			}
 			if err := json.Unmarshal(event.Data.Data, &attrs); err == nil {
 				hbexState = attrs.RetryState
@@ -516,14 +519,9 @@ func TestConformance_A02_timer_restart(t *testing.T) {
 	scheduledDeadline := time.Now().Add(15 * time.Second)
 	for {
 		history, herr := cl.GetHistory(ctx, "restart-1")
-		found := false
-		if herr == nil {
-			for _, event := range history {
-				if event.Type == "ActivityScheduled" {
-					found = true
-				}
-			}
-		}
+		found := herr == nil && slices.ContainsFunc(history, func(e client.HistoryEvent) bool {
+			return e.Type == "ActivityScheduled"
+		})
 		if found {
 			break
 		}
@@ -620,7 +618,7 @@ func TestConformance_A02_timer_restart(t *testing.T) {
 					continue
 				}
 				var attrs struct {
-					Failure json.RawMessage `json:"failure"`
+					Failure jsontext.Value `json:"failure"`
 				}
 				if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
 					t.Fatal(err)

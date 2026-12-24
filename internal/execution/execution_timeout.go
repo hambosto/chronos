@@ -29,9 +29,7 @@ func (c ClaimedTask) StartedTimeout() time.Duration {
 			break
 		}
 		step *= 2
-		if step > taskTimeoutExtensionCap {
-			step = taskTimeoutExtensionCap
-		}
+		step = min(step, taskTimeoutExtensionCap)
 	}
 	return base + extension
 }

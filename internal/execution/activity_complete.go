@@ -1,8 +1,10 @@
 package execution
 
 import (
+	"cmp"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 
@@ -45,7 +47,7 @@ func (s *Service) CompleteActivity(ctx context.Context, in ActivityCompleteReque
 		if len(result) == 0 {
 			result = []byte("null")
 		}
-		return s.AppendActivityTerminal(ctx, tx, row, mutable, act, key, EventActivityCompleted, json.RawMessage(result), "", "")
+		return s.AppendActivityTerminal(ctx, tx, row, mutable, act, key, EventActivityCompleted, jsontext.Value(result), "", "")
 	})
 }
 
@@ -74,14 +76,12 @@ func (s *Service) FailActivity(ctx context.Context, in ActivityFailRequest) erro
 				failureType = attrs.Type
 			}
 		}
-		if failureType == "" {
-			failureType = "ApplicationError"
-		}
+		failureType = cmp.Or(failureType, "ApplicationError")
 		failure := in.Failure
 		if len(failure) == 0 {
 			failure = []byte("null")
 		}
-		_, resolveErr := s.ResolveActivityFailure(ctx, tx, row, mutable, act, key, json.RawMessage(failure), failureType, "")
+		_, resolveErr := s.ResolveActivityFailure(ctx, tx, row, mutable, act, key, jsontext.Value(failure), failureType, "")
 		return resolveErr
 	})
 }
@@ -132,7 +132,7 @@ func (s *Service) AppendActivityTerminal(
 	act *ActivityState,
 	key string,
 	terminalType string,
-	payload json.RawMessage,
+	payload jsontext.Value,
 	failureType string,
 	retryState string,
 ) error {
@@ -145,7 +145,7 @@ func (s *Service) AppendActivityTerminal(
 			"identity":           act.Identity,
 			"attempt":            act.Attempt,
 			"last_failure":       act.LastFailure,
-		})
+		}, json.Deterministic(true))
 		if err != nil {
 			return fmt.Errorf("execution: started data: %w", err)
 		}

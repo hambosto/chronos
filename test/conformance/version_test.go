@@ -4,14 +4,17 @@ package conformance_test
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	dispatchpkg "github.com/hambosto/chronos/internal/dispatch"
+	"github.com/hambosto/chronos/internal/execution"
 	sdkclient "github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/worker"
 	"github.com/hambosto/chronos/sdk/workflow"
@@ -102,8 +105,8 @@ func TestConformance_W12_versions(t *testing.T) {
 			continue
 		}
 		var attrs struct {
-			MarkerName string          `json:"marker_name"`
-			Details    json.RawMessage `json:"details"`
+			MarkerName string         `json:"marker_name"`
+			Details    jsontext.Value `json:"details"`
 		}
 		if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
 			t.Errorf("marker decode: %v", err)
@@ -180,14 +183,9 @@ func TestConformance_W12_versions(t *testing.T) {
 		desc, derr := dispatcher.DescribeTaskQueue(ctx, dispatchpkg.DescribeRequest{
 			NamespaceID: h.NamespaceID(), Queue: "version-queue-absent", Kind: "workflow",
 		})
-		found := false
-		if derr == nil {
-			for _, poller := range desc.Pollers {
-				if poller.Identity == "version-worker-new" {
-					found = true
-				}
-			}
-		}
+		found := derr == nil && slices.ContainsFunc(desc.Pollers, func(p execution.PollerInfo) bool {
+			return p.Identity == "version-worker-new"
+		})
 		if found {
 			break
 		}

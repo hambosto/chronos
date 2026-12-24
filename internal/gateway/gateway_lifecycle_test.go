@@ -55,7 +55,7 @@ func TestGatewayLifecycle(t *testing.T) {
 	// Shutdown must return nil and stop accepting.
 	done := make(chan error, 1)
 	go func() { done <- server.ListenAndServe() }()
-	drainCtx, drainCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	drainCtx, drainCancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer drainCancel()
 	if err := server.Shutdown(drainCtx, 5*time.Second); err != nil {
 		t.Errorf("Shutdown err = %v, want nil", err)

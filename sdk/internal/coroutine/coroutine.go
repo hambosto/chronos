@@ -11,6 +11,7 @@ package coroutine
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"sync"
 )
@@ -270,13 +271,9 @@ func (s *Scheduler) Dispatch(ctx context.Context, boundary bool) error {
 			select {
 			case <-s.wakeNotify:
 				s.wakeMu.Lock()
-				ids := make([]int, 0, len(s.wakeSet))
-				for id := range s.wakeSet {
-					ids = append(ids, id)
-				}
+				ids := slices.Sorted(maps.Keys(s.wakeSet))
 				clear(s.wakeSet)
 				s.wakeMu.Unlock()
-				slices.Sort(ids)
 				for _, id := range ids {
 					ready = append(ready, s.TakeParked(id)...)
 				}
@@ -370,11 +367,10 @@ func (s *Scheduler) Start(fn Coroutine) Parked {
 
 // TakeParked removes one parked coroutine by ID (dispatcher-only).
 func (s *Scheduler) TakeParked(id int) []Parked {
-	for index, entry := range s.parkedList {
-		if entry.id == id {
-			s.parkedList = append(s.parkedList[:index], s.parkedList[index+1:]...)
-			return []Parked{entry}
-		}
+	if index := slices.IndexFunc(s.parkedList, func(p Parked) bool { return p.id == id }); index >= 0 {
+		entry := s.parkedList[index]
+		s.parkedList = slices.Delete(s.parkedList, index, index+1)
+		return []Parked{entry}
 	}
 	return nil
 }

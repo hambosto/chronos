@@ -5,10 +5,11 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -231,11 +232,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 		t.Fatal("no packages found under cmd/, internal/, test/")
 	}
 
-	dirs := make([]string, 0, len(packages))
-	for dir := range packages {
-		dirs = append(dirs, dir)
-	}
-	sort.Strings(dirs)
+	dirs := slices.Sorted(maps.Keys(packages))
 
 	for _, dir := range dirs {
 		if dir == "cmd" || dir == "internal" || dir == "test" ||

@@ -1,11 +1,14 @@
 package workflow
 
 import (
-	"encoding/json"
+	"cmp"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"reflect"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -213,16 +216,16 @@ func RequestCancelActivity(ctx Context, activityID string, wait bool) error {
 	// recorded when it first ran; re-emitting would duplicate
 	// the request (server dedups to one event, but the wire
 	// attrs carry no scheduled ID yet). Consume silently.
-	for _, rec := range scope.sched.recorded {
-		if rec.ActivityID == activityID {
-			return nil
-		}
+	if slices.ContainsFunc(scope.sched.recorded, func(r RecordedActivity) bool {
+		return r.ActivityID == activityID
+	}) {
+		return nil
 	}
 	attrs, err := json.Marshal(map[string]any{
 		"scheduled_event_id":    0,
 		"activity_id":           activityID,
 		"wait_for_cancellation": wait,
-	})
+	}, json.Deterministic(true))
 	if err != nil {
 		return fmt.Errorf("workflow: encode cancel attrs: %w", err)
 	}
@@ -260,7 +263,9 @@ func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) *Future[T]
 		fn := reflect.ValueOf(activity)
 		if fn.Kind() == reflect.Func && !fn.IsNil() {
 			name := runtime.FuncForPC(fn.Pointer()).Name()
-			typeName = name[strings.LastIndex(name, ".")+1:]
+			if _, after, found := strings.CutLast(name, "."); found {
+				typeName = after
+			}
 		}
 	}
 	if typeName == "" {
@@ -286,7 +291,7 @@ func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) *Future[T]
 			"scheduled_event_id":    0,
 			"activity_id":           activityID,
 			"wait_for_cancellation": pending,
-		})
+		}, json.Deterministic(true))
 		if err != nil {
 			settable.ResolveFirst(nil, NewApplicationError("cancel attrs encode failed", "PayloadsTooLarge", true))
 			return future
@@ -338,9 +343,7 @@ func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) *Future[T]
 				attrs.Message = "activity failed"
 			}
 			failureType := rec.FailureType
-			if failureType == "" {
-				failureType = attrs.Type
-			}
+			failureType = cmp.Or(failureType, attrs.Type)
 			if failureType == "CanceledError" {
 				settable.ResolveFirst(nil, &CanceledError{
 					ActivityID:       rec.ActivityID,
@@ -362,30 +365,47 @@ func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) *Future[T]
 	}
 	// Fresh schedule: emit the command; the future resolves
 	// when the terminal event is fed in a later task.
-	var input json.RawMessage
+	var input jsontext.Value
 	if len(args) > 0 && args[0] != nil {
-		raw, err := json.Marshal(args[0])
+		raw, err := json.Marshal(args[0], json.Deterministic(true))
 		if err != nil {
 			settable.ResolveFirst(nil, NewApplicationError("activity input encode failed", "PayloadsTooLarge", true))
 			return future
 		}
-		input = raw
+		input = jsontext.Value(raw)
+	}
+	// json/v2 has no time.Duration representation; carry the
+	// retry policy as nanosecond integers (the wire form the
+	// server's RetryPolicyState already speaks).
+	var retryPolicy any
+	if opts.RetryPolicy != nil {
+		retryPolicy = struct {
+			InitialIntervalNs      int64    `json:"initial_interval_ns"`
+			BackoffCoefficient     float64  `json:"backoff_coefficient"`
+			MaximumIntervalNs      int64    `json:"maximum_interval_ns"`
+			MaximumAttempts        int32    `json:"maximum_attempts"`
+			NonRetryableErrorTypes []string `json:"non_retryable_error_types,omitempty"`
+		}{
+			InitialIntervalNs:      int64(opts.RetryPolicy.InitialInterval),
+			BackoffCoefficient:     opts.RetryPolicy.BackoffCoefficient,
+			MaximumIntervalNs:      int64(opts.RetryPolicy.MaximumInterval),
+			MaximumAttempts:        opts.RetryPolicy.MaximumAttempts,
+			NonRetryableErrorTypes: opts.RetryPolicy.NonRetryableErrorTypes,
+		}
 	}
 	queue := opts.TaskQueue
-	if queue == "" {
-		queue = scope.info.TaskQueue
-	}
+	queue = cmp.Or(queue, scope.info.TaskQueue)
 	attrs, err := json.Marshal(struct {
 		ActivityID               string            `json:"activity_id"`
 		ActivityType             string            `json:"activity_type"`
 		TaskQueue                string            `json:"task_queue"`
-		Input                    json.RawMessage   `json:"input"`
+		Input                    jsontext.Value    `json:"input"`
 		Headers                  map[string]string `json:"headers,omitempty"`
 		ScheduleToStartTimeoutNs int64             `json:"schedule_to_start_timeout_ns"`
 		StartToCloseTimeoutNs    int64             `json:"start_to_close_timeout_ns"`
 		ScheduleToCloseTimeoutNs int64             `json:"schedule_to_close_timeout_ns"`
 		HeartbeatTimeoutNs       int64             `json:"heartbeat_timeout_ns"`
-		RetryPolicy              *RetryPolicy      `json:"retry_policy"`
+		RetryPolicy              any               `json:"retry_policy"`
 		Priority                 int16             `json:"priority"`
 	}{
 		ActivityID: activityID, ActivityType: typeName, TaskQueue: queue,
@@ -394,8 +414,8 @@ func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) *Future[T]
 		StartToCloseTimeoutNs:    int64(opts.StartToCloseTimeout),
 		ScheduleToCloseTimeoutNs: int64(opts.ScheduleToCloseTimeout),
 		HeartbeatTimeoutNs:       int64(opts.HeartbeatTimeout),
-		RetryPolicy:              opts.RetryPolicy, Priority: 3,
-	})
+		RetryPolicy:              retryPolicy, Priority: 3,
+	}, json.Deterministic(true))
 	if err != nil {
 		settable.ResolveFirst(nil, NewApplicationError("activity attrs encode failed", "PayloadsTooLarge", true))
 		return future

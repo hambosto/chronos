@@ -2,7 +2,7 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"uuid"
@@ -165,7 +165,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 			startedData, err := json.Marshal(map[string]any{
 				"scheduled_event_id": claimed.ScheduledEventID,
 				"attempt":            attempt,
-			})
+			}, json.Deterministic(true))
 			if err != nil {
 				return fmt.Errorf("execution: started data: %w", err)
 			}

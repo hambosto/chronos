@@ -2,9 +2,11 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"maps"
+	"slices"
 	"time"
 
 	"github.com/hambosto/chronos/internal/persistence"
@@ -32,7 +34,7 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 				ActivityType                 string            `json:"activity_type"`
 				TaskQueue                    string            `json:"task_queue"`
 				Header                       map[string]string `json:"header"`
-				Input                        json.RawMessage   `json:"input"`
+				Input                        jsontext.Value    `json:"input"`
 				ScheduleToStartTimeoutNs     int64             `json:"schedule_to_start_timeout_ns"`
 				StartToCloseTimeoutNs        int64             `json:"start_to_close_timeout_ns"`
 				ScheduleToCloseTimeoutNs     int64             `json:"schedule_to_close_timeout_ns"`
@@ -49,7 +51,7 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 				HeartbeatTimeoutNs:           attrs.HeartbeatTimeoutNs,
 				RetryPolicy:                  attrs.RetryPolicy,
 				WorkflowTaskCompletedEventID: completedEventID, Priority: attrs.Priority,
-			})
+			}, json.Deterministic(true))
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: scheduled data: %w", err)
 			}
@@ -123,7 +125,7 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 				data, err := json.Marshal(map[string]any{
 					"scheduled_event_id":               target.ScheduledEventID,
 					"workflow_task_completed_event_id": completedEventID,
-				})
+				}, json.Deterministic(true))
 				if err != nil {
 					return nil, 0, 0, 0, nil, fmt.Errorf("execution: cancel requested data: %w", err)
 				}
@@ -150,7 +152,7 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 				TimerID:                      attrs.TimerID,
 				StartToFireTimeoutNs:         attrs.StartToFireNs,
 				WorkflowTaskCompletedEventID: completedEventID,
-			})
+			}, json.Deterministic(true))
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: timer started data: %w", err)
 			}
@@ -187,7 +189,7 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 				"started_event_id":                 target.ScheduledEventID,
 				"workflow_task_completed_event_id": completedEventID,
 				"identity":                         mutable.Identity,
-			})
+			}, json.Deterministic(true))
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: timer canceled data: %w", err)
 			}
@@ -206,7 +208,7 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 			}
 			delete(mutable.Timers, attrs.TimerID)
 		case "CompleteWorkflow":
-			data, err := json.Marshal(map[string]any{"result": command.Result})
+			data, err := json.Marshal(map[string]any{"result": command.Result}, json.Deterministic(true))
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: completed data: %w", err)
 			}
@@ -219,7 +221,7 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 			historyLen++
 			historyBytes += int64(len(data))
 		case "FailWorkflow":
-			data, err := json.Marshal(map[string]any{"failure": command.Failure})
+			data, err := json.Marshal(map[string]any{"failure": command.Failure}, json.Deterministic(true))
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: failed data: %w", err)
 			}
@@ -254,7 +256,7 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 			}
 			data, err := json.Marshal(struct {
 				UpsertedAnnotations map[string]string `json:"upserted_annotations"`
-			}{UpsertedAnnotations: mods})
+			}{UpsertedAnnotations: mods}, json.Deterministic(true))
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: annotations data: %w", err)
 			}
@@ -278,7 +280,7 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 			}{
 				IndexedAttributes:            upserts,
 				WorkflowTaskCompletedEventID: completedEventID,
-			})
+			}, json.Deterministic(true))
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: indexed attributes data: %w", err)
 			}
@@ -294,15 +296,15 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 			attrs := validated.Markers[index]
 			data, err := json.Marshal(struct {
 				MarkerName                   string            `json:"marker_name"`
-				Details                      json.RawMessage   `json:"details"`
+				Details                      jsontext.Value    `json:"details"`
 				Header                       map[string]string `json:"header"`
-				Failure                      json.RawMessage   `json:"failure"`
+				Failure                      jsontext.Value    `json:"failure"`
 				WorkflowTaskCompletedEventID int64             `json:"workflow_task_completed_event_id"`
 			}{
 				MarkerName: attrs.Name, Details: attrs.Details,
 				Header: attrs.Headers, Failure: attrs.Failure,
 				WorkflowTaskCompletedEventID: completedEventID,
-			})
+			}, json.Deterministic(true))
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: marker data: %w", err)
 			}
@@ -345,7 +347,7 @@ func (s *Service) ApplyUpdateResponses(row Execution, mutable *MutableState, val
 					UpdateID:          updateID,
 					AcceptedRequestID: updateID,
 					SequencingEventID: completedEventID,
-				})
+				}, json.Deterministic(true))
 				if marshalErr != nil {
 					return nil, 0, 0, 0, fmt.Errorf("execution: update accepted data: %w", marshalErr)
 				}
@@ -372,19 +374,19 @@ func (s *Service) ApplyUpdateResponses(row Execution, mutable *MutableState, val
 					RejectReason: string(response.Failure),
 				})
 			case "completed":
-				outcomeValue := json.RawMessage(response.Result)
+				outcomeValue := jsontext.Value(response.Result)
 				if len(response.Failure) > 0 {
-					outcomeValue = json.RawMessage(response.Failure)
+					outcomeValue = jsontext.Value(response.Failure)
 				}
 				data, marshalErr := json.Marshal(struct {
-					UpdateID        string          `json:"update_id"`
-					AcceptedEventID int64           `json:"accepted_event_id"`
-					Outcome         json.RawMessage `json:"outcome"`
+					UpdateID        string         `json:"update_id"`
+					AcceptedEventID int64          `json:"accepted_event_id"`
+					Outcome         jsontext.Value `json:"outcome"`
 				}{
 					UpdateID:        updateID,
 					AcceptedEventID: completedEventID,
 					Outcome:         outcomeValue,
-				})
+				}, json.Deterministic(true))
 				if marshalErr != nil {
 					return nil, 0, 0, 0, fmt.Errorf("execution: update completed data: %w", marshalErr)
 				}
@@ -405,13 +407,10 @@ func (s *Service) ApplyUpdateResponses(row Execution, mutable *MutableState, val
 		}
 	}
 	if len(validated.UpdateResponses) > 0 {
-		kept := mutable.PendingUpdates[:0]
-		for _, pending := range mutable.PendingUpdates {
-			if _, addressed := validated.UpdateResponses[pending.UpdateID]; !addressed {
-				kept = append(kept, pending)
-			}
-		}
-		mutable.PendingUpdates = kept
+		mutable.PendingUpdates = slices.DeleteFunc(mutable.PendingUpdates, func(p PendingUpdate) bool {
+			_, addressed := validated.UpdateResponses[p.UpdateID]
+			return addressed
+		})
 		for updateID := range mutable.AcceptedUpdates {
 			for _, response := range validated.UpdateResponses[updateID] {
 				if response.Outcome == "completed" {

@@ -2,9 +2,11 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/hambosto/chronos/internal/persistence"
@@ -38,8 +40,8 @@ type CompleteRequest struct {
 // with their Bad* cause before any event is appended.
 type Command struct {
 	Kind     string
-	Result   json.RawMessage
-	Failure  json.RawMessage
+	Result   jsontext.Value
+	Failure  jsontext.Value
 	UpdateID string
 	Outcome  string
 }
@@ -48,8 +50,8 @@ type Command struct {
 // for the apply phase (section 7.6).
 type CommandResponse struct {
 	Outcome string
-	Result  json.RawMessage
-	Failure json.RawMessage
+	Result  jsontext.Value
+	Failure jsontext.Value
 }
 
 // CompleteWorkflowTask applies one completion atomically (section
@@ -121,19 +123,16 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		// fails the task UnhandledCommand instead of applying
 		// its commands. ApplyUnhandledClosing reports handled
 		// when it took that path (transaction complete).
-		bufferedSignal := false
-		for _, entry := range mutable.BufferedEvents {
-			if entry.Type == EventSignaled {
-				bufferedSignal = true
-			}
-		}
+		bufferedSignal := slices.ContainsFunc(mutable.BufferedEvents, func(e BufferedEvent) bool {
+			return e.Type == EventSignaled
+		})
 		if terminal != "" && bufferedSignal {
 			return s.ApplyUnhandledClosing(ctx, tx, row, &mutable, decoded, state, now)
 		}
 		completedEventID := row.NextEventID
 		completedData, err := json.Marshal(struct {
 			ScheduledEventID int64 `json:"scheduled_event_id"`
-		}{ScheduledEventID: decoded.ScheduledEventID})
+		}{ScheduledEventID: decoded.ScheduledEventID}, json.Deterministic(true))
 		if err != nil {
 			return fmt.Errorf("execution: completed data: %w", err)
 		}

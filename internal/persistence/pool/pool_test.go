@@ -35,7 +35,7 @@ func TestMain(m *testing.M) {
 
 func TestOpenBadDSN(t *testing.T) {
 	t.Parallel()
-	_, err := pool.Open(context.Background(), pool.Options{
+	_, err := pool.Open(t.Context(), pool.Options{
 		DSN: "://not-a-dsn", MaxConns: 20, MinConns: 2, MaxConnLifetime: time.Hour,
 		MaxConnIdleTime: 30 * time.Minute, PingTimeout: 5 * time.Second,
 	})
@@ -49,7 +49,7 @@ func TestOpenBadDSN(t *testing.T) {
 
 func TestOpenUnreachable(t *testing.T) {
 	t.Parallel()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	_, err := pool.Open(ctx, pool.Options{
 		DSN:      "postgres://chronos:chronos@127.0.0.1:1/chronos?sslmode=disable",

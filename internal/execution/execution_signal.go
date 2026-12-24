@@ -2,7 +2,8 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
@@ -181,16 +182,16 @@ func (s *Service) SignalInTx(ctx context.Context, tx Tx, row Execution, in Signa
 	}
 	data, err := json.Marshal(struct {
 		Name                     string            `json:"name"`
-		Input                    json.RawMessage   `json:"input"`
+		Input                    jsontext.Value    `json:"input"`
 		Identity                 string            `json:"identity"`
 		RequestID                string            `json:"request_id"`
 		Headers                  map[string]string `json:"headers"`
 		SkipGenerateWorkflowTask bool              `json:"skip_generate_workflow_task"`
 	}{
-		Name: in.Name, Input: json.RawMessage(input), Identity: in.Identity,
+		Name: in.Name, Input: jsontext.Value(input), Identity: in.Identity,
 		RequestID: in.RequestID, Headers: in.Headers,
 		SkipGenerateWorkflowTask: in.SkipGenerateWorkflowTask,
-	})
+	}, json.Deterministic(true))
 	if err != nil {
 		return row, fmt.Errorf("execution: signal data: %w", err)
 	}
@@ -297,16 +298,13 @@ func (s *Service) SignalDeduped(mutable MutableState, requestID string) bool {
 	if slices.Contains(mutable.SignalRequestIDs, requestID) {
 		return true
 	}
-	for _, entry := range mutable.BufferedEvents {
+	return slices.ContainsFunc(mutable.BufferedEvents, func(entry BufferedEvent) bool {
 		if entry.Type != EventSignaled {
-			continue
+			return false
 		}
 		var attrs struct {
 			RequestID string `json:"request_id"`
 		}
-		if err := json.Unmarshal(entry.Data, &attrs); err == nil && attrs.RequestID == requestID {
-			return true
-		}
-	}
-	return false
+		return json.Unmarshal(entry.Data, &attrs) == nil && attrs.RequestID == requestID
+	})
 }

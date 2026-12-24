@@ -1,0 +1,79 @@
+name: lint
+
+on:
+  pull_request:
+  push:
+    branches: [main, impl/chronos]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  GOFLAGS: -mod=readonly
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: |
+            go.sum
+            api/go.sum
+            sdk/go.sum
+      - name: Tools
+        run: |
+          set -euo pipefail
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
+          go install golang.org/x/tools/cmd/deadcode@latest
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+      - name: Lint
+        run: |
+          set -euo pipefail
+          for mod in . api sdk; do
+            echo "== lint $mod =="
+            (cd "$mod" && golangci-lint run ./... --max-issues-per-linter=0 --max-same-issues=0)
+          done
+      - name: Naming check
+        run: python scripts/check-naming.py
+      - name: govulncheck
+        run: |
+          set -euo pipefail
+          for mod in . api sdk; do
+            echo "== vuln $mod =="
+            (cd "$mod" && govulncheck ./...)
+          done
+      - name: Tidy check
+        run: |
+          set -euo pipefail
+          for mod in . api sdk; do
+            echo "== tidy $mod =="
+            (cd "$mod" && go mod tidy && git diff --exit-code go.mod go.sum)
+          done
+      - name: Go fix check
+        run: |
+          set -euo pipefail
+          for mod in . api sdk; do
+            echo "== go fix $mod =="
+            (cd "$mod" && go fix -diff ./...)
+          done
+      - name: Deadcode
+        run: deadcode -test ./...
