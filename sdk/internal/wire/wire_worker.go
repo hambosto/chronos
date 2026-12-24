@@ -69,6 +69,81 @@ func (w *Wire) PollWorkflowTasks(ctx context.Context, req PollRequest) (Task, er
 	}, nil
 }
 
+// ActivityTask is one delivered activity task (plain values).
+type ActivityTask struct {
+	Token            []byte
+	WorkflowID       string
+	RunID            string
+	ActivityID       string
+	ActivityType     string
+	ScheduledEventID int64
+	StartedEventID   int64
+	Attempt          int32
+	Input            []byte
+	StartToClose     time.Duration
+}
+
+// PollActivityTasks long-polls one activity task queue. An
+// empty poll returns a zero ActivityTask (no token).
+func (w *Wire) PollActivityTasks(ctx context.Context, req PollRequest) (ActivityTask, error) {
+	_, workerClient := w.Clients()
+	resp, err := workerClient.PollActivityTasks(ctx, &chronos.PollActivityTasksRequest{
+		Namespace:      req.Namespace,
+		Queue:          req.Queue,
+		WorkerIdentity: req.Identity,
+		TimeoutSeconds: int64(req.Timeout / time.Second),
+	})
+	if err != nil {
+		return ActivityTask{}, w.Translate(err)
+	}
+	if len(resp.GetTaskToken()) == 0 {
+		return ActivityTask{}, nil
+	}
+	return ActivityTask{
+		Token:            resp.GetTaskToken(),
+		WorkflowID:       resp.GetWorkflowId(),
+		RunID:            resp.GetRunId(),
+		ActivityID:       resp.GetActivityId(),
+		ActivityType:     resp.GetActivityType(),
+		ScheduledEventID: resp.GetScheduledEventId(),
+		StartedEventID:   resp.GetStartedEventId(),
+		Attempt:          resp.GetAttempt(),
+		Input:            resp.GetInput().GetData(),
+		StartToClose:     time.Duration(resp.GetStartToCloseTimeoutNs()),
+	}, nil
+}
+
+// CompleteActivity applies one activity completion by token.
+func (w *Wire) CompleteActivity(
+	ctx context.Context,
+	token []byte,
+	result []byte,
+) error {
+	_, workerClient := w.Clients()
+	_, err := workerClient.CompleteActivity(ctx, &chronos.CompleteActivityRequest{
+		TaskToken: token,
+		Result:    &chronos.Payload{Data: result},
+	})
+	if err != nil {
+		return w.Translate(err)
+	}
+	return nil
+}
+
+// FailActivity applies one activity failure by token.
+func (w *Wire) FailActivity(ctx context.Context, token []byte, failureType string, failure []byte) error {
+	_, workerClient := w.Clients()
+	_, err := workerClient.FailActivity(ctx, &chronos.FailActivityRequest{
+		TaskToken:   token,
+		FailureType: failureType,
+		Failure:     &chronos.Payload{Data: failure},
+	})
+	if err != nil {
+		return w.Translate(err)
+	}
+	return nil
+}
+
 // Command is one completion command (plain values).
 type Command struct {
 	Kind            string

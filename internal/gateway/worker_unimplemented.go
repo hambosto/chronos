@@ -12,11 +12,6 @@ import (
 // honestly: M2.4 owns the workflow-task poll/complete/fail/timeout
 // and describe surface only.
 
-// PollActivityTasks is not implemented yet (M3).
-func (h WorkerHandler) PollActivityTasks(_ context.Context, _ *chronos.PollActivityTasksRequest) (*chronos.PollActivityTasksResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
-}
-
 // RecordHeartbeat is not implemented yet (M3.4).
 func (h WorkerHandler) RecordHeartbeat(_ context.Context, _ *chronos.RecordHeartbeatRequest) (*chronos.RecordHeartbeatResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
@@ -27,18 +22,8 @@ func (h WorkerHandler) RecordHeartbeatById(_ context.Context, _ *chronos.RecordH
 	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
 }
 
-// CompleteActivity is not implemented yet (M3.1).
-func (h WorkerHandler) CompleteActivity(_ context.Context, _ *chronos.CompleteActivityRequest) (*chronos.CompleteActivityResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
-}
-
 // CompleteActivityById is not implemented yet (M3.5).
 func (h WorkerHandler) CompleteActivityById(_ context.Context, _ *chronos.CompleteActivityByIdRequest) (*chronos.CompleteActivityByIdResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
-}
-
-// FailActivity is not implemented yet (M3.1).
-func (h WorkerHandler) FailActivity(_ context.Context, _ *chronos.FailActivityRequest) (*chronos.FailActivityResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
 }
 

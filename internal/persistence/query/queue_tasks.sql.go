@@ -12,6 +12,71 @@ import (
 	"uuid"
 )
 
+const claimActivityTask = `-- name: ClaimActivityTask :many
+SELECT id, namespace_id, queue, kind, workflow_id, run_id, scheduled_event_id, attempt
+FROM queue_tasks
+WHERE namespace_id = $1
+  AND queue = $2
+  AND kind = 'activity'
+  AND visible_at <= $3
+  AND (expires_at IS NULL OR expires_at > $3)
+ORDER BY priority DESC, vtime, visible_at, id
+FOR UPDATE SKIP LOCKED
+LIMIT $4
+`
+
+type ClaimActivityTaskParams struct {
+	NamespaceID uuid.UUID
+	Queue       string
+	Now         time.Time
+	LimitCount  int32
+}
+
+type ClaimActivityTaskRow struct {
+	ID               int64
+	NamespaceID      uuid.UUID
+	Queue            string
+	Kind             string
+	WorkflowID       string
+	RunID            uuid.UUID
+	ScheduledEventID int64
+	Attempt          int32
+}
+
+func (q *Queries) ClaimActivityTask(ctx context.Context, arg ClaimActivityTaskParams) ([]ClaimActivityTaskRow, error) {
+	rows, err := q.db.Query(ctx, claimActivityTask,
+		arg.NamespaceID,
+		arg.Queue,
+		arg.Now,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ClaimActivityTaskRow
+	for rows.Next() {
+		var i ClaimActivityTaskRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.NamespaceID,
+			&i.Queue,
+			&i.Kind,
+			&i.WorkflowID,
+			&i.RunID,
+			&i.ScheduledEventID,
+			&i.Attempt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const claimWorkflowTask = `-- name: ClaimWorkflowTask :many
 SELECT id, namespace_id, queue, kind, workflow_id, run_id, scheduled_event_id, attempt
 FROM queue_tasks
@@ -75,6 +140,35 @@ func (q *Queries) ClaimWorkflowTask(ctx context.Context, arg ClaimWorkflowTaskPa
 		return nil, err
 	}
 	return items, nil
+}
+
+const deleteActivityQueueTaskByScheduled = `-- name: DeleteActivityQueueTaskByScheduled :execrows
+DELETE FROM queue_tasks
+WHERE namespace_id = $1
+  AND workflow_id = $2
+  AND run_id = $3
+  AND scheduled_event_id = $4
+  AND kind = 'activity'
+`
+
+type DeleteActivityQueueTaskByScheduledParams struct {
+	NamespaceID      uuid.UUID
+	WorkflowID       string
+	RunID            uuid.UUID
+	ScheduledEventID int64
+}
+
+func (q *Queries) DeleteActivityQueueTaskByScheduled(ctx context.Context, arg DeleteActivityQueueTaskByScheduledParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteActivityQueueTaskByScheduled,
+		arg.NamespaceID,
+		arg.WorkflowID,
+		arg.RunID,
+		arg.ScheduledEventID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteQueueTask = `-- name: DeleteQueueTask :execrows
@@ -273,6 +367,26 @@ func (q *Queries) InsertTimerTask(ctx context.Context, arg InsertTimerTaskParams
 		arg.Payload,
 	)
 	return err
+}
+
+const leaseQueueTask = `-- name: LeaseQueueTask :execrows
+UPDATE queue_tasks
+SET visible_at = $1, attempt = $2
+WHERE id = $3
+`
+
+type LeaseQueueTaskParams struct {
+	VisibleAt time.Time
+	Attempt   int32
+	ID        int64
+}
+
+func (q *Queries) LeaseQueueTask(ctx context.Context, arg LeaseQueueTaskParams) (int64, error) {
+	result, err := q.db.Exec(ctx, leaseQueueTask, arg.VisibleAt, arg.Attempt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const listenChronosTasks = `-- name: ListenChronosTasks :exec

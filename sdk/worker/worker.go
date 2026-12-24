@@ -34,10 +34,25 @@ var ErrWorkflowNotRegistered = errors.New("worker: workflow not registered")
 // ErrDuplicateWorkflow reports registering one name twice.
 var ErrDuplicateWorkflow = errors.New("worker: workflow already registered")
 
+// ErrActivityFunctionRequired reports a missing activity function.
+var ErrActivityFunctionRequired = errors.New("worker: activity function is required")
+
+// ErrDuplicateActivity reports registering one activity name twice.
+var ErrDuplicateActivity = errors.New("worker: activity already registered")
+
+// ErrActivityNotRegistered reports an activity task for an
+// unregistered type.
+var ErrActivityNotRegistered = errors.New("worker: activity not registered")
+
 // WorkflowFunc is one registered workflow function shape (M2.4
 // core: context plus decoded input, output converts to the
 // CompleteWorkflow result).
 type WorkflowFunc func(workflow.Context, any) (any, error)
+
+// ActivityFunc is one registered activity function shape
+// (section 9.3): context plus decoded input, output converts
+// to the activity result payload.
+type ActivityFunc func(context.Context, any) (any, error)
 
 // Worker polls and executes workflow tasks from one queue. It
 // is safe for concurrent use: registration and Stop may race
@@ -48,9 +63,10 @@ type Worker struct {
 	opts      Options
 	logger    *zap.Logger
 
-	mu        sync.Mutex
-	workflows map[string]WorkflowFunc
-	cancel    context.CancelFunc
+	mu         sync.Mutex
+	workflows  map[string]WorkflowFunc
+	activities map[string]ActivityFunc
+	cancel     context.CancelFunc
 
 	stop      chan struct{}
 	stopOnce  sync.Once
@@ -73,13 +89,14 @@ func New(c *client.Client, taskQueue string, opts Options) (*Worker, error) {
 		logger = zap.NewNop()
 	}
 	w := &Worker{
-		client:    c,
-		taskQueue: taskQueue,
-		opts:      opts,
-		logger:    logger,
-		workflows: map[string]WorkflowFunc{},
-		stop:      make(chan struct{}),
-		interrupt: make(chan os.Signal, 1),
+		client:     c,
+		taskQueue:  taskQueue,
+		opts:       opts,
+		logger:     logger,
+		workflows:  map[string]WorkflowFunc{},
+		activities: map[string]ActivityFunc{},
+		stop:       make(chan struct{}),
+		interrupt:  make(chan os.Signal, 1),
 	}
 	// Signal subscription is registered in Run, not here: a
 	// constructed-but-never-run Worker must not swallow signals.
@@ -99,6 +116,31 @@ func (w *Worker) RegisterWorkflow(name string, fn WorkflowFunc) error {
 	}
 	w.workflows[name] = fn
 	return nil
+}
+
+// RegisterActivity registers fn under name. A nil fn or a
+// duplicate name is an error. Activities registered before
+// Run get an activity poll loop; register before Run.
+func (w *Worker) RegisterActivity(name string, fn ActivityFunc) error {
+	if fn == nil || name == "" {
+		return ErrActivityFunctionRequired
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if _, exists := w.activities[name]; exists {
+		return fmt.Errorf("worker: %s: %w", name, ErrDuplicateActivity)
+	}
+	w.activities[name] = fn
+	return nil
+}
+
+// ActivityFuncFor resolves a registered activity function by
+// type name.
+func (w *Worker) ActivityFuncFor(name string) (ActivityFunc, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	fn, ok := w.activities[name]
+	return fn, ok
 }
 
 // TaskQueue returns the worker's queue.

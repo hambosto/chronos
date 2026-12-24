@@ -28,6 +28,12 @@ type WorkerPort interface {
 	FailWorkflowTask(ctx context.Context, in execution.FailRequest) error
 	// TimeoutWorkflowTask records a task timeout and reschedules.
 	TimeoutWorkflowTask(ctx context.Context, in execution.TimeoutRequest) error
+	// PollActivityTask long-polls one activity task (section 7.4).
+	PollActivityTask(ctx context.Context, in dispatch.PollRequest) (execution.ClaimedActivity, error)
+	// CompleteActivity records one activity completion by token.
+	CompleteActivity(ctx context.Context, in execution.ActivityCompleteRequest) error
+	// FailActivity records one activity failure by token.
+	FailActivity(ctx context.Context, in execution.ActivityFailRequest) error
 }
 
 // WorkerNamespaces resolves namespace names for the handler.
@@ -183,6 +189,70 @@ func (h WorkerHandler) DescribeTaskQueue(ctx context.Context, req *chronos.Descr
 	}, nil
 }
 
+// PollActivityTasks long-polls one activity task queue
+// (section 7.4): an empty poll returns the empty response.
+func (h WorkerHandler) PollActivityTasks(ctx context.Context, req *chronos.PollActivityTasksRequest) (*chronos.PollActivityTasksResponse, error) {
+	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
+		return nil, err
+	}
+	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err != nil {
+		return nil, AdminError(err)
+	}
+	timeout := time.Duration(req.GetTimeoutSeconds()) * time.Second
+	claimed, err := h.Worker.PollActivityTask(ctx, dispatch.PollRequest{
+		NamespaceID: ns.ID, Queue: req.GetQueue(),
+		Identity: req.GetWorkerIdentity(), Timeout: timeout,
+	})
+	if err != nil {
+		if errors.Is(err, dispatch.ErrPollTimeout) {
+			return &chronos.PollActivityTasksResponse{}, nil
+		}
+		return nil, WorkerError(err)
+	}
+	return &chronos.PollActivityTasksResponse{
+		TaskToken:             claimed.Token,
+		Namespace:             req.GetNamespace(),
+		WorkflowId:            claimed.WorkflowID,
+		RunId:                 claimed.RunID.String(),
+		ActivityId:            claimed.ActivityID,
+		ActivityType:          claimed.ActivityType,
+		ScheduledEventId:      claimed.ScheduledEventID,
+		StartedEventId:        claimed.StartedEventID,
+		Attempt:               claimed.Attempt,
+		Input:                 &chronos.Payload{Data: claimed.Input},
+		StartToCloseTimeoutNs: claimed.StartToCloseNs,
+	}, nil
+}
+
+// CompleteActivity applies one activity completion by token
+// (I6; stale tokens are FailedPrecondition).
+func (h WorkerHandler) CompleteActivity(ctx context.Context, req *chronos.CompleteActivityRequest) (*chronos.CompleteActivityResponse, error) {
+	if _, ok := VerifiedKeyFromContext(ctx); !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+	}
+	if err := h.Worker.CompleteActivity(ctx, execution.ActivityCompleteRequest{
+		Token: req.GetTaskToken(), Result: req.GetResult().GetData(),
+	}); err != nil {
+		return nil, WorkerError(err)
+	}
+	return &chronos.CompleteActivityResponse{}, nil
+}
+
+// FailActivity applies one activity failure by token.
+func (h WorkerHandler) FailActivity(ctx context.Context, req *chronos.FailActivityRequest) (*chronos.FailActivityResponse, error) {
+	if _, ok := VerifiedKeyFromContext(ctx); !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+	}
+	if err := h.Worker.FailActivity(ctx, execution.ActivityFailRequest{
+		Token: req.GetTaskToken(), Failure: req.GetFailure().GetData(),
+		FailureType: req.GetFailureType(),
+	}); err != nil {
+		return nil, WorkerError(err)
+	}
+	return &chronos.FailActivityResponse{}, nil
+}
+
 // WorkerError translates engine/dispatch sentinels to wire codes
 // at the gateway boundary (section 18.4): stale tokens and dropped
 // later-attempt failures are FailedPrecondition/InvalidArgument
@@ -191,6 +261,8 @@ func WorkerError(err error) error {
 	switch {
 	case errors.Is(err, execution.ErrStaleToken):
 		return connect.NewError(connect.CodeFailedPrecondition, "stale workflow task token")
+	case errors.Is(err, execution.ErrStaleActivityToken):
+		return connect.NewError(connect.CodeFailedPrecondition, "stale activity task token")
 	case errors.Is(err, execution.ErrWorkflowTaskAttemptDropped):
 		return connect.NewError(connect.CodeInvalidArgument, "workflow task failure dropped on later attempt")
 	case errors.Is(err, execution.ErrInvalidToken):

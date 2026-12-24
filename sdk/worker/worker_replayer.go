@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hambosto/chronos/sdk/client"
+	"github.com/hambosto/chronos/sdk/converter"
 	"github.com/hambosto/chronos/sdk/workflow"
 )
 
@@ -137,13 +139,26 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 		WorkflowID:   document.WorkflowID,
 		WorkflowType: document.WorkflowType,
 	}, now)
+	recordedEvents := make([]client.HistoryEvent, 0, len(document.Events))
+	for _, event := range document.Events {
+		recordedEvents = append(recordedEvents, client.HistoryEvent{
+			EventID: event.EventID, Type: event.Type,
+			Data: converter.Payload{Data: event.Data},
+		})
+	}
+	sched.SetRecordedActivities(r.RecordedActivitiesFromHistory(recordedEvents))
 	var result any
 	var runErr error
+	returned := false
 	sched.Spawn(func(wctx workflow.Context) {
 		result, runErr = fn(wctx, input)
+		returned = !sched.BoundaryReached()
 	})
-	if err := sched.Run(ctx); err != nil {
+	if err := sched.RunToBoundary(ctx); err != nil {
 		return err
+	}
+	if sched.BoundaryReached() {
+		runErr = nil
 	}
 	if runErr != nil {
 		// A workflow error that matches a recorded failure
@@ -151,7 +166,84 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 		// mismatch against the recorded outcome.
 		return replay.CheckTerminal(fmt.Sprintf("workflow returned error: %v", runErr))
 	}
+	if returned && sched.UnconsumedActivities() > 0 {
+		return fmt.Errorf("worker: %d recorded activities never reached by replayed code: %w",
+			sched.UnconsumedActivities(), ErrNonDeterminism)
+	}
 	return replay.CheckComplete(result)
+}
+
+// RecordedActivitiesFromHistory folds history events into the
+// recorded-activity feeding list (section 7.3): schedules in
+// order, terminal outcomes attached by scheduled event. Shared
+// by live task execution and replay (the replayer owns the
+// feeding rule; the worker borrows it per task).
+func (r *WorkflowReplayer) RecordedActivitiesFromHistory(events []client.HistoryEvent) []workflow.RecordedActivity {
+	out := []workflow.RecordedActivity{}
+	positions := map[int64]int{}
+	for _, event := range events {
+		switch event.Type {
+		case "ActivityScheduled":
+			var attrs struct {
+				ActivityID   string `json:"activity_id"`
+				ActivityType string `json:"activity_type"`
+			}
+			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+				continue
+			}
+			positions[event.EventID] = len(out)
+			out = append(out, workflow.RecordedActivity{
+				ScheduledEventID: event.EventID,
+				ActivityID:       attrs.ActivityID,
+				ActivityType:     attrs.ActivityType,
+			})
+		case "ActivityCompleted":
+			var attrs struct {
+				Result           json.RawMessage `json:"result"`
+				ScheduledEventID int64           `json:"scheduled_event_id"`
+			}
+			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+				continue
+			}
+			if index, ok := positions[attrs.ScheduledEventID]; ok {
+				out[index].HasResult = true
+				out[index].Result = attrs.Result
+			}
+		case "ActivityFailed", "ActivityTimedOut":
+			var attrs struct {
+				Failure          json.RawMessage `json:"failure"`
+				ScheduledEventID int64           `json:"scheduled_event_id"`
+				RetryState       string          `json:"retry_state"`
+			}
+			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+				continue
+			}
+			if index, ok := positions[attrs.ScheduledEventID]; ok {
+				out[index].Failure = attrs.Failure
+				out[index].RetryState = attrs.RetryState
+				out[index].TimedOut = event.Type == "ActivityTimedOut"
+				var failureAttrs struct {
+					Kind string `json:"kind"`
+				}
+				if err := json.Unmarshal(attrs.Failure, &failureAttrs); err == nil {
+					out[index].TimeoutKind = failureAttrs.Kind
+				}
+			}
+		case "ActivityCanceled":
+			var attrs struct {
+				Details          json.RawMessage `json:"details"`
+				ScheduledEventID int64           `json:"scheduled_event_id"`
+			}
+			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+				continue
+			}
+			if index, ok := positions[attrs.ScheduledEventID]; ok {
+				out[index].Canceled = true
+				out[index].Failure = attrs.Details
+			}
+		}
+	}
+	return out
 }
 
 // ReplayRun tracks the command-matching cursor over recorded

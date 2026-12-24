@@ -22,9 +22,13 @@ var ErrReset = errors.New("activity: reset")
 // AttemptInfo describes the running activity attempt. It is named
 // differently from the Info accessor function in this package.
 type AttemptInfo struct {
-	ActivityID   string
-	ActivityType string
-	Attempt      int
+	ActivityID       string
+	ActivityType     string
+	Attempt          int32
+	WorkflowID       string
+	RunID            string
+	ScheduledEventID int64
+	StartedEventID   int64
 }
 
 // Info returns the current activity info.

@@ -96,6 +96,98 @@ func (c *Client) TimeoutWorkflowTask(ctx context.Context, token []byte) error {
 	return c.TranslateError(c.wire.TimeoutWorkflowTask(callCtx, token))
 }
 
+// PollActivityTask long-polls one activity task (section 7.4)
+// through the worker surface. An empty poll returns a zero
+// ActivityTask with nil error; callers loop.
+func (c *Client) PollActivityTask(ctx context.Context, queue, identity string, timeout time.Duration) (ActivityTask, error) {
+	callCtx, cancel, err := c.CallContext(ctx)
+	if err != nil {
+		return ActivityTask{}, err
+	}
+	defer cancel()
+	if identity == "" {
+		return ActivityTask{}, ErrIdentityRequired
+	}
+	task, err := c.wire.PollActivityTasks(callCtx, wire.PollRequest{
+		Namespace: c.opts.Namespace,
+		Queue:     queue,
+		Identity:  identity,
+		Timeout:   timeout,
+	})
+	if err != nil {
+		return ActivityTask{}, c.TranslateError(err)
+	}
+	if len(task.Token) == 0 {
+		return ActivityTask{}, nil
+	}
+	return ActivityTask{
+		Token:            task.Token,
+		WorkflowID:       task.WorkflowID,
+		RunID:            task.RunID,
+		ActivityID:       task.ActivityID,
+		ActivityType:     task.ActivityType,
+		ScheduledEventID: task.ScheduledEventID,
+		StartedEventID:   task.StartedEventID,
+		Attempt:          task.Attempt,
+		Input:            converter.Payload{Data: task.Input},
+		StartToClose:     task.StartToClose,
+	}, nil
+}
+
+// CompleteActivity applies one activity completion by token
+// (I6; stale tokens translate to a precondition server error).
+func (c *Client) CompleteActivity(ctx context.Context, token []byte, result converter.Payload) error {
+	callCtx, cancel, err := c.CallContext(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	if err := c.wire.CompleteActivity(callCtx, token, result.Data); err != nil {
+		return c.TranslateError(err)
+	}
+	return nil
+}
+
+// FailActivity applies one activity failure by token. The
+// failure payload carries the recorded type (converter
+// failure attributes); the wire failure_type stays empty.
+func (c *Client) FailActivity(ctx context.Context, token []byte, failure converter.Payload) error {
+	callCtx, cancel, err := c.CallContext(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	if err := c.wire.FailActivity(callCtx, token, "", failure.Data); err != nil {
+		return c.TranslateError(err)
+	}
+	return nil
+}
+
+// ActivityTask is one delivered activity task (section 7.4).
+type ActivityTask struct {
+	// Token is the opaque completion credential (I6).
+	Token []byte
+	// WorkflowID is the owning workflow.
+	WorkflowID string
+	// RunID is the owning run.
+	RunID string
+	// ActivityID is the workflow-scoped activity ID.
+	ActivityID string
+	// ActivityType is the registered activity name.
+	ActivityType string
+	// ScheduledEventID is the ActivityScheduled event.
+	ScheduledEventID int64
+	// StartedEventID is this dispatch's ActivityStarted
+	// event (0 while a retry policy defers it).
+	StartedEventID int64
+	// Attempt is the 1-based attempt number.
+	Attempt int32
+	// Input is the encoded activity input.
+	Input converter.Payload
+	// StartToClose bounds this attempt (zero = unbounded).
+	StartToClose time.Duration
+}
+
 // Task is one delivered workflow task (section 7.2 step 2).
 type Task struct {
 	// Token is the opaque completion credential (I6).

@@ -23,6 +23,31 @@ ORDER BY priority DESC, vtime, visible_at, id
 FOR UPDATE SKIP LOCKED
 LIMIT sqlc.arg(limit_count);
 
+-- name: ClaimActivityTask :many
+SELECT id, namespace_id, queue, kind, workflow_id, run_id, scheduled_event_id, attempt
+FROM queue_tasks
+WHERE namespace_id = sqlc.arg(namespace_id)
+  AND queue = sqlc.arg(queue)
+  AND kind = 'activity'
+  AND visible_at <= sqlc.arg(now)
+  AND (expires_at IS NULL OR expires_at > sqlc.arg(now))
+ORDER BY priority DESC, vtime, visible_at, id
+FOR UPDATE SKIP LOCKED
+LIMIT sqlc.arg(limit_count);
+
+-- name: LeaseQueueTask :execrows
+UPDATE queue_tasks
+SET visible_at = sqlc.arg(visible_at), attempt = sqlc.arg(attempt)
+WHERE id = sqlc.arg(id);
+
+-- name: DeleteActivityQueueTaskByScheduled :execrows
+DELETE FROM queue_tasks
+WHERE namespace_id = sqlc.arg(namespace_id)
+  AND workflow_id = sqlc.arg(workflow_id)
+  AND run_id = sqlc.arg(run_id)
+  AND scheduled_event_id = sqlc.arg(scheduled_event_id)
+  AND kind = 'activity';
+
 -- name: DeleteQueueTask :execrows
 DELETE FROM queue_tasks WHERE id = sqlc.arg(id);
 

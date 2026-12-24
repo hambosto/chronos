@@ -14,6 +14,10 @@ type Claimer interface {
 	// execution.ErrTaskNotAvailable when the queue has no valid
 	// due task.
 	ClaimWorkflowTask(ctx context.Context, in execution.ClaimRequest) (execution.ClaimedTask, error)
+	// ClaimActivityTask claims one due activity task, or returns
+	// execution.ErrTaskNotAvailable when the queue has no valid
+	// due activity.
+	ClaimActivityTask(ctx context.Context, in execution.ClaimRequest) (execution.ClaimedActivity, error)
 }
 
 // StatsPort is the dispatcher's describe/poller port (section

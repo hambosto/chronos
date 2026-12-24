@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"errors"
+	"fmt"
 	"uuid"
 
 	"connectrpc.com/connect/v2"
@@ -130,8 +131,12 @@ func (h WorkflowHandler) GetHistory(ctx context.Context, req *chronos.GetHistory
 	out := make([]*chronos.Payload, 0, len(events))
 	for _, event := range events {
 		out = append(out, &chronos.Payload{
-			Data:     event.Data,
-			Metadata: map[string]string{"event_type": event.Type},
+			Data: event.Data,
+			Metadata: map[string]string{
+				"event_type":    event.Type,
+				"event_id":      fmt.Sprint(event.EventID),
+				"event_time_ns": fmt.Sprint(event.Timestamp.UnixNano()),
+			},
 		})
 	}
 	return &chronos.GetHistoryResponse{Events: out}, nil

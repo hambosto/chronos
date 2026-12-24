@@ -98,7 +98,11 @@ func (c JSONConverter) ToFailure(v any) (Payload, error) {
 		return Payload{Metadata: map[string]string{"encoding": "json"}, Data: []byte("null")}, nil
 	}
 	if err, ok := v.(error); ok {
-		data, marshalErr := json.Marshal(map[string]any{"message": err.Error()})
+		attrs := map[string]any{"message": err.Error()}
+		if typed, typedOK := err.(interface{ Type() string }); typedOK && typed.Type() != "" {
+			attrs["type"] = typed.Type()
+		}
+		data, marshalErr := json.Marshal(attrs)
 		if marshalErr != nil {
 			return Payload{}, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, marshalErr)
 		}

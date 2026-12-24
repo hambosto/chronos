@@ -28,14 +28,15 @@ type BufferedEvent struct {
 // field set is the on-disk contract; unknown keys from older
 // writers are dropped on re-marshal (single-writer engine).
 type MutableState struct {
-	RequestID      string             `json:"request_id"`
-	Input          json.RawMessage    `json:"input"`
-	Identity       string             `json:"identity"`
-	Headers        map[string]string  `json:"headers"`
-	Events         []MutableEventRef  `json:"events"`
-	WorkflowTask   *WorkflowTaskState `json:"workflow_task,omitempty"`
-	BufferedEvents []BufferedEvent    `json:"buffered_events,omitempty"`
-	Signals        []string           `json:"signals,omitempty"`
+	RequestID      string                    `json:"request_id"`
+	Input          json.RawMessage           `json:"input"`
+	Identity       string                    `json:"identity"`
+	Headers        map[string]string         `json:"headers"`
+	Events         []MutableEventRef         `json:"events"`
+	WorkflowTask   *WorkflowTaskState        `json:"workflow_task,omitempty"`
+	BufferedEvents []BufferedEvent           `json:"buffered_events,omitempty"`
+	Signals        []string                  `json:"signals,omitempty"`
+	Activities     map[string]*ActivityState `json:"activities,omitempty"`
 }
 
 // DecodeMutableState parses the persisted mutable-state JSON.

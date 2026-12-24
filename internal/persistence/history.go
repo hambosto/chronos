@@ -52,6 +52,8 @@ type Tx interface {
 	Now() time.Time
 	// ClaimWorkflowTask claims one due workflow task for queue.
 	ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (ClaimedTask, error)
+	// ClaimActivityTask claims one due activity task for queue.
+	ClaimActivityTask(ctx context.Context, req ClaimRequest) (ClaimedTask, error)
 	// AppendEvents appends history events inside this transaction.
 	AppendEvents(ctx context.Context, events []Event) error
 }

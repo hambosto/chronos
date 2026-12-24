@@ -40,6 +40,41 @@ const (
 	EventWorkflowExecutionCanceled  = "WorkflowExecutionCanceled"
 	EventExecutionTerminated        = "ExecutionTerminated"
 	EventSignaled                   = "Signaled"
+	EventActivityScheduled          = "ActivityScheduled"
+	EventActivityStarted            = "ActivityStarted"
+	EventActivityCompleted          = "ActivityCompleted"
+	EventActivityFailed             = "ActivityFailed"
+	EventActivityTimedOut           = "ActivityTimedOut"
+	EventActivityCancelRequested    = "ActivityCancelRequested"
+	EventActivityCanceled           = "ActivityCanceled"
+)
+
+// Activity statuses in mutable state (section 7.4): scheduled
+// (queued for the current attempt) or running (dispatched).
+const (
+	ActivityStatusScheduled = "scheduled"
+	ActivityStatusRunning   = "running"
+)
+
+// Activity timeout kinds (Appendix B TimeoutError kinds, wire
+// spelling in failure payloads).
+const (
+	TimeoutKindScheduleToStart = "SCHEDULE_TO_START"
+	TimeoutKindStartToClose    = "START_TO_CLOSE"
+	TimeoutKindScheduleToClose = "SCHEDULE_TO_CLOSE"
+	TimeoutKindHeartbeat       = "HEARTBEAT"
+	TimeoutKindUnspecified     = "TIMEOUT_UNSPECIFIED"
+)
+
+// Activity retry states (Appendix B; recorded on terminal events).
+const (
+	RetryStateInProgress          = "in_progress"
+	RetryStateNonRetryableFailure = "non_retryable_failure"
+	RetryStateTimeout             = "timeout"
+	RetryStateMaximumAttempts     = "maximum_attempts_reached"
+	RetryStatePolicyNotSet        = "retry_policy_not_set"
+	RetryStateInternalServerError = "internal_server_error"
+	RetryStateCancelRequested     = "cancel_requested"
 )
 
 // Persistence is the execution slice's one-method transaction port
@@ -100,6 +135,15 @@ type Tx interface {
 	// DeleteQueueTaskByScheduled deletes one scheduled workflow task
 	// row (fail/timeout reschedule replaces it).
 	DeleteQueueTaskByScheduled(ctx context.Context, in Key, scheduledEventID int64) error
+	// ClaimActivityTask claims one due activity queue row lock-first
+	// (FOR UPDATE SKIP LOCKED) inside the caller's transaction.
+	ClaimActivityTask(ctx context.Context, req persistence.ClaimRequest) (persistence.ClaimedTask, error)
+	// LeaseActivityTask renews one claimed activity row's due
+	// time and attempt inside the caller's transaction.
+	LeaseActivityTask(ctx context.Context, id int64, attempt int32, visibleAt time.Time) error
+	// DeleteActivityQueueTaskByScheduled deletes one activity queue
+	// row by scheduled event (terminal/retry replaces the lease row).
+	DeleteActivityQueueTaskByScheduled(ctx context.Context, in Key, scheduledEventID int64) error
 	// RecordPoller upserts one poller's liveness stamps (Q02).
 	RecordPoller(ctx context.Context, in PollerKey) error
 	// RecordQueueEvent appends one add/dispatch/delete queue-stats

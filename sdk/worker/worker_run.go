@@ -52,6 +52,18 @@ func (w *Worker) Run(ctx context.Context) error {
 		case <-runCtx.Done():
 		}
 	}()
+	// Activity poll loop runs alongside the workflow loop when
+	// activities were registered before Run (section 7.4).
+	w.mu.Lock()
+	hasActivities := len(w.activities) > 0
+	w.mu.Unlock()
+	if hasActivities {
+		go func() {
+			if err := w.RunActivityLoop(runCtx); err != nil && runCtx.Err() == nil {
+				w.logger.Error("activity poll loop failed", zap.Error(err))
+			}
+		}()
+	}
 	for {
 		select {
 		case <-runCtx.Done():

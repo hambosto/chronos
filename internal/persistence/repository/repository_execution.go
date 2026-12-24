@@ -170,6 +170,18 @@ func (r Repositories) DeleteQueueTaskByScheduled(ctx context.Context, in executi
 	return r.TaskQueues.DeleteByScheduled(ctx, in, scheduledEventID)
 }
 
+// LeaseActivityTask renews one claimed activity row's lease inside
+// the transaction (execution slice surface).
+func (r Repositories) LeaseActivityTask(ctx context.Context, id int64, attempt int32, visibleAt time.Time) error {
+	return r.TaskQueues.Lease(ctx, id, attempt, visibleAt)
+}
+
+// DeleteActivityQueueTaskByScheduled deletes one activity queue row
+// by scheduled event inside the transaction (execution surface).
+func (r Repositories) DeleteActivityQueueTaskByScheduled(ctx context.Context, in execution.Key, scheduledEventID int64) error {
+	return r.TaskQueues.DeleteActivityByScheduled(ctx, in, scheduledEventID)
+}
+
 // DeleteQueueTasksForRun deletes pending queue tasks for one run.
 func (r Repositories) DeleteQueueTasksForRun(ctx context.Context, in execution.Key) error {
 	return r.TaskQueues.DeleteForRun(ctx, in)

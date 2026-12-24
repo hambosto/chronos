@@ -255,7 +255,10 @@ func GoFuture[T any](ctx Context, fn func(Context) (T, error)) *Future[T] {
 	}
 	parent := scope
 	scope.scope.Spawn(func(inner coroutine.Scope) {
-		result, err := fn(&SchedulerScope{scope: inner, now: parent.now, info: parent.info})
+		result, err := fn(&SchedulerScope{
+			scope: inner, now: parent.now, info: parent.info,
+			sched: parent.sched, activityOptions: parent.activityOptions,
+		})
 		settable.ResolveFirst(result, err)
 	})
 	return future

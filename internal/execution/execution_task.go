@@ -20,10 +20,12 @@ var ErrTaskNotAvailable = errors.New("execution: no workflow task available")
 // completed, failed, timed out, or was superseded (section 7.2).
 var ErrStaleToken = errors.New("execution: stale workflow task token")
 
-// ClaimRequest selects one workflow task queue claim (section 7.2).
+// ClaimRequest selects one task queue claim (section 7.2
+// workflow tasks; section 7.4 activity tasks share the shape).
 type ClaimRequest struct {
 	NamespaceID uuid.UUID
 	Queue       string
+	Identity    string
 }
 
 // ClaimedTask is one claimed workflow task ready for delivery: the

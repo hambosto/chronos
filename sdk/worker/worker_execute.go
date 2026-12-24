@@ -96,12 +96,15 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 		WorkflowType: wfType,
 		TaskQueue:    w.taskQueue,
 	}, now)
+	sched.SetRecordedActivities(NewWorkflowReplayer().RecordedActivitiesFromHistory(task.History))
 	var result any
 	var runErr error
+	completed := false
 	sched.Spawn(func(wctx workflow.Context) {
 		result, runErr = fn(wctx, decodedInput)
+		completed = !sched.BoundaryReached()
 	})
-	if err := sched.Run(ctx); err != nil {
+	if err := sched.RunToBoundary(ctx); err != nil {
 		if panicErr, ok := errors.AsType[*coroutine.PanicError](err); ok {
 			// A coroutine panic fails the workflow task (section
 			// 7.2.6): the task fails with WorkerUnhandledFailure
@@ -120,32 +123,48 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 		}
 		return fmt.Errorf("worker: scheduler: %w", err)
 	}
-	err := runErr
-	if err != nil {
-		// Convert through the failure converter for the
-		// FailWorkflow command payload.
+	if sched.BoundaryReached() {
+		// Parked at the task boundary: the function's
+		// teardown unwind is abandonment, not a return — its
+		// error value is a teardown artifact and is dropped.
+		completed = false
+		runErr = nil
+	}
+	// Fresh commands from scheduled workflow code ride first
+	// (in deterministic execution order), then the terminal
+	// command when the workflow function returned. A parked
+	// function (blocked on a pending activity future) completes
+	// the task with schedules only; the terminal activity
+	// event drives the next task (section 7.4).
+	commands := make([]client.Command, 0, len(sched.Commands())+1)
+	for _, emitted := range sched.Commands() {
+		commands = append(commands, client.Command{
+			Kind: emitted.Kind,
+			Result: converter.Payload{
+				Metadata: map[string]string{"encoding": "json"}, Data: emitted.Attrs,
+			},
+		})
+	}
+	if runErr != nil {
 		failureConv, convOK := w.client.Converter().(interface {
 			ToFailure(v any) (converter.Payload, error)
 		})
 		if !convOK {
 			return fmt.Errorf("worker: converter lacks failure support")
 		}
-		failure, ferr := failureConv.ToFailure(err)
+		failure, ferr := failureConv.ToFailure(runErr)
 		if ferr != nil {
 			return ferr
 		}
-		command := client.Command{Kind: "FailWorkflow", Failure: failure}
-		if cerr := w.client.CompleteWorkflowTask(ctx, task.Token, []client.Command{command}); cerr != nil {
-			return fmt.Errorf("worker: complete fail: %w", cerr)
+		commands = append(commands, client.Command{Kind: "FailWorkflow", Failure: failure})
+	} else if completed {
+		resultPayload, err := w.client.Converter().ToPayload(result)
+		if err != nil {
+			return fmt.Errorf("worker: encode result: %w", err)
 		}
-		return nil
+		commands = append(commands, client.Command{Kind: "CompleteWorkflow", Result: resultPayload})
 	}
-	resultPayload, err := w.client.Converter().ToPayload(result)
-	if err != nil {
-		return fmt.Errorf("worker: encode result: %w", err)
-	}
-	command := client.Command{Kind: "CompleteWorkflow", Result: resultPayload}
-	if cerr := w.client.CompleteWorkflowTask(ctx, task.Token, []client.Command{command}); cerr != nil {
+	if cerr := w.client.CompleteWorkflowTask(ctx, task.Token, commands); cerr != nil {
 		return fmt.Errorf("worker: complete: %w", cerr)
 	}
 	return nil

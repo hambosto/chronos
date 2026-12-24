@@ -23,9 +23,15 @@ type RetryPolicy struct {
 
 // ActivityOptions carries per-activity execution options.
 type ActivityOptions struct {
+	ActivityID             string
+	TaskQueue              string
+	Headers                map[string]string
+	ScheduleToStartTimeout time.Duration
 	StartToCloseTimeout    time.Duration
 	ScheduleToCloseTimeout time.Duration
+	HeartbeatTimeout       time.Duration
 	RetryPolicy            *RetryPolicy
+	WaitForCancellation    bool
 }
 
 // WithActivityOptions returns a context carrying activity options.
@@ -33,13 +39,13 @@ func WithActivityOptions(ctx Context, opts ActivityOptions) Context { return ctx
 
 // ExecuteActivity schedules an activity and returns its future. The
 // registry core is dynamic (any); use ExecuteActivityAs for typing.
-func ExecuteActivity(ctx Context, activity any, args ...any) Future[any] {
-	return Future[any]{}
+func ExecuteActivity(ctx Context, activity any, args ...any) *Future[any] {
+	return &Future[any]{}
 }
 
 // ExecuteActivityAs is the generic typed facade over ExecuteActivity.
-func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) Future[T] {
-	return Future[T]{}
+func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) *Future[T] {
+	return &Future[T]{}
 }
 
 // ExecuteChildWorkflow starts a child workflow.

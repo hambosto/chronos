@@ -21,6 +21,21 @@ func (a WorkerAdapter) PollWorkflowTask(ctx context.Context, in dispatch.PollReq
 	return a.Dispatcher.PollWorkflowTask(ctx, in)
 }
 
+// PollActivityTask long-polls activities through the dispatcher.
+func (a WorkerAdapter) PollActivityTask(ctx context.Context, in dispatch.PollRequest) (execution.ClaimedActivity, error) {
+	return a.Dispatcher.PollActivityTasks(ctx, in)
+}
+
+// CompleteActivity completes one activity through the engine.
+func (a WorkerAdapter) CompleteActivity(ctx context.Context, in execution.ActivityCompleteRequest) error {
+	return a.Engine.CompleteActivity(ctx, in)
+}
+
+// FailActivity fails one activity through the engine.
+func (a WorkerAdapter) FailActivity(ctx context.Context, in execution.ActivityFailRequest) error {
+	return a.Engine.FailActivity(ctx, in)
+}
+
 // DescribeTaskQueue reads stats through the dispatcher.
 func (a WorkerAdapter) DescribeTaskQueue(ctx context.Context, in dispatch.DescribeRequest) (execution.QueueDescription, error) {
 	return a.Dispatcher.DescribeTaskQueue(ctx, in)

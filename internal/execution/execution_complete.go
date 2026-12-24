@@ -89,7 +89,10 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		// Validate the full command batch before appending any
 		// event, so a bad command aborts with no partial history.
 		terminal := ""
-		for _, command := range in.Commands {
+		schedules := map[int]ActivityAttributes{}
+		batchActivities := map[string]bool{}
+		completedEventID := row.NextEventID
+		for index, command := range in.Commands {
 			switch command.Kind {
 			case "CompleteWorkflow":
 				terminal = StatusCompleted
@@ -97,10 +100,23 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 				terminal = StatusFailed
 			case "CancelWorkflow":
 				terminal = StatusCanceled
+			case "ScheduleActivity":
+				attrs, err := command.ScheduleAttributes()
+				if err != nil {
+					return err
+				}
+				attrs.Normalize()
+				if err := s.ValidateScheduleActivity(attrs, mutable, batchActivities); err != nil {
+					return err
+				}
+				batchActivities[attrs.ActivityID] = true
+				schedules[index] = attrs
 			default:
 				return fmt.Errorf("execution: %w: %s", ErrInvalidCommand, command.Kind)
 			}
 		}
+		scheduledAny := len(schedules) > 0
+		notifyQueues := map[string]bool{}
 		completedData, err := json.Marshal(struct {
 			ScheduledEventID int64 `json:"scheduled_event_id"`
 		}{ScheduledEventID: decoded.ScheduledEventID})
@@ -142,8 +158,72 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			historyLen++
 			historyBytes += int64(len(data))
 		}
-		for _, command := range in.Commands {
+		for index, command := range in.Commands {
 			switch command.Kind {
+			case "ScheduleActivity":
+				attrs := schedules[index]
+				data, err := json.Marshal(struct {
+					ActivityID                   string            `json:"activity_id"`
+					ActivityType                 string            `json:"activity_type"`
+					TaskQueue                    string            `json:"task_queue"`
+					Header                       map[string]string `json:"header"`
+					Input                        json.RawMessage   `json:"input"`
+					ScheduleToStartTimeoutNs     int64             `json:"schedule_to_start_timeout_ns"`
+					StartToCloseTimeoutNs        int64             `json:"start_to_close_timeout_ns"`
+					ScheduleToCloseTimeoutNs     int64             `json:"schedule_to_close_timeout_ns"`
+					HeartbeatTimeoutNs           int64             `json:"heartbeat_timeout_ns"`
+					RetryPolicy                  *RetryPolicyState `json:"retry_policy"`
+					WorkflowTaskCompletedEventID int64             `json:"workflow_task_completed_event_id"`
+					Priority                     int16             `json:"priority"`
+				}{
+					ActivityID: attrs.ActivityID, ActivityType: attrs.ActivityType,
+					TaskQueue: attrs.TaskQueue, Header: attrs.Headers, Input: attrs.Input,
+					ScheduleToStartTimeoutNs:     attrs.ScheduleToStartNs,
+					StartToCloseTimeoutNs:        attrs.StartToCloseNs,
+					ScheduleToCloseTimeoutNs:     attrs.ScheduleToCloseNs,
+					HeartbeatTimeoutNs:           attrs.HeartbeatTimeoutNs,
+					RetryPolicy:                  attrs.RetryPolicy,
+					WorkflowTaskCompletedEventID: completedEventID, Priority: attrs.Priority,
+				})
+				if err != nil {
+					return fmt.Errorf("execution: scheduled data: %w", err)
+				}
+				scheduledID := nextID
+				batch = append(batch, persistence.Event{
+					NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
+					RunID: decoded.RunID, EventID: nextID, Type: EventActivityScheduled,
+					Timestamp: now, Data: data,
+				})
+				nextID++
+				historyLen++
+				historyBytes += int64(len(data))
+				if err := tx.InsertQueueTask(ctx, QueueTask{
+					NamespaceID: decoded.NamespaceID, Queue: attrs.TaskQueue, Kind: KindActivity,
+					WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
+					ScheduledEventID: scheduledID, Attempt: 1,
+					Priority: 6 - attrs.Priority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+				}); err != nil {
+					return err
+				}
+				if err := tx.RecordQueueEvent(ctx, QueueEvent{
+					NamespaceID: decoded.NamespaceID, Queue: attrs.TaskQueue, Kind: KindActivity,
+					Event: "add", At: now,
+				}); err != nil {
+					return err
+				}
+				if mutable.Activities == nil {
+					mutable.Activities = map[string]*ActivityState{}
+				}
+				mutable.Activities[attrs.ActivityID] = &ActivityState{
+					ID: attrs.ActivityID, Type: attrs.ActivityType, TaskQueue: attrs.TaskQueue,
+					Input: attrs.Input, Headers: attrs.Headers,
+					ScheduledEventID: scheduledID, WorkflowTaskCompletedID: completedEventID,
+					Attempt: 1, Status: ActivityStatusScheduled, Priority: attrs.Priority,
+					ScheduleToStartNs: attrs.ScheduleToStartNs, StartToCloseNs: attrs.StartToCloseNs,
+					ScheduleToCloseNs: attrs.ScheduleToCloseNs, HeartbeatTimeoutNs: attrs.HeartbeatTimeoutNs,
+					RetryPolicy: attrs.RetryPolicy,
+				}
+				notifyQueues[attrs.TaskQueue] = true
 			case "CompleteWorkflow":
 				data, err := json.Marshal(map[string]any{"result": command.Result})
 				if err != nil {
@@ -182,7 +262,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			}
 		}
 		closeStatus := terminal
-		if terminal == "" {
+		if terminal == "" && !scheduledAny {
 			batch = append(batch, persistence.Event{
 				NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
 				RunID: decoded.RunID, EventID: nextID, Type: EventWorkflowTaskScheduled,
@@ -268,6 +348,14 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			}
 			return nil
 		}
-		return tx.NotifyTasks(ctx, row.TaskQueue)
+		if err := tx.NotifyTasks(ctx, row.TaskQueue); err != nil {
+			return err
+		}
+		for queue := range notifyQueues {
+			if err := tx.NotifyTasks(ctx, queue); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }

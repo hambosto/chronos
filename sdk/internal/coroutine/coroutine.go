@@ -177,6 +177,7 @@ type Scheduler struct {
 	parkedList []Parked
 	nextID     int
 	wg         sync.WaitGroup
+	boundary   bool
 }
 
 // New creates an empty scheduler.
@@ -217,6 +218,27 @@ func (s *Scheduler) Wake(id int) {
 // section 7.2.6); it never escapes the goroutine. Teardown
 // aborts and joins every coroutine before returning.
 func (s *Scheduler) Run(ctx context.Context) error {
+	return s.run(ctx, false)
+}
+
+// RunToBoundary executes like Run but stops at the task
+// boundary: when no coroutine is runnable and the rest are
+// parked on results only a later task can deliver (pending
+// activity futures), it tears down and returns nil instead of
+// blocking for wakes that cannot come within this task
+// (section 7.2 task lifecycle). BoundaryReached then reports
+// true, and parked coroutines observe teardown — their unwind
+// is abandonment, never a return.
+func (s *Scheduler) RunToBoundary(ctx context.Context) error {
+	return s.run(ctx, true)
+}
+
+// BoundaryReached reports whether the run stopped at a task
+// boundary (see RunToBoundary). It is set before teardown
+// begins, so coroutines unwinding through Park observe it.
+func (s *Scheduler) BoundaryReached() bool { return s.boundary }
+
+func (s *Scheduler) run(ctx context.Context, boundary bool) error {
 	if ctx == nil {
 		return ErrSchedulerStopped
 	}
@@ -232,6 +254,10 @@ func (s *Scheduler) Run(ctx context.Context) error {
 	for running {
 		if len(ready) == 0 {
 			if panicErr != nil || finished >= total {
+				break
+			}
+			if boundary {
+				s.boundary = true
 				break
 			}
 			// Blocked: wait for a wake or cancellation. Drain

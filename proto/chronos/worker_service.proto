@@ -100,9 +100,22 @@ message PollActivityTasksRequest {
   string namespace = 1;
   string queue = 2;
   string worker_identity = 3;
+  int64 timeout_seconds = 4;
 }
 
-message PollActivityTasksResponse {}
+message PollActivityTasksResponse {
+  bytes task_token = 1;
+  string namespace = 2;
+  string workflow_id = 3;
+  string run_id = 4;
+  string activity_id = 5;
+  string activity_type = 6;
+  int64 scheduled_event_id = 7;
+  int64 started_event_id = 8;
+  int32 attempt = 9;
+  Payload input = 10;
+  int64 start_to_close_timeout_ns = 11;
+}
 
 message RecordHeartbeatRequest {
   bytes task_token = 1;
@@ -139,6 +152,7 @@ message CompleteActivityByIdResponse {}
 message FailActivityRequest {
   bytes task_token = 1;
   string failure_type = 2;
+  Payload failure = 3;
 }
 
 message FailActivityResponse {}

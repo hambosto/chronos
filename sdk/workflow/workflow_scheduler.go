@@ -3,6 +3,7 @@ package workflow
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/hambosto/chronos/sdk/internal/coroutine"
@@ -15,9 +16,11 @@ var ErrNoScheduler = errors.New("workflow: no scheduler")
 // SchedulerScope adapts a coroutine.Scope to the workflow Context
 // surface (section 9.7). Workflow code never sees coroutine types.
 type SchedulerScope struct {
-	scope coroutine.Scope
-	now   time.Time
-	info  ExecutionInfo
+	scope           coroutine.Scope
+	now             time.Time
+	info            ExecutionInfo
+	sched           *Scheduler
+	activityOptions *ActivityOptions
 }
 
 // Done returns the teardown channel.
@@ -44,7 +47,10 @@ func Go(ctx Context, fn func(Context)) {
 	}
 	parent := scope
 	scope.scope.Spawn(func(inner coroutine.Scope) {
-		fn(&SchedulerScope{scope: inner, now: parent.now, info: parent.info})
+		fn(&SchedulerScope{
+			scope: inner, now: parent.now, info: parent.info,
+			sched: parent.sched, activityOptions: parent.activityOptions,
+		})
 	})
 }
 
@@ -102,14 +108,45 @@ func Sleep(ctx Context, _ time.Duration) {
 // confined to the calling goroutine: Spawn before Run, never
 // concurrently, single-use (fresh scheduler per task).
 type Scheduler struct {
-	sched *coroutine.Scheduler
-	info  ExecutionInfo
-	now   time.Time
+	sched         *coroutine.Scheduler
+	info          ExecutionInfo
+	now           time.Time
+	recorded      []RecordedActivity
+	recordedIndex int
+	commands      []Command
+	activitySeq   int
 }
 
 // NewScheduler constructs a scheduler for one task execution.
 func NewScheduler(info ExecutionInfo, now time.Time) *Scheduler {
-	return &Scheduler{sched: coroutine.New(), info: info, now: now}
+	return &Scheduler{
+		sched: coroutine.New(), info: info, now: now,
+		recorded: []RecordedActivity{}, commands: []Command{},
+	}
+}
+
+// SetRecordedActivities installs the recorded-activity feeding
+// list built from delivered history (worker-runtime wiring,
+// section 7.3). Defensive copy: later caller mutation cannot
+// rewrite the replay record.
+func (s *Scheduler) SetRecordedActivities(recorded []RecordedActivity) {
+	s.recorded = slices.Clone(recorded)
+	if s.recorded == nil {
+		s.recorded = []RecordedActivity{}
+	}
+	s.recordedIndex = 0
+}
+
+// Commands returns the commands emitted during the run (fresh
+// schedules only; recorded activities emit none).
+func (s *Scheduler) Commands() []Command {
+	return slices.Clone(s.commands)
+}
+
+// UnconsumedActivities reports recorded activities workflow
+// code never reached (replay mismatch detection, section 7.3).
+func (s *Scheduler) UnconsumedActivities() int {
+	return len(s.recorded) - s.recordedIndex
 }
 
 // CoroutineScheduler returns the underlying dispatcher (wakes for
@@ -121,7 +158,7 @@ func (s *Scheduler) Spawn(fn func(Context)) {
 	info := s.info
 	now := s.now
 	s.sched.Spawn(func(inner coroutine.Scope) {
-		fn(&SchedulerScope{scope: inner, now: now, info: info})
+		fn(&SchedulerScope{scope: inner, now: now, info: info, sched: s})
 	})
 }
 
@@ -134,6 +171,22 @@ func (s *Scheduler) Run(ctx context.Context) error {
 	}
 	return s.sched.Run(ctx)
 }
+
+// RunToBoundary executes until all coroutines finish, ctx ends,
+// or every remaining coroutine is parked on a result only a
+// later task can deliver (task boundary, section 7.2). The
+// worker uses it for live tasks and replay: parked-at-boundary
+// workflow code is abandoned mid-flight, never returned.
+func (s *Scheduler) RunToBoundary(ctx context.Context) error {
+	if ctx == nil {
+		return ErrNoScheduler
+	}
+	return s.sched.RunToBoundary(ctx)
+}
+
+// BoundaryReached reports whether the last run stopped at a
+// task boundary (see RunToBoundary).
+func (s *Scheduler) BoundaryReached() bool { return s.sched.BoundaryReached() }
 
 // Wake resumes a parked coroutine by ID (runtime wakes: future
 // resolution, channel delivery, timer fire).

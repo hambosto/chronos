@@ -20,6 +20,12 @@ func (r Repositories) ClaimWorkflowTask(ctx context.Context, req persistence.Cla
 	return r.TaskQueues.ClaimWorkflowTask(ctx, req, r.now)
 }
 
+// ClaimActivityTask claims due activity tasks using the transaction
+// timestamp bound by Transact.
+func (r Repositories) ClaimActivityTask(ctx context.Context, req persistence.ClaimRequest) (persistence.ClaimedTask, error) {
+	return r.TaskQueues.ClaimActivityTask(ctx, req, r.now)
+}
+
 // AppendEvents appends history events inside the caller's transaction.
 func (r Repositories) AppendEvents(ctx context.Context, events []persistence.Event) error {
 	return r.History.AppendEvents(ctx, events)
