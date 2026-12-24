@@ -2,6 +2,7 @@ package workflow_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -63,21 +64,13 @@ func TestChannelCapacityBlocks(t *testing.T) {
 	// (recv1 precedes send2). recv2 may observe the moved value
 	// before the sender's wake is processed — both orders are
 	// valid channel semantics; the capacity block is the point.
-	indexOf := func(target string) int {
-		for i, entry := range order {
-			if entry == target {
-				return i
-			}
-		}
-		return -1
-	}
-	if indexOf("send1 done") != 0 {
+	if slices.Index(order, "send1 done") != 0 {
 		t.Fatalf("order = %v, want send1 first", order)
 	}
-	if indexOf("recv1") < 0 || indexOf("send2 done") <= indexOf("recv1") {
+	if slices.Index(order, "recv1") < 0 || slices.Index(order, "send2 done") <= slices.Index(order, "recv1") {
 		t.Fatalf("order = %v, want send2 blocked until after recv1", order)
 	}
-	if indexOf("recv2") < 0 {
+	if slices.Index(order, "recv2") < 0 {
 		t.Fatalf("order = %v, want recv2 present", order)
 	}
 }

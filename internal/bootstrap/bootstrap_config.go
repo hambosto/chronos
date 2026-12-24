@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/gin-gonic/gin"
@@ -158,6 +159,25 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 	s.http = httpServer
 	s.ready.Store(true)
 	return s, nil
+}
+
+// NewLoadedServer loads the process configuration (flags >
+// environment > file, internal/configuration) and wires the
+// composition root from it. It is the construction entry cmd
+// uses so cmd/chronos imports only internal/bootstrap
+// (section 17.2); Run stays the single blocking entry point.
+func NewLoadedServer(ctx context.Context) (*Server, error) {
+	cfg, err := configuration.Load(configuration.Options{})
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrConfigInvalid, err)
+	}
+	return NewServer(ctx, cfg)
+}
+
+// Grace returns the configured shutdown drain bound
+// (ServerConfig.ShutdownGrace, 30s default) for Run.
+func (s *Server) Grace() time.Duration {
+	return s.server.ShutdownGrace
 }
 
 // Close releases the pool (and with it the wakeup loop) without

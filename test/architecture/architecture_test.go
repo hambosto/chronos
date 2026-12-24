@@ -65,7 +65,6 @@ func TestArchitectureBoundaries(t *testing.T) {
 	internalAllowed := map[string][]string{
 		"cmd/chronos": {
 			modulePath + "/internal/bootstrap",
-			modulePath + "/internal/configuration",
 		},
 		"internal/bootstrap": {modulePath + "/internal"},
 		// internal/configuration, internal/observability and
@@ -404,6 +403,82 @@ func TestArchitectureBoundaries(t *testing.T) {
 		if err != nil {
 			t.Fatalf("walk %s: %v", tree, err)
 		}
+	}
+
+	// SDK scan (DECISIONS section 66(5)): sdk/ obeys the same
+	// section 18.2 helper bans as root product code — no
+	// unexported free functions or decomposition methods, no
+	// assigned helper closures, no blank discards of plain
+	// values — and the module edges: sdk/ never imports root
+	// internal/, and only sdk/internal/wire (plus the future
+	// sdk/proxy leaf) may import the api module.
+	err := filepath.WalkDir(filepath.Join(root, "sdk"), func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".go") {
+			return nil
+		}
+		funcs := token.NewFileSet()
+		parsedFile, parseErr := parser.ParseFile(funcs, path, nil, parser.SkipObjectResolution)
+		if parseErr != nil {
+			t.Fatalf("parse %s: %v", path, parseErr)
+		}
+		for _, decl := range parsedFile.Decls {
+			d, ok := decl.(*ast.FuncDecl)
+			if !ok {
+				continue
+			}
+			if d.Recv == nil {
+				if !d.Name.IsExported() {
+					t.Errorf("%s: unexported free function %q (section 18.2: inline, owning-type method, or documented public API)", path, d.Name.Name)
+				}
+			} else if !d.Name.IsExported() {
+				t.Errorf("%s: unexported method %q (section 18.2: inline or make it exported public API)", path, d.Name.Name)
+			}
+		}
+		ast.Inspect(parsedFile, func(node ast.Node) bool {
+			assign, ok := node.(*ast.AssignStmt)
+			if !ok {
+				return true
+			}
+			for _, expr := range assign.Rhs {
+				if _, isFunc := expr.(*ast.FuncLit); isFunc {
+					t.Errorf("%s: assigned helper closure (section 18.2: inline, owning-type method, or documented public API)", path)
+				}
+			}
+			if len(assign.Lhs) == 1 {
+				if ident, isIdent := assign.Lhs[0].(*ast.Ident); isIdent && ident.Name == "_" {
+					if _, isCall := assign.Rhs[0].(*ast.CallExpr); !isCall {
+						t.Errorf("%s: blank assignment `_ = ...` discards a value (section 22: delete or wire the value, never silence the compiler)", path)
+					}
+				}
+			}
+			return true
+		})
+		rel, relErr := filepath.Rel(root, path)
+		if relErr != nil {
+			t.Fatalf("rel %s: %v", path, relErr)
+		}
+		rel = filepath.ToSlash(rel)
+		for _, spec := range parsedFile.Imports {
+			imp, impErr := strconv.Unquote(spec.Path.Value)
+			if impErr != nil {
+				t.Fatalf("import path %s in %s: %v", spec.Path.Value, path, impErr)
+			}
+			if strings.HasPrefix(imp, modulePath+"/internal/") {
+				t.Errorf("%s: sdk/ must not import %s (section 17.2)", path, imp)
+			}
+			if imp == modulePath+"/api" || strings.HasPrefix(imp, modulePath+"/api/") {
+				if !strings.HasPrefix(rel, "sdk/internal/wire/") && !strings.HasPrefix(rel, "sdk/proxy/") {
+					t.Errorf("%s: sdk/ api import %s outside sdk/internal/wire (section 17.2, DECISIONS section 66)", path, imp)
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk sdk: %v", err)
 	}
 
 	gitignore, err := os.ReadFile(filepath.Join(root, ".gitignore"))

@@ -18,36 +18,63 @@ func TestMain(m *testing.M) {
 	goleak.VerifyTestMain(m)
 }
 
+// RunYieldWorkload runs one yield-fan-out workload and returns
+// the deterministic resume order: the root coroutine fans out
+// ten children that yield, proving FIFO resume order
+// regardless of goroutine scheduling (section 18.2: exported
+// test helper, no assigned closures).
+func RunYieldWorkload(t *testing.T) []int {
+	t.Helper()
+	order := []int{}
+	sched := workflow.NewScheduler(workflow.ExecutionInfo{WorkflowID: "w"}, time.Unix(0, 0))
+	sched.Spawn(func(ctx workflow.Context) {
+		for i := range 10 {
+			index := i
+			workflow.Go(ctx, func(c workflow.Context) {
+				order = append(order, index)
+				workflow.Yield(c)
+				order = append(order, index+100)
+			})
+		}
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := sched.Run(ctx); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	return order
+}
+
+// RunTimerCase arms one timer against recorded feeding and
+// returns the emitted commands, the unconsumed recorded count,
+// and the Get outcome (section 18.2: exported test helper, no
+// assigned closures).
+func RunTimerCase(t *testing.T, recorded []workflow.RecordedTimer, d time.Duration) (cmds []workflow.Command, left int, getErr error) {
+	t.Helper()
+	sched := workflow.NewScheduler(workflow.ExecutionInfo{WorkflowID: "w"}, time.Unix(0, 0))
+	sched.SetRecordedTimers(recorded)
+	sched.Spawn(func(ctx workflow.Context) {
+		getErr = workflow.NewTimer(ctx, d).Get(ctx)
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := sched.RunToBoundary(ctx); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if sched.BoundaryReached() {
+		getErr = nil // teardown artifact, not a Get outcome
+	}
+	return sched.Commands(), sched.UnconsumedTimers(), getErr
+}
+
 // TestSchedulerDeterministicOrder proves repeated runs of
 // generated coroutine workloads produce identical order (M2.5
 // Accept): spawn order + yield FIFO is fixed.
 func TestSchedulerDeterministicOrder(t *testing.T) {
 	t.Parallel()
-	workload := func() []int {
-		order := []int{}
-		// Root coroutine fans out children that yield, proving
-		// FIFO resume order regardless of goroutine scheduling.
-		sched2 := workflow.NewScheduler(workflow.ExecutionInfo{WorkflowID: "w"}, time.Unix(0, 0))
-		sched2.Spawn(func(ctx workflow.Context) {
-			for i := range 10 {
-				index := i
-				workflow.Go(ctx, func(c workflow.Context) {
-					order = append(order, index)
-					workflow.Yield(c)
-					order = append(order, index+100)
-				})
-			}
-		})
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := sched2.Run(ctx); err != nil {
-			t.Fatalf("run: %v", err)
-		}
-		return order
-	}
-	first := workload()
+	first := RunYieldWorkload(t)
 	for run := range 5 {
-		got := workload()
+		got := RunYieldWorkload(t)
 		if len(got) != len(first) {
 			t.Fatalf("run %d order length %d, want %d (%v)", run, len(got), len(first), got)
 		}

@@ -42,7 +42,7 @@ func Recorded[T any](ctx Context, name string, fn func() (T, error)) (T, error) 
 	}
 	sched := scope.sched
 	key := "RecordedEffect:" + name
-	if rec, found := sched.nextRecordedMarker(key); found {
+	if rec, found := sched.NextRecordedMarker(key); found {
 		var value T
 		if len(rec.Failure) > 0 && string(rec.Failure) != "null" {
 			return zero, fmt.Errorf("workflow: recorded effect %q failed: %s: %w", name, rec.Failure, ErrMarkerMismatch)
@@ -95,7 +95,7 @@ func RecordedRefreshable[T any](ctx Context, name string, fn func() (T, error)) 
 	// Last recorded value for this name in this execution.
 	// (Positional consumption mirrors Recorded; the refresh
 	// check compares against it.)
-	if rec, found := sched.peekRecordedMarker(key); found {
+	if rec, found := sched.PeekRecordedMarker(key); found {
 		var recordedValue T
 		if len(rec.Failure) == 0 || string(rec.Failure) == "null" {
 			if err := json.Unmarshal(rec.Details, &recordedValue); err == nil {
@@ -104,11 +104,11 @@ func RecordedRefreshable[T any](ctx Context, name string, fn func() (T, error)) 
 					freshBytes, _ := json.Marshal(fresh)
 					recordedBytes, _ := json.Marshal(recordedValue)
 					if string(freshBytes) == string(recordedBytes) {
-						sched.consumeRecordedMarker(key)
+						sched.ConsumeRecordedMarker(key)
 						return recordedValue, nil
 					}
 					// Changed: fall through to record fresh.
-					sched.consumeRecordedMarker(key)
+					sched.ConsumeRecordedMarker(key)
 					attrs := map[string]any{
 						"marker_name": key,
 						"details":     json.RawMessage(freshBytes),
@@ -123,7 +123,7 @@ func RecordedRefreshable[T any](ctx Context, name string, fn func() (T, error)) 
 					return fresh, nil
 				}
 				// fn errored on refresh-check: feed recorded.
-				sched.consumeRecordedMarker(key)
+				sched.ConsumeRecordedMarker(key)
 				return recordedValue, nil
 			}
 		}

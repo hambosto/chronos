@@ -187,9 +187,9 @@ func (s *Scheduler) SetRecordedMarkers(recorded []RecordedMarker) {
 	s.markerIndex = 0
 }
 
-// nextRecordedMarker consumes the next recorded marker when
+// NextRecordedMarker consumes the next recorded marker when
 // its key matches (positional feeding, section 7.3).
-func (s *Scheduler) nextRecordedMarker(key string) (RecordedMarker, bool) {
+func (s *Scheduler) NextRecordedMarker(key string) (RecordedMarker, bool) {
 	if s.markerIndex >= len(s.recordedMarkers) {
 		return RecordedMarker{}, false
 	}
@@ -201,10 +201,10 @@ func (s *Scheduler) nextRecordedMarker(key string) (RecordedMarker, bool) {
 	return rec, true
 }
 
-// peekRecordedMarker returns the next recorded marker for
+// PeekRecordedMarker returns the next recorded marker for
 // key without consuming it when it does not match (absent
 // returns false).
-func (s *Scheduler) peekRecordedMarker(key string) (RecordedMarker, bool) {
+func (s *Scheduler) PeekRecordedMarker(key string) (RecordedMarker, bool) {
 	if s.markerIndex >= len(s.recordedMarkers) {
 		return RecordedMarker{}, false
 	}
@@ -215,9 +215,9 @@ func (s *Scheduler) peekRecordedMarker(key string) (RecordedMarker, bool) {
 	return rec, true
 }
 
-// consumeRecordedMarker advances past the next marker when
+// ConsumeRecordedMarker advances past the next marker when
 // it matches key.
-func (s *Scheduler) consumeRecordedMarker(key string) {
+func (s *Scheduler) ConsumeRecordedMarker(key string) {
 	if s.markerIndex < len(s.recordedMarkers) && s.recordedMarkers[s.markerIndex].Key == key {
 		s.markerIndex++
 	}

@@ -34,8 +34,8 @@ func VersionGate(ctx Context, changeID string, minSupported, maxSupported int64)
 		}
 		return -1, nil
 	}
-	if rec, found := sched.peekRecordedMarker(key); found {
-		sched.consumeRecordedMarker(key)
+	if rec, found := sched.PeekRecordedMarker(key); found {
+		sched.ConsumeRecordedMarker(key)
 		var version int64
 		if err := json.Unmarshal(rec.Details, &version); err != nil {
 			return 0, fmt.Errorf("workflow: version gate %q decode: %w", changeID, err)
@@ -91,8 +91,8 @@ func ChangeGate(ctx Context, changeID string) (bool, error) {
 	if sched.suppressedChanges[key] {
 		return false, nil
 	}
-	if _, found := sched.peekRecordedMarker(key); found {
-		sched.consumeRecordedMarker(key)
+	if _, found := sched.PeekRecordedMarker(key); found {
+		sched.ConsumeRecordedMarker(key)
 		return true, nil
 	}
 	if sched.HasFutureEvents() {

@@ -218,7 +218,7 @@ func (s *Scheduler) Wake(id int) {
 // section 7.2.6); it never escapes the goroutine. Teardown
 // aborts and joins every coroutine before returning.
 func (s *Scheduler) Run(ctx context.Context) error {
-	return s.run(ctx, false)
+	return s.Dispatch(ctx, false)
 }
 
 // RunToBoundary executes like Run but stops at the task
@@ -230,7 +230,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 // true, and parked coroutines observe teardown — their unwind
 // is abandonment, never a return.
 func (s *Scheduler) RunToBoundary(ctx context.Context) error {
-	return s.run(ctx, true)
+	return s.Dispatch(ctx, true)
 }
 
 // BoundaryReached reports whether the run stopped at a task
@@ -238,7 +238,10 @@ func (s *Scheduler) RunToBoundary(ctx context.Context) error {
 // begins, so coroutines unwinding through Park observe it.
 func (s *Scheduler) BoundaryReached() bool { return s.boundary }
 
-func (s *Scheduler) run(ctx context.Context, boundary bool) error {
+// Dispatch runs spawned coroutines deterministically; the
+// boundary flag selects RunToBoundary stopping (see
+// RunToBoundary). Run and RunToBoundary are its two callers.
+func (s *Scheduler) Dispatch(ctx context.Context, boundary bool) error {
 	if ctx == nil {
 		return ErrSchedulerStopped
 	}
