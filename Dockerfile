@@ -12,7 +12,7 @@ COPY cmd ./cmd
 COPY internal ./internal
 COPY sdk ./sdk
 COPY api ./api
-RUN CGO_ENABLED=0 go build -trimpath -o /out/chronos ./cmd/chronos
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/chronos ./cmd/chronos
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/chronos /chronos
