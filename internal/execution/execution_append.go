@@ -200,13 +200,16 @@ func (s *Service) VerifyMutableState(ctx context.Context, in VerifyRequest) erro
 		// clear it on both sides before comparing. Open
 		// activities carry attempt/heartbeat progress that
 		// history intentionally does not record until terminal
-		// outcomes (section 7.4 retry silence), so they clear
-		// the same way; terminal folds are covered by the
-		// event index and conformance assertions.
+		// outcomes (section 7.4 retry silence), and open timers
+		// are live rows of the same kind (section 7.5), so they
+		// clear the same way; terminal folds are covered by
+		// the event index and conformance assertions.
 		rebuilt.WorkflowTask = nil
 		persisted.WorkflowTask = nil
 		rebuilt.Activities = nil
 		persisted.Activities = nil
+		rebuilt.Timers = nil
+		persisted.Timers = nil
 		rebuiltJSON, err := rebuilt.Encode()
 		if err != nil {
 			return fmt.Errorf("execution: marshal rebuilt: %w", err)

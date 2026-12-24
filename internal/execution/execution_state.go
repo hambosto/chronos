@@ -37,6 +37,7 @@ type MutableState struct {
 	BufferedEvents []BufferedEvent           `json:"buffered_events,omitempty"`
 	Signals        []string                  `json:"signals,omitempty"`
 	Activities     map[string]*ActivityState `json:"activities,omitempty"`
+	Timers         map[string]*TimerState    `json:"timers,omitempty"`
 }
 
 // DecodeMutableState parses the persisted mutable-state JSON.

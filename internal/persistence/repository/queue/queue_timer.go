@@ -13,16 +13,17 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ClaimDueActivity claims one due activity timer row lock-first
-// (FOR UPDATE SKIP LOCKED inside the caller's transaction).
-// Driver not-found translates to persistence.ErrNoRows.
-func (r Repository) ClaimDueActivity(ctx context.Context, now time.Time) (execution.TimerRow, error) {
-	row, err := r.q.ClaimDueActivityTimer(ctx, now)
+// ClaimDue claims one due timer row lock-first (FOR UPDATE
+// SKIP LOCKED inside the caller's transaction; activity
+// timeouts and user timers). Driver not-found translates to
+// persistence.ErrNoRows.
+func (r Repository) ClaimDue(ctx context.Context, now time.Time) (execution.TimerRow, error) {
+	row, err := r.q.ClaimDueTimer(ctx, now)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return execution.TimerRow{}, persistence.ErrNoRows
 		}
-		return execution.TimerRow{}, fmt.Errorf("queue: claim due activity timer: %w", err)
+		return execution.TimerRow{}, fmt.Errorf("queue: claim due timer: %w", err)
 	}
 	return execution.TimerRow{
 		ID: row.ID, NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID,
@@ -32,19 +33,31 @@ func (r Repository) ClaimDueActivity(ctx context.Context, now time.Time) (execut
 	}, nil
 }
 
-// NextActivityWait returns the DB-computed milliseconds
-// until the nearest pending activity timer (negative when
-// none pending): the processor sleeps on database time,
-// never the app wall clock (section 18.6).
-func (r Repository) NextActivityWait(ctx context.Context) (time.Duration, error) {
-	ms, err := r.q.NextActivityTimerWaitMs(ctx)
+// NextWait returns the DB-computed milliseconds until the
+// nearest pending claimed-kind timer (negative when none
+// pending): the processor sleeps on database time, never the
+// app wall clock (section 18.6).
+func (r Repository) NextWait(ctx context.Context) (time.Duration, error) {
+	ms, err := r.q.NextTimerWaitMs(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("queue: next activity timer wait: %w", err)
+		return 0, fmt.Errorf("queue: next timer wait: %w", err)
 	}
 	if ms < 0 {
 		return 0, nil
 	}
 	return time.Duration(ms) * time.Millisecond, nil
+}
+
+// DeleteTimerForScheduledKind deletes pending timers of one
+// kind for one scheduled event (user-timer cancel cleanup).
+func (r Repository) DeleteTimerForScheduledKind(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, scheduledEventID int64, kind string) error {
+	if _, err := r.q.DeleteTimerByScheduledKind(ctx, query.DeleteTimerByScheduledKindParams{
+		NamespaceID: namespaceID, WorkflowID: workflowID, RunID: runID,
+		EventID: &scheduledEventID, Kind: kind,
+	}); err != nil {
+		return fmt.Errorf("queue: delete timer by scheduled kind: %w", err)
+	}
+	return nil
 }
 
 // DeleteTimerRow deletes one timer row by id (processor

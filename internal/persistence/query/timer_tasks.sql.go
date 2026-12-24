@@ -12,18 +12,18 @@ import (
 	"uuid"
 )
 
-const claimDueActivityTimer = `-- name: ClaimDueActivityTimer :one
+const claimDueTimer = `-- name: ClaimDueTimer :one
 SELECT id, namespace_id, workflow_id, run_id, kind, fire_at, event_id, attempt, version, payload
 FROM timer_tasks
-WHERE kind LIKE 'activity_%'
+WHERE (kind LIKE 'activity_%' OR kind = 'user_timer')
   AND fire_at <= $1
 ORDER BY fire_at, id
 FOR UPDATE SKIP LOCKED
 LIMIT 1
 `
 
-func (q *Queries) ClaimDueActivityTimer(ctx context.Context, now time.Time) (TimerTask, error) {
-	row := q.db.QueryRow(ctx, claimDueActivityTimer, now)
+func (q *Queries) ClaimDueTimer(ctx context.Context, now time.Time) (TimerTask, error) {
+	row := q.db.QueryRow(ctx, claimDueTimer, now)
 	var i TimerTask
 	err := row.Scan(
 		&i.ID,
@@ -100,6 +100,37 @@ func (q *Queries) DeleteActivityTimers(ctx context.Context, arg DeleteActivityTi
 	return result.RowsAffected(), nil
 }
 
+const deleteTimerByScheduledKind = `-- name: DeleteTimerByScheduledKind :execrows
+DELETE FROM timer_tasks
+WHERE namespace_id = $1
+  AND workflow_id = $2
+  AND run_id = $3
+  AND event_id = $4
+  AND kind = $5
+`
+
+type DeleteTimerByScheduledKindParams struct {
+	NamespaceID uuid.UUID
+	WorkflowID  string
+	RunID       uuid.UUID
+	EventID     *int64
+	Kind        string
+}
+
+func (q *Queries) DeleteTimerByScheduledKind(ctx context.Context, arg DeleteTimerByScheduledKindParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteTimerByScheduledKind,
+		arg.NamespaceID,
+		arg.WorkflowID,
+		arg.RunID,
+		arg.EventID,
+		arg.Kind,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteTimerTask = `-- name: DeleteTimerTask :execrows
 DELETE FROM timer_tasks WHERE id = $1
 `
@@ -112,14 +143,14 @@ func (q *Queries) DeleteTimerTask(ctx context.Context, id int64) (int64, error) 
 	return result.RowsAffected(), nil
 }
 
-const nextActivityTimerWaitMs = `-- name: NextActivityTimerWaitMs :one
+const nextTimerWaitMs = `-- name: NextTimerWaitMs :one
 SELECT CAST(COALESCE(EXTRACT(EPOCH FROM (MIN(fire_at) - now())) * 1000, -1) AS bigint)
 FROM timer_tasks
-WHERE kind LIKE 'activity_%'
+WHERE kind LIKE 'activity_%' OR kind = 'user_timer'
 `
 
-func (q *Queries) NextActivityTimerWaitMs(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, nextActivityTimerWaitMs)
+func (q *Queries) NextTimerWaitMs(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, nextTimerWaitMs)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err

@@ -1,0 +1,103 @@
+package execution_test
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/hambosto/chronos/internal/execution"
+)
+
+// TestTimerValidation pins the StartTimer/CancelTimer command
+// rules (section 7.5, Appendix D.2): required IDs, negative
+// duration, open-ID uniqueness, and cancel targeting (open,
+// same-batch start, double cancel rejected).
+func TestTimerValidation(t *testing.T) {
+	t.Parallel()
+	svc := execution.New(nil)
+	open := execution.MutableState{Timers: map[string]*execution.TimerState{
+		"1": {ID: "1", ScheduledEventID: 7},
+	}}
+	cases := []struct {
+		name    string
+		run     func() error
+		wantErr string
+	}{
+		{
+			name: "start ok",
+			run: func() error {
+				return svc.ValidateStartTimer(execution.TimerAttributes{TimerID: "2"}, open, map[string]bool{})
+			},
+		},
+		{
+			name:    "start empty id",
+			run:     func() error { return svc.ValidateStartTimer(execution.TimerAttributes{}, open, map[string]bool{}) },
+			wantErr: "BadStartTimerAttributes",
+		},
+		{
+			name: "start negative duration",
+			run: func() error {
+				return svc.ValidateStartTimer(execution.TimerAttributes{TimerID: "2", StartToFireNs: -1}, open, map[string]bool{})
+			},
+			wantErr: "BadStartTimerAttributes",
+		},
+		{
+			name: "start duplicate open",
+			run: func() error {
+				return svc.ValidateStartTimer(execution.TimerAttributes{TimerID: "1"}, open, map[string]bool{})
+			},
+			wantErr: "StartTimerDuplicateId",
+		},
+		{
+			name: "start duplicate batch",
+			run: func() error {
+				return svc.ValidateStartTimer(execution.TimerAttributes{TimerID: "2"}, open, map[string]bool{"2": true})
+			},
+			wantErr: "StartTimerDuplicateId",
+		},
+		{
+			name: "cancel open ok",
+			run: func() error {
+				return svc.ValidateCancelTimer(execution.TimerCancelAttributes{TimerID: "1"}, open, map[string]bool{}, map[string]bool{})
+			},
+		},
+		{
+			name: "cancel same-batch start ok",
+			run: func() error {
+				return svc.ValidateCancelTimer(execution.TimerCancelAttributes{TimerID: "9"}, open, map[string]bool{"9": true}, map[string]bool{})
+			},
+		},
+		{
+			name: "cancel unknown",
+			run: func() error {
+				return svc.ValidateCancelTimer(execution.TimerCancelAttributes{TimerID: "nope"}, open, map[string]bool{}, map[string]bool{})
+			},
+			wantErr: "BadCancelTimerAttributes",
+		},
+		{
+			name: "cancel double",
+			run: func() error {
+				return svc.ValidateCancelTimer(execution.TimerCancelAttributes{TimerID: "1"}, open, map[string]bool{}, map[string]bool{"1": true})
+			},
+			wantErr: "BadCancelTimerAttributes",
+		},
+		{
+			name: "cancel empty id",
+			run: func() error {
+				return svc.ValidateCancelTimer(execution.TimerCancelAttributes{}, open, map[string]bool{}, map[string]bool{})
+			},
+			wantErr: "BadCancelTimerAttributes",
+		},
+	}
+	for _, tc := range cases {
+		err := tc.run()
+		if tc.wantErr == "" {
+			if err != nil {
+				t.Errorf("%s: unexpected error: %v", tc.name, err)
+			}
+			continue
+		}
+		if !errors.Is(err, execution.ErrInvalidCommand) {
+			t.Errorf("%s: err = %v, want ErrInvalidCommand (%s)", tc.name, err, tc.wantErr)
+		}
+	}
+}

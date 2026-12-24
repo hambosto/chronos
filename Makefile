@@ -1,7 +1,7 @@
 # Chronos build targets (PRD sections 19/21). Recipes are single commands
 # so they run identically under GNU make on Windows (cmd) and POSIX shells.
 
-.PHONY: dev generate test conformance torture bench lint deadcode tools
+.PHONY: dev generate test conformance timerlatency torture bench lint deadcode tools
 
 dev:
 	docker compose up
@@ -14,6 +14,10 @@ test:
 
 conformance:
 	go test -tags=integration -shuffle=on -race -count=1 ./...
+
+timerlatency: export CHRONOS_TIMER_LATENCY = 1
+timerlatency:
+	go test -tags=integration -count=1 -run "^TestConformance_W07_latency$$" ./test/conformance/
 
 torture:
 	go test -tags=integration -count=1 -run "^TestTorture" ./...

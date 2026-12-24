@@ -91,17 +91,7 @@ func Yield(ctx Context) {
 	}
 }
 
-// Sleep parks the current coroutine until a timer wake (timer
-// rows land M4.1; M2.5 proves park mechanics with wakes). A park
-// error means the task is being torn down: the coroutine exits
-// without further work, so Sleep simply returns.
-func Sleep(ctx Context, _ time.Duration) {
-	if scope, ok := ctx.(*SchedulerScope); ok && scope.scope != nil {
-		if err := scope.scope.Park(); err != nil {
-			return // teardown: the coroutine exits without waking
-		}
-	}
-}
+// Sleep parks on a durable timer (workflow_timer.go).
 
 // Scheduler runs one workflow function deterministically over a
 // fresh task (M2.5 core; replay feeding lands M2.6). It is
@@ -113,8 +103,11 @@ type Scheduler struct {
 	now            time.Time
 	recorded       []RecordedActivity
 	recordedIndex  int
+	recordedTimers []RecordedTimer
+	timerIndex     int
 	commands       []Command
 	activitySeq    int
+	timerSeq       int
 	pendingCancels map[string]bool
 }
 
@@ -122,8 +115,8 @@ type Scheduler struct {
 func NewScheduler(info ExecutionInfo, now time.Time) *Scheduler {
 	return &Scheduler{
 		sched: coroutine.New(), info: info, now: now,
-		recorded: []RecordedActivity{}, commands: []Command{},
-		pendingCancels: map[string]bool{},
+		recorded: []RecordedActivity{}, recordedTimers: []RecordedTimer{},
+		commands: []Command{}, pendingCancels: map[string]bool{},
 	}
 }
 
@@ -149,6 +142,22 @@ func (s *Scheduler) Commands() []Command {
 // code never reached (replay mismatch detection, section 7.3).
 func (s *Scheduler) UnconsumedActivities() int {
 	return len(s.recorded) - s.recordedIndex
+}
+
+// SetRecordedTimers installs the recorded-timer feeding list
+// built from delivered history (section 7.3). Defensive copy.
+func (s *Scheduler) SetRecordedTimers(recorded []RecordedTimer) {
+	s.recordedTimers = slices.Clone(recorded)
+	if s.recordedTimers == nil {
+		s.recordedTimers = []RecordedTimer{}
+	}
+	s.timerIndex = 0
+}
+
+// UnconsumedTimers reports recorded timers workflow code
+// never reached (replay mismatch detection, section 7.3).
+func (s *Scheduler) UnconsumedTimers() int {
+	return len(s.recordedTimers) - s.timerIndex
 }
 
 // CoroutineScheduler returns the underlying dispatcher (wakes for

@@ -47,6 +47,9 @@ const (
 	EventActivityTimedOut           = "ActivityTimedOut"
 	EventActivityCancelRequested    = "ActivityCancelRequested"
 	EventActivityCanceled           = "ActivityCanceled"
+	EventTimerStarted               = "TimerStarted"
+	EventTimerFired                 = "TimerFired"
+	EventTimerCanceled              = "TimerCanceled"
 )
 
 // Activity statuses in mutable state (section 7.4): scheduled
@@ -74,6 +77,10 @@ const (
 	TimerActivityScheduleToClose = "activity_schedule_to_close"
 	TimerActivityHeartbeat       = "activity_heartbeat"
 )
+
+// TimerUser is the timer_tasks kind for durable user timers
+// (section 7.5 StartTimer rows; linked by TimerStarted event).
+const TimerUser = "user_timer"
 
 // Activity retry states (Appendix B; recorded on terminal events).
 const (
@@ -166,14 +173,18 @@ type Tx interface {
 	RateCounts(ctx context.Context, in QueueStatsKey) (map[string]int64, error)
 	// InsertTimer inserts one timer task.
 	InsertTimer(ctx context.Context, in Timer) error
-	// ClaimDueActivityTimer claims one due activity timer row
-	// lock-first inside the caller's transaction.
-	ClaimDueActivityTimer(ctx context.Context, now time.Time) (TimerRow, error)
-	// NextActivityTimerWait returns the DB-computed wait
-	// until the nearest pending activity timer.
-	NextActivityTimerWait(ctx context.Context) (time.Duration, error)
+	// ClaimDueTimer claims one due timer row lock-first
+	// inside the caller's transaction (activity timeouts and
+	// user timers; widened per milestone).
+	ClaimDueTimer(ctx context.Context, now time.Time) (TimerRow, error)
+	// NextTimerWait returns the DB-computed wait until the
+	// nearest pending claimed-kind timer.
+	NextTimerWait(ctx context.Context) (time.Duration, error)
 	// DeleteTimerTask deletes one timer row by id.
 	DeleteTimerTask(ctx context.Context, id int64) error
+	// DeleteTimerByScheduledKind deletes pending timers of
+	// one kind for one scheduled event (user-timer cancel).
+	DeleteTimerByScheduledKind(ctx context.Context, in Key, scheduledEventID int64, kind string) error
 	// DeleteActivityTimers deletes all pending activity timers
 	// for one scheduled activity.
 	DeleteActivityTimers(ctx context.Context, in Key, scheduledEventID int64) error

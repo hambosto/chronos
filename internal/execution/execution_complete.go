@@ -91,7 +91,11 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		terminal := ""
 		schedules := map[int]ActivityAttributes{}
 		cancels := map[int]CancelAttributes{}
+		timers := map[int]TimerAttributes{}
+		timerCancels := map[int]TimerCancelAttributes{}
 		batchActivities := map[string]bool{}
+		batchTimers := map[string]bool{}
+		batchTimerCancels := map[string]bool{}
 		completedEventID := row.NextEventID
 		for index, command := range in.Commands {
 			switch command.Kind {
@@ -133,11 +137,36 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 					}
 				}
 				cancels[index] = attrs
+			case "StartTimer":
+				attrs, err := command.TimerAttributes()
+				if err != nil {
+					return err
+				}
+				if err := s.ValidateStartTimer(attrs, mutable, batchTimers); err != nil {
+					return err
+				}
+				batchTimers[attrs.TimerID] = true
+				timers[index] = attrs
+			case "CancelTimer":
+				attrs, err := command.TimerCancelAttributes()
+				if err != nil {
+					return err
+				}
+				if err := s.ValidateCancelTimer(attrs, mutable, batchTimers, batchTimerCancels); err != nil {
+					return err
+				}
+				batchTimerCancels[attrs.TimerID] = true
+				timerCancels[index] = attrs
 			default:
 				return fmt.Errorf("execution: %w: %s", ErrInvalidCommand, command.Kind)
 			}
 		}
 		scheduledAny := len(schedules) > 0
+		// A started timer blocks the workflow on its future:
+		// no immediate reschedule unless a cancel in this
+		// batch must be delivered (section 7.5).
+		startedTimer := len(timers) > 0
+		canceledTimer := len(timerCancels) > 0
 		waitingCancel := false
 		for _, attrs := range cancels {
 			if attrs.WaitForCancellation {
@@ -305,6 +334,71 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 						historyBytes += int64(len(data))
 					}
 				}
+			case "StartTimer":
+				attrs := timers[index]
+				data, err := json.Marshal(struct {
+					TimerID                      string `json:"timer_id"`
+					StartToFireTimeoutNs         int64  `json:"start_to_fire_timeout_ns"`
+					WorkflowTaskCompletedEventID int64  `json:"workflow_task_completed_event_id"`
+				}{
+					TimerID:                      attrs.TimerID,
+					StartToFireTimeoutNs:         attrs.StartToFireNs,
+					WorkflowTaskCompletedEventID: completedEventID,
+				})
+				if err != nil {
+					return fmt.Errorf("execution: timer started data: %w", err)
+				}
+				startedID := nextID
+				batch = append(batch, persistence.Event{
+					NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
+					RunID: decoded.RunID, EventID: nextID, Type: EventTimerStarted,
+					Timestamp: now, Data: data,
+				})
+				nextID++
+				historyLen++
+				historyBytes += int64(len(data))
+				if mutable.Timers == nil {
+					mutable.Timers = map[string]*TimerState{}
+				}
+				startedState := &TimerState{
+					ID: attrs.TimerID, ScheduledEventID: startedID,
+					WorkflowTaskCompletedID: completedEventID, StartToFireNs: attrs.StartToFireNs,
+				}
+				mutable.Timers[attrs.TimerID] = startedState
+				if err := tx.InsertTimer(ctx, Timer{
+					NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
+					Kind:    TimerUser,
+					FireAt:  now.Add(time.Duration(attrs.StartToFireNs)),
+					EventID: &startedID, Payload: startedState.TimerPayload(),
+				}); err != nil {
+					return err
+				}
+			case "CancelTimer":
+				attrs := timerCancels[index]
+				target := mutable.Timers[attrs.TimerID]
+				data, err := json.Marshal(map[string]any{
+					"timer_id":                         attrs.TimerID,
+					"started_event_id":                 target.ScheduledEventID,
+					"workflow_task_completed_event_id": completedEventID,
+					"identity":                         mutable.Identity,
+				})
+				if err != nil {
+					return fmt.Errorf("execution: timer canceled data: %w", err)
+				}
+				batch = append(batch, persistence.Event{
+					NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
+					RunID: decoded.RunID, EventID: nextID, Type: EventTimerCanceled,
+					Timestamp: now, Data: data,
+				})
+				nextID++
+				historyLen++
+				historyBytes += int64(len(data))
+				if err := tx.DeleteTimerByScheduledKind(ctx, Key{
+					NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
+				}, target.ScheduledEventID, TimerUser); err != nil {
+					return err
+				}
+				delete(mutable.Timers, attrs.TimerID)
 			case "CompleteWorkflow":
 				data, err := json.Marshal(map[string]any{"result": command.Result})
 				if err != nil {
@@ -343,7 +437,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			}
 		}
 		closeStatus := terminal
-		if terminal == "" && !scheduledAny && !waitingCancel {
+		if terminal == "" && !scheduledAny && (!startedTimer || canceledTimer) && !waitingCancel {
 			batch = append(batch, persistence.Event{
 				NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
 				RunID: decoded.RunID, EventID: nextID, Type: EventWorkflowTaskScheduled,

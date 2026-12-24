@@ -70,11 +70,12 @@ func (s *Service) RunTimerProcessor(ctx context.Context) error {
 	}
 }
 
-// ProcessDueTimer applies at most one due activity timer in
-// one transaction (section 7.5 per-row claim): the claimed
-// row is deleted as consumed, stale rows (superseded attempt,
-// closed activity) are no-ops. When nothing is due it reports
-// the DB-computed wait until the nearest pending timer.
+// ProcessDueTimer applies at most one due timer in one
+// transaction (section 7.5 per-row claim): the claimed row is
+// deleted as consumed, stale rows (superseded attempt, closed
+// activity or execution, canceled timer) are no-ops. When
+// nothing is due it reports the DB-computed wait until the
+// nearest pending timer.
 func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, error) {
 	if ctx == nil {
 		return false, 0, persistence.ErrNilContext
@@ -82,12 +83,12 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 	processed := false
 	var wait time.Duration
 	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		timer, err := tx.ClaimDueActivityTimer(ctx, tx.Now())
+		timer, err := tx.ClaimDueTimer(ctx, tx.Now())
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
-				nearest, ferr := tx.NextActivityTimerWait(ctx)
+				nearest, ferr := tx.NextTimerWait(ctx)
 				if ferr != nil {
-					return fmt.Errorf("execution: next activity timer wait: %w", ferr)
+					return fmt.Errorf("execution: next timer wait: %w", ferr)
 				}
 				wait = nearest
 				return nil
@@ -110,12 +111,19 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 		if err := tx.DeleteTimerTask(ctx, timer.ID); err != nil {
 			return fmt.Errorf("execution: delete timer task: %w", err)
 		}
-		if timer.EventID == nil {
+		if timer.EventID == nil || row.State == StateClosed {
 			return nil
 		}
 		mutable, err := DecodeMutableState(row.MutableState)
 		if err != nil {
 			return err
+		}
+		if timer.Kind == TimerUser {
+			open, timerKey, found := mutable.TimerByScheduled(*timer.EventID)
+			if !found {
+				return nil
+			}
+			return s.ApplyTimerFired(ctx, tx, row, mutable, open, timerKey)
 		}
 		act, actKey, found := mutable.ActivityByScheduled(*timer.EventID)
 		if !found {

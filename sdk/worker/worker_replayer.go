@@ -147,6 +147,7 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 		})
 	}
 	sched.SetRecordedActivities(r.RecordedActivitiesFromHistory(recordedEvents))
+	sched.SetRecordedTimers(r.RecordedTimersFromHistory(recordedEvents))
 	var result any
 	var runErr error
 	returned := false
@@ -169,6 +170,10 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 	if returned && sched.UnconsumedActivities() > 0 {
 		return fmt.Errorf("worker: %d recorded activities never reached by replayed code: %w",
 			sched.UnconsumedActivities(), ErrNonDeterminism)
+	}
+	if returned && sched.UnconsumedTimers() > 0 {
+		return fmt.Errorf("worker: %d recorded timers never reached by replayed code: %w",
+			sched.UnconsumedTimers(), ErrNonDeterminism)
 	}
 	return replay.CheckComplete(result)
 }
@@ -240,6 +245,46 @@ func (r *WorkflowReplayer) RecordedActivitiesFromHistory(events []client.History
 			if index, ok := positions[attrs.ScheduledEventID]; ok {
 				out[index].Canceled = true
 				out[index].Failure = attrs.Details
+			}
+		}
+	}
+	return out
+}
+
+// RecordedTimersFromHistory folds history events into the
+// recorded-timer feeding list (section 7.3): starts in order,
+// fired/canceled outcomes attached by started event. Shared
+// by live task execution and replay.
+func (r *WorkflowReplayer) RecordedTimersFromHistory(events []client.HistoryEvent) []workflow.RecordedTimer {
+	out := []workflow.RecordedTimer{}
+	positions := map[int64]int{}
+	for _, event := range events {
+		switch event.Type {
+		case "TimerStarted":
+			var attrs struct {
+				TimerID       string `json:"timer_id"`
+				StartToFireNs int64  `json:"start_to_fire_timeout_ns"`
+			}
+			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+				continue
+			}
+			positions[event.EventID] = len(out)
+			out = append(out, workflow.RecordedTimer{
+				StartedEventID: event.EventID,
+				TimerID:        attrs.TimerID,
+				StartToFireNs:  attrs.StartToFireNs,
+			})
+		case "TimerFired", "TimerCanceled":
+			var attrs struct {
+				TimerID        string `json:"timer_id"`
+				StartedEventID int64  `json:"started_event_id"`
+			}
+			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+				continue
+			}
+			if index, ok := positions[attrs.StartedEventID]; ok {
+				out[index].Fired = event.Type == "TimerFired"
+				out[index].Canceled = event.Type == "TimerCanceled"
 			}
 		}
 	}

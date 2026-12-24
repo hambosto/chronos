@@ -96,7 +96,9 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 		WorkflowType: wfType,
 		TaskQueue:    w.taskQueue,
 	}, now)
-	sched.SetRecordedActivities(NewWorkflowReplayer().RecordedActivitiesFromHistory(task.History))
+	replayer := NewWorkflowReplayer()
+	sched.SetRecordedActivities(replayer.RecordedActivitiesFromHistory(task.History))
+	sched.SetRecordedTimers(replayer.RecordedTimersFromHistory(task.History))
 	var result any
 	var runErr error
 	completed := false

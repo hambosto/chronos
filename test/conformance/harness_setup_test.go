@@ -35,6 +35,12 @@ type Harness struct {
 // registers a uniquely named namespace. addr may be empty (the
 // server's configured listener is unused by in-process tests).
 func NewHarness(t *testing.T, addr string) *Harness {
+	return NewHarnessWithTimeout(t, addr, 120*time.Second)
+}
+
+// NewHarnessWithTimeout is NewHarness with a custom context
+// bound (the no-race latency gate outlives the 120s default).
+func NewHarnessWithTimeout(t *testing.T, addr string, timeout time.Duration) *Harness {
 	t.Helper()
 	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
 	if dsn == "" {
@@ -51,7 +57,7 @@ func NewHarness(t *testing.T, addr string) *Harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	t.Cleanup(cancel)
 	server, err := bootstrap.NewServer(ctx, cfg)
 	if err != nil {

@@ -197,16 +197,22 @@ func (r Repositories) DeleteTimersForRun(ctx context.Context, in execution.Key) 
 	return r.TaskQueues.DeleteTimersForRun(ctx, in)
 }
 
-// ClaimDueActivityTimer claims one due activity timer inside
-// the transaction (execution slice surface).
-func (r Repositories) ClaimDueActivityTimer(ctx context.Context, now time.Time) (execution.TimerRow, error) {
-	return r.TaskQueues.ClaimDueActivity(ctx, now)
+// ClaimDueTimer claims one due timer inside the transaction
+// (execution slice surface).
+func (r Repositories) ClaimDueTimer(ctx context.Context, now time.Time) (execution.TimerRow, error) {
+	return r.TaskQueues.ClaimDue(ctx, now)
 }
 
-// NextActivityTimerWait returns the DB-computed wait until
-// the nearest pending activity timer inside the transaction.
-func (r Repositories) NextActivityTimerWait(ctx context.Context) (time.Duration, error) {
-	return r.TaskQueues.NextActivityWait(ctx)
+// NextTimerWait returns the DB-computed wait until the
+// nearest pending claimed-kind timer inside the transaction.
+func (r Repositories) NextTimerWait(ctx context.Context) (time.Duration, error) {
+	return r.TaskQueues.NextWait(ctx)
+}
+
+// DeleteTimerByScheduledKind deletes pending timers of one
+// kind for one scheduled event inside the transaction.
+func (r Repositories) DeleteTimerByScheduledKind(ctx context.Context, in execution.Key, scheduledEventID int64, kind string) error {
+	return r.TaskQueues.DeleteTimerForScheduledKind(ctx, in.NamespaceID, in.WorkflowID, in.RunID, scheduledEventID, kind)
 }
 
 // DeleteTimerTask deletes one timer row by id inside the
