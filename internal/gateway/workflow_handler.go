@@ -21,6 +21,7 @@ type WorkflowEngine interface {
 	StartWorkflow(ctx context.Context, req execution.StartRequest) (uuid.UUID, error)
 	SignalWorkflow(ctx context.Context, in execution.SignalRequest) error
 	SignalOrStartWorkflow(ctx context.Context, in execution.SignalOrStartRequest) (uuid.UUID, error)
+	QueryWorkflow(ctx context.Context, in execution.QueryRequest) (execution.QueryOutcome, error)
 	DescribeWorkflow(ctx context.Context, in execution.DescribeRequest) (execution.Description, error)
 	GetHistory(ctx context.Context, in execution.HistoryRequest) ([]persistence.Event, error)
 }
@@ -155,6 +156,38 @@ func (h WorkflowHandler) SignalOrStartWorkflow(ctx context.Context, req *chronos
 	return &chronos.SignalOrStartWorkflowResponse{RunId: runID.String()}, nil
 }
 
+// QueryWorkflow answers one query from workflow state
+// (section 7.6); the engine blocks until a worker answers
+// or a reject condition fires.
+func (h WorkflowHandler) QueryWorkflow(ctx context.Context, req *chronos.QueryWorkflowRequest) (*chronos.QueryWorkflowResponse, error) {
+	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
+		return nil, err
+	}
+	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err != nil {
+		return nil, AdminError(err)
+	}
+	var runID uuid.UUID
+	if req.GetRunId() != "" {
+		parsed, parseErr := uuid.Parse(req.GetRunId())
+		if parseErr != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+		}
+		runID = parsed
+	}
+	outcome, err := h.Engine.QueryWorkflow(ctx, execution.QueryRequest{
+		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
+		Type: req.GetQueryType(), Input: req.GetInput().GetData(),
+		QueryID: uuid.NewV7().String(),
+	})
+	if err != nil {
+		return nil, ExecutionError(err)
+	}
+	return &chronos.QueryWorkflowResponse{
+		Answer: &chronos.Payload{Data: outcome.AnswerData, Metadata: outcome.AnswerMetadata},
+	}, nil
+}
+
 // DescribeWorkflow describes one execution.
 func (h WorkflowHandler) DescribeWorkflow(ctx context.Context, req *chronos.DescribeWorkflowRequest) (*chronos.DescribeWorkflowResponse, error) {
 	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
@@ -231,8 +264,12 @@ func ExecutionError(err error) error {
 		return connect.NewError(connect.CodeNotFound, "execution not found")
 	case errors.Is(err, execution.ErrBusyWorkflow):
 		return Exhausted("BusyWorkflow", err.Error())
-	case errors.Is(err, execution.ErrInvalidSignal):
+	case errors.Is(err, execution.ErrInvalidSignal), errors.Is(err, execution.ErrInvalidQuery):
 		return connect.NewError(connect.CodeInvalidArgument, err.Error())
+	case errors.Is(err, execution.ErrQueryBufferOverflow):
+		return Exhausted("engine.maxBufferedQueries", err.Error())
+	case errors.Is(err, execution.ErrQueryRejected), errors.Is(err, execution.ErrQueryFailed):
+		return connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	case errors.Is(err, execution.ErrLimitExceeded):
 		cause := "PayloadsTooLarge"
 		return Exhausted(cause, err.Error())

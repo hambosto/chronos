@@ -113,6 +113,7 @@ message QueryWorkflowRequest {
   string workflow_id = 2;
   string query_type = 3;
   Payload input = 4;
+  string run_id = 5;
 }
 
 message QueryWorkflowResponse {

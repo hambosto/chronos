@@ -29,6 +29,8 @@ type WorkerPort interface {
 	FailWorkflowTask(ctx context.Context, in execution.FailRequest) error
 	// TimeoutWorkflowTask records a task timeout and reschedules.
 	TimeoutWorkflowTask(ctx context.Context, in execution.TimeoutRequest) error
+	// CompleteQueryTask records one worker query answer.
+	CompleteQueryTask(ctx context.Context, in execution.CompleteQueryRequest) error
 	// PollActivityTask long-polls one activity task (section 7.4).
 	PollActivityTask(ctx context.Context, in dispatch.PollRequest) (execution.ClaimedActivity, error)
 	// CompleteActivity records one activity completion by token.
@@ -97,7 +99,7 @@ func (h WorkerHandler) PollWorkflowTasks(ctx context.Context, req *chronos.PollW
 			},
 		})
 	}
-	return &chronos.PollWorkflowTasksResponse{
+	resp := &chronos.PollWorkflowTasksResponse{
 		TaskToken:          claimed.Token,
 		Namespace:          req.GetNamespace(),
 		WorkflowId:         claimed.WorkflowID,
@@ -107,7 +109,31 @@ func (h WorkerHandler) PollWorkflowTasks(ctx context.Context, req *chronos.PollW
 		Attempt:            claimed.Attempt,
 		HistoryEvents:      history,
 		TaskTimeoutSeconds: int64(claimed.TaskTimeoutSeconds),
-	}, nil
+		QueryOnly:          claimed.QueryOnly,
+	}
+	if claimed.QueryID != "" {
+		resp.QueryId = claimed.QueryID
+		resp.QueryType = claimed.QueryType
+		resp.QueryInput = &chronos.Payload{Data: claimed.QueryInput}
+	}
+	return resp, nil
+}
+
+// CompleteQueryTask records one query answer from a worker
+// (section 7.6); no history event is written.
+func (h WorkerHandler) CompleteQueryTask(ctx context.Context, req *chronos.CompleteQueryTaskRequest) (*chronos.CompleteQueryTaskResponse, error) {
+	if _, ok := VerifiedKeyFromContext(ctx); !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+	}
+	if err := h.Worker.CompleteQueryTask(ctx, execution.CompleteQueryRequest{
+		Token: req.GetTaskToken(), QueryID: req.GetQueryId(),
+		Answer:         req.GetAnswer().GetData(),
+		AnswerMetadata: req.GetAnswer().GetMetadata(),
+		Failure:        req.GetFailure().GetData(),
+	}); err != nil {
+		return nil, WorkerError(err)
+	}
+	return &chronos.CompleteQueryTaskResponse{}, nil
 }
 
 // CompleteWorkflowTask applies one worker completion (section 7.2
@@ -423,6 +449,8 @@ func WorkerError(err error) error {
 		return connect.NewError(connect.CodeInvalidArgument, "invalid workflow task token")
 	case errors.Is(err, execution.ErrInvalidCommand):
 		return connect.NewError(connect.CodeInvalidArgument, err.Error())
+	case errors.Is(err, execution.ErrQueryNotFound):
+		return connect.NewError(connect.CodeFailedPrecondition, "query not found")
 	case errors.Is(err, administration.ErrNamespaceNotFound), errors.Is(err, execution.ErrNamespaceNotFound):
 		return connect.NewError(connect.CodeNotFound, "namespace not found")
 	case errors.Is(err, persistence.ErrNilContext):

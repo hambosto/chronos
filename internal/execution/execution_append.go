@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"uuid"
 
+	"github.com/ccoveille/go-safecast/v2"
 	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/settings"
 )
@@ -192,6 +193,22 @@ func (s *Service) VerifyMutableState(ctx context.Context, in VerifyRequest) erro
 				}
 				if event.Type == EventWorkflowTaskCompleted {
 					rebuilt.ClosingRetry = false
+					rebuilt.HasCompletedTask = true
+					rebuilt.CompletedCleanly = true
+					rebuilt.FailedAttempt = 0
+				}
+				if event.Type == EventWorkflowTaskFailed || event.Type == EventWorkflowTaskTimedOut {
+					rebuilt.CompletedCleanly = false
+					if attemptFloat, ok := attrs["attempt"].(float64); ok {
+						attempt, convErr := safecast.Convert[int32](attemptFloat)
+						if convErr != nil {
+							return fmt.Errorf("execution: rebuild attempt: %w", convErr)
+						}
+						rebuilt.FailedAttempt = attempt
+					}
+				}
+				if event.Type == EventExecutionTerminated {
+					rebuilt.CompletedCleanly = false
 				}
 				rebuilt.AppendEventRef(event.EventID, event.Type)
 			}
@@ -219,6 +236,10 @@ func (s *Service) VerifyMutableState(ctx context.Context, in VerifyRequest) erro
 		persisted.Activities = nil
 		rebuilt.Timers = nil
 		persisted.Timers = nil
+		// BufferedQuery is delivery state for an unanswered
+		// query (section 7.6), not history-derived state.
+		rebuilt.BufferedQuery = nil
+		persisted.BufferedQuery = nil
 		rebuiltJSON, err := rebuilt.Encode()
 		if err != nil {
 			return fmt.Errorf("execution: marshal rebuilt: %w", err)

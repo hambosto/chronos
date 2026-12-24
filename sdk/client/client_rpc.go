@@ -50,7 +50,22 @@ func (c *Client) PollWorkflowTask(ctx context.Context, queue, identity string, t
 		Attempt:          task.Attempt,
 		History:          history,
 		TaskTimeout:      task.TaskTimeout,
+		QueryID:          task.QueryID,
+		QueryType:        task.QueryType,
+		QueryInput:       converter.Payload{Data: task.QueryInput},
+		QueryOnly:        task.QueryOnly,
 	}, nil
+}
+
+// CompleteQueryTask records one query answer for the worker
+// (section 7.6). Exactly one of answer/failure is meaningful.
+func (c *Client) CompleteQueryTask(ctx context.Context, token []byte, queryID string, answer, failure converter.Payload) error {
+	callCtx, cancel, err := c.CallContext(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	return c.TranslateError(c.wire.CompleteQueryTask(callCtx, token, queryID, answer.Metadata, answer.Data, failure.Data))
 }
 
 // CompleteWorkflowTask applies one completion (I4/I6).
@@ -301,6 +316,16 @@ type Task struct {
 	History []HistoryEvent
 	// TaskTimeout is the start-to-close bound for this claim.
 	TaskTimeout time.Duration
+	// QueryID identifies the buffered query this task carries
+	// (empty when the task carries no query).
+	QueryID string
+	// QueryType is the carried query's type/name.
+	QueryType string
+	// QueryInput is the carried query's input payload.
+	QueryInput converter.Payload
+	// QueryOnly marks a speculative closed-workflow query
+	// delivery (no workflow-task lifecycle to complete).
+	QueryOnly bool
 }
 
 // Command is one completion command (Appendix D.1 core set).

@@ -66,8 +66,3 @@ func (h WorkerHandler) UpdateTaskQueueConfig(_ context.Context, _ *chronos.Updat
 func (h WorkerHandler) GetSystemInfo(_ context.Context, _ *chronos.GetSystemInfoRequest) (*chronos.GetSystemInfoResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
 }
-
-// CompleteQueryTask is not implemented yet (M5.2).
-func (h WorkerHandler) CompleteQueryTask(_ context.Context, _ *chronos.CompleteQueryTaskRequest) (*chronos.CompleteQueryTaskResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
-}

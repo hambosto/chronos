@@ -60,6 +60,10 @@ message PollWorkflowTasksResponse {
   int32 attempt = 7;
   repeated Payload history_events = 8;
   int64 task_timeout_seconds = 9;
+  string query_id = 10;
+  string query_type = 11;
+  Payload query_input = 12;
+  bool query_only = 13;
 }
 
 message WorkflowTaskCommand {
@@ -92,6 +96,8 @@ message TimeoutWorkflowTaskResponse {}
 message CompleteQueryTaskRequest {
   bytes task_token = 1;
   Payload answer = 2;
+  string query_id = 3;
+  Payload failure = 4;
 }
 
 message CompleteQueryTaskResponse {}

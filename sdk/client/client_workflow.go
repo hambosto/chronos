@@ -66,6 +66,39 @@ func (h *WorkflowHandle) SignalWorkflow(ctx context.Context, name string, input 
 	return h.client.SignalWorkflow(ctx, h.id, name, input, opts)
 }
 
+// QueryWorkflow runs one query against workflow state
+// (section 7.6): the server dispatches or buffers it under
+// its consistency rules, a worker handler answers, and the
+// decoded answer lands in out (nil out only checks success).
+func (c *Client) QueryWorkflow(ctx context.Context, workflowID, queryType string, input any, out any) error {
+	callCtx, cancel, err := c.CallContext(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	if workflowID == "" || queryType == "" {
+		return fmt.Errorf("client: workflow id and query type are required: %w", ErrServer)
+	}
+	payload, err := c.opts.PayloadConverter.ToPayload(input)
+	if err != nil {
+		return err
+	}
+	metadata, data, err := c.wire.QueryWorkflow(callCtx, c.opts.Namespace, workflowID, "", queryType, payload.Metadata, payload.Data)
+	if err != nil {
+		return c.TranslateError(err)
+	}
+	if out == nil {
+		return nil
+	}
+	return c.opts.PayloadConverter.FromPayload(converter.Payload{Metadata: metadata, Data: data}, out)
+}
+
+// QueryWorkflow runs one query through this handle (the
+// current run is resolved server-side for closed handles).
+func (h *WorkflowHandle) QueryWorkflow(ctx context.Context, queryType string, input any, out any) error {
+	return h.client.QueryWorkflow(ctx, h.id, queryType, input, out)
+}
+
 // SignalOrStartOptions carries one atomic signal-or-start
 // (section 7.6): WorkflowOptions describe the created run;
 // SignalName/SignalInput describe the signal. RequestID is

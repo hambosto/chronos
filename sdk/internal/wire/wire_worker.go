@@ -26,6 +26,10 @@ type Task struct {
 	Attempt          int32
 	History          []Event
 	TaskTimeout      time.Duration
+	QueryID          string
+	QueryType        string
+	QueryInput       []byte
+	QueryOnly        bool
 }
 
 // PollWorkflowTasks long-polls one workflow task queue. An empty
@@ -66,7 +70,26 @@ func (w *Wire) PollWorkflowTasks(ctx context.Context, req PollRequest) (Task, er
 		Attempt:          resp.GetAttempt(),
 		History:          history,
 		TaskTimeout:      time.Duration(resp.GetTaskTimeoutSeconds()) * time.Second,
+		QueryID:          resp.GetQueryId(),
+		QueryType:        resp.GetQueryType(),
+		QueryInput:       resp.GetQueryInput().GetData(),
+		QueryOnly:        resp.GetQueryOnly(),
 	}, nil
+}
+
+// CompleteQueryTask records one query answer (plain values).
+func (w *Wire) CompleteQueryTask(ctx context.Context, token []byte, queryID string, answerMetadata map[string]string, answerData, failureData []byte) error {
+	_, workerClient := w.Clients()
+	_, err := workerClient.CompleteQueryTask(ctx, &chronos.CompleteQueryTaskRequest{
+		TaskToken: token,
+		Answer:    &chronos.Payload{Metadata: answerMetadata, Data: answerData},
+		QueryId:   queryID,
+		Failure:   &chronos.Payload{Data: failureData},
+	})
+	if err != nil {
+		return w.Translate(err)
+	}
+	return nil
 }
 
 // ActivityTask is one delivered activity task (plain values).

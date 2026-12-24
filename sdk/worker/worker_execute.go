@@ -133,6 +133,51 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 		completed = false
 		runErr = nil
 	}
+	// Query answering (section 7.6): handlers registered
+	// during this run answer the query the task carries
+	// before the completion commits; handler failures ride
+	// the failure payload, never a task failure.
+	if task.QueryID != "" {
+		var answer converter.Payload
+		var failure converter.Payload
+		var handlerErr error
+		var err error
+		if task.QueryType == "__stack_trace" {
+			answer, err = w.client.Converter().ToPayload(sched.StackTrace())
+			if err != nil {
+				return fmt.Errorf("worker: encode stack trace: %w", err)
+			}
+		} else if handler, ok := sched.QueryHandlerFor(task.QueryType); !ok {
+			handlerErr = fmt.Errorf("no query handler registered for %q", task.QueryType)
+		} else if result, herr := w.RunQueryHandler(handler, task.QueryInput.Data); herr != nil {
+			handlerErr = herr
+		} else {
+			answer, err = w.client.Converter().ToPayload(result)
+			if err != nil {
+				return fmt.Errorf("worker: encode query answer: %w", err)
+			}
+		}
+		if handlerErr != nil {
+			failureConv, convOK := w.client.Converter().(interface {
+				ToFailure(v any) (converter.Payload, error)
+			})
+			if !convOK {
+				return fmt.Errorf("worker: converter lacks failure support")
+			}
+			failure, err = failureConv.ToFailure(handlerErr)
+			if err != nil {
+				return fmt.Errorf("worker: encode query failure: %w", err)
+			}
+		}
+		if err := w.client.CompleteQueryTask(ctx, task.Token, task.QueryID, answer, failure); err != nil {
+			return fmt.Errorf("worker: complete query: %w", err)
+		}
+		if task.QueryOnly {
+			// Speculative closed-workflow delivery: no
+			// workflow-task lifecycle follows (section 7.6).
+			return nil
+		}
+	}
 	// Fresh commands from scheduled workflow code ride first
 	// (in deterministic execution order), then the terminal
 	// command when the workflow function returned. A parked
@@ -171,4 +216,17 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 		return fmt.Errorf("worker: complete: %w", cerr)
 	}
 	return nil
+}
+
+// RunQueryHandler invokes one query handler, converting a
+// panic into an error so a bad handler fails only the query
+// (section 7.6), never the worker process.
+func (w *Worker) RunQueryHandler(handler workflow.QueryHandlerFunc, input []byte) (result any, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			result = nil
+			err = fmt.Errorf("query handler panicked: %v", recovered)
+		}
+	}()
+	return handler(input)
 }

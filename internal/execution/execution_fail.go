@@ -139,6 +139,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 	}
 	if eventType == EventWorkflowTaskTimedOut {
 		attrs["timeout_type"] = TimeoutKindStartToClose
+		attrs["attempt"] = state.Attempt
 	} else {
 		attrs["attempt"] = state.Attempt
 		attrs["cause"] = cause
@@ -191,6 +192,8 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 	if eventType == EventWorkflowTaskFailed && cause == "UnhandledCommand" {
 		mutable.ClosingRetry = true
 	}
+	mutable.CompletedCleanly = false
+	mutable.FailedAttempt = state.Attempt
 	mutable.AppendEventRef(failedID, eventType)
 	mutable.AppendEventRef(scheduledID, EventWorkflowTaskScheduled)
 	encoded, err := mutable.Encode()

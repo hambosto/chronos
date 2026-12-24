@@ -81,6 +81,7 @@ func (s *Service) Terminate(ctx context.Context, tx Tx, in TerminateRequest) err
 	}
 	// Fold the terminal event into persisted mutable state.
 	if mutable, decodeErr := DecodeMutableState(row.MutableState); decodeErr == nil {
+		mutable.CompletedCleanly = false
 		mutable.AppendEventRef(in.Execution.NextEventID, eventType)
 		encoded, merr := mutable.Encode()
 		if merr != nil {

@@ -38,6 +38,10 @@ type MutableState struct {
 	Signals          []string                  `json:"signals,omitempty"`
 	SignalRequestIDs []string                  `json:"signal_request_ids,omitempty"`
 	ClosingRetry     bool                      `json:"closing_retry,omitempty"`
+	BufferedQuery    *BufferedQueryState       `json:"buffered_query,omitempty"`
+	HasCompletedTask bool                      `json:"has_completed_task,omitempty"`
+	CompletedCleanly bool                      `json:"completed_cleanly,omitempty"`
+	FailedAttempt    int32                     `json:"failed_attempt,omitempty"`
 	Activities       map[string]*ActivityState `json:"activities,omitempty"`
 	Timers           map[string]*TimerState    `json:"timers,omitempty"`
 }

@@ -258,6 +258,21 @@ type SignalOrStartRequest struct {
 	IndexedAttributes        map[string]string
 }
 
+// QueryWorkflow runs one query and returns the answer
+// payload (plain values, section 7.6).
+func (w *Wire) QueryWorkflow(ctx context.Context, namespace, workflowID, runID, queryType string, inputMetadata map[string]string, inputData []byte) (map[string]string, []byte, error) {
+	workflowClient, _ := w.Clients()
+	resp, err := workflowClient.QueryWorkflow(ctx, &chronos.QueryWorkflowRequest{
+		Namespace: namespace, WorkflowId: workflowID, RunId: runID,
+		QueryType: queryType,
+		Input:     &chronos.Payload{Metadata: inputMetadata, Data: inputData},
+	})
+	if err != nil {
+		return nil, nil, w.Translate(err)
+	}
+	return resp.GetAnswer().GetMetadata(), resp.GetAnswer().GetData(), nil
+}
+
 // SignalOrStartWorkflow signals or atomically starts and
 // signals one workflow (section 7.6); returns the run ID.
 func (w *Wire) SignalOrStartWorkflow(ctx context.Context, req SignalOrStartRequest) (string, error) {

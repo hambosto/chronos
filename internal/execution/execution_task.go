@@ -42,6 +42,10 @@ type ClaimedTask struct {
 	Attempt            int32
 	TaskTimeoutSeconds int32
 	History            []persistence.Event
+	QueryID            string
+	QueryType          string
+	QueryInput         []byte
+	QueryOnly          bool
 }
 
 // ClaimWorkflowTask runs claim attempts until one valid task is
@@ -88,6 +92,50 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 			mutable, err := DecodeMutableState(row.MutableState)
 			if err != nil {
 				return err
+			}
+			// Speculative closed-workflow query delivery
+			// (section 7.6): no WorkflowTaskStarted appends
+			// to a closed history; the queue row is consumed
+			// and the buffered query rides the delivery.
+			if row.State == StateClosed && mutable.BufferedQuery != nil {
+				attempt, err := safecast.Convert[int32](claimed.Attempt)
+				if err != nil {
+					return fmt.Errorf("execution: attempt overflow: %w", err)
+				}
+				now := tx.Now()
+				if err := tx.DeleteQueueTask(ctx, claimed.ID); err != nil {
+					return fmt.Errorf("execution: delete query task: %w", err)
+				}
+				if err := tx.RecordQueueEvent(ctx, QueueEvent{
+					NamespaceID: claimed.NamespaceID, Queue: in.Queue, Kind: KindWorkflow,
+					Event: "dispatch", At: now,
+				}); err != nil {
+					return err
+				}
+				history, err := s.LoadHistory(ctx, tx, key)
+				if err != nil {
+					return err
+				}
+				token, err := WorkflowTaskToken{
+					NamespaceID: claimed.NamespaceID, WorkflowID: claimed.WorkflowID,
+					RunID: claimed.RunID, ScheduledEventID: claimed.ScheduledEventID,
+					Attempt: attempt,
+				}.Encode()
+				if err != nil {
+					return err
+				}
+				out = ClaimedTask{
+					Token: token, NamespaceID: claimed.NamespaceID,
+					WorkflowID: claimed.WorkflowID, RunID: claimed.RunID,
+					ScheduledEventID: claimed.ScheduledEventID, StartedEventID: 0,
+					Attempt: attempt, TaskTimeoutSeconds: row.TaskTimeoutS,
+					History:    history,
+					QueryID:    mutable.BufferedQuery.QueryID,
+					QueryType:  mutable.BufferedQuery.Type,
+					QueryInput: mutable.BufferedQuery.Input,
+					QueryOnly:  true,
+				}
+				return nil
 			}
 			inFlight := mutable.WorkflowTask != nil
 			stale := row.State != StateRunning || row.Paused || inFlight
@@ -192,6 +240,11 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 				Attempt:            attempt,
 				TaskTimeoutSeconds: row.TaskTimeoutS,
 				History:            history,
+			}
+			if mutable.BufferedQuery != nil {
+				out.QueryID = mutable.BufferedQuery.QueryID
+				out.QueryType = mutable.BufferedQuery.Type
+				out.QueryInput = mutable.BufferedQuery.Input
 			}
 			return nil
 		}

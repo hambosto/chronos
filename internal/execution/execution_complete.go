@@ -255,6 +255,8 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			mutable.BufferedEvents = nil
 			mutable.WorkflowTask = nil
 			mutable.ClosingRetry = true
+			mutable.CompletedCleanly = false
+			mutable.FailedAttempt = state.Attempt
 			for _, event := range batch {
 				mutable.AppendEventRef(event.EventID, event.Type)
 			}
@@ -560,8 +562,9 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		// 73(4)); a zero-command completion with nothing
 		// flushed parks idle (e.g. signal-blocked) instead
 		// of spinning fresh tasks forever.
-		if terminal == "" && !scheduledAny && (!startedTimer || canceledTimer) && !waitingCancel &&
-			(flushedCount > 0 || len(in.Commands) > 0) {
+		willReschedule := terminal == "" && !scheduledAny && (!startedTimer || canceledTimer) && !waitingCancel &&
+			(flushedCount > 0 || len(in.Commands) > 0)
+		if willReschedule {
 			batch = append(batch, persistence.Event{
 				NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
 				RunID: decoded.RunID, EventID: nextID, Type: EventWorkflowTaskScheduled,
@@ -575,6 +578,33 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 				NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 				WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
 				ScheduledEventID: scheduledID, Attempt: state.Attempt + 1,
+				Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+			}); err != nil {
+				return err
+			}
+			if err := tx.RecordQueueEvent(ctx, QueueEvent{
+				NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
+				Event: "add", At: now,
+			}); err != nil {
+				return err
+			}
+		} else if terminal == "" && !scheduledAny && mutable.BufferedQuery != nil {
+			// A buffered query needs a carrier task once
+			// this task completes (section 7.6 dispatch
+			// after completion); nothing else schedules one.
+			batch = append(batch, persistence.Event{
+				NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
+				RunID: decoded.RunID, EventID: nextID, Type: EventWorkflowTaskScheduled,
+				Timestamp: now, Data: []byte(`{}`),
+			})
+			scheduledID := nextID
+			nextID++
+			historyLen++
+			historyBytes += 2
+			if err := tx.InsertQueueTask(ctx, QueueTask{
+				NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
+				WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
+				ScheduledEventID: scheduledID, Attempt: 1,
 				Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
 			}); err != nil {
 				return err
@@ -602,6 +632,9 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		mutable.BufferedEvents = nil
 		mutable.WorkflowTask = nil
 		mutable.ClosingRetry = false
+		mutable.HasCompletedTask = true
+		mutable.CompletedCleanly = true
+		mutable.FailedAttempt = 0
 		for _, event := range batch {
 			mutable.AppendEventRef(event.EventID, event.Type)
 		}

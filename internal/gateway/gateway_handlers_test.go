@@ -36,6 +36,11 @@ func (f FakeEngine) SignalOrStartWorkflow(_ context.Context, in execution.Signal
 	return in.Start.RunID, nil
 }
 
+// QueryWorkflow returns a fixed answer.
+func (f FakeEngine) QueryWorkflow(_ context.Context, _ execution.QueryRequest) (execution.QueryOutcome, error) {
+	return execution.QueryOutcome{AnswerData: []byte(`"ok"`)}, nil
+}
+
 // DescribeWorkflow returns a fixed description.
 func (f FakeEngine) DescribeWorkflow(_ context.Context, _ execution.DescribeRequest) (execution.Description, error) {
 	return execution.Description{HistoryLength: 2, NextEventID: 3, State: "running", Status: "running"}, nil

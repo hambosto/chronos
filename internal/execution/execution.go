@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 	"uuid"
 
@@ -78,12 +79,14 @@ type StartRequest struct {
 // (section 18a.6); persistence is reached only through its narrow
 // one-method port, inside the one transaction each operation opens.
 type Service struct {
-	persistence Persistence
+	persistence  Persistence
+	mu           sync.Mutex
+	queryWaiters map[string]chan QueryOutcome
 }
 
 // New constructs the execution service over its persistence port.
 func New(persistence Persistence) *Service {
-	return &Service{persistence: persistence}
+	return &Service{persistence: persistence, queryWaiters: map[string]chan QueryOutcome{}}
 }
 
 // NormalizeStart validates one start request and applies its

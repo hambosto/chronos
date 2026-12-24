@@ -88,3 +88,8 @@ func (a WorkerAdapter) FailWorkflowTask(ctx context.Context, in execution.FailRe
 func (a WorkerAdapter) TimeoutWorkflowTask(ctx context.Context, in execution.TimeoutRequest) error {
 	return a.Engine.TimeoutWorkflowTask(ctx, in)
 }
+
+// CompleteQueryTask records one query answer through the engine.
+func (a WorkerAdapter) CompleteQueryTask(ctx context.Context, in execution.CompleteQueryRequest) error {
+	return a.Engine.CompleteQueryTask(ctx, in)
+}
