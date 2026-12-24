@@ -207,15 +207,15 @@ func (s *Service) SignalInTx(ctx context.Context, tx Tx, row Execution, in Signa
 		previousVersion := row.DBVersion
 		row.DBVersion++
 		mutable.WorkflowTask.DBVersion = row.DBVersion
-		encoded, err := mutable.Encode()
-		if err != nil {
-			return row, err
+		encoded, encodeErr := mutable.Encode()
+		if encodeErr != nil {
+			return row, encodeErr
 		}
 		row.MutableState = encoded
-		if err := tx.UpdateExecution(ctx, Write{
+		if encodeErr := tx.UpdateExecution(ctx, Write{
 			Row: row, ExpectedDBVersion: previousVersion,
-		}); err != nil {
-			return row, err
+		}); encodeErr != nil {
+			return row, encodeErr
 		}
 		return row, nil
 	}
@@ -240,19 +240,19 @@ func (s *Service) SignalInTx(ctx context.Context, tx Tx, row Execution, in Signa
 			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 			EventID: nextID, Type: EventWorkflowTaskScheduled, Timestamp: now, Data: []byte(`{}`),
 		})
-		if err := tx.InsertQueueTask(ctx, QueueTask{
+		if insertErr := tx.InsertQueueTask(ctx, QueueTask{
 			NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 			WorkflowID: row.WorkflowID, RunID: row.RunID,
 			ScheduledEventID: nextID, Attempt: 1,
 			Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
-		}); err != nil {
-			return row, err
+		}); insertErr != nil {
+			return row, insertErr
 		}
-		if err := tx.RecordQueueEvent(ctx, QueueEvent{
+		if recordErr := tx.RecordQueueEvent(ctx, QueueEvent{
 			NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 			Event: "add", At: now,
-		}); err != nil {
-			return row, err
+		}); recordErr != nil {
+			return row, recordErr
 		}
 		mutable.AppendEventRef(nextID, EventWorkflowTaskScheduled)
 		nextID++
@@ -260,8 +260,8 @@ func (s *Service) SignalInTx(ctx context.Context, tx Tx, row Execution, in Signa
 		historyBytes += 2
 		scheduled = true
 	}
-	if err := tx.AppendEvents(ctx, batch); err != nil {
-		return row, err
+	if appendErr := tx.AppendEvents(ctx, batch); appendErr != nil {
+		return row, appendErr
 	}
 	previousVersion := row.DBVersion
 	row.DBVersion++

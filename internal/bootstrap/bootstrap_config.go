@@ -83,8 +83,8 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 		return nil, fmt.Errorf("bootstrap: logger: %w", err)
 	}
 	registry := observability.NewRegistry()
-	if err := observability.RegisterBuildInfo(registry); err != nil {
-		return nil, fmt.Errorf("bootstrap: metrics: %w", err)
+	if buildErr := observability.RegisterBuildInfo(registry); buildErr != nil {
+		return nil, fmt.Errorf("bootstrap: metrics: %w", buildErr)
 	}
 	p, err := pool.Open(ctx, pool.Options{
 		DSN: cfg.Persistence.DSN, MaxConns: cfg.Persistence.MaxConns,
@@ -96,9 +96,9 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrDatabaseUnavailable, err)
 	}
-	if _, _, err := p.Migrate(ctx); err != nil {
+	if _, _, migrateErr := p.Migrate(ctx); migrateErr != nil {
 		_ = p.Close() //nolint:errcheck // best-effort cleanup on the migrate failure path
-		return nil, fmt.Errorf("bootstrap: migrate: %w", err)
+		return nil, fmt.Errorf("bootstrap: migrate: %w", migrateErr)
 	}
 	ginModeOnce.Do(func() { gin.SetMode(gin.ReleaseMode) })
 	rest := gin.New()
@@ -116,9 +116,9 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 	// keys exist, mint one admin key scoped to every namespace. The
 	// plaintext comes from CHRONOS_BOOTSTRAP_ADMIN_KEY when set,
 	// otherwise it is minted and printed once to stderr.
-	if err := SeedBootstrapAdminKey(ctx, authService); err != nil {
+	if seedErr := SeedBootstrapAdminKey(ctx, authService); seedErr != nil {
 		_ = p.Close() //nolint:errcheck // cleanup on seed failure
-		return nil, fmt.Errorf("bootstrap: admin key: %w", err)
+		return nil, fmt.Errorf("bootstrap: admin key: %w", seedErr)
 	}
 	adminService := administration.New(AdministrationTransactor{Bundle: bundle})
 	engineService := execution.New(ExecutionTransactor{Bundle: bundle})

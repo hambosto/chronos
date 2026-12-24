@@ -70,13 +70,13 @@ func (s *Service) RequestCancelActivityState(
 			Type: EventActivityCancelRequested, Data: data,
 		})
 		mutable.WorkflowTask.DBVersion = row.DBVersion
-		encoded, err := mutable.Encode()
-		if err != nil {
-			return false, err
+		encoded, encodeErr := mutable.Encode()
+		if encodeErr != nil {
+			return false, encodeErr
 		}
 		row.MutableState = encoded
-		if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
-			return false, err
+		if encodeErr := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); encodeErr != nil {
+			return false, encodeErr
 		}
 		return true, nil
 	}
@@ -99,22 +99,22 @@ func (s *Service) RequestCancelActivityState(
 			Timestamp: now, Data: []byte("{}"),
 		},
 	}
-	if err := tx.AppendEvents(ctx, batch); err != nil {
-		return false, err
+	if appendErr := tx.AppendEvents(ctx, batch); appendErr != nil {
+		return false, appendErr
 	}
-	if err := tx.InsertQueueTask(ctx, QueueTask{
+	if insertErr := tx.InsertQueueTask(ctx, QueueTask{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: scheduledID, Attempt: 1,
 		Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
-	}); err != nil {
-		return false, err
+	}); insertErr != nil {
+		return false, insertErr
 	}
-	if err := tx.RecordQueueEvent(ctx, QueueEvent{
+	if recordErr := tx.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		Event: "add", At: now,
-	}); err != nil {
-		return false, err
+	}); recordErr != nil {
+		return false, recordErr
 	}
 	mutable.AppendEventRef(scheduledID, EventWorkflowTaskScheduled)
 	row.NextEventID = scheduledID + 1

@@ -170,8 +170,8 @@ func TestNamespaceAndAdminHandlerContracts(t *testing.T) {
 	// Non-system key cannot register namespaces (cluster-scoped).
 	plainCtx := context.WithValue(t.Context(), gateway.VerifiedKeyContextKey{},
 		gateway.VerifiedKey{Name: "w", Role: "writer", Namespaces: []string{"team-x"}})
-	if _, err := nsHandler.RegisterNamespace(plainCtx, &chronos.RegisterNamespaceRequest{Name: "team-y"}); connect.CodeOf(err) != connect.CodePermissionDenied {
-		t.Errorf("non-system register code = %v, want PermissionDenied", connect.CodeOf(err))
+	if _, registerErr := nsHandler.RegisterNamespace(plainCtx, &chronos.RegisterNamespaceRequest{Name: "team-y"}); connect.CodeOf(registerErr) != connect.CodePermissionDenied {
+		t.Errorf("non-system register code = %v, want PermissionDenied", connect.CodeOf(registerErr))
 	}
 	admin := gateway.AdminHandler{Auth: FakeAPIKeys{}}
 	created, err := admin.CreateApiKey(sysCtx, &chronos.CreateApiKeyRequest{

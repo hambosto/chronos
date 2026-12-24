@@ -66,12 +66,12 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() {
-		if err := p.Close(); err != nil {
-			t.Errorf("Close: %v", err)
+		if closeErr := p.Close(); closeErr != nil {
+			t.Errorf("Close: %v", closeErr)
 		}
 	}()
-	if _, _, err := p.Migrate(ctx); err != nil {
-		t.Fatal(err)
+	if _, _, migrateErr := p.Migrate(ctx); migrateErr != nil {
+		t.Fatal(migrateErr)
 	}
 	bundle := repository.New(p.PGX())
 	nsID := uuid.NewV7()
@@ -82,11 +82,11 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 		if !ok {
 			return errWrongTx
 		}
-		if err := repos.Namespaces.Insert(ctx, namespace.InsertParams{
+		if insertErr := repos.Namespaces.Insert(ctx, namespace.InsertParams{
 			ID: nsID, Name: "ns-" + nsID.String(), RetentionSeconds: 259200,
 			CreatedAt: repos.Now(),
-		}); err != nil {
-			return err
+		}); insertErr != nil {
+			return insertErr
 		}
 		return repos.Executions.InsertRow(ctx, execution.Execution{
 			NamespaceID: nsID, WorkflowID: "wf", RunID: runID, Kind: "workflow",
@@ -106,26 +106,26 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 	for range workers {
 		wg.Go(func() {
 			for range 100 {
-				err := bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
+				transactErr := bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 					repos, ok := tx.(repository.Repositories)
 					if !ok {
 						return errWrongTx
 					}
-					row, err := repos.LockExecution(ctx, key)
-					if err != nil {
-						return err
+					row, lockErr := repos.LockExecution(ctx, key)
+					if lockErr != nil {
+						return lockErr
 					}
 					row.DBVersion++
 					return repos.UpdateExecution(ctx, execution.Write{
 						Row: row, ExpectedDBVersion: row.DBVersion - 1,
 					})
 				})
-				if err == nil {
+				if transactErr == nil {
 					succeeded.Add(1)
 					return
 				}
-				if !errors.Is(err, persistence.ErrVersionConflict) {
-					t.Errorf("transact: %v", err)
+				if !errors.Is(transactErr, persistence.ErrVersionConflict) {
+					t.Errorf("transact: %v", transactErr)
 					return
 				}
 			}
@@ -142,9 +142,9 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 		if !ok {
 			return errWrongTx
 		}
-		row, err := repos.ExecutionSnapshot(ctx, key)
-		if err != nil {
-			return err
+		row, snapshotErr := repos.ExecutionSnapshot(ctx, key)
+		if snapshotErr != nil {
+			return snapshotErr
 		}
 		finalVersion = row.DBVersion
 		return nil

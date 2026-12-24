@@ -90,11 +90,11 @@ func TestGatewayContracts(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Errorf("JSON health status = %d, want 200", resp.StatusCode)
 	}
-	if _, err := io.Copy(io.Discard, resp.Body); err != nil {
-		t.Fatal(err)
+	if _, discardErr := io.Copy(io.Discard, resp.Body); discardErr != nil {
+		t.Fatal(discardErr)
 	}
-	if err := resp.Body.Close(); err != nil {
-		t.Fatal(err)
+	if closeErr := resp.Body.Close(); closeErr != nil {
+		t.Fatal(closeErr)
 	}
 
 	// Missing auth must be rejected before the handler.
@@ -110,11 +110,11 @@ func TestGatewayContracts(t *testing.T) {
 	if resp2.StatusCode != http.StatusUnauthorized {
 		t.Errorf("unauthenticated status = %d, want 401", resp2.StatusCode)
 	}
-	if _, err := io.Copy(io.Discard, resp2.Body); err != nil {
-		t.Fatal(err)
+	if _, discardErr := io.Copy(io.Discard, resp2.Body); discardErr != nil {
+		t.Fatal(discardErr)
 	}
-	if err := resp2.Body.Close(); err != nil {
-		t.Fatal(err)
+	if closeErr := resp2.Body.Close(); closeErr != nil {
+		t.Fatal(closeErr)
 	}
 
 	// gRPC-Web codec: same handler, web content type (framed binary;
@@ -132,11 +132,11 @@ func TestGatewayContracts(t *testing.T) {
 	if resp3.StatusCode != http.StatusOK {
 		t.Errorf("gRPC-Web health status = %d, want 200", resp3.StatusCode)
 	}
-	if _, err := io.Copy(io.Discard, resp3.Body); err != nil {
-		t.Fatal(err)
+	if _, discardErr := io.Copy(io.Discard, resp3.Body); discardErr != nil {
+		t.Fatal(discardErr)
 	}
-	if err := resp3.Body.Close(); err != nil {
-		t.Fatal(err)
+	if closeErr := resp3.Body.Close(); closeErr != nil {
+		t.Fatal(closeErr)
 	}
 
 	// Typed detail round-trips through the error type (section 8:
@@ -156,8 +156,8 @@ func TestGatewayContracts(t *testing.T) {
 		t.Errorf("details = %d, want 1", len(detailErr.Details()))
 	} else {
 		var failure chronos.WorkflowExecutionAlreadyStartedFailure
-		if err := proto.Unmarshal(detailErr.Details()[0].Value, &failure); err != nil {
-			t.Fatalf("detail unmarshal: %v", err)
+		if unmarshalErr := proto.Unmarshal(detailErr.Details()[0].Value, &failure); unmarshalErr != nil {
+			t.Fatalf("detail unmarshal: %v", unmarshalErr)
 		}
 		if failure.GetWorkflowId() != "wf-1" {
 			t.Errorf("detail workflow_id = %q, want wf-1", failure.GetWorkflowId())

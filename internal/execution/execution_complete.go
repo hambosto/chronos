@@ -84,20 +84,20 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 	var wakeIDs []string
 	var wakeOutcomes []UpdateOutcome
 	err = s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, err := tx.LockExecution(ctx, Key{
+		row, lockErr := tx.LockExecution(ctx, Key{
 			NamespaceID: decoded.NamespaceID,
 			WorkflowID:  decoded.WorkflowID,
 			RunID:       decoded.RunID,
 		})
-		if err != nil {
-			if errors.Is(err, persistence.ErrNoRows) {
+		if lockErr != nil {
+			if errors.Is(lockErr, persistence.ErrNoRows) {
 				return ErrStaleToken
 			}
-			return fmt.Errorf("execution: lock execution: %w", err)
+			return fmt.Errorf("execution: lock execution: %w", lockErr)
 		}
-		state, err := s.LockedWorkflowTask(row)
-		if err != nil {
-			return err
+		state, lockErr := s.LockedWorkflowTask(row)
+		if lockErr != nil {
+			return lockErr
 		}
 		if state.ScheduledEventID != decoded.ScheduledEventID ||
 			state.Attempt != decoded.Attempt || row.DBVersion != state.DBVersion {
@@ -107,15 +107,15 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			return ErrStaleToken
 		}
 		now := tx.Now()
-		mutable, err := DecodeMutableState(row.MutableState)
-		if err != nil {
-			return err
+		mutable, lockErr := DecodeMutableState(row.MutableState)
+		if lockErr != nil {
+			return lockErr
 		}
 		// Validate the full command batch before appending any
 		// event, so a bad command aborts with no partial history.
-		validated, err := s.ValidateCommands(ctx, tx, decoded.NamespaceID, in.Commands, mutable)
-		if err != nil {
-			return err
+		validated, lockErr := s.ValidateCommands(ctx, tx, decoded.NamespaceID, in.Commands, mutable)
+		if lockErr != nil {
+			return lockErr
 		}
 		terminal := validated.Terminal
 		// Signal-while-closing (section 7.2.6/7.6): a signal
@@ -130,11 +130,11 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			return s.ApplyUnhandledClosing(ctx, tx, row, &mutable, decoded, state, now)
 		}
 		completedEventID := row.NextEventID
-		completedData, err := json.Marshal(struct {
+		completedData, lockErr := json.Marshal(struct {
 			ScheduledEventID int64 `json:"scheduled_event_id"`
 		}{ScheduledEventID: decoded.ScheduledEventID}, json.Deterministic(true))
-		if err != nil {
-			return fmt.Errorf("execution: completed data: %w", err)
+		if lockErr != nil {
+			return fmt.Errorf("execution: completed data: %w", lockErr)
 		}
 		batch := []persistence.Event{{
 			NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
@@ -176,25 +176,25 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			historyBytes += int64(len(data))
 		}
 		var notifyQueues map[string]bool
-		batch, nextID, historyLen, historyBytes, notifyQueues, err = s.ApplyCommands(ctx, tx, row, &mutable, in.Commands, validated, batch, nextID, historyLen, historyBytes, now, completedEventID)
-		if err != nil {
-			return err
+		batch, nextID, historyLen, historyBytes, notifyQueues, lockErr = s.ApplyCommands(ctx, tx, row, &mutable, in.Commands, validated, batch, nextID, historyLen, historyBytes, now, completedEventID)
+		if lockErr != nil {
+			return lockErr
 		}
 		// UpdateResponse outcomes append after terminal events
 		// (section 7.6): accepted appends UpdateAccepted and
 		// records acceptance; completed appends UpdateCompleted
 		// with its outcome; a rejection writes no event.
-		batch, nextID, historyLen, historyBytes, err = s.ApplyUpdateResponses(row, &mutable, validated, batch, nextID, historyLen, historyBytes, now, completedEventID, &wakeIDs, &wakeOutcomes)
-		if err != nil {
-			return err
+		batch, nextID, historyLen, historyBytes, lockErr = s.ApplyUpdateResponses(row, &mutable, validated, batch, nextID, historyLen, historyBytes, now, completedEventID, &wakeIDs, &wakeOutcomes)
+		if lockErr != nil {
+			return lockErr
 		}
 		closeStatus := terminal
-		batch, nextID, historyLen, historyBytes, err = s.ScheduleNextTask(ctx, tx, row, &mutable, decoded, state, validated, flushedCount, len(in.Commands), now, batch, nextID, historyLen, historyBytes)
-		if err != nil {
-			return err
+		batch, nextID, historyLen, historyBytes, lockErr = s.ScheduleNextTask(ctx, tx, row, &mutable, decoded, state, validated, flushedCount, len(in.Commands), now, batch, nextID, historyLen, historyBytes)
+		if lockErr != nil {
+			return lockErr
 		}
-		if err := tx.AppendEvents(ctx, batch); err != nil {
-			return err
+		if appendErr := tx.AppendEvents(ctx, batch); appendErr != nil {
+			return appendErr
 		}
 		previousVersion := row.DBVersion
 		row.DBVersion++
@@ -217,27 +217,27 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		for _, event := range batch {
 			mutable.AppendEventRef(event.EventID, event.Type)
 		}
-		encoded, err := mutable.Encode()
-		if err != nil {
-			return err
+		encoded, lockErr := mutable.Encode()
+		if lockErr != nil {
+			return lockErr
 		}
 		row.MutableState = encoded
-		if err := tx.UpdateExecution(ctx, Write{
+		if lockErr := tx.UpdateExecution(ctx, Write{
 			Row: row, ExpectedDBVersion: previousVersion,
-		}); err != nil {
-			return err
+		}); lockErr != nil {
+			return lockErr
 		}
-		if err := s.SyncCatalog(ctx, tx, CatalogKey{
+		if lockErr := s.SyncCatalog(ctx, tx, CatalogKey{
 			NamespaceID: decoded.NamespaceID, RunID: decoded.RunID,
-		}, historyLen, historyBytes, closeStatus, closeTimePtr); err != nil {
-			return err
+		}, historyLen, historyBytes, closeStatus, closeTimePtr); lockErr != nil {
+			return lockErr
 		}
 		// Annotations/indexed attributes ride the same
 		// transaction (section 7.6): rewrite the catalog
 		// columns from mutable state when this batch touched
 		// them (X07).
-		if err := s.SyncCatalogAttributes(ctx, tx, decoded.NamespaceID, decoded.RunID, &mutable, len(validated.AnnotationMods) > 0, len(validated.IndexedUpserts) > 0); err != nil {
-			return err
+		if lockErr := s.SyncCatalogAttributes(ctx, tx, decoded.NamespaceID, decoded.RunID, &mutable, len(validated.AnnotationMods) > 0, len(validated.IndexedUpserts) > 0); lockErr != nil {
+			return lockErr
 		}
 		if closeStatus != "" {
 			// Terminal cleanup queues close outcomes for
@@ -245,12 +245,12 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			// (section 7.6); wakes fire after commit.
 			return s.ResolveAfterComplete(ctx, tx, row, &mutable, decoded, closeStatus, &wakeIDs, &wakeOutcomes)
 		}
-		if err := tx.NotifyTasks(ctx, row.TaskQueue); err != nil {
-			return err
+		if lockErr := tx.NotifyTasks(ctx, row.TaskQueue); lockErr != nil {
+			return lockErr
 		}
 		for queue := range notifyQueues {
-			if err := tx.NotifyTasks(ctx, queue); err != nil {
-				return err
+			if lockErr := tx.NotifyTasks(ctx, queue); lockErr != nil {
+				return lockErr
 			}
 		}
 		return nil

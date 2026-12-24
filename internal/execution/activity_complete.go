@@ -166,15 +166,15 @@ func (s *Service) AppendActivityTerminal(
 	})
 	nextID++
 	delete(mutable.Activities, key)
-	if err := tx.DeleteActivityQueueTaskByScheduled(ctx, Key{
+	if deleteErr := tx.DeleteActivityQueueTaskByScheduled(ctx, Key{
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-	}, act.ScheduledEventID); err != nil {
-		return fmt.Errorf("execution: delete activity queue row: %w", err)
+	}, act.ScheduledEventID); deleteErr != nil {
+		return fmt.Errorf("execution: delete activity queue row: %w", deleteErr)
 	}
-	if err := tx.DeleteActivityTimers(ctx, Key{
+	if deleteErr := tx.DeleteActivityTimers(ctx, Key{
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-	}, act.ScheduledEventID); err != nil {
-		return fmt.Errorf("execution: delete activity timers: %w", err)
+	}, act.ScheduledEventID); deleteErr != nil {
+		return fmt.Errorf("execution: delete activity timers: %w", deleteErr)
 	}
 	previousVersion := row.DBVersion
 	row.DBVersion++
@@ -185,15 +185,15 @@ func (s *Service) AppendActivityTerminal(
 			})
 		}
 		mutable.WorkflowTask.DBVersion = row.DBVersion
-		encoded, err := mutable.Encode()
-		if err != nil {
-			return err
+		encoded, encodeErr := mutable.Encode()
+		if encodeErr != nil {
+			return encodeErr
 		}
 		row.MutableState = encoded
 		return tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion})
 	}
-	if err := tx.AppendEvents(ctx, events); err != nil {
-		return err
+	if appendErr := tx.AppendEvents(ctx, events); appendErr != nil {
+		return appendErr
 	}
 	for _, event := range events {
 		mutable.AppendEventRef(event.EventID, event.Type)
@@ -201,30 +201,30 @@ func (s *Service) AppendActivityTerminal(
 		row.HistoryBytes += int64(len(event.Data))
 	}
 	workflowScheduledID := nextID
-	if err := tx.AppendEvents(ctx, []persistence.Event{{
+	if appendErr := tx.AppendEvents(ctx, []persistence.Event{{
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 		EventID: workflowScheduledID, Type: EventWorkflowTaskScheduled,
 		Timestamp: now, Data: []byte("{}"),
-	}}); err != nil {
-		return err
+	}}); appendErr != nil {
+		return appendErr
 	}
 	mutable.AppendEventRef(workflowScheduledID, EventWorkflowTaskScheduled)
 	row.HistoryLength++
 	row.HistoryBytes += 2
 	nextID++
-	if err := tx.InsertQueueTask(ctx, QueueTask{
+	if insertErr := tx.InsertQueueTask(ctx, QueueTask{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: workflowScheduledID, Attempt: 1,
 		Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
-	}); err != nil {
-		return err
+	}); insertErr != nil {
+		return insertErr
 	}
-	if err := tx.RecordQueueEvent(ctx, QueueEvent{
+	if recordErr := tx.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		Event: "add", At: now,
-	}); err != nil {
-		return err
+	}); recordErr != nil {
+		return recordErr
 	}
 	encoded, err := mutable.Encode()
 	if err != nil {

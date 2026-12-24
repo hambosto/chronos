@@ -42,16 +42,16 @@ func (s *Service) ApplyTimerFired(
 			Type: EventTimerFired, Data: data,
 		})
 		mutable.WorkflowTask.DBVersion = row.DBVersion
-		encoded, err := mutable.Encode()
-		if err != nil {
-			return err
+		encoded, encodeErr := mutable.Encode()
+		if encodeErr != nil {
+			return encodeErr
 		}
 		row.MutableState = encoded
 		return tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion})
 	}
 	firedID := row.NextEventID
 	workflowScheduledID := firedID + 1
-	if err := tx.AppendEvents(ctx, []persistence.Event{
+	if appendErr := tx.AppendEvents(ctx, []persistence.Event{
 		{
 			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 			EventID: firedID, Type: EventTimerFired, Timestamp: now, Data: data,
@@ -61,27 +61,27 @@ func (s *Service) ApplyTimerFired(
 			EventID: workflowScheduledID, Type: EventWorkflowTaskScheduled,
 			Timestamp: now, Data: []byte("{}"),
 		},
-	}); err != nil {
-		return err
+	}); appendErr != nil {
+		return appendErr
 	}
 	mutable.AppendEventRef(firedID, EventTimerFired)
 	mutable.AppendEventRef(workflowScheduledID, EventWorkflowTaskScheduled)
 	row.HistoryLength += 2
 	row.HistoryBytes += int64(len(data)) + 2
 	nextID := workflowScheduledID + 1
-	if err := tx.InsertQueueTask(ctx, QueueTask{
+	if insertErr := tx.InsertQueueTask(ctx, QueueTask{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: workflowScheduledID, Attempt: 1,
 		Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
-	}); err != nil {
-		return err
+	}); insertErr != nil {
+		return insertErr
 	}
-	if err := tx.RecordQueueEvent(ctx, QueueEvent{
+	if recordErr := tx.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		Event: "add", At: now,
-	}); err != nil {
-		return err
+	}); recordErr != nil {
+		return recordErr
 	}
 	encoded, err := mutable.Encode()
 	if err != nil {

@@ -47,12 +47,12 @@ func (s *Service) RecordHeartbeat(ctx context.Context, in HeartbeatRequest) (Hea
 	}
 	var response HeartbeatResponse
 	err = s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, act, mutable, _, err := s.LockedActivity(ctx, tx, decoded)
-		if err != nil {
-			return err
+		row, act, mutable, _, lockErr := s.LockedActivity(ctx, tx, decoded)
+		if lockErr != nil {
+			return lockErr
 		}
-		response, err = s.ApplyHeartbeat(ctx, tx, row, mutable, act, in.Details)
-		return err
+		response, lockErr = s.ApplyHeartbeat(ctx, tx, row, mutable, act, in.Details)
+		return lockErr
 	})
 	if err != nil {
 		return HeartbeatResponse{}, err

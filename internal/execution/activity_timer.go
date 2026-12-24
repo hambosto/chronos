@@ -108,8 +108,8 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 			}
 			return fmt.Errorf("execution: lock timer execution: %w", err)
 		}
-		if err := tx.DeleteTimerTask(ctx, timer.ID); err != nil {
-			return fmt.Errorf("execution: delete timer task: %w", err)
+		if deleteErr := tx.DeleteTimerTask(ctx, timer.ID); deleteErr != nil {
+			return fmt.Errorf("execution: delete timer task: %w", deleteErr)
 		}
 		if row.State == StateClosed {
 			return nil

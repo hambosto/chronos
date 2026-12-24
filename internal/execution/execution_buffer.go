@@ -40,7 +40,7 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, in BufferRequest)
 			}
 			return fmt.Errorf("execution: lock execution: %w", err)
 		}
-		if _, err := s.LockedWorkflowTask(row); err != nil {
+		if _, lockTaskErr := s.LockedWorkflowTask(row); lockTaskErr != nil {
 			return ErrNoWorkflowTask
 		}
 		mutable, err := DecodeMutableState(row.MutableState)
@@ -50,8 +50,8 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, in BufferRequest)
 		// Validate the payload is JSON (buffering must not store
 		// corrupt data that completion would later flush).
 		var compacted jsontext.Value
-		if err := json.Unmarshal(in.Data, &compacted); err != nil {
-			return fmt.Errorf("execution: buffer data: %w", err)
+		if unmarshalErr := json.Unmarshal(in.Data, &compacted); unmarshalErr != nil {
+			return fmt.Errorf("execution: buffer data: %w", unmarshalErr)
 		}
 		mutable.BufferedEvents = append(mutable.BufferedEvents, BufferedEvent{
 			Type: in.EventType, Data: compacted,

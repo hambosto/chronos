@@ -162,22 +162,22 @@ func TestServerHandlerWithPool(t *testing.T) {
 	ts := httptest.NewServer(server.Handler())
 	defer ts.Close()
 	for _, path := range []string{"/health", "/ready"} {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+path, http.NoBody)
-		if err != nil {
-			t.Fatal(err)
+		req, requestErr := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+path, http.NoBody)
+		if requestErr != nil {
+			t.Fatal(requestErr)
 		}
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
+		resp, requestErr := http.DefaultClient.Do(req)
+		if requestErr != nil {
+			t.Fatal(requestErr)
 		}
 		if resp.StatusCode != http.StatusOK {
 			t.Errorf("%s status = %d, want 200", path, resp.StatusCode)
 		}
-		if _, err := io.Copy(io.Discard, resp.Body); err != nil {
-			t.Fatal(err)
+		if _, requestErr := io.Copy(io.Discard, resp.Body); requestErr != nil {
+			t.Fatal(requestErr)
 		}
-		if err := resp.Body.Close(); err != nil {
-			t.Fatal(err)
+		if requestErr := resp.Body.Close(); requestErr != nil {
+			t.Fatal(requestErr)
 		}
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, ts.URL+"/chronos.HealthService/Check", strings.NewReader(`{"service":""}`))
