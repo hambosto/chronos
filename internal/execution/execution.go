@@ -373,7 +373,7 @@ func (s *Service) StartInTx(ctx context.Context, tx Tx, req StartRequest) (uuid.
 			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
 			Kind: KindWorkflow, WorkflowType: req.WorkflowType, TaskQueue: req.TaskQueue,
 			State: StateRunning, Status: StatusRunning, Paused: false,
-			NextEventID: 3, DbVersion: 1,
+			NextEventID: 3, DBVersion: 1,
 			ExecutionTimeoutS: execTimeoutPtr, RunTimeoutS: runTimeoutPtr, TaskTimeoutS: taskTimeout,
 			Attempt: 1, FirstRunID: req.RunID, Annotations: annotationsJSON,
 			IndexedAttributes: indexedJSON, PriorityKey: 3,

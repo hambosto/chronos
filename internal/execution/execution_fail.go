@@ -26,7 +26,7 @@ type WorkflowTaskState struct {
 	ScheduledEventID int64   `json:"scheduled_event_id"`
 	StartedEventID   int64   `json:"started_event_id"`
 	Attempt          int32   `json:"attempt"`
-	DbVersion        int64   `json:"db_version"`
+	DBVersion        int64   `json:"db_version"`
 	TimeoutSeconds   float64 `json:"timeout_seconds"`
 }
 
@@ -60,7 +60,7 @@ func (s *Service) FailWorkflowTask(ctx context.Context, in FailRequest) error {
 			return err
 		}
 		if state.ScheduledEventID != decoded.ScheduledEventID ||
-			state.Attempt != decoded.Attempt || row.DbVersion != state.DbVersion {
+			state.Attempt != decoded.Attempt || row.DBVersion != state.DBVersion {
 			return ErrStaleToken
 		}
 		if state.Attempt > 1 && in.Cause != "UnhandledCommand" {
@@ -183,8 +183,8 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 	}); err != nil {
 		return err
 	}
-	previousVersion := row.DbVersion
-	row.DbVersion++
+	previousVersion := row.DBVersion
+	row.DBVersion++
 	row.NextEventID = scheduledID + 1
 	row.HistoryLength += 2
 	row.HistoryBytes += int64(len(data)) + 2
@@ -202,7 +202,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 	}
 	row.MutableState = encoded
 	if err := tx.UpdateExecution(ctx, Write{
-		Row: row, ExpectedDbVersion: previousVersion,
+		Row: row, ExpectedDBVersion: previousVersion,
 	}); err != nil {
 		return err
 	}

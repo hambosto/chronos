@@ -32,7 +32,7 @@ var ErrInvalidCommand = errors.New("execution: invalid workflow task command")
 type CompleteRequest struct {
 	Token             []byte
 	Commands          []Command
-	ExpectedDbVersion int64
+	ExpectedDBVersion int64
 }
 
 // Command is one worker command in a completion batch (Appendix
@@ -100,10 +100,10 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 			return err
 		}
 		if state.ScheduledEventID != decoded.ScheduledEventID ||
-			state.Attempt != decoded.Attempt || row.DbVersion != state.DbVersion {
+			state.Attempt != decoded.Attempt || row.DBVersion != state.DBVersion {
 			return ErrStaleToken
 		}
-		if in.ExpectedDbVersion > 0 && in.ExpectedDbVersion != row.DbVersion {
+		if in.ExpectedDBVersion > 0 && in.ExpectedDBVersion != row.DBVersion {
 			return ErrStaleToken
 		}
 		now := tx.Now()
@@ -196,8 +196,8 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		if err := tx.AppendEvents(ctx, batch); err != nil {
 			return err
 		}
-		previousVersion := row.DbVersion
-		row.DbVersion++
+		previousVersion := row.DBVersion
+		row.DBVersion++
 		row.NextEventID = nextID
 		row.HistoryLength = historyLen
 		row.HistoryBytes = historyBytes
@@ -223,7 +223,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 		}
 		row.MutableState = encoded
 		if err := tx.UpdateExecution(ctx, Write{
-			Row: row, ExpectedDbVersion: previousVersion,
+			Row: row, ExpectedDBVersion: previousVersion,
 		}); err != nil {
 			return err
 		}

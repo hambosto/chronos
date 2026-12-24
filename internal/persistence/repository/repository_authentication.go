@@ -21,7 +21,7 @@ import (
 
 // InsertKey stores one API key row (hash + prefix only, never plaintext).
 func (r Repositories) InsertKey(ctx context.Context, in authentication.StoredKey) error {
-	return r.ApiKeys.Insert(ctx, query.InsertAPIKeyParams{
+	return r.APIKeys.Insert(ctx, query.InsertAPIKeyParams{
 		ID: in.ID, Name: in.Name, KeyHash: in.KeyHash, Prefix: in.Prefix,
 		Role: in.Role, Namespaces: in.Namespaces, ExpiresAt: in.ExpiresAt,
 		CreatedAt: in.CreatedAt, RevokedAt: in.RevokedAt,
@@ -30,7 +30,7 @@ func (r Repositories) InsertKey(ctx context.Context, in authentication.StoredKey
 
 // KeyByHash returns the key row for a stored hash.
 func (r Repositories) KeyByHash(ctx context.Context, hash string) (authentication.StoredKey, error) {
-	row, err := r.ApiKeys.GetByHash(ctx, hash)
+	row, err := r.APIKeys.GetByHash(ctx, hash)
 	if err != nil {
 		if errors.Is(err, persistence.ErrNoRows) {
 			return authentication.StoredKey{}, authentication.ErrInvalidKey
@@ -45,7 +45,7 @@ func (r Repositories) KeyByHash(ctx context.Context, hash string) (authenticatio
 
 // Keys returns key rows newest-first, capped at limit.
 func (r Repositories) Keys(ctx context.Context, limit int32) ([]authentication.StoredKey, error) {
-	rows, err := r.ApiKeys.List(ctx, limit)
+	rows, err := r.APIKeys.List(ctx, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +58,7 @@ func (r Repositories) Keys(ctx context.Context, limit int32) ([]authentication.S
 
 // RevokeKey marks the named key revoked.
 func (r Repositories) RevokeKey(ctx context.Context, name string, at time.Time) error {
-	if err := r.ApiKeys.RevokeByName(ctx, name, at); err != nil {
+	if err := r.APIKeys.RevokeByName(ctx, name, at); err != nil {
 		if errors.Is(err, apikey.ErrNotFound) {
 			return authentication.ErrInvalidKey
 		}

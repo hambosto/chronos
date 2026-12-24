@@ -91,7 +91,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 		return repos.Executions.InsertRow(ctx, execution.Execution{
 			NamespaceID: nsID, WorkflowID: "wf", RunID: runID, Kind: "workflow",
 			WorkflowType: "T", TaskQueue: "q", State: "running", Status: "running",
-			Paused: false, NextEventID: 1, DbVersion: 0, TaskTimeoutS: 10,
+			Paused: false, NextEventID: 1, DBVersion: 0, TaskTimeoutS: 10,
 			Attempt: 1, FirstRunID: runID, PriorityKey: 3,
 			MutableState: []byte("{}"), HistoryLength: 0, HistoryBytes: 0,
 			Version: 0, StartTime: repos.Now(),
@@ -115,9 +115,9 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 					if err != nil {
 						return err
 					}
-					row.DbVersion++
+					row.DBVersion++
 					return repos.UpdateExecution(ctx, execution.Write{
-						Row: row, ExpectedDbVersion: row.DbVersion - 1,
+						Row: row, ExpectedDBVersion: row.DBVersion - 1,
 					})
 				})
 				if err == nil {
@@ -146,7 +146,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		finalVersion = row.DbVersion
+		finalVersion = row.DBVersion
 		return nil
 	})
 	if err != nil {

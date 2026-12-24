@@ -31,7 +31,7 @@ func TestMain(m *testing.M) {
 func TestReplayHelloWorld(t *testing.T) {
 	t.Parallel()
 	replayer := worker.NewWorkflowReplayer()
-	if err := replayer.RegisterWorkflow("Hello", func(ctx workflow.Context, input any) (any, error) {
+	if err := replayer.RegisterWorkflow("Hello", func(_ workflow.Context, input any) (any, error) {
 		text, typeOK := input.(string)
 		if !typeOK {
 			text = fmt.Sprint(input)
@@ -53,7 +53,7 @@ func TestReplayHelloWorld(t *testing.T) {
 func TestReplayNonDeterminism(t *testing.T) {
 	t.Parallel()
 	replayer := worker.NewWorkflowReplayer()
-	if err := replayer.RegisterWorkflow("Hello", func(ctx workflow.Context, input any) (any, error) {
+	if err := replayer.RegisterWorkflow("Hello", func(_ workflow.Context, _ any) (any, error) {
 		return "goodbye world", nil // changed result
 	}); err != nil {
 		t.Fatal(err)
@@ -97,7 +97,7 @@ func TestReplayUnknownWorkflow(t *testing.T) {
 func TestReplayFailureMatch(t *testing.T) {
 	t.Parallel()
 	replayer := worker.NewWorkflowReplayer()
-	if err := replayer.RegisterWorkflow("Boom", func(ctx workflow.Context, input any) (any, error) {
+	if err := replayer.RegisterWorkflow("Boom", func(_ workflow.Context, _ any) (any, error) {
 		return nil, errKaboom
 	}); err != nil {
 		t.Fatal(err)

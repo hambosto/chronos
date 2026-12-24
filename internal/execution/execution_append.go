@@ -103,11 +103,11 @@ func (s *Service) AppendEvents(ctx context.Context, in AppendRequest) error {
 			return err
 		}
 		row.NextEventID = nextID
-		row.DbVersion++
+		row.DBVersion++
 		row.MutableState = encoded
 		row.HistoryLength = historyLen
 		row.HistoryBytes = historyBytes
-		if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDbVersion: row.DbVersion - 1}); err != nil {
+		if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: row.DBVersion - 1}); err != nil {
 			return err
 		}
 		return s.SyncCatalog(ctx, tx, CatalogKey{NamespaceID: in.NamespaceID, RunID: in.RunID}, historyLen, historyBytes, "", nil)

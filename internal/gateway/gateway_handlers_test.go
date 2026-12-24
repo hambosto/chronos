@@ -193,7 +193,7 @@ func TestNamespaceAndAdminHandlerContracts(t *testing.T) {
 type FakeNamespaceAdmin struct{}
 
 // RegisterNamespace returns a fixed ID.
-func (f FakeNamespaceAdmin) RegisterNamespace(_ context.Context, in administration.RegisterRequest) (uuid.UUID, error) {
+func (f FakeNamespaceAdmin) RegisterNamespace(_ context.Context, _ administration.RegisterRequest) (uuid.UUID, error) {
 	return uuid.NewV7(), nil
 }
 

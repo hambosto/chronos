@@ -28,7 +28,7 @@ import (
 // writes commit or roll back together (section 4). Domain packages
 // are added here by the task that implements them.
 type Repositories struct {
-	ApiKeys    apikey.Repository
+	APIKeys    apikey.Repository
 	Catalog    catalog.Repository
 	Executions execution.Repository
 	History    history.Repository

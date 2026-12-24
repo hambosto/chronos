@@ -57,7 +57,7 @@ func (s *Service) Terminate(ctx context.Context, tx Tx, in TerminateRequest) err
 	row.NextEventID++
 	row.HistoryLength++
 	row.HistoryBytes += int64(len(eventData))
-	row.DbVersion++
+	row.DBVersion++
 	if err := tx.AppendEvents(ctx, []persistence.Event{{
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 		EventID: in.Execution.NextEventID, Type: eventType,
@@ -65,7 +65,7 @@ func (s *Service) Terminate(ctx context.Context, tx Tx, in TerminateRequest) err
 	}}); err != nil {
 		return err
 	}
-	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDbVersion: in.Execution.DbVersion}); err != nil {
+	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: in.Execution.DBVersion}); err != nil {
 		return err
 	}
 	key := Key{NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID}
@@ -84,7 +84,7 @@ func (s *Service) Terminate(ctx context.Context, tx Tx, in TerminateRequest) err
 			return fmt.Errorf("execution: marshal mutable state: %w", merr)
 		}
 		row.MutableState = encoded
-		if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDbVersion: in.Execution.DbVersion + 1}); err != nil {
+		if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: in.Execution.DBVersion + 1}); err != nil {
 			return err
 		}
 	}

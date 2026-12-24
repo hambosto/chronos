@@ -162,7 +162,7 @@ func (h WorkerHandler) CompleteWorkflowTask(ctx context.Context, req *chronos.Co
 	}
 	if err := h.Worker.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token:             req.GetTaskToken(),
-		ExpectedDbVersion: req.GetExpectedDbVersion(),
+		ExpectedDBVersion: req.GetExpectedDbVersion(),
 		Commands:          commands,
 	}); err != nil {
 		return nil, WorkerError(err)

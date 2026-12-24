@@ -17,12 +17,10 @@ import (
 	"time"
 )
 
-// json/v2 (unlike v1) refuses to encode time.Duration, so user
-// payloads carrying Duration fields would fail to convert.
-// These registrations preserve the v1 wire form (nanoseconds
-// as a JSON number) on both marshal and unmarshal.
-// DurationMarshaler returns the Duration marshaler preserving
-// the v1 wire form (nanoseconds as a JSON number).
+// DurationMarshaler returns the duration marshaler preserving
+// the v1 wire form (nanoseconds as a JSON number): json/v2
+// (unlike v1) refuses to encode time.Duration, so user payloads
+// carrying Duration fields would otherwise fail to convert.
 func (JSONConverter) DurationMarshaler() *json.Marshalers {
 	return json.MarshalFunc[time.Duration](func(duration time.Duration) ([]byte, error) {
 		return strconv.AppendInt(nil, int64(duration), 10), nil

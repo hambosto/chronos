@@ -32,7 +32,7 @@ func TestWakeBurstNotDropped(t *testing.T) {
 				}
 			})
 		}
-		workflow.Go(ctx, func(c workflow.Context) {
+		workflow.Go(ctx, func(_ workflow.Context) {
 			for _, s := range settabbles {
 				if err := s.Set(1); err != nil {
 					return

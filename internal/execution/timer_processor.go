@@ -35,19 +35,19 @@ func (s *Service) ApplyTimerFired(
 		return fmt.Errorf("execution: timer fired data: %w", err)
 	}
 	delete(mutable.Timers, key)
-	previousVersion := row.DbVersion
-	row.DbVersion++
+	previousVersion := row.DBVersion
+	row.DBVersion++
 	if mutable.WorkflowTask != nil {
 		mutable.BufferedEvents = append(mutable.BufferedEvents, BufferedEvent{
 			Type: EventTimerFired, Data: data,
 		})
-		mutable.WorkflowTask.DbVersion = row.DbVersion
+		mutable.WorkflowTask.DBVersion = row.DBVersion
 		encoded, err := mutable.Encode()
 		if err != nil {
 			return err
 		}
 		row.MutableState = encoded
-		return tx.UpdateExecution(ctx, Write{Row: row, ExpectedDbVersion: previousVersion})
+		return tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion})
 	}
 	firedID := row.NextEventID
 	workflowScheduledID := firedID + 1
@@ -89,7 +89,7 @@ func (s *Service) ApplyTimerFired(
 	}
 	row.NextEventID = nextID
 	row.MutableState = encoded
-	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDbVersion: previousVersion}); err != nil {
+	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
 		return err
 	}
 	if err := s.SyncCatalog(ctx, tx, CatalogKey{

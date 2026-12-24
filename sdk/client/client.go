@@ -272,7 +272,7 @@ func (c *Client) ExecuteWorkflow(ctx context.Context, opts WorkflowOptions) (*Wo
 
 // Workflow returns a handle for an existing execution by ID (no
 // network I/O; the run ID resolves on first use).
-func (c *Client) Workflow(ctx context.Context, workflowID string) *WorkflowHandle {
+func (c *Client) Workflow(_ context.Context, workflowID string) *WorkflowHandle {
 	return &WorkflowHandle{client: c, id: workflowID}
 }
 

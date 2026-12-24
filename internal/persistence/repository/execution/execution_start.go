@@ -85,7 +85,7 @@ func (r Repository) InsertRow(ctx context.Context, row execution.Execution) erro
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 		Kind: row.Kind, WorkflowType: row.WorkflowType, TaskQueue: row.TaskQueue,
 		State: row.State, Status: row.Status, Paused: row.Paused, PauseInfo: row.PauseInfo,
-		NextEventID: row.NextEventID, DbVersion: row.DbVersion,
+		NextEventID: row.NextEventID, DbVersion: row.DBVersion,
 		ExecutionTimeoutS: row.ExecutionTimeoutS, RunTimeoutS: row.RunTimeoutS,
 		TaskTimeoutS: row.TaskTimeoutS, StartDelayS: row.StartDelayS, RetryPolicy: row.RetryPolicy,
 		Attempt: row.Attempt, Parent: row.Parent, FirstRunID: row.FirstRunID,

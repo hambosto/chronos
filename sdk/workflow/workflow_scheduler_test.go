@@ -108,7 +108,7 @@ func TestSchedulerStress(t *testing.T) {
 	count := 0
 	sched.Spawn(func(ctx workflow.Context) {
 		for range total {
-			workflow.Go(ctx, func(c workflow.Context) {
+			workflow.Go(ctx, func(_ workflow.Context) {
 				count++
 			})
 		}
@@ -128,7 +128,7 @@ func TestSchedulerStress(t *testing.T) {
 func TestSchedulerPanicRecovery(t *testing.T) {
 	t.Parallel()
 	sched := workflow.NewScheduler(workflow.ExecutionInfo{WorkflowID: "panic"}, time.Unix(0, 0))
-	sched.Spawn(func(ctx workflow.Context) {
+	sched.Spawn(func(_ workflow.Context) {
 		panic("boom")
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -144,7 +144,7 @@ func TestSchedulerPanicRecovery(t *testing.T) {
 	// Process alive: a second scheduler runs cleanly.
 	clean := workflow.NewScheduler(workflow.ExecutionInfo{WorkflowID: "clean"}, time.Unix(0, 0))
 	ran := false
-	clean.Spawn(func(ctx workflow.Context) { ran = true })
+	clean.Spawn(func(_ workflow.Context) { ran = true })
 	if err := clean.Run(ctx); err != nil {
 		t.Fatalf("clean run: %v", err)
 	}

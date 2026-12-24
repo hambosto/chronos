@@ -328,15 +328,15 @@ func (s *Service) WakeQuery(queryID string, outcome QueryOutcome) {
 // buffer mutation inside the caller's transaction, tracking
 // the in-flight task's db_version like buffered events do.
 func (s *Service) PersistQueryBuffer(ctx context.Context, tx Tx, row Execution, mutable MutableState) error {
-	previousVersion := row.DbVersion
-	row.DbVersion++
+	previousVersion := row.DBVersion
+	row.DBVersion++
 	if mutable.WorkflowTask != nil {
-		mutable.WorkflowTask.DbVersion = row.DbVersion
+		mutable.WorkflowTask.DBVersion = row.DBVersion
 	}
 	encoded, err := mutable.Encode()
 	if err != nil {
 		return err
 	}
 	row.MutableState = encoded
-	return tx.UpdateExecution(ctx, Write{Row: row, ExpectedDbVersion: previousVersion})
+	return tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion})
 }

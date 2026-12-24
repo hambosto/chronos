@@ -45,7 +45,7 @@ func (b *Bundle) Transact(ctx context.Context, fn func(context.Context, persiste
 		return fmt.Errorf("repository: select now: %w", err)
 	}
 	repos := Repositories{
-		ApiKeys:    apikey.New(qtx),
+		APIKeys:    apikey.New(qtx),
 		Catalog:    catalog.New(qtx),
 		Executions: execution.New(qtx),
 		History:    history.New(qtx),

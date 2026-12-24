@@ -372,7 +372,7 @@ func (s *Scheduler) TakeParked(id int) []Parked {
 // deliberately absent: every blocking select in Runner already
 // includes done, and a resume racing done could return a nil
 // Park result past teardown.
-func (s *Scheduler) Teardown(ready []Parked) {
+func (s *Scheduler) Teardown(_ []Parked) {
 	s.doneOnce.Do(func() { close(s.done) })
 	s.parkedList = nil
 }

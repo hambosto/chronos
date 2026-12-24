@@ -352,7 +352,7 @@ type Execution struct {
 	NextEventID         int64
 	HistoryLength       int64
 	Version             int64
-	DbVersion           int64
+	DBVersion           int64
 	TaskTimeoutS        int32
 	Attempt             int32
 	PriorityKey         int16
@@ -365,7 +365,7 @@ type Execution struct {
 // Write is one CAS execution-state update.
 type Write struct {
 	Row               Execution
-	ExpectedDbVersion int64
+	ExpectedDBVersion int64
 }
 
 // Catalog is the catalog projection carried across the port.

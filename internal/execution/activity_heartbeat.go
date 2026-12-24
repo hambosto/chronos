@@ -144,10 +144,10 @@ func (s *Service) ApplyHeartbeat(
 	if err != nil {
 		return HeartbeatResponse{}, err
 	}
-	previousVersion := row.DbVersion
-	row.DbVersion++
+	previousVersion := row.DBVersion
+	row.DBVersion++
 	row.MutableState = encoded
-	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDbVersion: previousVersion}); err != nil {
+	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
 		return HeartbeatResponse{}, err
 	}
 	return HeartbeatResponse{

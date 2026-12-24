@@ -59,10 +59,10 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, in BufferRequest)
 		// The in-flight record's db_version must track the CAS
 		// version or the outstanding token goes stale on the
 		// first buffered event (completion checks both).
-		previousVersion := row.DbVersion
-		row.DbVersion++
+		previousVersion := row.DBVersion
+		row.DBVersion++
 		if mutable.WorkflowTask != nil {
-			mutable.WorkflowTask.DbVersion = row.DbVersion
+			mutable.WorkflowTask.DBVersion = row.DBVersion
 		}
 		encoded, err := mutable.Encode()
 		if err != nil {
@@ -70,7 +70,7 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, in BufferRequest)
 		}
 		row.MutableState = encoded
 		return tx.UpdateExecution(ctx, Write{
-			Row: row, ExpectedDbVersion: previousVersion,
+			Row: row, ExpectedDBVersion: previousVersion,
 		})
 	})
 }

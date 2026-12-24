@@ -99,7 +99,7 @@ func (h WorkerHandler) RecordHeartbeat(ctx context.Context, req *chronos.RecordH
 
 // RecordHeartbeatById stores heartbeat details addressed by
 // workflow and activity ID.
-func (h WorkerHandler) RecordHeartbeatById(ctx context.Context, req *chronos.RecordHeartbeatByIdRequest) (*chronos.RecordHeartbeatByIdResponse, error) {
+func (h WorkerHandler) RecordHeartbeatById(ctx context.Context, req *chronos.RecordHeartbeatByIdRequest) (*chronos.RecordHeartbeatByIdResponse, error) { //nolint:revive,staticcheck // implements the generated handler; wire RPC names stay unchanged (DECISIONS G-015)
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
@@ -122,7 +122,7 @@ func (h WorkerHandler) RecordHeartbeatById(ctx context.Context, req *chronos.Rec
 
 // CompleteActivityById completes one open activity addressed
 // by workflow/activity ID (optional run ID).
-func (h WorkerHandler) CompleteActivityById(ctx context.Context, req *chronos.CompleteActivityByIdRequest) (*chronos.CompleteActivityByIdResponse, error) {
+func (h WorkerHandler) CompleteActivityById(ctx context.Context, req *chronos.CompleteActivityByIdRequest) (*chronos.CompleteActivityByIdResponse, error) { //nolint:revive,staticcheck // implements the generated handler; wire RPC names stay unchanged (DECISIONS G-015)
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
@@ -150,7 +150,7 @@ func (h WorkerHandler) CompleteActivityById(ctx context.Context, req *chronos.Co
 
 // FailActivityById fails one open activity addressed by
 // workflow/activity ID through the retry policy.
-func (h WorkerHandler) FailActivityById(ctx context.Context, req *chronos.FailActivityByIdRequest) (*chronos.FailActivityByIdResponse, error) {
+func (h WorkerHandler) FailActivityById(ctx context.Context, req *chronos.FailActivityByIdRequest) (*chronos.FailActivityByIdResponse, error) { //nolint:revive,staticcheck // implements the generated handler; wire RPC names stay unchanged (DECISIONS G-015)
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
@@ -192,7 +192,7 @@ func (h WorkerHandler) CancelActivity(ctx context.Context, req *chronos.CancelAc
 
 // CancelActivityById requests cancellation for one open
 // activity addressed by workflow/activity ID.
-func (h WorkerHandler) CancelActivityById(ctx context.Context, req *chronos.CancelActivityByIdRequest) (*chronos.CancelActivityByIdResponse, error) {
+func (h WorkerHandler) CancelActivityById(ctx context.Context, req *chronos.CancelActivityByIdRequest) (*chronos.CancelActivityByIdResponse, error) { //nolint:revive,staticcheck // implements the generated handler; wire RPC names stay unchanged (DECISIONS G-015)
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}

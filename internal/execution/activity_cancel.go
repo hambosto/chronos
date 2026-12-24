@@ -59,8 +59,8 @@ func (s *Service) RequestCancelActivityState(
 		return false, fmt.Errorf("execution: cancel requested data: %w", err)
 	}
 	act.CancelRequested = true
-	previousVersion := row.DbVersion
-	row.DbVersion++
+	previousVersion := row.DBVersion
+	row.DBVersion++
 	if mutable.WorkflowTask != nil {
 		// Buffered behind the outstanding task (section
 		// 7.2.5): no dense ID is consumed until completion
@@ -69,13 +69,13 @@ func (s *Service) RequestCancelActivityState(
 		mutable.BufferedEvents = append(mutable.BufferedEvents, BufferedEvent{
 			Type: EventActivityCancelRequested, Data: data,
 		})
-		mutable.WorkflowTask.DbVersion = row.DbVersion
+		mutable.WorkflowTask.DBVersion = row.DBVersion
 		encoded, err := mutable.Encode()
 		if err != nil {
 			return false, err
 		}
 		row.MutableState = encoded
-		if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDbVersion: previousVersion}); err != nil {
+		if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
 			return false, err
 		}
 		return true, nil
@@ -125,7 +125,7 @@ func (s *Service) RequestCancelActivityState(
 		return false, err
 	}
 	row.MutableState = encoded
-	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDbVersion: previousVersion}); err != nil {
+	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
 		return false, err
 	}
 	if err := s.SyncCatalog(ctx, tx, CatalogKey{

@@ -197,15 +197,15 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, in ClaimRequest) (C
 			}); err != nil {
 				return err
 			}
-			previousVersion := row.DbVersion
-			row.DbVersion++
+			previousVersion := row.DBVersion
+			row.DBVersion++
 			encoded, err := mutable.Encode()
 			if err != nil {
 				return err
 			}
 			row.MutableState = encoded
 			if err := tx.UpdateExecution(ctx, Write{
-				Row: row, ExpectedDbVersion: previousVersion,
+				Row: row, ExpectedDBVersion: previousVersion,
 			}); err != nil {
 				return err
 			}

@@ -98,10 +98,10 @@ func (s *Service) ResolveActivityFailure(
 	if err != nil {
 		return false, err
 	}
-	previousVersion := row.DbVersion
-	row.DbVersion++
+	previousVersion := row.DBVersion
+	row.DBVersion++
 	row.MutableState = encoded
-	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDbVersion: previousVersion}); err != nil {
+	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
 		return false, err
 	}
 	if err := tx.NotifyTasks(ctx, act.TaskQueue); err != nil {

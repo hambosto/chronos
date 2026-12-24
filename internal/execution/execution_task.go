@@ -186,17 +186,17 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 			}); err != nil {
 				return err
 			}
-			previousVersion := row.DbVersion
+			previousVersion := row.DBVersion
 			row.NextEventID++
 			row.HistoryLength++
 			row.HistoryBytes += int64(len(startedData))
-			row.DbVersion++
+			row.DBVersion++
 			mutable.AppendEventRef(startedID, EventWorkflowTaskStarted)
 			mutable.WorkflowTask = &WorkflowTaskState{
 				ScheduledEventID: claimed.ScheduledEventID,
 				StartedEventID:   startedID,
 				Attempt:          attempt,
-				DbVersion:        row.DbVersion,
+				DBVersion:        row.DBVersion,
 				TimeoutSeconds: ClaimedTask{
 					Attempt: attempt, TaskTimeoutSeconds: row.TaskTimeoutS,
 				}.StartedTimeout().Seconds(),
@@ -207,7 +207,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 			}
 			row.MutableState = encoded
 			if err := tx.UpdateExecution(ctx, Write{
-				Row: row, ExpectedDbVersion: previousVersion,
+				Row: row, ExpectedDBVersion: previousVersion,
 			}); err != nil {
 				return err
 			}
@@ -297,7 +297,7 @@ func (s *Service) ValidateWorkflowTaskToken(ctx context.Context, token []byte) e
 			return ErrStaleToken
 		}
 		task := mutable.WorkflowTask
-		if task.DbVersion != row.DbVersion ||
+		if task.DBVersion != row.DBVersion ||
 			task.ScheduledEventID != decoded.ScheduledEventID ||
 			task.Attempt != decoded.Attempt {
 			return ErrStaleToken

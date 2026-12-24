@@ -204,16 +204,16 @@ func (s *Service) SignalInTx(ctx context.Context, tx Tx, row Execution, in Signa
 		mutable.BufferedEvents = append(mutable.BufferedEvents, BufferedEvent{
 			Type: EventSignaled, Data: data,
 		})
-		previousVersion := row.DbVersion
-		row.DbVersion++
-		mutable.WorkflowTask.DbVersion = row.DbVersion
+		previousVersion := row.DBVersion
+		row.DBVersion++
+		mutable.WorkflowTask.DBVersion = row.DBVersion
 		encoded, err := mutable.Encode()
 		if err != nil {
 			return row, err
 		}
 		row.MutableState = encoded
 		if err := tx.UpdateExecution(ctx, Write{
-			Row: row, ExpectedDbVersion: previousVersion,
+			Row: row, ExpectedDBVersion: previousVersion,
 		}); err != nil {
 			return row, err
 		}
@@ -263,8 +263,8 @@ func (s *Service) SignalInTx(ctx context.Context, tx Tx, row Execution, in Signa
 	if err := tx.AppendEvents(ctx, batch); err != nil {
 		return row, err
 	}
-	previousVersion := row.DbVersion
-	row.DbVersion++
+	previousVersion := row.DBVersion
+	row.DBVersion++
 	row.NextEventID = nextID
 	row.HistoryLength = historyLen
 	row.HistoryBytes = historyBytes
@@ -274,7 +274,7 @@ func (s *Service) SignalInTx(ctx context.Context, tx Tx, row Execution, in Signa
 	}
 	row.MutableState = encoded
 	if err := tx.UpdateExecution(ctx, Write{
-		Row: row, ExpectedDbVersion: previousVersion,
+		Row: row, ExpectedDBVersion: previousVersion,
 	}); err != nil {
 		return row, err
 	}

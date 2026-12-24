@@ -93,8 +93,8 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, tx Tx, row Executio
 	if err := tx.AppendEvents(ctx, batch); err != nil {
 		return err
 	}
-	previousVersion := row.DbVersion
-	row.DbVersion++
+	previousVersion := row.DBVersion
+	row.DBVersion++
 	row.NextEventID = nextID
 	row.HistoryLength = historyLen
 	row.HistoryBytes = historyBytes
@@ -112,7 +112,7 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, tx Tx, row Executio
 	}
 	row.MutableState = encoded
 	if err := tx.UpdateExecution(ctx, Write{
-		Row: row, ExpectedDbVersion: previousVersion,
+		Row: row, ExpectedDBVersion: previousVersion,
 	}); err != nil {
 		return err
 	}
@@ -196,7 +196,7 @@ func (s *Service) ScheduleNextTask(ctx context.Context, tx Tx, row Execution, mu
 // resolve not-found. Called inside the caller's transaction
 // after the execution row is written; wakes fire after commit
 // (DECISIONS section 74).
-func (s *Service) ResolveAfterComplete(ctx context.Context, tx Tx, row Execution, mutable *MutableState, decoded WorkflowTaskToken, closeStatus string, wakeIDs *[]string, wakeOutcomes *[]UpdateOutcome) error {
+func (s *Service) ResolveAfterComplete(ctx context.Context, tx Tx, _ Execution, mutable *MutableState, decoded WorkflowTaskToken, closeStatus string, wakeIDs *[]string, wakeOutcomes *[]UpdateOutcome) error {
 	key := Key{
 		NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
 		RunID: decoded.RunID,

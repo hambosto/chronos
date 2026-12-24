@@ -176,21 +176,21 @@ func (s *Service) AppendActivityTerminal(
 	}, act.ScheduledEventID); err != nil {
 		return fmt.Errorf("execution: delete activity timers: %w", err)
 	}
-	previousVersion := row.DbVersion
-	row.DbVersion++
+	previousVersion := row.DBVersion
+	row.DBVersion++
 	if mutable.WorkflowTask != nil {
 		for _, event := range events {
 			mutable.BufferedEvents = append(mutable.BufferedEvents, BufferedEvent{
 				Type: event.Type, Data: event.Data,
 			})
 		}
-		mutable.WorkflowTask.DbVersion = row.DbVersion
+		mutable.WorkflowTask.DBVersion = row.DBVersion
 		encoded, err := mutable.Encode()
 		if err != nil {
 			return err
 		}
 		row.MutableState = encoded
-		return tx.UpdateExecution(ctx, Write{Row: row, ExpectedDbVersion: previousVersion})
+		return tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion})
 	}
 	if err := tx.AppendEvents(ctx, events); err != nil {
 		return err
@@ -232,7 +232,7 @@ func (s *Service) AppendActivityTerminal(
 	}
 	row.NextEventID = nextID
 	row.MutableState = encoded
-	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDbVersion: previousVersion}); err != nil {
+	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
 		return err
 	}
 	if err := s.SyncCatalog(ctx, tx, CatalogKey{

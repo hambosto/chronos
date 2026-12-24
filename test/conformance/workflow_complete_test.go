@@ -336,7 +336,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	// db_version CAS precondition: completion at a stale
 	// expected version is rejected before any event appends.
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
-		Token: claimB5.Token, ExpectedDbVersion: 1,
+		Token: claimB5.Token, ExpectedDBVersion: 1,
 	}); !errors.Is(err, execution.ErrStaleToken) {
 		t.Errorf("stale db_version complete err = %v, want ErrStaleToken", err)
 	}

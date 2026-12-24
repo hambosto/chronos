@@ -36,7 +36,7 @@ func (r Repository) UpdateState(ctx context.Context, in execution.Write) error {
 		Paused:              in.Row.Paused,
 		PauseInfo:           in.Row.PauseInfo,
 		NextEventID:         in.Row.NextEventID,
-		DbVersion:           in.Row.DbVersion,
+		DbVersion:           in.Row.DBVersion,
 		Attempt:             in.Row.Attempt,
 		Annotations:         in.Row.Annotations,
 		IndexedAttributes:   in.Row.IndexedAttributes,
@@ -50,7 +50,7 @@ func (r Repository) UpdateState(ctx context.Context, in execution.Write) error {
 		NamespaceID:         in.Row.NamespaceID,
 		WorkflowID:          in.Row.WorkflowID,
 		RunID:               in.Row.RunID,
-		ExpectedDbVersion:   in.ExpectedDbVersion,
+		ExpectedDbVersion:   in.ExpectedDBVersion,
 	})
 	if err != nil {
 		return fmt.Errorf("execution: update state: %w", err)

@@ -34,7 +34,7 @@ func (s *SchedulerScope) Err() error { return s.scope.Err() }
 func (s *SchedulerScope) Deadline() (time.Time, bool) { return time.Time{}, false }
 
 // Value returns nil (scheduler values land with replay, M2.6).
-func (s *SchedulerScope) Value(key any) any { return nil }
+func (s *SchedulerScope) Value(_ any) any { return nil }
 
 // Now returns the execution's deterministic time.
 func (s *SchedulerScope) Now() time.Time { return s.now }

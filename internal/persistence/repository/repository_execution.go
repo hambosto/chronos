@@ -291,7 +291,7 @@ func (r Repositories) ExecutionRow(row query.Execution) execution.Execution {
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 		Kind: row.Kind, WorkflowType: row.WorkflowType, TaskQueue: row.TaskQueue,
 		State: row.State, Status: row.Status, Paused: row.Paused, PauseInfo: row.PauseInfo,
-		NextEventID: row.NextEventID, DbVersion: row.DbVersion,
+		NextEventID: row.NextEventID, DBVersion: row.DbVersion,
 		ExecutionTimeoutS: row.ExecutionTimeoutS, RunTimeoutS: row.RunTimeoutS,
 		TaskTimeoutS: row.TaskTimeoutS, StartDelayS: row.StartDelayS, RetryPolicy: row.RetryPolicy,
 		Attempt: row.Attempt, Parent: row.Parent, FirstRunID: row.FirstRunID,

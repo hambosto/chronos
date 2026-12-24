@@ -26,7 +26,7 @@ type AdminHandler struct {
 }
 
 // CreateApiKey mints a new API key; plaintext returned once.
-func (h AdminHandler) CreateApiKey(ctx context.Context, req *chronos.CreateApiKeyRequest) (*chronos.CreateApiKeyResponse, error) {
+func (h AdminHandler) CreateApiKey(ctx context.Context, req *chronos.CreateApiKeyRequest) (*chronos.CreateApiKeyResponse, error) { //nolint:revive,staticcheck // implements the generated handler; wire RPC names stay unchanged (DECISIONS G-015)
 	identity, ok := VerifiedKeyFromContext(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
@@ -47,7 +47,7 @@ func (h AdminHandler) CreateApiKey(ctx context.Context, req *chronos.CreateApiKe
 }
 
 // ListApiKeys lists key metadata (never hashes or plaintexts).
-func (h AdminHandler) ListApiKeys(ctx context.Context, _ *chronos.ListApiKeysRequest) (*chronos.ListApiKeysResponse, error) {
+func (h AdminHandler) ListApiKeys(ctx context.Context, _ *chronos.ListApiKeysRequest) (*chronos.ListApiKeysResponse, error) { //nolint:revive,staticcheck // implements the generated handler; wire RPC names stay unchanged (DECISIONS G-015)
 	identity, ok := VerifiedKeyFromContext(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
@@ -70,7 +70,7 @@ func (h AdminHandler) ListApiKeys(ctx context.Context, _ *chronos.ListApiKeysReq
 }
 
 // RevokeApiKey revokes one key by name.
-func (h AdminHandler) RevokeApiKey(ctx context.Context, req *chronos.RevokeApiKeyRequest) (*chronos.RevokeApiKeyResponse, error) {
+func (h AdminHandler) RevokeApiKey(ctx context.Context, req *chronos.RevokeApiKeyRequest) (*chronos.RevokeApiKeyResponse, error) { //nolint:revive,staticcheck // implements the generated handler; wire RPC names stay unchanged (DECISIONS G-015)
 	identity, ok := VerifiedKeyFromContext(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
