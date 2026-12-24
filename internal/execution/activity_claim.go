@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 	"uuid"
 
 	"github.com/ccoveille/go-safecast/v2"
@@ -157,6 +158,36 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, in ClaimRequest) (C
 			}
 			if err := tx.LeaseActivityTask(ctx, claimed.ID, act.Attempt, now.Add(act.Lease())); err != nil {
 				return fmt.Errorf("execution: lease activity task: %w", err)
+			}
+			timerKey := Key{
+				NamespaceID: claimed.NamespaceID,
+				WorkflowID:  claimed.WorkflowID,
+				RunID:       claimed.RunID,
+			}
+			if err := tx.DeleteActivityTimerByKind(ctx, timerKey, act.ScheduledEventID, TimerActivityScheduleToStart); err != nil {
+				return fmt.Errorf("execution: delete schedule-to-start timer: %w", err)
+			}
+			if act.StartToCloseNs > 0 {
+				if err := tx.InsertTimer(ctx, Timer{
+					NamespaceID: claimed.NamespaceID, WorkflowID: claimed.WorkflowID, RunID: claimed.RunID,
+					Kind:    TimerActivityStartToClose,
+					FireAt:  now.Add(time.Duration(act.StartToCloseNs)),
+					EventID: &act.ScheduledEventID, Attempt: &act.Attempt, Version: 0,
+					Payload: act.TimerPayload(),
+				}); err != nil {
+					return err
+				}
+			}
+			if act.HeartbeatTimeoutNs > 0 {
+				if err := tx.InsertTimer(ctx, Timer{
+					NamespaceID: claimed.NamespaceID, WorkflowID: claimed.WorkflowID, RunID: claimed.RunID,
+					Kind:    TimerActivityHeartbeat,
+					FireAt:  now.Add(time.Duration(act.HeartbeatTimeoutNs)),
+					EventID: &act.ScheduledEventID, Attempt: &act.Attempt, Version: act.HeartbeatCount,
+					Payload: act.TimerPayload(),
+				}); err != nil {
+					return err
+				}
 			}
 			if err := tx.RecordQueueEvent(ctx, QueueEvent{
 				NamespaceID: claimed.NamespaceID, Queue: in.Queue, Kind: KindActivity,

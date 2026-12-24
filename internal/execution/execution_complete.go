@@ -214,14 +214,38 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, in CompleteRequest) 
 				if mutable.Activities == nil {
 					mutable.Activities = map[string]*ActivityState{}
 				}
-				mutable.Activities[attrs.ActivityID] = &ActivityState{
+				attemptOne := int32(1)
+				scheduledState := &ActivityState{
 					ID: attrs.ActivityID, Type: attrs.ActivityType, TaskQueue: attrs.TaskQueue,
 					Input: attrs.Input, Headers: attrs.Headers,
 					ScheduledEventID: scheduledID, WorkflowTaskCompletedID: completedEventID,
-					Attempt: 1, Status: ActivityStatusScheduled, Priority: attrs.Priority,
+					Attempt: attemptOne, Status: ActivityStatusScheduled, Priority: attrs.Priority,
 					ScheduleToStartNs: attrs.ScheduleToStartNs, StartToCloseNs: attrs.StartToCloseNs,
 					ScheduleToCloseNs: attrs.ScheduleToCloseNs, HeartbeatTimeoutNs: attrs.HeartbeatTimeoutNs,
 					RetryPolicy: attrs.RetryPolicy,
+				}
+				mutable.Activities[attrs.ActivityID] = scheduledState
+				if attrs.ScheduleToStartNs > 0 {
+					if err := tx.InsertTimer(ctx, Timer{
+						NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
+						Kind:    TimerActivityScheduleToStart,
+						FireAt:  now.Add(time.Duration(attrs.ScheduleToStartNs)),
+						EventID: &scheduledID, Attempt: &attemptOne, Version: 0,
+						Payload: scheduledState.TimerPayload(),
+					}); err != nil {
+						return err
+					}
+				}
+				if attrs.ScheduleToCloseNs > 0 {
+					if err := tx.InsertTimer(ctx, Timer{
+						NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
+						Kind:    TimerActivityScheduleToClose,
+						FireAt:  now.Add(time.Duration(attrs.ScheduleToCloseNs)),
+						EventID: &scheduledID, Attempt: &attemptOne, Version: 0,
+						Payload: scheduledState.TimerPayload(),
+					}); err != nil {
+						return err
+					}
 				}
 				notifyQueues[attrs.TaskQueue] = true
 			case "CompleteWorkflow":

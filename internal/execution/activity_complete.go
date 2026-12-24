@@ -152,6 +152,15 @@ func (s *Service) ResolveActivityFailure(
 	}, act.ScheduledEventID); err != nil {
 		return false, fmt.Errorf("execution: delete activity queue row: %w", err)
 	}
+	// Per-attempt timers died with the attempt; the overall
+	// schedule-to-close row stays armed across retries.
+	for _, kind := range []string{TimerActivityStartToClose, TimerActivityHeartbeat} {
+		if err := tx.DeleteActivityTimerByKind(ctx, Key{
+			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+		}, act.ScheduledEventID, kind); err != nil {
+			return false, fmt.Errorf("execution: delete attempt timer: %w", err)
+		}
+	}
 	if err := tx.InsertQueueTask(ctx, QueueTask{
 		NamespaceID: row.NamespaceID, Queue: act.TaskQueue, Kind: KindActivity,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
@@ -267,6 +276,11 @@ func (s *Service) AppendActivityTerminal(
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 	}, act.ScheduledEventID); err != nil {
 		return fmt.Errorf("execution: delete activity queue row: %w", err)
+	}
+	if err := tx.DeleteActivityTimers(ctx, Key{
+		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+	}, act.ScheduledEventID); err != nil {
+		return fmt.Errorf("execution: delete activity timers: %w", err)
 	}
 	previousVersion := row.DbVersion
 	row.DbVersion++

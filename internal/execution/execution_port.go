@@ -66,6 +66,15 @@ const (
 	TimeoutKindUnspecified     = "TIMEOUT_UNSPECIFIED"
 )
 
+// Activity timer kinds (timer_tasks rows for section 7.4
+// timeouts; the activity_% prefix is the processor's claim).
+const (
+	TimerActivityScheduleToStart = "activity_schedule_to_start"
+	TimerActivityStartToClose    = "activity_start_to_close"
+	TimerActivityScheduleToClose = "activity_schedule_to_close"
+	TimerActivityHeartbeat       = "activity_heartbeat"
+)
+
 // Activity retry states (Appendix B; recorded on terminal events).
 const (
 	RetryStateInProgress          = "in_progress"
@@ -157,6 +166,20 @@ type Tx interface {
 	RateCounts(ctx context.Context, in QueueStatsKey) (map[string]int64, error)
 	// InsertTimer inserts one timer task.
 	InsertTimer(ctx context.Context, in Timer) error
+	// ClaimDueActivityTimer claims one due activity timer row
+	// lock-first inside the caller's transaction.
+	ClaimDueActivityTimer(ctx context.Context, now time.Time) (TimerRow, error)
+	// NextActivityTimerWait returns the DB-computed wait
+	// until the nearest pending activity timer.
+	NextActivityTimerWait(ctx context.Context) (time.Duration, error)
+	// DeleteTimerTask deletes one timer row by id.
+	DeleteTimerTask(ctx context.Context, id int64) error
+	// DeleteActivityTimers deletes all pending activity timers
+	// for one scheduled activity.
+	DeleteActivityTimers(ctx context.Context, in Key, scheduledEventID int64) error
+	// DeleteActivityTimerByKind deletes pending timers of one
+	// kind for one scheduled activity.
+	DeleteActivityTimerByKind(ctx context.Context, in Key, scheduledEventID int64, kind string) error
 	// DeleteTimersForRun deletes timer tasks for one run.
 	DeleteTimersForRun(ctx context.Context, in Key) error
 	// NotifyTasks issues the in-transaction chronos_tasks wakeup.
@@ -358,6 +381,20 @@ type QueueTask struct {
 	Build            *string
 	VisibleAt        time.Time
 	ExpiresAt        *time.Time
+}
+
+// TimerRow is one claimed timer task row (processor input).
+type TimerRow struct {
+	ID          int64
+	NamespaceID uuid.UUID
+	WorkflowID  string
+	RunID       uuid.UUID
+	Kind        string
+	FireAt      time.Time
+	EventID     *int64
+	Attempt     *int32
+	Version     int64
+	Payload     []byte
 }
 
 // Timer is one timer task inserted inside a transaction.

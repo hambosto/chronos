@@ -187,19 +187,27 @@ func (s *Server) Run(ctx context.Context) error {
 	s.logger.Info("chronos server listening", zap.String("addr", s.server.Addr))
 	errCh := make(chan error, 1)
 	go func() { errCh <- s.http.ListenAndServe() }()
+	// Durable timer processor (section 7.5): owned by this run
+	// context, exits with it; a processor failure stops serving.
+	timerErr := make(chan error, 1)
+	go func() { timerErr <- s.engine.RunTimerProcessor(ctx) }()
 	select {
 	case err := <-errCh:
 		if errors.Is(err, http.ErrServerClosed) {
 			return nil
 		}
 		return err
-	case <-ctx.Done():
-		if err := s.http.Shutdown(ctx, s.server.ShutdownGrace); err != nil {
-			s.logger.Error("shutdown http server", zap.Error(err))
-			return fmt.Errorf("bootstrap: shutdown: %w", err)
+	case err := <-timerErr:
+		if err != nil && !errors.Is(err, context.Canceled) {
+			return err
 		}
-		return nil
+	case <-ctx.Done():
 	}
+	if err := s.http.Shutdown(ctx, s.server.ShutdownGrace); err != nil {
+		s.logger.Error("shutdown http server", zap.Error(err))
+		return fmt.Errorf("bootstrap: shutdown: %w", err)
+	}
+	return nil
 }
 
 // Handler returns the composed HTTP surface for tests: the gateway

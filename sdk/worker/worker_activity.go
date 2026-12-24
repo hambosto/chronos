@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/hambosto/chronos/sdk/activity"
@@ -13,13 +14,24 @@ import (
 	"go.uber.org/zap"
 )
 
-// RunActivityLoop long-polls and executes activity tasks until
-// ctx ends (section 7.4). Owned by Run: same lifecycle as the
-// workflow loop (Stop cancels the shared run context).
+// RunActivityLoop long-polls activity tasks and executes
+// them concurrently until ctx ends (section 7.4): each claimed
+// task runs on its own goroutine (bounded by the semaphore
+// when MaxConcurrentActivityExecutionSize is set) so one
+// long-blocked handler never stalls dispatch of the next
+// attempt. Owned by Run: same lifecycle as the workflow loop
+// (Stop cancels the shared run context; in-flight executions
+// are joined before returning).
 func (w *Worker) RunActivityLoop(ctx context.Context) error {
 	if ctx == nil {
 		return ErrContextRequired
 	}
+	var slots chan struct{}
+	if w.opts.MaxConcurrentActivityExecutionSize > 0 {
+		slots = make(chan struct{}, w.opts.MaxConcurrentActivityExecutionSize)
+	}
+	var wg sync.WaitGroup
+	defer wg.Wait()
 	for {
 		select {
 		case <-ctx.Done():
@@ -43,20 +55,34 @@ func (w *Worker) RunActivityLoop(ctx context.Context) error {
 		if len(task.Token) == 0 {
 			continue
 		}
-		execCtx := ctx
-		var execCancel context.CancelFunc
-		if task.StartToClose > 0 {
-			execCtx, execCancel = context.WithTimeout(ctx, task.StartToClose)
+		if slots != nil {
+			select {
+			case slots <- struct{}{}:
+			case <-ctx.Done():
+				return nil
+			}
 		}
-		if err := w.ExecuteActivityTask(execCtx, task); err != nil {
-			w.logger.Error("activity task execution failed",
-				zap.String("activity_id", task.ActivityID),
-				zap.String("activity_type", task.ActivityType),
-				zap.Error(err))
-		}
-		if execCancel != nil {
-			execCancel()
-		}
+		wg.Add(1)
+		go func(task client.ActivityTask) {
+			defer wg.Done()
+			if slots != nil {
+				defer func() { <-slots }()
+			}
+			execCtx := ctx
+			var execCancel context.CancelFunc
+			if task.StartToClose > 0 {
+				execCtx, execCancel = context.WithTimeout(ctx, task.StartToClose)
+			}
+			if err := w.ExecuteActivityTask(execCtx, task); err != nil {
+				w.logger.Error("activity task execution failed",
+					zap.String("activity_id", task.ActivityID),
+					zap.String("activity_type", task.ActivityType),
+					zap.Error(err))
+			}
+			if execCancel != nil {
+				execCancel()
+			}
+		}(task)
 	}
 }
 

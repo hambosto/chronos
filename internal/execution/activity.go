@@ -78,6 +78,16 @@ func (a *ActivityState) Lease() time.Duration {
 	return time.Duration(ns)
 }
 
+// TimerPayload is the timer_tasks payload linking one timer
+// row to its activity (the row columns carry the rest).
+func (a *ActivityState) TimerPayload() []byte {
+	data, err := json.Marshal(map[string]any{"activity_id": a.ID})
+	if err != nil {
+		return []byte(`{}`)
+	}
+	return data
+}
+
 // ActivityByScheduled finds the open activity answering one
 // scheduled event, returning its map key for fold updates.
 func (m *MutableState) ActivityByScheduled(scheduledEventID int64) (*ActivityState, string, bool) {

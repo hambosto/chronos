@@ -197,6 +197,36 @@ func (r Repositories) DeleteTimersForRun(ctx context.Context, in execution.Key) 
 	return r.TaskQueues.DeleteTimersForRun(ctx, in)
 }
 
+// ClaimDueActivityTimer claims one due activity timer inside
+// the transaction (execution slice surface).
+func (r Repositories) ClaimDueActivityTimer(ctx context.Context, now time.Time) (execution.TimerRow, error) {
+	return r.TaskQueues.ClaimDueActivity(ctx, now)
+}
+
+// NextActivityTimerWait returns the DB-computed wait until
+// the nearest pending activity timer inside the transaction.
+func (r Repositories) NextActivityTimerWait(ctx context.Context) (time.Duration, error) {
+	return r.TaskQueues.NextActivityWait(ctx)
+}
+
+// DeleteTimerTask deletes one timer row by id inside the
+// transaction (execution slice surface).
+func (r Repositories) DeleteTimerTask(ctx context.Context, id int64) error {
+	return r.TaskQueues.DeleteTimerRow(ctx, id)
+}
+
+// DeleteActivityTimers deletes all pending activity timers for
+// one scheduled activity inside the transaction.
+func (r Repositories) DeleteActivityTimers(ctx context.Context, in execution.Key, scheduledEventID int64) error {
+	return r.TaskQueues.DeleteTimersForActivity(ctx, in.NamespaceID, in.WorkflowID, in.RunID, scheduledEventID)
+}
+
+// DeleteActivityTimerByKind deletes pending timers of one kind
+// for one scheduled activity inside the transaction.
+func (r Repositories) DeleteActivityTimerByKind(ctx context.Context, in execution.Key, scheduledEventID int64, kind string) error {
+	return r.TaskQueues.DeleteTimerForActivityKind(ctx, in.NamespaceID, in.WorkflowID, in.RunID, scheduledEventID, kind)
+}
+
 // NotifyTasks issues the in-transaction chronos_tasks wakeup.
 func (r Repositories) NotifyTasks(ctx context.Context, payload string) error {
 	return r.TaskQueues.Notify(ctx, payload)
