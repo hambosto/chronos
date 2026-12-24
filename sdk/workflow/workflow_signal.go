@@ -9,12 +9,9 @@ import (
 // 7.6): the worker builds these from history before running
 // workflow code; NewSignalChannel preloads matching inputs.
 type RecordedSignal struct {
-	// EventID is the Signaled event ID.
+	Name    string
+	Input   []byte
 	EventID int64
-	// Name is the signal name.
-	Name string
-	// Input is the signal input payload bytes.
-	Input []byte
 }
 
 // SignalChannel is the workflow-side receiver for one signal

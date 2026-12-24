@@ -10,13 +10,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/hambosto/chronos/internal/bootstrap"
 	"github.com/hambosto/chronos/internal/configuration"
 	"github.com/hambosto/chronos/sdk/client"
 	sdkclient "github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/worker"
 	"github.com/hambosto/chronos/sdk/workflow"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // TestConformance_W13_timeouts proves workflow-level timeouts

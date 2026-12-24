@@ -19,25 +19,22 @@ var ErrChannelClosed = errors.New("workflow: channel closed")
 // channel parks senders; an empty one parks receivers; capacity
 // 0 is a rendezvous (send completes only when a receiver takes).
 type Channel[T any] struct {
-	mu       sync.Mutex
-	buffer   []T
-	head     int // index of the oldest buffered value (O(1) take)
-	capacity int
-	closed   bool
-	// Parked sender values by coroutine ID (FIFO wake order).
-	pending []PendingSend[T]
-	// cancelled holds sender IDs discarded by Close (their Send
-	// returns ErrChannelClosed instead of a false success).
 	cancelled map[int]bool
-	receivers []int
 	wake      func(id int)
+	buffer    []T
+	pending   []PendingSend[T]
+	receivers []int
+	head      int
+	capacity  int
+	mu        sync.Mutex
+	closed    bool
 }
 
 // PendingSend is one parked sender's value (channel-internal
 // queue entry; fields stay unexported per section 18.2).
 type PendingSend[T any] struct {
-	id    int
 	value T
+	id    int
 }
 
 // NewChannel creates a channel with the given buffer capacity

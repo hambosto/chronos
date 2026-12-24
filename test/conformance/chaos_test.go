@@ -11,10 +11,11 @@ import (
 	"time"
 
 	toxiproxyclient "github.com/Shopify/toxiproxy/v2/client"
+	tctoxiproxy "github.com/testcontainers/testcontainers-go/modules/toxiproxy"
+
 	sdkclient "github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/worker"
 	"github.com/hambosto/chronos/sdk/workflow"
-	tctoxiproxy "github.com/testcontainers/testcontainers-go/modules/toxiproxy"
 )
 
 // TestConformance_M37_chaos proves the M3 gate (PRD §20):

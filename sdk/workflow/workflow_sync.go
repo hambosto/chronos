@@ -14,10 +14,10 @@ var ErrMutexLocked = errors.New("workflow: mutex already locked")
 // holder unlocks (scheduler wakes), never on a real sync.Mutex.
 // Safe within one scheduler execution; do not share across them.
 type Mutex struct {
+	wake    func(id int)
+	waiters []int
 	mu      sync.Mutex
 	locked  bool
-	waiters []int
-	wake    func(id int)
 }
 
 // NewMutex creates an unlocked workflow mutex.
@@ -76,10 +76,10 @@ func (m *Mutex) Unlock() {
 
 // WaitGroup is a deterministic coroutine wait group.
 type WaitGroup struct {
-	mu      sync.Mutex
-	count   int
-	waiters []int
 	wake    func(id int)
+	waiters []int
+	count   int
+	mu      sync.Mutex
 }
 
 // NewWaitGroup creates a zero-count wait group.

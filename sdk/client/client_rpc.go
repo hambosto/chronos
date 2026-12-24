@@ -290,80 +290,42 @@ func (c *Client) CancelActivityByID(ctx context.Context, workflowID, activityID,
 
 // ActivityTask is one delivered activity task (section 7.4).
 type ActivityTask struct {
-	// Token is the opaque completion credential (I6).
-	Token []byte
-	// WorkflowID is the owning workflow.
-	WorkflowID string
-	// RunID is the owning run.
-	RunID string
-	// ActivityID is the workflow-scoped activity ID.
-	ActivityID string
-	// ActivityType is the registered activity name.
-	ActivityType string
-	// ScheduledEventID is the ActivityScheduled event.
-	ScheduledEventID int64
-	// StartedEventID is this dispatch's ActivityStarted
-	// event (0 while a retry policy defers it).
-	StartedEventID int64
-	// Attempt is the 1-based attempt number.
-	Attempt int32
-	// Input is the encoded activity input.
-	Input converter.Payload
-	// StartToClose bounds this attempt (zero = unbounded).
-	StartToClose time.Duration
-	// HeartbeatDetails is the last recorded heartbeat payload
-	// from earlier attempts (resume state).
+	WorkflowID       string
+	RunID            string
+	ActivityID       string
+	ActivityType     string
+	Input            converter.Payload
 	HeartbeatDetails converter.Payload
-	// HeartbeatTimeout bounds the gap between heartbeats.
+	Token            []byte
+	ScheduledEventID int64
+	StartedEventID   int64
+	StartToClose     time.Duration
 	HeartbeatTimeout time.Duration
+	Attempt          int32
 }
 
 // Task is one delivered workflow task (section 7.2 step 2).
 type Task struct {
-	// Token is the opaque completion credential (I6).
-	Token []byte
-	// WorkflowID is the task's workflow.
-	WorkflowID string
-	// RunID is the task's run.
-	RunID string
-	// ScheduledEventID is the answered scheduled event.
+	QueryID          string
+	WorkflowID       string
+	RunID            string
+	QueryType        string
+	QueryInput       converter.Payload
+	History          []HistoryEvent
+	Token            []byte
+	Updates          []Update
+	TaskTimeout      time.Duration
+	StartedEventID   int64
 	ScheduledEventID int64
-	// StartedEventID is the claim's started event.
-	StartedEventID int64
-	// Attempt is the claim attempt number.
-	Attempt int32
-	// History is the dense delivered history.
-	History []HistoryEvent
-	// TaskTimeout is the start-to-close bound for this claim.
-	TaskTimeout time.Duration
-	// QueryID identifies the buffered query this task carries
-	// (empty when the task carries no query).
-	QueryID string
-	// QueryType is the carried query's type/name.
-	QueryType string
-	// QueryInput is the carried query's input payload.
-	QueryInput converter.Payload
-	// QueryOnly marks a speculative closed-workflow query
-	// delivery (no workflow-task lifecycle to complete).
-	QueryOnly bool
-	// Updates are the pending updates this task carries.
-	Updates []Update
+	Attempt          int32
+	QueryOnly        bool
 }
 
 // Command is one completion command (Appendix D.1 core set).
 type Command struct {
-	// Kind is the command kind (CompleteWorkflow/FailWorkflow/
-	// CancelWorkflow in M2.4; activity/timer/child kinds land
-	// with their milestones).
-	Kind string
-	// Result carries the CompleteWorkflow result payload.
-	Result converter.Payload
-	// Failure carries the FailWorkflow failure payload.
-	Failure converter.Payload
-	// UpdateID identifies the update an UpdateResponse
-	// command answers (empty for other kinds).
+	Kind     string
 	UpdateID string
-	// Outcome is the update response outcome (accepted/
-	// rejected/completed) for UpdateResponse commands.
-	Outcome string
+	Outcome  string
+	Result   converter.Payload
+	Failure  converter.Payload
 }

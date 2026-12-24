@@ -18,9 +18,9 @@ type AuthConfig struct {
 // outbound client section (section 7.22, Appendix I.4). Full mTLS
 // validation lands with N04 (M14.6); M0.3 checks certificate/key pairing.
 type TLSConfig struct {
+	Client    ClientTLSConfig `mapstructure:"client"`
 	Internode ServerTLSConfig `mapstructure:"internode"`
 	Gateway   ServerTLSConfig `mapstructure:"gateway"`
-	Client    ClientTLSConfig `mapstructure:"client"`
 }
 
 // ServerTLSConfig is one server-side TLS section.

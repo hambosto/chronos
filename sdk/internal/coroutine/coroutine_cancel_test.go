@@ -5,8 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hambosto/chronos/sdk/internal/coroutine"
 	"go.uber.org/goleak"
+
+	"github.com/hambosto/chronos/sdk/internal/coroutine"
 )
 
 // TestMain verifies no goroutines leak (section 18a.9).

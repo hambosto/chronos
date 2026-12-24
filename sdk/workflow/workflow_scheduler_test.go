@@ -8,9 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"go.uber.org/goleak"
+
 	"github.com/hambosto/chronos/sdk/internal/coroutine"
 	"github.com/hambosto/chronos/sdk/workflow"
-	"go.uber.org/goleak"
 )
 
 // TestMain verifies no goroutines leak from scheduler tests

@@ -14,9 +14,10 @@ import (
 	"os"
 	"sync"
 
+	"go.uber.org/zap"
+
 	"github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/workflow"
-	"go.uber.org/zap"
 )
 
 // ErrClientRequired reports a missing client.
@@ -58,19 +59,17 @@ type ActivityFunc func(context.Context, any) (any, error)
 // is safe for concurrent use: registration and Stop may race
 // with Run; execution itself is single-goroutine (the Run loop).
 type Worker struct {
-	client    *client.Client
-	taskQueue string
-	opts      Options
-	logger    *zap.Logger
-
-	mu         sync.Mutex
+	client     *client.Client
+	logger     *zap.Logger
 	workflows  map[string]WorkflowFunc
 	activities map[string]ActivityFunc
 	cancel     context.CancelFunc
-
-	stop      chan struct{}
-	stopOnce  sync.Once
-	interrupt chan os.Signal
+	stop       chan struct{}
+	interrupt  chan os.Signal
+	taskQueue  string
+	opts       Options
+	stopOnce   sync.Once
+	mu         sync.Mutex
 }
 
 // New constructs a Worker. Validation failures return errors.

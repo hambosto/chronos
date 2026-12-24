@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json/jsontext"
@@ -34,14 +35,10 @@ var ErrUnknownWorkflow = errors.New("worker: unknown workflow for replay")
 // JSON shape, DECISIONS section 65): event_id, type, data object,
 // and RFC3339 event_time.
 type ReplayEvent struct {
-	// EventID is the dense event ID (I1).
-	EventID int64 `json:"event_id"`
-	// Type is the event type name.
-	Type string `json:"type"`
-	// Data is the event attributes (JSON object).
-	Data jsontext.Value `json:"data"`
-	// EventTime is the recorded event timestamp (replay Now()).
-	EventTime time.Time `json:"event_time"`
+	EventTime time.Time      `json:"event_time"`
+	Type      string         `json:"type"`
+	Data      jsontext.Value `json:"data"`
+	EventID   int64          `json:"event_id"`
 }
 
 // WorkflowReplayer replays recorded histories against registered
@@ -50,8 +47,8 @@ type ReplayEvent struct {
 // command/event matching (section 7.3). Replay failures name the
 // event and the mismatch.
 type WorkflowReplayer struct {
-	mu        sync.Mutex
 	workflows map[string]WorkflowFunc
+	mu        sync.Mutex
 }
 
 // NewWorkflowReplayer constructs an empty replayer.
@@ -214,9 +211,9 @@ func (r *WorkflowReplayer) RecordedActivitiesFromHistory(events []client.History
 			}
 		case "ActivityFailed", "ActivityTimedOut":
 			var attrs struct {
+				RetryState       string         `json:"retry_state"`
 				Failure          jsontext.Value `json:"failure"`
 				ScheduledEventID int64          `json:"scheduled_event_id"`
-				RetryState       string         `json:"retry_state"`
 			}
 			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
 				continue
@@ -386,7 +383,7 @@ func (r *ReplayRun) CheckComplete(result any) error {
 			if recordErr != nil {
 				return fmt.Errorf("worker: encode recorded result: %w", recordErr)
 			}
-			if string(produced) != string(recordedBytes) {
+			if !bytes.Equal(produced, recordedBytes) {
 				return fmt.Errorf("worker: event %d (WorkflowExecutionCompleted): result mismatch produced %s recorded %s: %w",
 					event.EventID, produced, recordedBytes, ErrNonDeterminism)
 			}

@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"time"
 
-	chronos "github.com/hambosto/chronos/api/chronos"
+	"github.com/hambosto/chronos/api/chronos"
 )
 
 // PollRequest carries one workflow-task long-poll.
@@ -18,19 +18,19 @@ type PollRequest struct {
 
 // Task is one delivered workflow task (plain values).
 type Task struct {
-	Token            []byte
+	QueryID          string
 	WorkflowID       string
 	RunID            string
-	ScheduledEventID int64
-	StartedEventID   int64
-	Attempt          int32
-	History          []Event
-	TaskTimeout      time.Duration
-	QueryID          string
 	QueryType        string
+	History          []Event
+	Token            []byte
 	QueryInput       []byte
-	QueryOnly        bool
 	Updates          []Update
+	TaskTimeout      time.Duration
+	StartedEventID   int64
+	ScheduledEventID int64
+	Attempt          int32
+	QueryOnly        bool
 }
 
 // Update is one pending update attached to a task.
@@ -110,18 +110,18 @@ func (w *Wire) CompleteQueryTask(ctx context.Context, token []byte, queryID stri
 
 // ActivityTask is one delivered activity task (plain values).
 type ActivityTask struct {
-	Token            []byte
 	WorkflowID       string
 	RunID            string
 	ActivityID       string
 	ActivityType     string
+	Token            []byte
+	Input            []byte
+	HeartbeatDetails []byte
 	ScheduledEventID int64
 	StartedEventID   int64
-	Attempt          int32
-	Input            []byte
 	StartToClose     time.Duration
-	HeartbeatDetails []byte
 	HeartbeatTimeout time.Duration
+	Attempt          int32
 }
 
 // PollActivityTasks long-polls one activity task queue. An
@@ -317,13 +317,13 @@ func (w *Wire) CancelActivityByID(ctx context.Context, req CancelActivityByIDReq
 
 // Command is one completion command (plain values).
 type Command struct {
-	Kind            string
 	ResultMetadata  map[string]string
-	ResultData      []byte
 	FailureMetadata map[string]string
-	FailureData     []byte
+	Kind            string
 	UpdateID        string
 	Outcome         string
+	ResultData      []byte
+	FailureData     []byte
 }
 
 // CompleteWorkflowTask applies one completion.

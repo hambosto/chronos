@@ -17,18 +17,16 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
-	chronos "github.com/hambosto/chronos/api/chronos"
-	chronosconnect "github.com/hambosto/chronos/api/chronos/chronosconnect"
+
+	"github.com/hambosto/chronos/api/chronos"
+	"github.com/hambosto/chronos/api/chronos/chronosconnect"
 )
 
 // Error is one translated wire failure crossing to sdk/client.
 type Error struct {
-	// Code is the connect code name (e.g. "already_exists").
-	Code string
-	// Message is the wire error message.
+	Cause   error
+	Code    string
 	Message string
-	// Cause is the underlying transport/context error.
-	Cause error
 }
 
 // Error returns the formatted wire error.
@@ -51,14 +49,10 @@ type HeaderTransport struct {
 
 // Options carries wire construction inputs.
 type Options struct {
-	// Host is the server address (host:port).
-	Host string
-	// APIKey is the bearer credential (empty sends none).
-	APIKey string
-	// Identity is sent as X-Chronos-Identity when non-empty.
+	Headers  map[string]string
+	Host     string
+	APIKey   string
 	Identity string
-	// Headers are extra headers sent on every call.
-	Headers map[string]string
 }
 
 // RoundTrip clones the request and stamps the configured headers.
@@ -119,19 +113,19 @@ func (w *Wire) Translate(err error) error {
 
 // StartRequest carries one workflow start (plain values).
 type StartRequest struct {
-	Namespace               string
-	WorkflowID              string
-	TaskQueue               string
-	WorkflowType            string
 	InputMetadata           map[string]string
-	InputData               []byte
+	IndexedAttributes       map[string]string
+	Annotations             map[string]string
 	RequestID               string
+	WorkflowType            string
+	Namespace               string
 	Identity                string
+	TaskQueue               string
+	WorkflowID              string
+	InputData               []byte
 	TaskTimeoutSeconds      int64
 	ExecutionTimeoutSeconds int64
 	RunTimeoutSeconds       int64
-	Annotations             map[string]string
-	IndexedAttributes       map[string]string
 }
 
 // StartWorkflow starts a workflow and returns the run ID.
@@ -171,14 +165,10 @@ func (w *Wire) DescribeWorkflow(ctx context.Context, namespace, workflowID strin
 
 // Event is one plain history event.
 type Event struct {
-	// EventID is the dense event ID.
-	EventID int64
-	// Type is the event type name.
-	Type string
-	// Metadata carries delivery metadata (event_type etc).
 	Metadata map[string]string
-	// Data is the event payload bytes.
-	Data []byte
+	Type     string
+	Data     []byte
+	EventID  int64
 }
 
 // GetHistory returns dense history events for one execution.
@@ -208,15 +198,15 @@ func (w *Wire) GetHistory(ctx context.Context, namespace, workflowID string) ([]
 
 // SignalRequest carries one signal (plain values).
 type SignalRequest struct {
+	InputMetadata            map[string]string
+	Headers                  map[string]string
 	Namespace                string
 	WorkflowID               string
 	RunID                    string
 	Name                     string
-	InputMetadata            map[string]string
-	InputData                []byte
 	Identity                 string
 	RequestID                string
-	Headers                  map[string]string
+	InputData                []byte
 	SkipGenerateWorkflowTask bool
 }
 
@@ -240,48 +230,48 @@ func (w *Wire) SignalWorkflow(ctx context.Context, req SignalRequest) error {
 // SignalOrStartRequest carries one signal-or-start (plain
 // values; Start fields apply only when a run is created).
 type SignalOrStartRequest struct {
+	StartInputMetadata       map[string]string
+	IndexedAttributes        map[string]string
+	Annotations              map[string]string
+	InputMetadata            map[string]string
+	Headers                  map[string]string
+	Identity                 string
+	ReusePolicy              string
+	TaskQueue                string
+	RequestID                string
 	Namespace                string
 	WorkflowID               string
 	Name                     string
-	InputMetadata            map[string]string
-	InputData                []byte
-	TaskQueue                string
-	WorkflowType             string
-	StartInputMetadata       map[string]string
-	StartInputData           []byte
-	RequestID                string
-	Identity                 string
-	Headers                  map[string]string
-	SkipGenerateWorkflowTask bool
-	TaskTimeoutSeconds       int64
-	ExecutionTimeoutSeconds  int64
-	RunTimeoutSeconds        int64
-	ReusePolicy              string
 	ConflictPolicy           string
-	Annotations              map[string]string
-	IndexedAttributes        map[string]string
+	WorkflowType             string
+	StartInputData           []byte
+	InputData                []byte
+	RunTimeoutSeconds        int64
+	ExecutionTimeoutSeconds  int64
+	TaskTimeoutSeconds       int64
+	SkipGenerateWorkflowTask bool
 }
 
 // UpdateRequest carries one update call (plain values).
 type UpdateRequest struct {
+	InputMetadata map[string]string
 	Namespace     string
 	WorkflowID    string
 	RunID         string
 	Name          string
-	InputMetadata map[string]string
-	InputData     []byte
 	Identity      string
 	RequestID     string
 	WaitStage     string
+	InputData     []byte
 }
 
 // UpdateResponse carries one update outcome (plain values).
 type UpdateResponse struct {
 	UpdateID     string
 	Stage        string
+	RejectReason string
 	OutcomeData  []byte
 	FailureData  []byte
-	RejectReason string
 }
 
 // UpdateWorkflow registers or attaches to one update and

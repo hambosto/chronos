@@ -74,29 +74,25 @@ const (
 // 18a.5: a yield sends on the shared events channel, then
 // receives from its private resume channel).
 type Event struct {
-	// Kind classifies the message.
-	Kind EventKind
-	// ID is the sending coroutine's index.
-	ID int
-	// Spawn carries the new body for EventSpawn.
-	Spawn Coroutine
-	// PanicValue carries the recovered panic.
 	PanicValue any
+	Spawn      Coroutine
+	Kind       EventKind
+	ID         int
 }
 
 // Parked is one coroutine slot (dispatcher-owned while parked).
 type Parked struct {
-	id     int
 	resume chan struct{}
 	scope  *Runner
+	id     int
 }
 
 // Runner is the Scope implementation bound to one coroutine.
 type Runner struct {
 	sched  *Scheduler
-	id     int
 	resume chan struct{}
 	done   chan struct{}
+	id     int
 }
 
 // Done returns the teardown channel.
@@ -164,20 +160,16 @@ func (c *Runner) Spawn(fn Coroutine) {
 // in-task spawns arrive via the events channel, never by
 // concurrent direct calls.
 type Scheduler struct {
-	coroutines []Coroutine
 	events     chan Event
 	done       chan struct{}
-	doneOnce   sync.Once
-	// Wake coalescing: Wake records IDs in a set (never blocks,
-	// never drops) and signals wakeNotify; the dispatcher drains
-	// the set when blocked. A bounded channel would lose wakes
-	// under fan-in bursts (>64 resolutions in one slice).
-	wakeMu     sync.Mutex
 	wakeSet    map[int]struct{}
 	wakeNotify chan struct{}
+	coroutines []Coroutine
 	parkedList []Parked
-	nextID     int
 	wg         sync.WaitGroup
+	nextID     int
+	doneOnce   sync.Once
+	wakeMu     sync.Mutex
 	boundary   bool
 }
 

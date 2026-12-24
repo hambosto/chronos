@@ -9,11 +9,12 @@ import (
 	"fmt"
 	"time"
 
+	"go.uber.org/zap"
+
 	"github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/converter"
 	"github.com/hambosto/chronos/sdk/internal/coroutine"
 	"github.com/hambosto/chronos/sdk/workflow"
-	"go.uber.org/zap"
 )
 
 // ExecuteTask runs one delivered workflow task (M2.4 fresh

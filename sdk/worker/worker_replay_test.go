@@ -10,9 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"go.uber.org/goleak"
+
 	"github.com/hambosto/chronos/sdk/worker"
 	"github.com/hambosto/chronos/sdk/workflow"
-	"go.uber.org/goleak"
 )
 
 // errKaboom is the recorded-failure test error (section 18.4:

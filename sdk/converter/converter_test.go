@@ -13,15 +13,15 @@ import (
 func TestPayloadDurationRoundTrip(t *testing.T) {
 	t.Parallel()
 	type job struct {
-		Wait time.Duration `json:"wait_ns"`
 		Name string        `json:"name"`
+		Wait time.Duration `json:"wait_ns"`
 	}
 	c := converter.NewJSONConverter()
 	p, err := c.ToPayload(job{Wait: 1500 * time.Millisecond, Name: "x"})
 	if err != nil {
 		t.Fatalf("ToPayload: %v", err)
 	}
-	if got, want := string(p.Data), `{"wait_ns":1500000000,"name":"x"}`; got != want {
+	if got, want := string(p.Data), `{"name":"x","wait_ns":1500000000}`; got != want {
 		t.Fatalf("payload = %s, want %s", got, want)
 	}
 	var out job

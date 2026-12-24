@@ -13,8 +13,8 @@ import (
 // TimerCanceled resolves it with ErrCanceled).
 type Timer struct {
 	future        *Future[any]
-	id            string
 	sched         *Scheduler
+	id            string
 	cancelEmitted bool
 }
 
@@ -53,16 +53,11 @@ func (t *Timer) Cancel() {
 // futures from fired/canceled outcomes without re-emitting
 // commands.
 type RecordedTimer struct {
-	// StartedEventID is the TimerStarted event ID.
+	TimerID        string
 	StartedEventID int64
-	// TimerID is the workflow-scoped timer ID.
-	TimerID string
-	// StartToFireNs is the recorded start-to-fire timeout.
-	StartToFireNs int64
-	// Fired reports a TimerFired outcome.
-	Fired bool
-	// Canceled reports a TimerCanceled outcome.
-	Canceled bool
+	StartToFireNs  int64
+	Fired          bool
+	Canceled       bool
 }
 
 // NewTimer starts a durable timer firing after d and returns

@@ -13,8 +13,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/hambosto/chronos/test/testdb"
 	"go.uber.org/goleak"
+
+	"github.com/hambosto/chronos/test/testdb"
 )
 
 // TestMain starts one postgres:17-alpine container for the package

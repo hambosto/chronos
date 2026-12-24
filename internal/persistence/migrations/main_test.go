@@ -7,8 +7,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/hambosto/chronos/test/testdb"
 	"go.uber.org/goleak"
+
+	"github.com/hambosto/chronos/test/testdb"
 )
 
 // TestMain ensures the integration-test database (testcontainers

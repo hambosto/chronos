@@ -25,15 +25,9 @@ type WorkflowExecutionDescription struct {
 
 // SignalOptions carries one signal delivery (section 7.6).
 type SignalOptions struct {
-	// RequestID is the transport dedupe key; retries with the
-	// same ID append nothing. Empty never dedupes.
-	RequestID string
-	// RunID targets one run; empty resolves the current run.
-	RunID string
-	// Headers ride on the signal event (section 7.6).
-	Headers map[string]string
-	// SkipGenerateWorkflowTask appends without scheduling a
-	// workflow task.
+	Headers                  map[string]string
+	RequestID                string
+	RunID                    string
 	SkipGenerateWorkflowTask bool
 }
 
@@ -65,13 +59,9 @@ func (c *Client) SignalWorkflow(ctx context.Context, workflowID, name string, in
 // RequestID is required: it is the update identity within
 // the run (dedupe never crosses rollover).
 type UpdateOptions struct {
-	// RequestID is the required dedupe identity.
+	Headers   map[string]string
 	RequestID string
-	// WaitStage selects when the call returns: "accepted"
-	// (default completed) or "completed".
 	WaitStage string
-	// Headers ride on the update record.
-	Headers map[string]string
 }
 
 // UpdateResponse is the SDK view of one update outcome.
@@ -210,13 +200,9 @@ func (h *WorkflowHandle) QueryWorkflow(
 // the shared transport dedupe key for start and signal.
 type SignalOrStartOptions struct {
 	WorkflowOptions
-	// SignalName is the required signal name.
-	SignalName string
-	// SignalInput is the signal payload value.
-	SignalInput any
-	// Headers ride on both the start and signal events.
-	Headers map[string]string
-	// SkipGenerateWorkflowTask appends without scheduling.
+	SignalInput              any
+	Headers                  map[string]string
+	SignalName               string
 	SkipGenerateWorkflowTask bool
 }
 
@@ -269,10 +255,7 @@ func (c *Client) SignalOrStartWorkflow(ctx context.Context, opts SignalOrStartOp
 
 // HistoryEvent is one SDK-visible history event.
 type HistoryEvent struct {
-	// EventID is the dense event ID (I1).
+	Type    string
+	Data    converter.Payload
 	EventID int64
-	// Type is the event type name.
-	Type string
-	// Data is the event payload.
-	Data converter.Payload
 }

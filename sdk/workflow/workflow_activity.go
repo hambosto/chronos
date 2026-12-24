@@ -29,11 +29,11 @@ var ErrActivityTypeRequired = errors.New("workflow: activity type is required")
 // MaximumAttempts 0 means unlimited attempts counting the
 // first try (DECISIONS §69).
 type RetryPolicy struct {
+	NonRetryableErrorTypes []string      `json:"non_retryable_error_types,omitempty"`
 	InitialInterval        time.Duration `json:"initial_interval_ns"`
 	BackoffCoefficient     float64       `json:"backoff_coefficient"`
 	MaximumInterval        time.Duration `json:"maximum_interval_ns"`
 	MaximumAttempts        int32         `json:"maximum_attempts"`
-	NonRetryableErrorTypes []string      `json:"non_retryable_error_types,omitempty"`
 }
 
 // ActivityOptions carries per-activity execution options
@@ -41,21 +41,15 @@ type RetryPolicy struct {
 // required pair rule: at least one of StartToCloseTimeout and
 // ScheduleToCloseTimeout must be set (Appendix B).
 type ActivityOptions struct {
-	// ActivityID pins the workflow-scoped ID; empty assigns
-	// the next deterministic sequence ID ("1", "2", ...).
-	ActivityID string
-	// TaskQueue overrides the workflow's queue.
-	TaskQueue string
-	// Headers propagate to the activity (section 7.4).
 	Headers                map[string]string
+	RetryPolicy            *RetryPolicy
+	ActivityID             string
+	TaskQueue              string
 	ScheduleToStartTimeout time.Duration
 	StartToCloseTimeout    time.Duration
 	ScheduleToCloseTimeout time.Duration
 	HeartbeatTimeout       time.Duration
-	RetryPolicy            *RetryPolicy
-	// WaitForCancellation records the boolean wait option
-	// (section 7.4; consumed by cancellation handling, M3.6).
-	WaitForCancellation bool
+	WaitForCancellation    bool
 }
 
 // WithActivityOptions returns a context carrying activity
@@ -88,28 +82,17 @@ type Command struct {
 // and resolves futures from terminal outcomes without
 // re-emitting commands.
 type RecordedActivity struct {
-	// ScheduledEventID is the ActivityScheduled event ID.
+	ActivityID       string
+	ActivityType     string
+	FailureType      string
+	RetryState       string
+	TimeoutKind      string
+	Result           []byte
+	Failure          []byte
 	ScheduledEventID int64
-	// ActivityID is the workflow-scoped activity ID.
-	ActivityID string
-	// ActivityType is the recorded type name.
-	ActivityType string
-	// HasResult reports an ActivityCompleted outcome.
-	HasResult bool
-	// Result is the recorded result JSON (valid when HasResult).
-	Result []byte
-	// Failure is the recorded terminal failure JSON.
-	Failure []byte
-	// FailureType is the recorded failure type name.
-	FailureType string
-	// RetryState is the recorded terminal retry state.
-	RetryState string
-	// TimedOut reports an ActivityTimedOut outcome.
-	TimedOut bool
-	// TimeoutKind is the recorded timeout kind.
-	TimeoutKind string
-	// Canceled reports an ActivityCanceled outcome.
-	Canceled bool
+	HasResult        bool
+	TimedOut         bool
+	Canceled         bool
 }
 
 // CanceledError is the typed cancellation failure an activity
@@ -138,17 +121,12 @@ func (e *CanceledError) Is(target error) bool {
 // workflow code (Appendix B): identity, retry state, and the
 // recorded failure as cause.
 type ActivityError struct {
-	// ActivityID is the workflow-scoped activity ID.
-	ActivityID string
-	// ActivityType is the activity type name.
-	ActivityType string
-	// RetryState is the recorded retry state (Appendix B).
-	RetryState string
-	// ScheduledEventID is the ActivityScheduled event ID.
+	cause            error
+	ActivityID       string
+	ActivityType     string
+	RetryState       string
 	ScheduledEventID int64
-	// StartedEventID is the final ActivityStarted event ID.
-	StartedEventID int64
-	cause          error
+	StartedEventID   int64
 }
 
 // Error returns the activity failure message.
@@ -177,17 +155,11 @@ const (
 // TimeoutError is the typed activity timeout failure
 // (Appendix B): kind plus last heartbeat details when known.
 type TimeoutError struct {
-	// Kind is the timeout that fired.
-	Kind TimeoutKind
-	// ActivityID is the workflow-scoped activity ID.
-	ActivityID string
-	// ActivityType is the activity type name.
-	ActivityType string
-	// ScheduledEventID is the ActivityScheduled event ID.
-	ScheduledEventID int64
-	// LastHeartbeatDetails is the last recorded heartbeat
-	// payload, when the failure carries it.
+	Kind                 TimeoutKind
+	ActivityID           string
+	ActivityType         string
 	LastHeartbeatDetails []byte
+	ScheduledEventID     int64
 }
 
 // Error returns the timeout message.
@@ -380,11 +352,11 @@ func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) *Future[T]
 	var retryPolicy any
 	if opts.RetryPolicy != nil {
 		retryPolicy = struct {
+			NonRetryableErrorTypes []string `json:"non_retryable_error_types,omitempty"`
 			InitialIntervalNs      int64    `json:"initial_interval_ns"`
 			BackoffCoefficient     float64  `json:"backoff_coefficient"`
 			MaximumIntervalNs      int64    `json:"maximum_interval_ns"`
 			MaximumAttempts        int32    `json:"maximum_attempts"`
-			NonRetryableErrorTypes []string `json:"non_retryable_error_types,omitempty"`
 		}{
 			InitialIntervalNs:      int64(opts.RetryPolicy.InitialInterval),
 			BackoffCoefficient:     opts.RetryPolicy.BackoffCoefficient,
@@ -396,16 +368,16 @@ func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) *Future[T]
 	queue := opts.TaskQueue
 	queue = cmp.Or(queue, scope.info.TaskQueue)
 	attrs, err := json.Marshal(struct {
+		RetryPolicy              any               `json:"retry_policy"`
+		Headers                  map[string]string `json:"headers,omitempty"`
 		ActivityID               string            `json:"activity_id"`
 		ActivityType             string            `json:"activity_type"`
 		TaskQueue                string            `json:"task_queue"`
 		Input                    jsontext.Value    `json:"input"`
-		Headers                  map[string]string `json:"headers,omitempty"`
 		ScheduleToStartTimeoutNs int64             `json:"schedule_to_start_timeout_ns"`
 		StartToCloseTimeoutNs    int64             `json:"start_to_close_timeout_ns"`
 		ScheduleToCloseTimeoutNs int64             `json:"schedule_to_close_timeout_ns"`
 		HeartbeatTimeoutNs       int64             `json:"heartbeat_timeout_ns"`
-		RetryPolicy              any               `json:"retry_policy"`
 		Priority                 int16             `json:"priority"`
 	}{
 		ActivityID: activityID, ActivityType: typeName, TaskQueue: queue,

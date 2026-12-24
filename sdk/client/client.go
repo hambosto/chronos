@@ -16,20 +16,21 @@ import (
 	"sync"
 	"time"
 
+	"go.uber.org/zap"
+
 	"github.com/hambosto/chronos/sdk/converter"
 	"github.com/hambosto/chronos/sdk/internal/wire"
-	"go.uber.org/zap"
 )
 
 // Client is a Chronos client. It is safe for concurrent use;
 // construction performs no network I/O (the Connect clients are
 // built lazily on first use by the wire layer, section 9/17).
 type Client struct {
-	opts   Options
 	logger *zap.Logger
 	wire   *wire.Wire
-	closed bool
+	opts   Options
 	mu     sync.Mutex
+	closed bool
 }
 
 // New constructs a Client over opts. It performs no network I/O.
@@ -146,35 +147,16 @@ func (c *Client) TranslateError(err error) error {
 
 // WorkflowOptions carries one workflow start (section 9).
 type WorkflowOptions struct {
-	// ID is the workflow ID (required).
-	ID string
-	// TaskQueue is the target queue (required).
-	TaskQueue string
-	// WorkflowType is the registered workflow name; empty means
-	// the source function's name.
-	WorkflowType string
-	// Args are the workflow input values (one payload each,
-	// converted by the client's payload converter).
-	Args []any
-	// RequestID is the transport idempotency key; empty mints
-	// none (the server then never dedupes).
-	RequestID string
-	// TaskTimeout bounds one workflow task; 0 means the server
-	// default (10s, capped 120s at the engine).
-	TaskTimeout time.Duration
-	// ExecutionTimeout bounds the whole execution chain
-	// including retries and rollovers (Appendix B); 0 means
-	// unlimited. Firing closes the chain with
-	// ExecutionTimedOut.
-	ExecutionTimeout time.Duration
-	// RunTimeout bounds one run; 0 means the execution
-	// timeout (Appendix B).
-	RunTimeout time.Duration
-	// Annotations are workflow annotations set at start.
-	Annotations map[string]string
-	// IndexedAttributes are typed indexed attributes set at
-	// start (string form; workflow upserts land in M5.6).
+	Annotations       map[string]string
 	IndexedAttributes map[string]string
+	ID                string
+	TaskQueue         string
+	WorkflowType      string
+	RequestID         string
+	Args              []any
+	TaskTimeout       time.Duration
+	ExecutionTimeout  time.Duration
+	RunTimeout        time.Duration
 }
 
 // WorkflowHandle identifies one started execution.

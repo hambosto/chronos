@@ -8,10 +8,11 @@ import (
 	"sync"
 	"time"
 
+	"go.uber.org/zap"
+
 	"github.com/hambosto/chronos/sdk/activity"
 	"github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/converter"
-	"go.uber.org/zap"
 )
 
 // RunActivityLoop long-polls activity tasks and executes

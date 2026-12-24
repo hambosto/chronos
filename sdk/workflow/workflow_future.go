@@ -16,12 +16,12 @@ var ErrSettableClosed = errors.New("workflow: future already set")
 // (section 18a.2: fields unexported, constructor-only, category
 // zero maps to Normal).
 type ApplicationError struct {
+	cause          error
 	message        string
 	errType        string
-	nonRetryable   bool
 	category       ApplicationErrorCategory
 	nextRetryDelay time.Duration
-	cause          error
+	nonRetryable   bool
 }
 
 // ApplicationErrorCategory classifies an ApplicationError.
@@ -83,12 +83,12 @@ func (e *ApplicationError) Unwrap() error { return e.cause }
 // on a real channel). Safe for concurrent coroutine use within
 // one scheduler execution; do not share across schedulers.
 type Future[T any] struct {
-	mu      sync.Mutex
 	value   any
 	err     error
-	set     bool
-	waiters []int
 	wake    func(id int)
+	waiters []int
+	mu      sync.Mutex
+	set     bool
 }
 
 // Get blocks by parking until the result is set, then returns

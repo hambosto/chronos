@@ -17,24 +17,12 @@ var ErrAutoscalingConflict = errors.New("worker: autoscaling pollers conflict wi
 
 // Options configures a Worker. Zero semantics are per field.
 type Options struct {
-	// Identity is the worker identity sent on polls/heartbeats;
-	// empty means the client identity (or "worker").
-	Identity string
-	// Logger receives worker diagnostics; nil means nop.
-	Logger *zap.Logger
-	// PollTimeout bounds one long-poll; 0 means the server
-	// maximum (60s).
-	PollTimeout time.Duration
-	// MaxConcurrentWorkflowTaskExecutionSize caps in-flight task
-	// executions; 0 means the documented default (unbounded
-	// pollers in M2.4's single-loop core).
+	Logger                                 *zap.Logger
+	Identity                               string
+	PollTimeout                            time.Duration
 	MaxConcurrentWorkflowTaskExecutionSize int
-	// MaxConcurrentActivityExecutionSize caps in-flight activity
-	// executions; 0 means unbounded (one goroutine per claimed
-	// activity task, section 7.4).
-	MaxConcurrentActivityExecutionSize int
-	// MaxPollers caps concurrent poll loops; 0 means 1 in M2.4.
-	MaxPollers int
+	MaxConcurrentActivityExecutionSize     int
+	MaxPollers                             int
 }
 
 // Validate reports invalid option combinations. Conflicts are

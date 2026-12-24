@@ -39,12 +39,9 @@ var ErrIdentityRequired = errors.New("client: worker identity is required")
 // cause so context.Canceled/context.DeadlineExceeded stay
 // detectable via errors.Is.
 type ServerError struct {
-	// Code is the connect code name (e.g. "already_exists").
-	Code string
-	// Detail is the wire error message.
+	Cause  error
+	Code   string
 	Detail string
-	// Cause is the underlying transport/context error.
-	Cause error
 }
 
 // Error returns the formatted server error.
@@ -103,12 +100,9 @@ func (e *TimeoutError) Error() string { return "timeout: " + e.TimeoutType }
 
 // ActivityError wraps an activity failure with its identity.
 type ActivityError struct {
-	// ActivityID is the failing activity ID.
-	ActivityID string
-	// ActivityType is the failing activity type.
+	Cause        error
+	ActivityID   string
 	ActivityType string
-	// Cause is the underlying activity failure.
-	Cause error
 }
 
 // Error returns the activity failure summary.
@@ -121,12 +115,9 @@ func (e *ActivityError) Unwrap() error { return e.Cause }
 
 // ChildWorkflowError wraps a child workflow failure.
 type ChildWorkflowError struct {
-	// WorkflowID is the child workflow ID.
-	WorkflowID string
-	// WorkflowType is the child workflow type.
+	Cause        error
+	WorkflowID   string
 	WorkflowType string
-	// Cause is the underlying child failure.
-	Cause error
 }
 
 // Error returns the child failure summary.

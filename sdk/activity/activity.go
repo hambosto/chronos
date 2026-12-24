@@ -34,27 +34,15 @@ var ErrActivityNotRunning = errors.New("activity: not in an activity context")
 // named differently from the Info accessor function in this
 // package (section 9.2).
 type AttemptInfo struct {
-	// ActivityID is the workflow-scoped activity ID.
-	ActivityID string
-	// ActivityType is the registered activity name.
-	ActivityType string
-	// Attempt is the 1-based attempt number.
-	Attempt int32
-	// WorkflowID is the owning workflow.
-	WorkflowID string
-	// RunID is the owning run.
-	RunID string
-	// ScheduledEventID is the activity's scheduled event.
-	ScheduledEventID int64
-	// StartedEventID is the dispatch's started event (0 while
-	// a retry policy defers ActivityStarted to the terminal).
-	StartedEventID int64
-	// HeartbeatTimeout bounds the gap between heartbeats
-	// (zero = no heartbeat timeout armed).
-	HeartbeatTimeout time.Duration
-	// HeartbeatDetails is the last recorded heartbeat payload
-	// from earlier attempts (resume state, section 7.4).
+	ActivityID       string
+	ActivityType     string
+	WorkflowID       string
+	RunID            string
 	HeartbeatDetails []byte
+	ScheduledEventID int64
+	StartedEventID   int64
+	HeartbeatTimeout time.Duration
+	Attempt          int32
 }
 
 // HeartbeatFunc is the worker-wired heartbeat transport: it
@@ -67,17 +55,17 @@ type HeartbeatFunc func(details []byte) (cancelRequested, paused bool, err error
 // causes. A nil heartbeat func means heartbeats are not
 // available (RecordHeartbeat reports ErrActivityNotRunning).
 type Context struct {
+	lastSent time.Time
 	context.Context
-	info            AttemptInfo
 	heartbeat       HeartbeatFunc
 	logger          *zap.Logger
-	resumeDetails   []byte
 	cancel          context.CancelCauseFunc
+	info            AttemptInfo
+	resumeDetails   []byte
 	mu              sync.Mutex
-	lastSent        time.Time
-	sent            bool
 	cancelRequested atomic.Bool
 	paused          atomic.Bool
+	sent            bool
 }
 
 // NewContext binds attempt info and heartbeat plumbing to ctx

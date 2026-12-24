@@ -1,6 +1,7 @@
 package workflow
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -17,18 +18,11 @@ var ErrMarkerMismatch = errors.New("workflow: marker mismatch")
 // 7.3): the worker builds these from history before running
 // workflow code.
 type RecordedMarker struct {
-	// Key is the marker identity (family:name) used for positional matching.
-	Key string
-	// EventID is the MarkerRecorded event ID.
-	EventID int64
-	// Name is the marker family name (RecordedEffect,
-	// RefreshableEffect, VersionGate, ...).
-	Name string
-	// Details is the recorded marker details payload.
+	Key     string
+	Name    string
 	Details []byte
-	// Failure is the recorded marker failure payload, when
-	// the marker recorded a failure.
 	Failure []byte
+	EventID int64
 }
 
 // Recorded runs fn once and records its result as a marker
@@ -110,7 +104,7 @@ func RecordedRefreshable[T any](ctx Context, name string, fn func() (T, error)) 
 					if merr != nil {
 						return zero, fmt.Errorf("workflow: refreshable effect encode: %w", merr)
 					}
-					if string(freshBytes) == string(recordedBytes) {
+					if bytes.Equal(freshBytes, recordedBytes) {
 						sched.ConsumeRecordedMarker(key)
 						return recordedValue, nil
 					}

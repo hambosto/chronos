@@ -42,8 +42,8 @@ type SignalRequest struct {
 // (section 7.6): Start runs when no usable current run exists,
 // then the signal appends in the same transaction.
 type SignalOrStartRequest struct {
-	Start  StartRequest
 	Signal SignalRequest
+	Start  StartRequest
 }
 
 // SignalWorkflow appends one signal to the current (or named)

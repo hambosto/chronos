@@ -38,9 +38,9 @@ type Info = ExecutionInfo
 // rides the worker's task context; Now is the task's started
 // event time carried in history (deterministic per replay).
 type ExecutionContext struct {
+	now  time.Time
 	ctx  context.Context
 	info Info
-	now  time.Time
 }
 
 // NewExecutionContext wraps a task context for workflow code. A

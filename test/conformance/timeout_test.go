@@ -151,7 +151,7 @@ func TestConformance_A02_timeouts(t *testing.T) {
 
 	// --- Shared worker for dispatch-driven timeouts.
 	var stcCalls atomic.Int32
-	var sctoRelease = make(chan struct{})
+	sctoRelease := make(chan struct{})
 	sctoStarted := make(chan struct{}, 1)
 	var hbCalls atomic.Int32
 	hbRelease := make(chan struct{})

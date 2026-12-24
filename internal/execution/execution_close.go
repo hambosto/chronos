@@ -14,14 +14,11 @@ import (
 // TerminateRequest carries one in-transaction termination. Execution
 // must already be locked by the caller in this transaction.
 type TerminateRequest struct {
-	Execution Execution
 	Status    string
 	Reason    string
-	// EventType overrides the terminal event type (empty
-	// keeps ExecutionTerminated); EventData overrides the
-	// event data (empty keeps the reason/status shape).
 	EventType string
 	EventData []byte
+	Execution Execution
 }
 
 // CloseRequest identifies one execution closed by CloseExecution.

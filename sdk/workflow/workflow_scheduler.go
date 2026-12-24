@@ -16,11 +16,11 @@ var ErrNoScheduler = errors.New("workflow: no scheduler")
 // SchedulerScope adapts a coroutine.Scope to the workflow Context
 // surface (section 9.7). Workflow code never sees coroutine types.
 type SchedulerScope struct {
-	scope           coroutine.Scope
 	now             time.Time
-	info            ExecutionInfo
+	scope           coroutine.Scope
 	sched           *Scheduler
 	activityOptions *ActivityOptions
+	info            ExecutionInfo
 }
 
 // Done returns the teardown channel.
@@ -98,25 +98,25 @@ func Yield(ctx Context) {
 // confined to the calling goroutine: Spawn before Run, never
 // concurrently, single-use (fresh scheduler per task).
 type Scheduler struct {
-	sched             *coroutine.Scheduler
-	info              ExecutionInfo
 	now               time.Time
-	recorded          []RecordedActivity
-	recordedIndex     int
-	recordedTimers    []RecordedTimer
-	timerIndex        int
-	recordedSignals   []RecordedSignal
-	signalChannels    map[string]*SignalChannel
-	recordedMarkers   []RecordedMarker
-	markerIndex       int
-	markerSeq         int
 	suppressedChanges map[string]bool
 	queryHandlers     map[string]QueryHandlerFunc
+	pendingCancels    map[string]bool
+	signalChannels    map[string]*SignalChannel
 	updateHandlers    map[string]UpdateHandlerEntry
+	sched             *coroutine.Scheduler
+	info              ExecutionInfo
+	recorded          []RecordedActivity
+	recordedTimers    []RecordedTimer
+	recordedMarkers   []RecordedMarker
+	recordedSignals   []RecordedSignal
 	commands          []Command
+	timerIndex        int
+	markerIndex       int
+	markerSeq         int
 	activitySeq       int
 	timerSeq          int
-	pendingCancels    map[string]bool
+	recordedIndex     int
 }
 
 // NewScheduler constructs a scheduler for one task execution.
