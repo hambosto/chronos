@@ -5,7 +5,8 @@ import (
 	"errors"
 
 	"connectrpc.com/connect/v2"
-	chronos "github.com/hambosto/chronos/api/chronos"
+
+	"github.com/hambosto/chronos/api/chronos"
 	"github.com/hambosto/chronos/internal/authentication"
 )
 

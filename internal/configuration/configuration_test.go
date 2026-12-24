@@ -93,17 +93,17 @@ func TestLoadPrecedence(t *testing.T) {
 func TestLoadInvalidValues(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name      string
-		overrides map[string]any
 		want      error
+		overrides map[string]any
+		name      string
 	}{
-		{"unknown role", map[string]any{"server.services": []string{"bogus"}}, configuration.ErrInvalidServices},
-		{"empty services", map[string]any{"server.services": []string{}}, configuration.ErrInvalidServices},
-		{"pool sizes", map[string]any{"persistence.min_conns": int32(99)}, configuration.ErrPoolSizesInvalid},
-		{"zero grace", map[string]any{"server.shutdown_grace": time.Duration(0)}, configuration.ErrShutdownGraceRequired},
-		{"poll too fast", map[string]any{"dynamic.poll_interval": time.Second}, configuration.ErrDynamicPollTooFast},
-		{"page size", map[string]any{"history.max_page_size": 5000}, configuration.ErrHistoryPageSizeInvalid},
-		{"bad logging level", map[string]any{"logging.level": "bogus"}, configuration.ErrInvalidLoggingLevel},
+		{name: "unknown role", overrides: map[string]any{"server.services": []string{"bogus"}}, want: configuration.ErrInvalidServices},
+		{name: "empty services", overrides: map[string]any{"server.services": []string{}}, want: configuration.ErrInvalidServices},
+		{name: "pool sizes", overrides: map[string]any{"persistence.min_conns": int32(99)}, want: configuration.ErrPoolSizesInvalid},
+		{name: "zero grace", overrides: map[string]any{"server.shutdown_grace": time.Duration(0)}, want: configuration.ErrShutdownGraceRequired},
+		{name: "poll too fast", overrides: map[string]any{"dynamic.poll_interval": time.Second}, want: configuration.ErrDynamicPollTooFast},
+		{name: "page size", overrides: map[string]any{"history.max_page_size": 5000}, want: configuration.ErrHistoryPageSizeInvalid},
+		{name: "bad logging level", overrides: map[string]any{"logging.level": "bogus"}, want: configuration.ErrInvalidLoggingLevel},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -159,19 +159,19 @@ func TestValidate(t *testing.T) {
 		t.Fatal(err)
 	}
 	cases := []struct {
-		name string
-		mut  func(*configuration.Config)
 		want error
+		mut  func(*configuration.Config)
+		name string
 	}{
-		{"missing addr", func(c *configuration.Config) { c.Server.Addr = "" }, configuration.ErrServerAddrRequired},
-		{"missing dsn", func(c *configuration.Config) { c.Persistence.DSN = "" }, configuration.ErrDSNRequired},
-		{"unpaired tls", func(c *configuration.Config) { c.TLS.Gateway.CertFile = "cert.pem" }, configuration.ErrTLSFilesUnpaired},
-		{"client auth without ca", func(c *configuration.Config) { c.TLS.Internode.RequireClientAuth = true }, configuration.ErrTLSClientAuthInvalid},
-		{"bad archival provider", func(c *configuration.Config) { c.Archival.Provider = "bogus" }, configuration.ErrArchivalInvalid},
-		{"archival without uri", func(c *configuration.Config) { c.Archival.Provider = "filestore" }, configuration.ErrArchivalInvalid},
-		{"empty header name", func(c *configuration.Config) { c.Auth.HeaderName = "" }, configuration.ErrHeaderNameRequired},
-		{"bad cluster increment", func(c *configuration.Config) { c.Cluster.FailoverVersionIncrement = 0 }, configuration.ErrClusterInvalid},
-		{"bad prometheus framework", func(c *configuration.Config) { c.Metrics.Prometheus.Framework = "bogus" }, configuration.ErrInvalidMetrics},
+		{name: "missing addr", mut: func(c *configuration.Config) { c.Server.Addr = "" }, want: configuration.ErrServerAddrRequired},
+		{name: "missing dsn", mut: func(c *configuration.Config) { c.Persistence.DSN = "" }, want: configuration.ErrDSNRequired},
+		{name: "unpaired tls", mut: func(c *configuration.Config) { c.TLS.Gateway.CertFile = "cert.pem" }, want: configuration.ErrTLSFilesUnpaired},
+		{name: "client auth without ca", mut: func(c *configuration.Config) { c.TLS.Internode.RequireClientAuth = true }, want: configuration.ErrTLSClientAuthInvalid},
+		{name: "bad archival provider", mut: func(c *configuration.Config) { c.Archival.Provider = "bogus" }, want: configuration.ErrArchivalInvalid},
+		{name: "archival without uri", mut: func(c *configuration.Config) { c.Archival.Provider = "filestore" }, want: configuration.ErrArchivalInvalid},
+		{name: "empty header name", mut: func(c *configuration.Config) { c.Auth.HeaderName = "" }, want: configuration.ErrHeaderNameRequired},
+		{name: "bad cluster increment", mut: func(c *configuration.Config) { c.Cluster.FailoverVersionIncrement = 0 }, want: configuration.ErrClusterInvalid},
+		{name: "bad prometheus framework", mut: func(c *configuration.Config) { c.Metrics.Prometheus.Framework = "bogus" }, want: configuration.ErrInvalidMetrics},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

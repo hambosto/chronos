@@ -20,11 +20,11 @@ var ErrStaleActivityToken = errors.New("execution: stale activity task token")
 // carried in mutable state (Appendix B defaults applied at
 // schedule time when a policy is present on the wire).
 type RetryPolicyState struct {
+	NonRetryableErrorTypes []string `json:"non_retryable_error_types,omitempty"`
 	InitialIntervalNs      int64    `json:"initial_interval_ns"`
 	BackoffCoefficient     float64  `json:"backoff_coefficient"`
 	MaximumIntervalNs      int64    `json:"maximum_interval_ns"`
 	MaximumAttempts        int32    `json:"maximum_attempts"`
-	NonRetryableErrorTypes []string `json:"non_retryable_error_types,omitempty"`
 }
 
 // ActivityState is one open workflow activity in mutable state
@@ -33,31 +33,31 @@ type RetryPolicyState struct {
 // activities leave the map (first-terminal-wins, DECISIONS §69);
 // the terminal event is the durable record.
 type ActivityState struct {
-	ID                      string            `json:"id"`
+	RetryPolicy             *RetryPolicyState `json:"retry_policy,omitempty"`
+	Headers                 map[string]string `json:"headers,omitempty"`
 	Type                    string            `json:"type"`
 	TaskQueue               string            `json:"task_queue"`
-	Input                   jsontext.Value    `json:"input"`
-	Headers                 map[string]string `json:"headers,omitempty"`
-	ScheduledEventID        int64             `json:"scheduled_event_id"`
-	StartedEventID          int64             `json:"started_event_id,omitzero"`
-	WorkflowTaskCompletedID int64             `json:"workflow_task_completed_event_id"`
-	Attempt                 int32             `json:"attempt"`
+	ID                      string            `json:"id"`
+	LastFailureRetryState   string            `json:"last_failure_retry_state,omitempty"`
+	LastFailureType         string            `json:"last_failure_type,omitempty"`
 	Status                  string            `json:"status"`
 	Identity                string            `json:"identity,omitempty"`
-	Priority                int16             `json:"priority"`
-	ScheduleToStartNs       int64             `json:"schedule_to_start_ns"`
-	StartToCloseNs          int64             `json:"start_to_close_ns"`
+	Input                   jsontext.Value    `json:"input"`
+	HeartbeatDetails        jsontext.Value    `json:"heartbeat_details,omitzero"`
+	LastFailure             jsontext.Value    `json:"last_failure,omitzero"`
+	StartedEventID          int64             `json:"started_event_id,omitzero"`
+	WorkflowTaskCompletedID int64             `json:"workflow_task_completed_event_id"`
 	ScheduleToCloseNs       int64             `json:"schedule_to_close_ns"`
 	HeartbeatTimeoutNs      int64             `json:"heartbeat_timeout_ns"`
-	RetryPolicy             *RetryPolicyState `json:"retry_policy,omitempty"`
-	LastFailure             jsontext.Value    `json:"last_failure,omitzero"`
-	LastFailureType         string            `json:"last_failure_type,omitempty"`
-	LastFailureRetryState   string            `json:"last_failure_retry_state,omitempty"`
-	HeartbeatDetails        jsontext.Value    `json:"heartbeat_details,omitzero"`
-	LastHeartbeatAtNs       int64             `json:"last_heartbeat_at_ns,omitzero"`
-	HeartbeatCount          int64             `json:"heartbeat_count,omitzero"`
-	CancelRequested         bool              `json:"cancel_requested,omitzero"`
+	ScheduleToStartNs       int64             `json:"schedule_to_start_ns"`
 	LatestCancelRequestedID int64             `json:"latest_cancel_requested_id,omitzero"`
+	HeartbeatCount          int64             `json:"heartbeat_count,omitzero"`
+	StartToCloseNs          int64             `json:"start_to_close_ns"`
+	ScheduledEventID        int64             `json:"scheduled_event_id"`
+	LastHeartbeatAtNs       int64             `json:"last_heartbeat_at_ns,omitzero"`
+	Attempt                 int32             `json:"attempt"`
+	Priority                int16             `json:"priority"`
+	CancelRequested         bool              `json:"cancel_requested,omitzero"`
 	Paused                  bool              `json:"paused,omitzero"`
 }
 
@@ -104,16 +104,16 @@ func (m *MutableState) ActivityByScheduled(scheduledEventID int64) (*ActivitySta
 // ActivityAttributes is the ScheduleActivity command payload
 // (Appendix D.1) in JSON wire form: the completion Result data.
 type ActivityAttributes struct {
+	Headers            map[string]string `json:"headers,omitempty"`
+	RetryPolicy        *RetryPolicyState `json:"retry_policy"`
 	ActivityID         string            `json:"activity_id"`
 	ActivityType       string            `json:"activity_type"`
 	TaskQueue          string            `json:"task_queue"`
 	Input              jsontext.Value    `json:"input"`
-	Headers            map[string]string `json:"headers,omitempty"`
 	ScheduleToStartNs  int64             `json:"schedule_to_start_timeout_ns"`
 	StartToCloseNs     int64             `json:"start_to_close_timeout_ns"`
 	ScheduleToCloseNs  int64             `json:"schedule_to_close_timeout_ns"`
 	HeartbeatTimeoutNs int64             `json:"heartbeat_timeout_ns"`
-	RetryPolicy        *RetryPolicyState `json:"retry_policy"`
 	Priority           int16             `json:"priority"`
 }
 
@@ -134,8 +134,8 @@ func (c Command) ScheduleAttributes() (ActivityAttributes, error) {
 // CancelAttributes is the RequestCancelActivity command
 // payload (Appendix D.1) in JSON wire form.
 type CancelAttributes struct {
-	ScheduledEventID    int64  `json:"scheduled_event_id"`
 	ActivityID          string `json:"activity_id"`
+	ScheduledEventID    int64  `json:"scheduled_event_id"`
 	WaitForCancellation bool   `json:"wait_for_cancellation"`
 }
 

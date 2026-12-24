@@ -10,14 +10,14 @@ import (
 // 5). The full event/command model lands with the execution engine
 // (M1.6/M1.7); this value carries the envelope fields the port needs.
 type Event struct {
-	NamespaceID       uuid.UUID
-	WorkflowID        string
-	RunID             uuid.UUID
-	EventID           int64
-	Type              string
 	Timestamp         time.Time
-	Version           int64
+	WorkflowID        string
+	Type              string
 	Data              jsontext.Value
 	EventGroupMarkers jsontext.Value
 	Principal         jsontext.Value
+	EventID           int64
+	Version           int64
+	NamespaceID       uuid.UUID
+	RunID             uuid.UUID
 }

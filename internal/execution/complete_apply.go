@@ -30,16 +30,16 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 		case "ScheduleActivity":
 			attrs := validated.Schedules[index]
 			data, err := json.Marshal(struct {
+				Header                       map[string]string `json:"header"`
+				RetryPolicy                  *RetryPolicyState `json:"retry_policy"`
 				ActivityID                   string            `json:"activity_id"`
 				ActivityType                 string            `json:"activity_type"`
 				TaskQueue                    string            `json:"task_queue"`
-				Header                       map[string]string `json:"header"`
 				Input                        jsontext.Value    `json:"input"`
 				ScheduleToStartTimeoutNs     int64             `json:"schedule_to_start_timeout_ns"`
 				StartToCloseTimeoutNs        int64             `json:"start_to_close_timeout_ns"`
 				ScheduleToCloseTimeoutNs     int64             `json:"schedule_to_close_timeout_ns"`
 				HeartbeatTimeoutNs           int64             `json:"heartbeat_timeout_ns"`
-				RetryPolicy                  *RetryPolicyState `json:"retry_policy"`
 				WorkflowTaskCompletedEventID int64             `json:"workflow_task_completed_event_id"`
 				Priority                     int16             `json:"priority"`
 			}{
@@ -380,8 +380,8 @@ func (s *Service) ApplyUpdateResponses(row Execution, mutable *MutableState, val
 				}
 				data, marshalErr := json.Marshal(struct {
 					UpdateID        string         `json:"update_id"`
-					AcceptedEventID int64          `json:"accepted_event_id"`
 					Outcome         jsontext.Value `json:"outcome"`
+					AcceptedEventID int64          `json:"accepted_event_id"`
 				}{
 					UpdateID:        updateID,
 					AcceptedEventID: completedEventID,

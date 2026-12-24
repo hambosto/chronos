@@ -15,10 +15,11 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 	"connectrpc.com/grpchealth/v2"
-	chronos "github.com/hambosto/chronos/api/chronos"
-	chronosconnect "github.com/hambosto/chronos/api/chronos/chronosconnect"
-	"github.com/hambosto/chronos/internal/configuration"
 	"go.uber.org/zap"
+
+	"github.com/hambosto/chronos/api/chronos"
+	"github.com/hambosto/chronos/api/chronos/chronosconnect"
+	"github.com/hambosto/chronos/internal/configuration"
 )
 
 // ErrServerSettingsInvalid reports non-positive listener settings.
@@ -121,16 +122,16 @@ func (k VerifiedKey) RequireSystem(permission string) error {
 // gates /ready and the health handler. Rest (the Gin engine) serves
 // the non-RPC surface on the same mux.
 type Options struct {
-	Server           configuration.ServerConfig
-	Logger           *zap.Logger
-	Interceptors     []connect.ServerInterceptor
-	Verifier         Verifier
 	WorkflowHandler  WorkflowHandler
+	WorkerHandler    WorkerHandler
+	Verifier         Verifier
 	NamespaceHandler NamespaceHandler
 	AdminHandler     AdminHandler
-	WorkerHandler    WorkerHandler
-	Ready            func() bool
 	Rest             http.Handler
+	Logger           *zap.Logger
+	Ready            func() bool
+	Interceptors     []connect.ServerInterceptor
+	Server           configuration.ServerConfig
 }
 
 // Server is the single HTTP server: Connect RPCs, UI, SSE, admin and

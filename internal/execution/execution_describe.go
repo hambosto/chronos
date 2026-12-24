@@ -7,22 +7,23 @@ import (
 	"uuid"
 
 	"github.com/ccoveille/go-safecast/v2"
+
 	"github.com/hambosto/chronos/internal/persistence"
 )
 
 // DescribeQueueRequest selects one task-queue describe (Q02,
 // section 7.15). Kind is one of workflow/activity/bridge.
 type DescribeQueueRequest struct {
-	NamespaceID uuid.UUID
 	Queue       string
 	Kind        string
+	NamespaceID uuid.UUID
 }
 
 // PollerInfo is one live poller summary (Q02).
 type PollerInfo struct {
-	Identity     string
 	LastPollAt   time.Time
 	LastAccessAt time.Time
+	Identity     string
 }
 
 // QueueDescription is DescribeTaskQueue's core projection (Q02):

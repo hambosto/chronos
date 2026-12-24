@@ -27,10 +27,10 @@ const sweepInterval = 500 * time.Millisecond
 // zero or negative means the 60s maximum; longer values clamp to
 // the maximum.
 type PollRequest struct {
-	NamespaceID uuid.UUID
 	Queue       string
 	Identity    string
 	Timeout     time.Duration
+	NamespaceID uuid.UUID
 }
 
 // Poll long-polls one workflow task queue: it attempts the claim

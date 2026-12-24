@@ -18,11 +18,11 @@ var ErrInvalidToken = errors.New("execution: invalid workflow task token")
 // identity and db_version), so a forged or superseded token never
 // applies commands.
 type WorkflowTaskToken struct {
-	NamespaceID      uuid.UUID `json:"namespace_id"`
 	WorkflowID       string    `json:"workflow_id"`
-	RunID            uuid.UUID `json:"run_id"`
 	ScheduledEventID int64     `json:"scheduled_event_id"`
 	Attempt          int32     `json:"attempt"`
+	NamespaceID      uuid.UUID `json:"namespace_id"`
+	RunID            uuid.UUID `json:"run_id"`
 }
 
 // Encode serializes the token for delivery to the worker.
@@ -39,12 +39,12 @@ func (t WorkflowTaskToken) Encode() ([]byte, error) {
 // and the dispatched attempt. Completion validates it against
 // the locked mutable activity (attempt + running status).
 type ActivityTaskToken struct {
-	NamespaceID      uuid.UUID `json:"namespace_id"`
 	WorkflowID       string    `json:"workflow_id"`
-	RunID            uuid.UUID `json:"run_id"`
 	ScheduledEventID int64     `json:"scheduled_event_id"`
 	StartedEventID   int64     `json:"started_event_id"`
 	Attempt          int32     `json:"attempt"`
+	NamespaceID      uuid.UUID `json:"namespace_id"`
+	RunID            uuid.UUID `json:"run_id"`
 }
 
 // Encode serializes the activity token for delivery.

@@ -18,6 +18,7 @@ import (
 	"uuid"
 
 	"github.com/ccoveille/go-safecast/v2"
+
 	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/settings"
 )
@@ -59,23 +60,23 @@ const (
 // StartRequest carries one workflow start. RunID is a UUIDv7 minted at
 // the edge and carried in (section 18.6); the service never mints IDs.
 type StartRequest struct {
-	NamespaceID             uuid.UUID
-	Namespace               string
-	WorkflowID              string
-	WorkflowType            string
-	TaskQueue               string
-	RunID                   uuid.UUID
-	Input                   []byte
-	RequestID               string
+	Annotations             map[string]string
+	Headers                 map[string]string
+	IndexedAttributes       map[string]string
 	ReusePolicy             string
+	WorkflowType            string
+	Namespace               string
+	Identity                string
+	RequestID               string
+	WorkflowID              string
 	ConflictPolicy          string
-	ExecutionTimeoutSeconds int64
+	TaskQueue               string
+	Input                   []byte
 	RunTimeoutSeconds       int64
 	TaskTimeoutSeconds      int64
-	Annotations             map[string]string
-	IndexedAttributes       map[string]string
-	Identity                string
-	Headers                 map[string]string
+	ExecutionTimeoutSeconds int64
+	NamespaceID             uuid.UUID
+	RunID                   uuid.UUID
 }
 
 // Service is the execution (engine) slice: state transitions live here
@@ -83,10 +84,10 @@ type StartRequest struct {
 // one-method port, inside the one transaction each operation opens.
 type Service struct {
 	persistence      Persistence
-	mu               sync.Mutex
 	queryWaiters     map[string]chan QueryOutcome
 	updateWaiters    map[string]chan UpdateOutcome
 	bufferedOutcomes map[string][]UpdateOutcome
+	mu               sync.Mutex
 }
 
 // New constructs the execution service over its persistence port.
@@ -327,14 +328,14 @@ func (s *Service) StartInTx(ctx context.Context, tx Tx, req StartRequest) (uuid.
 			return fmt.Errorf("execution: indexed attributes: %w", err)
 		}
 		startedData, err := json.Marshal(struct {
-			WorkflowType      string            `json:"workflow_type"`
-			TaskQueue         string            `json:"task_queue"`
-			Input             jsontext.Value    `json:"input"`
-			Identity          string            `json:"identity"`
-			RequestID         string            `json:"request_id"`
 			Headers           map[string]string `json:"headers"`
 			Annotations       map[string]string `json:"annotations"`
 			IndexedAttributes map[string]string `json:"indexed_attributes"`
+			WorkflowType      string            `json:"workflow_type"`
+			TaskQueue         string            `json:"task_queue"`
+			Identity          string            `json:"identity"`
+			RequestID         string            `json:"request_id"`
+			Input             jsontext.Value    `json:"input"`
 		}{
 			WorkflowType: req.WorkflowType, TaskQueue: req.TaskQueue,
 			Input: jsontext.Value(req.Input), Identity: req.Identity,

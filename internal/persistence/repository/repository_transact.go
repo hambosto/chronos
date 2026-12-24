@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/repository/apikey"
 	"github.com/hambosto/chronos/internal/persistence/repository/catalog"
@@ -12,7 +14,6 @@ import (
 	"github.com/hambosto/chronos/internal/persistence/repository/history"
 	"github.com/hambosto/chronos/internal/persistence/repository/namespace"
 	"github.com/hambosto/chronos/internal/persistence/repository/queue"
-	"github.com/jackc/pgx/v5"
 )
 
 // Transact runs fn in one PostgreSQL transaction, binding the generated

@@ -20,10 +20,10 @@ type HeartbeatRequest struct {
 // HeartbeatByIDRequest carries one heartbeat addressed by
 // workflow and activity ID instead of a task token.
 type HeartbeatByIDRequest struct {
-	NamespaceID uuid.UUID
 	WorkflowID  string
 	ActivityID  string
 	Details     []byte
+	NamespaceID uuid.UUID
 }
 
 // HeartbeatResponse reports the flags the executing attempt

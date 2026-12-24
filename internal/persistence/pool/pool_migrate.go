@@ -7,8 +7,10 @@ import (
 	"fmt"
 
 	"github.com/golang-migrate/migrate/v4"
-	pgxdriver "github.com/golang-migrate/migrate/v4/database/pgx/v5"
+	"github.com/golang-migrate/migrate/v4/database/pgx/v5"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
+	_ "github.com/jackc/pgx/v5/stdlib"
+
 	"github.com/hambosto/chronos/internal/persistence/migrations"
 )
 
@@ -32,7 +34,7 @@ func (p *Pool) Migrate(ctx context.Context) (version uint, dirty bool, err error
 		}
 		return 0, false, fmt.Errorf("%w: embed source: %w", ErrMigrationFailed, err)
 	}
-	driver, err := pgxdriver.WithInstance(sqldb, &pgxdriver.Config{})
+	driver, err := pgx.WithInstance(sqldb, &pgx.Config{})
 	if err != nil {
 		if closeErr := sqldb.Close(); closeErr != nil {
 			return 0, false, closeErr

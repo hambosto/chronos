@@ -44,20 +44,20 @@ const AcceptedUpdateCompletedWorkflow = "AcceptedUpdateCompletedWorkflow"
 // handler in mutable state (section 7.6): attached to the
 // next claimed task; removed when accepted/rejected.
 type PendingUpdate struct {
+	Headers  map[string]string `json:"headers"`
 	UpdateID string            `json:"update_id"`
 	Name     string            `json:"name"`
-	Input    []byte            `json:"input"`
 	Identity string            `json:"identity"`
-	Headers  map[string]string `json:"headers"`
+	Input    []byte            `json:"input"`
 }
 
 // UpdateOutcome is the one-shot result delivered to a
 // waiting UpdateWorkflow caller (in-memory waiter, §7.6).
 type UpdateOutcome struct {
 	Stage        string
+	RejectReason string
 	OutcomeData  []byte
 	FailureData  []byte
-	RejectReason string
 }
 
 // UpdateRequest carries one client update (section 7.6).
@@ -65,25 +65,25 @@ type UpdateOutcome struct {
 // dedupe is by update ID within the run (not across
 // rollover).
 type UpdateRequest struct {
-	NamespaceID uuid.UUID
+	Headers     map[string]string
 	WorkflowID  string
-	RunID       uuid.UUID
 	Name        string
-	Input       []byte
 	Identity    string
 	RequestID   string
 	UpdateID    string
-	Headers     map[string]string
 	WaitStage   string
+	Input       []byte
+	NamespaceID uuid.UUID
+	RunID       uuid.UUID
 }
 
 // UpdateResponse is the engine view of one update call.
 type UpdateResponse struct {
 	UpdateID     string
 	Stage        string
+	RejectReason string
 	OutcomeData  []byte
 	FailureData  []byte
-	RejectReason string
 }
 
 // UpdateDelivery is one pending update attached to a

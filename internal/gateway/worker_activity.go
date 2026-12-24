@@ -7,7 +7,8 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect/v2"
-	chronos "github.com/hambosto/chronos/api/chronos"
+
+	"github.com/hambosto/chronos/api/chronos"
 	"github.com/hambosto/chronos/internal/dispatch"
 	"github.com/hambosto/chronos/internal/execution"
 )

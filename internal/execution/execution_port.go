@@ -224,28 +224,28 @@ type Tx interface {
 
 // WorkflowKey identifies one workflow ID inside a namespace.
 type WorkflowKey struct {
-	NamespaceID uuid.UUID
 	WorkflowID  string
+	NamespaceID uuid.UUID
 }
 
 // Key identifies one execution row.
 type Key struct {
-	NamespaceID uuid.UUID
 	WorkflowID  string
+	NamespaceID uuid.UUID
 	RunID       uuid.UUID
 }
 
 // CurrentKey identifies the current-execution pointer row.
 type CurrentKey struct {
-	NamespaceID uuid.UUID
 	WorkflowID  string
+	NamespaceID uuid.UUID
 }
 
 // RequestIDKey identifies a transport-level start retry.
 type RequestIDKey struct {
-	NamespaceID uuid.UUID
 	WorkflowID  string
 	RequestID   string
+	NamespaceID uuid.UUID
 }
 
 // IndexedAttributeDef is one registered typed attribute
@@ -263,103 +263,103 @@ type CatalogKey struct {
 
 // PollerKey identifies one task-queue poller liveness row (Q02).
 type PollerKey struct {
-	NamespaceID uuid.UUID
+	At          time.Time
 	Queue       string
 	Kind        string
 	Identity    string
-	At          time.Time
+	NamespaceID uuid.UUID
 }
 
 // QueueEvent is one task-queue stats event (Q02 rates).
 type QueueEvent struct {
-	NamespaceID uuid.UUID
+	At          time.Time
 	Queue       string
 	Kind        string
 	Event       string
-	At          time.Time
+	NamespaceID uuid.UUID
 }
 
 // PollerRow is one live poller row (Q02).
 type PollerRow struct {
-	Identity     string
 	LastPollAt   time.Time
 	LastAccessAt time.Time
+	Identity     string
 }
 
 // QueueStatsKey identifies one task queue for stats reads (Q02).
 type QueueStatsKey struct {
-	NamespaceID uuid.UUID
+	At          time.Time
 	Queue       string
 	Kind        string
-	At          time.Time
+	NamespaceID uuid.UUID
 }
 
 // HistoryQuery selects a dense history page (I1).
 type HistoryQuery struct {
-	NamespaceID uuid.UUID
 	WorkflowID  string
-	RunID       uuid.UUID
 	FromEventID int64
 	Limit       int32
+	NamespaceID uuid.UUID
+	RunID       uuid.UUID
 }
 
 // Current is the current-execution pointer for one workflow ID.
 type Current struct {
-	NamespaceID uuid.UUID
 	WorkflowID  string
-	RunID       uuid.UUID
 	State       string
 	Status      string
+	NamespaceID uuid.UUID
+	RunID       uuid.UUID
 }
 
 // Execution is the execution state carried across the port.
 type Execution struct {
-	NamespaceID         uuid.UUID
-	WorkflowID          string
-	RunID               uuid.UUID
-	Kind                string
-	WorkflowType        string
-	TaskQueue           string
-	State               string
-	Status              string
-	Paused              bool
-	PauseInfo           []byte
-	NextEventID         int64
-	DbVersion           int64
-	ExecutionTimeoutS   *int32
-	RunTimeoutS         *int32
-	TaskTimeoutS        int32
+	StartTime           time.Time
 	StartDelayS         *int32
-	RetryPolicy         []byte
-	Attempt             int32
-	Parent              []byte
-	FirstRunID          uuid.UUID
-	RolledFromRunID     *uuid.UUID
+	ActivityID          *string
 	ResetFromRunID      *uuid.UUID
-	Annotations         []byte
-	IndexedAttributes   []byte
-	UserMetadata        []byte
+	AffinityQueue       *string
 	ReleaseName         *string
 	Behavior            *string
 	PinnedBuild         *string
-	BuildOverride       []byte
-	ActivityID          *string
-	ActivityType        *string
-	AffinityQueue       *string
-	AffinityWorker      *string
-	SessionBinding      []byte
-	SpeculativeTask     []byte
-	PriorityKey         int16
-	VirtualTime         []byte
-	MutableState        []byte
-	HistoryLength       int64
-	HistoryBytes        int64
-	Version             int64
-	StartTime           time.Time
+	RolledFromRunID     *uuid.UUID
 	CloseTime           *time.Time
-	StartedByPrincipal  []byte
-	LastWorkerPrincipal []byte
+	ActivityType        *string
+	AffinityWorker      *string
+	ExecutionTimeoutS   *int32
+	RunTimeoutS         *int32
+	WorkflowType        string
+	WorkflowID          string
+	Status              string
+	State               string
+	TaskQueue           string
+	Kind                string
+	SessionBinding      []byte
+	RetryPolicy         []byte
+	Annotations         []byte
+	IndexedAttributes   []byte
+	UserMetadata        []byte
+	Parent              []byte
 	ClosedByPrincipal   []byte
+	SpeculativeTask     []byte
+	BuildOverride       []byte
+	LastWorkerPrincipal []byte
+	StartedByPrincipal  []byte
+	MutableState        []byte
+	PauseInfo           []byte
+	VirtualTime         []byte
+	HistoryBytes        int64
+	NextEventID         int64
+	HistoryLength       int64
+	Version             int64
+	DbVersion           int64
+	TaskTimeoutS        int32
+	Attempt             int32
+	PriorityKey         int16
+	NamespaceID         uuid.UUID
+	FirstRunID          uuid.UUID
+	RunID               uuid.UUID
+	Paused              bool
 }
 
 // Write is one CAS execution-state update.
@@ -370,89 +370,89 @@ type Write struct {
 
 // Catalog is the catalog projection carried across the port.
 type Catalog struct {
-	NamespaceID          uuid.UUID
-	WorkflowID           string
-	RunID                uuid.UUID
-	Kind                 string
-	WorkflowType         string
+	StartTime            time.Time
+	RootRunID            *string
+	ExecutionTime        *time.Time
+	VersioningBehavior   *string
+	Build                *string
 	ActivityID           *string
 	ActivityType         *string
-	Status               string
-	TaskQueue            string
-	Paused               bool
-	ExecutionTime        *time.Time
-	StartTime            time.Time
+	BatchNamespace       *string
+	ReleaseName          *string
+	RootWorkflowID       *string
+	ParentRunID          *string
+	BatchUser            *string
 	CloseTime            *time.Time
 	HistoryLength        *int64
 	HistorySizeBytes     *int64
 	StateTransitionCount *int64
 	ParentWorkflowID     *string
-	ParentRunID          *string
-	RootWorkflowID       *string
-	RootRunID            *string
-	Annotations          []byte
+	Status               string
+	WorkflowType         string
+	TaskQueue            string
+	WorkflowID           string
+	Kind                 string
 	IndexedAttributes    []byte
 	Principal            []byte
-	ReleaseName          *string
-	Build                *string
 	UsedBuilds           []string
-	VersioningBehavior   *string
-	BatchNamespace       *string
-	BatchUser            *string
-	ExternalPayloadCount int32
+	Annotations          []byte
 	ExternalPayloadSize  int64
+	ExternalPayloadCount int32
+	NamespaceID          uuid.UUID
+	RunID                uuid.UUID
+	Paused               bool
 }
 
 // QueueTask is one queue task inserted inside a transaction.
 type QueueTask struct {
-	NamespaceID      uuid.UUID
+	VisibleAt        time.Time
+	ExpiresAt        *time.Time
+	Build            *string
+	FairnessKey      *string
+	ConcurrencyKey   *string
 	Queue            string
 	Kind             string
 	WorkflowID       string
-	RunID            uuid.UUID
+	Vtime            float64
 	ScheduledEventID int64
 	Attempt          int32
-	Priority         int16
-	FairnessKey      *string
 	FairnessWeight   float32
-	Vtime            float64
-	ConcurrencyKey   *string
-	Build            *string
-	VisibleAt        time.Time
-	ExpiresAt        *time.Time
+	Priority         int16
+	NamespaceID      uuid.UUID
+	RunID            uuid.UUID
 }
 
 // TimerRow is one claimed timer task row (processor input).
 type TimerRow struct {
-	ID          int64
-	NamespaceID uuid.UUID
-	WorkflowID  string
-	RunID       uuid.UUID
-	Kind        string
 	FireAt      time.Time
 	EventID     *int64
 	Attempt     *int32
-	Version     int64
+	WorkflowID  string
+	Kind        string
 	Payload     []byte
+	ID          int64
+	Version     int64
+	NamespaceID uuid.UUID
+	RunID       uuid.UUID
 }
 
 // Timer is one timer task inserted inside a transaction.
 type Timer struct {
-	NamespaceID uuid.UUID
-	WorkflowID  string
-	RunID       uuid.UUID
-	Kind        string
 	FireAt      time.Time
 	EventID     *int64
 	Attempt     *int32
-	Version     int64
+	WorkflowID  string
+	Kind        string
 	Payload     []byte
+	Version     int64
+	NamespaceID uuid.UUID
+	RunID       uuid.UUID
 }
 
 // Description is the describe summary (history length + next id).
 type Description struct {
-	HistoryLength int64
-	NextEventID   int64
 	State         string
 	Status        string
+	HistoryLength int64
+	NextEventID   int64
 }

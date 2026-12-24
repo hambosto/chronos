@@ -11,13 +11,14 @@ import (
 	"time"
 	"uuid"
 
+	"go.uber.org/goleak"
+
 	"github.com/hambosto/chronos/internal/execution"
 	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/pool"
 	"github.com/hambosto/chronos/internal/persistence/repository"
-	namespaceRepo "github.com/hambosto/chronos/internal/persistence/repository/namespace"
+	"github.com/hambosto/chronos/internal/persistence/repository/namespace"
 	"github.com/hambosto/chronos/test/testdb"
-	"go.uber.org/goleak"
 )
 
 // errWrongTx reports a transaction function handed a non-bundle Tx
@@ -81,7 +82,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 		if !ok {
 			return errWrongTx
 		}
-		if err := repos.Namespaces.Insert(ctx, namespaceRepo.InsertParams{
+		if err := repos.Namespaces.Insert(ctx, namespace.InsertParams{
 			ID: nsID, Name: "ns-" + nsID.String(), RetentionSeconds: 259200,
 			CreatedAt: repos.Now(),
 		}); err != nil {

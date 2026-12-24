@@ -21,9 +21,9 @@ type CancelActivityRequest struct {
 // CancelActivityByIDRequest carries one cancellation request
 // addressed by workflow/activity ID (optional run ID).
 type CancelActivityByIDRequest struct {
-	NamespaceID         uuid.UUID
 	WorkflowID          string
 	ActivityID          string
+	NamespaceID         uuid.UUID
 	RunID               uuid.UUID
 	WaitForCancellation bool
 }

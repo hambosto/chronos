@@ -57,26 +57,26 @@ const MinPlaintextLength = 16
 
 // Key is a verified API key identity.
 type Key struct {
-	ID         uuid.UUID
+	ExpiresAt  *time.Time
 	Name       string
 	Role       string
-	Namespaces []string
 	Prefix     string
-	ExpiresAt  *time.Time
+	Namespaces []string
+	ID         uuid.UUID
 	Revoked    bool
 }
 
 // StoredKey is the persisted api_keys row carried across the port.
 type StoredKey struct {
-	ID         uuid.UUID
+	CreatedAt  time.Time
+	ExpiresAt  *time.Time
+	RevokedAt  *time.Time
 	Name       string
 	KeyHash    string
 	Prefix     string
 	Role       string
 	Namespaces []string
-	ExpiresAt  *time.Time
-	CreatedAt  time.Time
-	RevokedAt  *time.Time
+	ID         uuid.UUID
 }
 
 // HasSystemRole reports whether the key scopes to every namespace.
@@ -118,8 +118,8 @@ type MintRequest struct {
 type MintPlaintextRequest struct {
 	Name       string
 	Role       string
-	Namespaces []string
 	Plaintext  string
+	Namespaces []string
 	TTLSeconds int64
 }
 

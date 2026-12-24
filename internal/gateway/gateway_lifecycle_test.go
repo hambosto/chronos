@@ -8,9 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"go.uber.org/zap"
+
 	"github.com/hambosto/chronos/internal/configuration"
 	"github.com/hambosto/chronos/internal/gateway"
-	"go.uber.org/zap"
 )
 
 // TestGatewayLifecycle proves ListenAndServe actually serves (health

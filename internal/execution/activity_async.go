@@ -16,22 +16,22 @@ import (
 // by workflow/activity ID with an optional run ID (section
 // 7.4 async completion, A04).
 type ActivityCompleteByIDRequest struct {
-	NamespaceID uuid.UUID
 	WorkflowID  string
 	ActivityID  string
-	RunID       uuid.UUID
 	Result      []byte
+	NamespaceID uuid.UUID
+	RunID       uuid.UUID
 }
 
 // ActivityFailByIDRequest carries one failure addressed by
 // workflow/activity ID with an optional run ID.
 type ActivityFailByIDRequest struct {
-	NamespaceID uuid.UUID
 	WorkflowID  string
 	ActivityID  string
-	RunID       uuid.UUID
-	Failure     []byte
 	FailureType string
+	Failure     []byte
+	NamespaceID uuid.UUID
+	RunID       uuid.UUID
 }
 
 // CompleteActivityByID completes one open activity addressed

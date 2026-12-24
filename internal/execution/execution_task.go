@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/ccoveille/go-safecast/v2"
+
 	"github.com/hambosto/chronos/internal/persistence"
 )
 
@@ -23,9 +24,9 @@ var ErrStaleToken = errors.New("execution: stale workflow task token")
 // ClaimRequest selects one task queue claim (section 7.2
 // workflow tasks; section 7.4 activity tasks share the shape).
 type ClaimRequest struct {
-	NamespaceID uuid.UUID
 	Queue       string
 	Identity    string
+	NamespaceID uuid.UUID
 }
 
 // ClaimedTask is one claimed workflow task ready for delivery: the
@@ -33,20 +34,20 @@ type ClaimRequest struct {
 // the just-appended WorkflowTaskStarted (full history; affinity
 // partial delivery is Q03, Tier 2).
 type ClaimedTask struct {
-	Token              []byte
-	NamespaceID        uuid.UUID
+	QueryID            string
 	WorkflowID         string
-	RunID              uuid.UUID
+	QueryType          string
+	Updates            []UpdateDelivery
+	QueryInput         []byte
+	Token              []byte
+	History            []persistence.Event
 	ScheduledEventID   int64
 	StartedEventID     int64
 	Attempt            int32
 	TaskTimeoutSeconds int32
-	History            []persistence.Event
-	QueryID            string
-	QueryType          string
-	QueryInput         []byte
+	RunID              uuid.UUID
+	NamespaceID        uuid.UUID
 	QueryOnly          bool
-	Updates            []UpdateDelivery
 }
 
 // ClaimWorkflowTask runs claim attempts until one valid task is

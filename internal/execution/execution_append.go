@@ -1,6 +1,7 @@
 package execution
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -9,25 +10,26 @@ import (
 	"uuid"
 
 	"github.com/ccoveille/go-safecast/v2"
+
 	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/settings"
 )
 
 // AppendEvent is one event to append (dense id assigned by caller).
 type AppendEvent struct {
-	EventID   int64
 	Type      string
 	Data      []byte
-	Version   int64
 	Principal []byte
+	EventID   int64
+	Version   int64
 }
 
 // AppendRequest carries one dense history append (I1).
 type AppendRequest struct {
-	NamespaceID uuid.UUID
 	WorkflowID  string
-	RunID       uuid.UUID
 	Events      []AppendEvent
+	NamespaceID uuid.UUID
+	RunID       uuid.UUID
 }
 
 // AppendEvents appends dense events under the execution lock: every
@@ -114,8 +116,8 @@ func (s *Service) AppendEvents(ctx context.Context, in AppendRequest) error {
 
 // VerifyRequest identifies one execution for VerifyMutableState.
 type VerifyRequest struct {
-	NamespaceID uuid.UUID
 	WorkflowID  string
+	NamespaceID uuid.UUID
 	RunID       uuid.UUID
 }
 
@@ -306,7 +308,7 @@ func (s *Service) VerifyMutableState(ctx context.Context, in VerifyRequest) erro
 		if err != nil {
 			return fmt.Errorf("execution: marshal persisted: %w", err)
 		}
-		if string(persistedJSON) != string(rebuiltJSON) {
+		if !bytes.Equal(persistedJSON, rebuiltJSON) {
 			return fmt.Errorf("%w: persisted %s rebuilt %s", ErrStateMismatch, persistedJSON, rebuiltJSON)
 		}
 		return nil

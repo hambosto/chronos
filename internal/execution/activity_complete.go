@@ -22,9 +22,9 @@ type ActivityCompleteRequest struct {
 // token: the failure payload plus an optional explicit type
 // (the payload's own type wins when the field is empty).
 type ActivityFailRequest struct {
+	FailureType string
 	Token       []byte
 	Failure     []byte
-	FailureType string
 }
 
 // CompleteActivity records ActivityCompleted for the token's

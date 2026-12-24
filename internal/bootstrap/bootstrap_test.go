@@ -12,11 +12,12 @@ import (
 	"testing"
 	"time"
 
+	"go.uber.org/goleak"
+
 	"github.com/hambosto/chronos/internal/authentication"
 	"github.com/hambosto/chronos/internal/bootstrap"
 	"github.com/hambosto/chronos/internal/configuration"
 	"github.com/hambosto/chronos/test/testdb"
-	"go.uber.org/goleak"
 )
 
 // TestMain ensures the integration-test database (testcontainers
@@ -161,7 +162,7 @@ func TestServerHandlerWithPool(t *testing.T) {
 	ts := httptest.NewServer(server.Handler())
 	defer ts.Close()
 	for _, path := range []string{"/health", "/ready"} {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+path, nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+path, http.NoBody)
 		if err != nil {
 			t.Fatal(err)
 		}

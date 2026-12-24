@@ -8,10 +8,11 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/hambosto/chronos/internal/execution"
 	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/query"
-	"github.com/jackc/pgx/v5"
 )
 
 // Repository is the catalog repository bound to one transaction

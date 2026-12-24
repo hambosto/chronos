@@ -12,6 +12,8 @@ package repository
 import (
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/hambosto/chronos/internal/persistence/query"
 	"github.com/hambosto/chronos/internal/persistence/repository/apikey"
 	"github.com/hambosto/chronos/internal/persistence/repository/catalog"
@@ -19,7 +21,6 @@ import (
 	"github.com/hambosto/chronos/internal/persistence/repository/history"
 	"github.com/hambosto/chronos/internal/persistence/repository/namespace"
 	"github.com/hambosto/chronos/internal/persistence/repository/queue"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Repositories is the Tx-bound bundle handed to transaction functions.

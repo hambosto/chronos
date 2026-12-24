@@ -38,20 +38,20 @@ var ErrQueryNotFound = errors.New("execution: query not found")
 type BufferedQueryState struct {
 	QueryID  string `json:"query_id"`
 	Type     string `json:"type"`
-	Input    []byte `json:"input"`
 	Identity string `json:"identity"`
+	Input    []byte `json:"input"`
 }
 
 // QueryRequest carries one client query (section 7.6).
 // QueryID is minted at the edge (gateway) like run IDs.
 type QueryRequest struct {
-	NamespaceID uuid.UUID
 	WorkflowID  string
-	RunID       uuid.UUID
 	Type        string
-	Input       []byte
 	Identity    string
 	QueryID     string
+	Input       []byte
+	NamespaceID uuid.UUID
+	RunID       uuid.UUID
 }
 
 // QueryOutcome is the one-shot result delivered to a waiting

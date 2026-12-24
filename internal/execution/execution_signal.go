@@ -27,14 +27,14 @@ var ErrInvalidSignal = errors.New("execution: invalid signal request")
 // dedupe key: retries with the same ID append nothing; there
 // is no application-key dedupe.
 type SignalRequest struct {
-	NamespaceID              uuid.UUID
+	Headers                  map[string]string
 	WorkflowID               string
-	RunID                    uuid.UUID
 	Name                     string
-	Input                    []byte
 	Identity                 string
 	RequestID                string
-	Headers                  map[string]string
+	Input                    []byte
+	NamespaceID              uuid.UUID
+	RunID                    uuid.UUID
 	SkipGenerateWorkflowTask bool
 }
 
@@ -181,11 +181,11 @@ func (s *Service) SignalInTx(ctx context.Context, tx Tx, row Execution, in Signa
 		input = []byte("null")
 	}
 	data, err := json.Marshal(struct {
+		Headers                  map[string]string `json:"headers"`
 		Name                     string            `json:"name"`
-		Input                    jsontext.Value    `json:"input"`
 		Identity                 string            `json:"identity"`
 		RequestID                string            `json:"request_id"`
-		Headers                  map[string]string `json:"headers"`
+		Input                    jsontext.Value    `json:"input"`
 		SkipGenerateWorkflowTask bool              `json:"skip_generate_workflow_task"`
 	}{
 		Name: in.Name, Input: jsontext.Value(input), Identity: in.Identity,

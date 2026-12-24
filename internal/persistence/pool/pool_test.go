@@ -9,9 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"go.uber.org/goleak"
+
 	"github.com/hambosto/chronos/internal/persistence/pool"
 	"github.com/hambosto/chronos/test/testdb"
-	"go.uber.org/goleak"
 )
 
 // TestMain ensures the integration-test database (testcontainers

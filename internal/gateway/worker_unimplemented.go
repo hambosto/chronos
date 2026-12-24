@@ -4,7 +4,8 @@ import (
 	"context"
 
 	"connectrpc.com/connect/v2"
-	chronos "github.com/hambosto/chronos/api/chronos"
+
+	"github.com/hambosto/chronos/api/chronos"
 )
 
 // The remaining WorkerService RPCs are not implemented yet (later

@@ -64,15 +64,15 @@ var ErrUnsupportedTopologyKey = errors.New("config: unsupported topology key rej
 // with precedence flag > env > file and passed to constructors. The DSN is a
 // secret: it is never logged and no error message includes its value.
 type Config struct {
-	Server      ServerConfig      `mapstructure:"server"`
-	Persistence PersistenceConfig `mapstructure:"persistence"`
-	History     HistoryConfig     `mapstructure:"history"`
 	Metrics     MetricsConfig     `mapstructure:"metrics"`
 	Logging     LoggingConfig     `mapstructure:"logging"`
-	TLS         TLSConfig         `mapstructure:"tls"`
-	Auth        AuthConfig        `mapstructure:"auth"`
-	Cluster     ClusterConfig     `mapstructure:"cluster"`
 	Archival    ArchivalConfig    `mapstructure:"archival"`
+	TLS         TLSConfig         `mapstructure:"tls"`
+	Cluster     ClusterConfig     `mapstructure:"cluster"`
+	Auth        AuthConfig        `mapstructure:"auth"`
+	Persistence PersistenceConfig `mapstructure:"persistence"`
+	Server      ServerConfig      `mapstructure:"server"`
+	History     HistoryConfig     `mapstructure:"history"`
 	Dynamic     DynamicConfig     `mapstructure:"dynamic"`
 }
 

@@ -31,8 +31,8 @@ var ErrInvalidCommand = errors.New("execution: invalid workflow task command")
 // ordered commands returning from the worker.
 type CompleteRequest struct {
 	Token             []byte
-	ExpectedDbVersion int64
 	Commands          []Command
+	ExpectedDbVersion int64
 }
 
 // Command is one worker command in a completion batch (Appendix
@@ -40,10 +40,10 @@ type CompleteRequest struct {
 // with their Bad* cause before any event is appended.
 type Command struct {
 	Kind     string
-	Result   jsontext.Value
-	Failure  jsontext.Value
 	UpdateID string
 	Outcome  string
+	Result   jsontext.Value
+	Failure  jsontext.Value
 }
 
 // CommandResponse is one validated update response held

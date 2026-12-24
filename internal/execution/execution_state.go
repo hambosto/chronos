@@ -12,8 +12,8 @@ import (
 // MutableEventRef is one event folded into mutable state (the
 // dense-history index I2 verifies against).
 type MutableEventRef struct {
-	ID   int64  `json:"id"`
 	Type string `json:"type"`
+	ID   int64  `json:"id"`
 }
 
 // BufferedEvent is one event held during an outstanding workflow
@@ -29,27 +29,27 @@ type BufferedEvent struct {
 // field set is the on-disk contract; unknown keys from older
 // writers are dropped on re-marshal (single-writer engine).
 type MutableState struct {
-	RequestID         string                    `json:"request_id"`
-	Input             jsontext.Value            `json:"input"`
-	Identity          string                    `json:"identity"`
-	Headers           map[string]string         `json:"headers"`
-	Events            []MutableEventRef         `json:"events"`
-	WorkflowTask      *WorkflowTaskState        `json:"workflow_task,omitempty"`
-	BufferedEvents    []BufferedEvent           `json:"buffered_events,omitempty"`
-	Signals           []string                  `json:"signals,omitempty"`
-	SignalRequestIDs  []string                  `json:"signal_request_ids,omitempty"`
-	ClosingRetry      bool                      `json:"closing_retry,omitzero"`
 	BufferedQuery     *BufferedQueryState       `json:"buffered_query,omitempty"`
-	HasCompletedTask  bool                      `json:"has_completed_task,omitzero"`
-	CompletedCleanly  bool                      `json:"completed_cleanly,omitzero"`
-	FailedAttempt     int32                     `json:"failed_attempt,omitzero"`
-	PendingUpdates    []PendingUpdate           `json:"pending_updates,omitempty"`
-	AcceptedUpdates   map[string]int64          `json:"accepted_updates,omitempty"`
-	CompletedUpdates  map[string]bool           `json:"completed_updates,omitempty"`
-	Annotations       map[string]string         `json:"annotations,omitempty"`
-	IndexedAttributes map[string]any            `json:"indexed_attributes,omitempty"`
-	Activities        map[string]*ActivityState `json:"activities,omitempty"`
+	Headers           map[string]string         `json:"headers"`
 	Timers            map[string]*TimerState    `json:"timers,omitempty"`
+	WorkflowTask      *WorkflowTaskState        `json:"workflow_task,omitempty"`
+	Activities        map[string]*ActivityState `json:"activities,omitempty"`
+	IndexedAttributes map[string]any            `json:"indexed_attributes,omitempty"`
+	Annotations       map[string]string         `json:"annotations,omitempty"`
+	CompletedUpdates  map[string]bool           `json:"completed_updates,omitempty"`
+	AcceptedUpdates   map[string]int64          `json:"accepted_updates,omitempty"`
+	RequestID         string                    `json:"request_id"`
+	Identity          string                    `json:"identity"`
+	BufferedEvents    []BufferedEvent           `json:"buffered_events,omitempty"`
+	PendingUpdates    []PendingUpdate           `json:"pending_updates,omitempty"`
+	Input             jsontext.Value            `json:"input"`
+	SignalRequestIDs  []string                  `json:"signal_request_ids,omitempty"`
+	Signals           []string                  `json:"signals,omitempty"`
+	Events            []MutableEventRef         `json:"events"`
+	FailedAttempt     int32                     `json:"failed_attempt,omitzero"`
+	HasCompletedTask  bool                      `json:"has_completed_task,omitzero"`
+	ClosingRetry      bool                      `json:"closing_retry,omitzero"`
+	CompletedCleanly  bool                      `json:"completed_cleanly,omitzero"`
 }
 
 // PendingScheduledID returns the latest unanswered

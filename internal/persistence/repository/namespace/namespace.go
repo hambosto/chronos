@@ -10,10 +10,11 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/hambosto/chronos/internal/persistence"
-	"github.com/hambosto/chronos/internal/persistence/query"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/hambosto/chronos/internal/persistence"
+	"github.com/hambosto/chronos/internal/persistence/query"
 )
 
 // ErrNameTaken reports a namespace insert colliding with an existing name.
@@ -39,14 +40,14 @@ func New(q *query.Queries) Repository {
 // CreatedAt is the transaction timestamp from Repositories.Now(); no
 // caller supplies a clock value (section 18.6).
 type InsertParams struct {
-	ID               uuid.UUID
+	CreatedAt        time.Time
 	Name             string
-	RetentionSeconds int64
 	Description      string
-	IsGlobal         bool
 	ActiveCluster    string
 	Data             []byte
-	CreatedAt        time.Time
+	RetentionSeconds int64
+	ID               uuid.UUID
+	IsGlobal         bool
 }
 
 // Insert inserts one namespace row inside the caller's transaction.

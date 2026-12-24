@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/ccoveille/go-safecast/v2"
+
 	"github.com/hambosto/chronos/internal/settings"
 )
 
@@ -42,25 +43,25 @@ const (
 
 // Namespace is the administration view of a namespace row.
 type Namespace struct {
-	ID               uuid.UUID
+	Data             map[string]string
 	Name             string
 	State            string
-	RetentionSeconds int64
 	Description      string
-	IsGlobal         bool
 	ActiveCluster    string
-	Data             map[string]string
+	RetentionSeconds int64
+	ID               uuid.UUID
+	IsGlobal         bool
 }
 
 // RegisterRequest carries one namespace registration. RetentionSeconds
 // 0 means the Appendix A default (72h).
 type RegisterRequest struct {
+	Data             map[string]string
 	Name             string
 	Description      string
+	ActiveCluster    string
 	RetentionSeconds int64
 	IsGlobal         bool
-	ActiveCluster    string
-	Data             map[string]string
 }
 
 // Service is the namespace administration service (section 17.1). It

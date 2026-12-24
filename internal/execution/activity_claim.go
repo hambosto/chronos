@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/ccoveille/go-safecast/v2"
+
 	"github.com/hambosto/chronos/internal/persistence"
 )
 
@@ -18,22 +19,22 @@ import (
 // (heartbeat details and last failure ride along for the
 // executing worker).
 type ClaimedActivity struct {
-	Token              []byte
-	NamespaceID        uuid.UUID
-	WorkflowID         string
-	RunID              uuid.UUID
 	ActivityID         string
-	ActivityType       string
 	TaskQueue          string
-	ScheduledEventID   int64
-	StartedEventID     int64
-	Attempt            int32
+	WorkflowID         string
+	ActivityType       string
+	LastFailure        jsontext.Value
 	Input              jsontext.Value
 	HeartbeatDetails   jsontext.Value
-	LastFailure        jsontext.Value
+	Token              []byte
+	ScheduledEventID   int64
+	StartedEventID     int64
 	StartToCloseNs     int64
 	ScheduleToCloseNs  int64
 	HeartbeatTimeoutNs int64
+	Attempt            int32
+	RunID              uuid.UUID
+	NamespaceID        uuid.UUID
 }
 
 // ClaimActivityTask runs claim attempts until one valid

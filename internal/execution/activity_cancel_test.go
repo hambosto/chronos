@@ -19,8 +19,8 @@ func TestCancelActivityValidation(t *testing.T) {
 		"a1": {ID: "a1", ScheduledEventID: 7},
 	}}
 	cases := []struct {
-		name    string
 		run     func() error
+		name    string
 		wantErr bool
 	}{
 		{

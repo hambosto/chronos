@@ -5,10 +5,11 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/hambosto/chronos/internal/execution"
 	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/query"
-	"github.com/jackc/pgx/v5"
 )
 
 // LockCurrent locks the current execution row, if one exists.

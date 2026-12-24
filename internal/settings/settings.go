@@ -19,9 +19,9 @@ const (
 // Verdict is one limit evaluation result. Warn is set at and above the
 // warning threshold (including error verdicts, which crossed it first).
 type Verdict struct {
+	Cause string
 	Level Level
 	Warn  bool
-	Cause string
 }
 
 // PayloadsTooLargeCause is the workflow-task failure cause for

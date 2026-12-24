@@ -3,7 +3,8 @@ package gateway
 import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connectproto"
-	chronos "github.com/hambosto/chronos/api/chronos"
+
+	"github.com/hambosto/chronos/api/chronos"
 )
 
 // Exhausted builds a ResourceExhausted connect error carrying the

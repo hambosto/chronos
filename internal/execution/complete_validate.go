@@ -14,19 +14,19 @@ import (
 // per-command attribute maps are keyed by command position; the
 // apply phase (ApplyCommands) consumes them in command order.
 type ValidatedCommands struct {
-	Terminal          string
+	AnnotationMods    map[int]map[string]string
 	Schedules         map[int]ActivityAttributes
 	Cancels           map[int]CancelAttributes
 	Timers            map[int]TimerAttributes
 	TimerCancels      map[int]TimerCancelAttributes
 	Markers           map[int]MarkerAttributes
-	AnnotationMods    map[int]map[string]string
 	IndexedUpserts    map[int]map[string]any
 	UpdateResponses   map[string][]CommandResponse
-	UpdateOrder       []string
 	BatchActivities   map[string]bool
 	BatchTimers       map[string]bool
 	BatchTimerCancels map[string]bool
+	Terminal          string
+	UpdateOrder       []string
 }
 
 // ValidateCommands decodes and validates one completion batch

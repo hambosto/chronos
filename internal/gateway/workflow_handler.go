@@ -8,12 +8,13 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect/v2"
-	chronos "github.com/hambosto/chronos/api/chronos"
+	"go.uber.org/zap"
+
+	"github.com/hambosto/chronos/api/chronos"
 	"github.com/hambosto/chronos/internal/administration"
 	"github.com/hambosto/chronos/internal/execution"
 	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/settings"
-	"go.uber.org/zap"
 )
 
 // WorkflowEngine is the gateway's consumer-declared engine port

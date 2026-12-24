@@ -8,8 +8,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/hambosto/chronos/internal/persistence/query"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/hambosto/chronos/internal/persistence/query"
 )
 
 // ErrWakeupUnavailable reports a wakeup constructed without a pool;
@@ -29,9 +30,9 @@ var ErrWakeupUnavailable = errors.New("persistence: wakeup pool is required")
 // pool.go (section 18.1).
 type Wakeup struct {
 	pool    *pgxpool.Pool
-	mu      sync.Mutex
 	waiters map[chan struct{}]struct{}
 	done    context.CancelFunc
+	mu      sync.Mutex
 	closed  atomic.Bool
 }
 

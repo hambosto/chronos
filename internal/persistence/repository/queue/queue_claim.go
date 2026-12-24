@@ -7,9 +7,10 @@ import (
 	"time"
 
 	"github.com/ccoveille/go-safecast/v2"
+	"github.com/jackc/pgx/v5"
+
 	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/query"
-	"github.com/jackc/pgx/v5"
 )
 
 // ClaimWorkflowTask claims due workflow tasks for one queue

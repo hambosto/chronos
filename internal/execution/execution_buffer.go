@@ -14,11 +14,11 @@ import (
 // BufferRequest carries one event arriving during an outstanding
 // workflow task (the M2.2 mechanism; signal producers land M5).
 type BufferRequest struct {
-	NamespaceID uuid.UUID
 	WorkflowID  string
-	RunID       uuid.UUID
 	EventType   string
 	Data        []byte
+	NamespaceID uuid.UUID
+	RunID       uuid.UUID
 }
 
 // BufferWorkflowTaskEvent holds one event arriving during an

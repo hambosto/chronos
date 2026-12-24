@@ -11,8 +11,8 @@ import (
 
 // FailRequest carries one workflow-task failure (section 7.2.6).
 type FailRequest struct {
-	Token []byte
 	Cause string
+	Token []byte
 }
 
 // TimeoutRequest carries one workflow-task timeout (section 7.2.6).

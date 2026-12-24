@@ -6,11 +6,12 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/hambosto/chronos/internal/authentication"
 	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/query"
-	apikeyRepo "github.com/hambosto/chronos/internal/persistence/repository/apikey"
-	"github.com/jackc/pgx/v5"
+	"github.com/hambosto/chronos/internal/persistence/repository/apikey"
 )
 
 // Repositories implements the authentication slice's Tx surface
@@ -58,7 +59,7 @@ func (r Repositories) Keys(ctx context.Context, limit int32) ([]authentication.S
 // RevokeKey marks the named key revoked.
 func (r Repositories) RevokeKey(ctx context.Context, name string, at time.Time) error {
 	if err := r.ApiKeys.RevokeByName(ctx, name, at); err != nil {
-		if errors.Is(err, apikeyRepo.ErrNotFound) {
+		if errors.Is(err, apikey.ErrNotFound) {
 			return authentication.ErrInvalidKey
 		}
 		return err

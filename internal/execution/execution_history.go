@@ -23,18 +23,18 @@ var ErrExecutionNotFound = errors.New("execution: execution not found")
 
 // DescribeRequest identifies one execution for DescribeWorkflow.
 type DescribeRequest struct {
-	NamespaceID uuid.UUID
 	WorkflowID  string
+	NamespaceID uuid.UUID
 	RunID       uuid.UUID
 }
 
 // HistoryRequest selects one dense history page (I1).
 type HistoryRequest struct {
-	NamespaceID uuid.UUID
 	WorkflowID  string
-	RunID       uuid.UUID
 	FromEventID int64
 	Limit       int32
+	NamespaceID uuid.UUID
+	RunID       uuid.UUID
 }
 
 // GetHistory returns dense history events (I1) from fromEventID.

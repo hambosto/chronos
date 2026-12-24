@@ -7,10 +7,11 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/hambosto/chronos/internal/execution"
 	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/query"
-	"github.com/jackc/pgx/v5"
 )
 
 // ClaimDue claims one due timer row lock-first (FOR UPDATE

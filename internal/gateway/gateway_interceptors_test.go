@@ -13,13 +13,14 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 	"connectrpc.com/connect/v2/connectproto"
-	chronos "github.com/hambosto/chronos/api/chronos"
-	chronosconnect "github.com/hambosto/chronos/api/chronos/chronosconnect"
-	"github.com/hambosto/chronos/internal/configuration"
-	"github.com/hambosto/chronos/internal/gateway"
 	"go.uber.org/goleak"
 	"go.uber.org/zap"
 	"google.golang.org/protobuf/proto"
+
+	"github.com/hambosto/chronos/api/chronos"
+	"github.com/hambosto/chronos/api/chronos/chronosconnect"
+	"github.com/hambosto/chronos/internal/configuration"
+	"github.com/hambosto/chronos/internal/gateway"
 )
 
 // TestMain verifies no goroutines leak from gateway tests (section
@@ -158,8 +159,8 @@ func TestGatewayContracts(t *testing.T) {
 		if err := proto.Unmarshal(detailErr.Details()[0].Value, &failure); err != nil {
 			t.Fatalf("detail unmarshal: %v", err)
 		}
-		if failure.WorkflowId != "wf-1" {
-			t.Errorf("detail workflow_id = %q, want wf-1", failure.WorkflowId)
+		if failure.GetWorkflowId() != "wf-1" {
+			t.Errorf("detail workflow_id = %q, want wf-1", failure.GetWorkflowId())
 		}
 	}
 
@@ -173,8 +174,8 @@ func TestGatewayContracts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("client Check: %v", err)
 	}
-	if res.Status != 1 {
-		t.Errorf("client status = %d, want SERVING(1)", res.Status)
+	if res.GetStatus() != 1 {
+		t.Errorf("client status = %d, want SERVING(1)", res.GetStatus())
 	}
 
 	// Unknown service is NotFound.

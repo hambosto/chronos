@@ -8,9 +8,10 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/query"
-	"github.com/jackc/pgx/v5"
 )
 
 // ErrNotFound reports a missing key name.

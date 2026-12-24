@@ -26,8 +26,8 @@ var ErrMigrationFailed = errors.New("persistence: migration failed")
 // (pool_migrate.go); pool wiring here stays pure pgxpool.
 type Pool struct {
 	pgx    *pgxpool.Pool
-	dsn    string
 	wakeup *Wakeup
+	dsn    string
 }
 
 // Options carries the pool construction inputs (section 18.1: exported

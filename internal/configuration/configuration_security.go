@@ -27,8 +27,8 @@ type TLSConfig struct {
 type ServerTLSConfig struct {
 	CertFile          string   `mapstructure:"cert_file"`
 	KeyFile           string   `mapstructure:"key_file"`
-	RequireClientAuth bool     `mapstructure:"require_client_auth"`
 	ClientCAFiles     []string `mapstructure:"client_ca_files"`
+	RequireClientAuth bool     `mapstructure:"require_client_auth"`
 }
 
 // ClientTLSConfig is the outbound-client TLS section.

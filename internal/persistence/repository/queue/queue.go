@@ -30,9 +30,9 @@ func New(q *query.Queries) Repository {
 
 // PollerRow is one live task-queue poller row.
 type PollerRow struct {
-	Identity     string
 	LastPollAt   time.Time
 	LastAccessAt time.Time
+	Identity     string
 }
 
 // RecordPoller upserts one poller's liveness stamps.

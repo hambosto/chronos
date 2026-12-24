@@ -12,6 +12,9 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/gin-gonic/gin"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"go.uber.org/zap"
+
 	"github.com/hambosto/chronos/internal/administration"
 	"github.com/hambosto/chronos/internal/authentication"
 	"github.com/hambosto/chronos/internal/configuration"
@@ -21,8 +24,6 @@ import (
 	"github.com/hambosto/chronos/internal/observability"
 	"github.com/hambosto/chronos/internal/persistence/pool"
 	"github.com/hambosto/chronos/internal/persistence/repository"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
-	"go.uber.org/zap"
 )
 
 // ErrInvalidRole reports a role outside gateway/engine/dispatcher/background.
@@ -46,6 +47,7 @@ var ErrConfigInvalid = errors.New("bootstrap: configuration invalid")
 // printed once (section 8); verification and storage land with the
 // authentication slice (M1.4), so the key is not kept in memory.
 type Server struct {
+	metrics    http.Handler
 	logger     *zap.Logger
 	pool       *pool.Pool
 	bundle     *repository.Bundle
@@ -53,9 +55,8 @@ type Server struct {
 	auth       *authentication.Service
 	engine     *execution.Service
 	dispatcher *dispatch.Service
-	metrics    http.Handler
-	server     configuration.ServerConfig
 	http       *gateway.Server
+	server     configuration.ServerConfig
 	ready      atomic.Bool
 }
 

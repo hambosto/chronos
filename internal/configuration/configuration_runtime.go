@@ -7,9 +7,9 @@ import "time"
 // (default off), and the known cluster endpoints.
 type ClusterConfig struct {
 	Name                     string   `mapstructure:"name"`
+	Endpoints                []string `mapstructure:"endpoints"`
 	FailoverVersionIncrement int64    `mapstructure:"failover_version_increment"`
 	GlobalNamespacesEnabled  bool     `mapstructure:"global_namespaces_enabled"`
-	Endpoints                []string `mapstructure:"endpoints"`
 }
 
 // ArchivalConfig holds server-level archival settings (section 7.22).

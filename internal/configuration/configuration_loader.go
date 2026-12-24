@@ -15,8 +15,8 @@ import (
 // Overrides carry flag values under dotted keys (server.addr) and win over
 // environment and file. Precedence: flag > env > file > default.
 type Options struct {
-	File      string
 	Overrides map[string]any
+	File      string
 }
 
 // Load builds the configuration with a per-instance Viper (never the

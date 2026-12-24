@@ -26,10 +26,10 @@ type TerminateRequest struct {
 
 // CloseRequest identifies one execution closed by CloseExecution.
 type CloseRequest struct {
-	NamespaceID uuid.UUID
 	WorkflowID  string
-	RunID       uuid.UUID
 	Status      string
+	NamespaceID uuid.UUID
+	RunID       uuid.UUID
 }
 
 // Terminate closes one locked execution inside the caller's

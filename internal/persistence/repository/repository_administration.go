@@ -6,11 +6,12 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/hambosto/chronos/internal/administration"
 	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/query"
-	namespaceRepo "github.com/hambosto/chronos/internal/persistence/repository/namespace"
-	"github.com/jackc/pgx/v5"
+	"github.com/hambosto/chronos/internal/persistence/repository/namespace"
 )
 
 // Repositories implements the administration slice's Tx surface
@@ -29,13 +30,13 @@ func (r Repositories) InsertNamespace(ctx context.Context, in administration.Ins
 	if ns.Data == nil {
 		dataJSON = nil
 	}
-	err = r.Namespaces.Insert(ctx, namespaceRepo.InsertParams{
+	err = r.Namespaces.Insert(ctx, namespace.InsertParams{
 		ID: ns.ID, Name: ns.Name, RetentionSeconds: ns.RetentionSeconds,
 		Description: ns.Description, IsGlobal: ns.IsGlobal,
 		ActiveCluster: ns.ActiveCluster, Data: dataJSON, CreatedAt: in.CreatedAt,
 	})
 	if err != nil {
-		if errors.Is(err, namespaceRepo.ErrNameTaken) {
+		if errors.Is(err, namespace.ErrNameTaken) {
 			return administration.ErrNamespaceExists
 		}
 		return err
