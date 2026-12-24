@@ -19,7 +19,7 @@ import (
 // WorkerPort is the gateway's consumer-declared worker port
 // (section 18.2): the dispatcher + engine operations the worker
 // handler serves (section 7.2 lifecycle).
-type WorkerPort interface {
+type WorkerPort interface { //nolint:interfacebloat // section 18.2: the gateway's consumer port for the full worker RPC surface (section 7.2); handlers are methods on one Server over one port
 	// PollWorkflowTask long-polls one workflow task from a queue.
 	PollWorkflowTask(ctx context.Context, in dispatch.PollRequest) (execution.ClaimedTask, error)
 	// DescribeTaskQueue returns one queue's stats core (Q02).

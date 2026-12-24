@@ -31,7 +31,7 @@ var ErrInvalidRole = errors.New("bootstrap: invalid service role")
 
 // ginModeOnce sets gin's package-global mode exactly once;
 // concurrent NewServer calls would otherwise race on it.
-var ginModeOnce sync.Once
+var ginModeOnce sync.Once //nolint:gochecknoglobals // gin.SetMode is process-global; its once guard must be process-global too
 
 // ErrDatabaseUnavailable reports a failed startup database check.
 var ErrDatabaseUnavailable = errors.New("bootstrap: database unavailable")

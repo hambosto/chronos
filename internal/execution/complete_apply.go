@@ -374,9 +374,9 @@ func (s *Service) ApplyUpdateResponses(row Execution, mutable *MutableState, val
 					RejectReason: string(response.Failure),
 				})
 			case "completed":
-				outcomeValue := jsontext.Value(response.Result)
+				outcomeValue := response.Result
 				if len(response.Failure) > 0 {
-					outcomeValue = jsontext.Value(response.Failure)
+					outcomeValue = response.Failure
 				}
 				data, marshalErr := json.Marshal(struct {
 					UpdateID        string         `json:"update_id"`

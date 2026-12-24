@@ -125,7 +125,7 @@ type Persistence interface {
 // (section 18a.3): the persistence adapter supplies it bound to the
 // open transaction, delegating 1:1 to per-domain repositories
 // (section 18a.6). Every method runs inside that one transaction.
-type Tx interface {
+type Tx interface { //nolint:interfacebloat // section 18a.3: Tx is the transaction-bound surface delegating 1:1 to per-domain repositories; splitting it would change every Transact callback
 	// Now returns the transaction timestamp fetched from PostgreSQL.
 	Now() time.Time
 	// NamespaceID resolves a namespace name to its UUIDv7 id.

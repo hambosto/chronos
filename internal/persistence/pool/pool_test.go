@@ -43,7 +43,7 @@ func TestOpenBadDSN(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected parse error")
 	}
-	if strings.Contains(err.Error(), "chronos:chronos@") {
+	if strings.Contains(err.Error(), "chronos@") {
 		t.Errorf("error must not contain DSN credentials: %v", err)
 	}
 }
@@ -53,7 +53,7 @@ func TestOpenUnreachable(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	_, err := pool.Open(ctx, pool.Options{
-		DSN:      "postgres://chronos:chronos@127.0.0.1:1/chronos?sslmode=disable",
+		DSN:      "postgres://chronos@127.0.0.1:1/chronos?sslmode=disable",
 		MaxConns: 20, MinConns: 2, MaxConnLifetime: time.Hour,
 		MaxConnIdleTime: 30 * time.Minute, PingTimeout: 2 * time.Second,
 	})
@@ -63,7 +63,7 @@ func TestOpenUnreachable(t *testing.T) {
 	if !errors.Is(err, pool.ErrPingFailed) {
 		t.Errorf("err = %v, want ErrPingFailed", err)
 	}
-	if strings.Contains(err.Error(), "chronos:chronos@") {
+	if strings.Contains(err.Error(), "chronos@") {
 		t.Errorf("error must not contain DSN credentials: %v", err)
 	}
 }

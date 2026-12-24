@@ -15,7 +15,7 @@ import (
 func TestLoadDefaults(t *testing.T) {
 	t.Parallel()
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
-		"persistence.dsn": "postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable",
+		"persistence.dsn": "postgres://chronos@localhost:5432/chronos?sslmode=disable",
 	}})
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -108,7 +108,7 @@ func TestLoadInvalidValues(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			overrides := map[string]any{"persistence.dsn": "postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable"}
+			overrides := map[string]any{"persistence.dsn": "postgres://chronos@localhost:5432/chronos?sslmode=disable"}
 			maps.Copy(overrides, tc.overrides)
 			_, err := configuration.Load(configuration.Options{Overrides: overrides})
 			if !errors.Is(err, tc.want) {
@@ -153,7 +153,7 @@ func TestLoadNoSecretInErrors(t *testing.T) {
 func TestValidate(t *testing.T) {
 	t.Parallel()
 	base, err := configuration.Load(configuration.Options{Overrides: map[string]any{
-		"persistence.dsn": "postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable",
+		"persistence.dsn": "postgres://chronos@localhost:5432/chronos?sslmode=disable",
 	}})
 	if err != nil {
 		t.Fatal(err)

@@ -16,13 +16,6 @@ import (
 // ErrInvalidLevel reports an unknown logging level.
 var ErrInvalidLevel = errors.New("observability: logging level must be debug, info, warn or error")
 
-// BuildInfo is the build-identification gauge (rolling release identifies
-// builds by VCS revision only, section 19).
-var BuildInfo = prometheus.NewGaugeVec(prometheus.GaugeOpts{
-	Name: "chronos_build_info",
-	Help: "Chronos build identification by VCS revision",
-}, []string{"revision"})
-
 // NewLogger builds the server logger: JSON to stdout (info default) or
 // to the named output file. It never touches zap globals and never logs
 // payload bytes, credentials or full DSNs (section 18a.7).
@@ -58,10 +51,15 @@ func NewRegistry() *prometheus.Registry {
 	return prometheus.NewRegistry()
 }
 
-// RegisterBuildInfo registers the build-info gauge on reg and labels it
-// with the VCS revision from runtime/debug.ReadBuildInfo.
+// RegisterBuildInfo registers the build-identification gauge on reg
+// (rolling release identifies builds by VCS revision only, section 19)
+// and labels it with the VCS revision from runtime/debug.ReadBuildInfo.
 func RegisterBuildInfo(reg *prometheus.Registry) error {
-	if err := reg.Register(BuildInfo); err != nil {
+	buildInfo := prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "chronos_build_info",
+		Help: "Chronos build identification by VCS revision",
+	}, []string{"revision"})
+	if err := reg.Register(buildInfo); err != nil {
 		if _, ok := errors.AsType[prometheus.AlreadyRegisteredError](err); !ok {
 			return err
 		}
@@ -72,6 +70,6 @@ func RegisterBuildInfo(reg *prometheus.Registry) error {
 	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
 		revision = info.Main.Version
 	}
-	BuildInfo.WithLabelValues(revision).Set(1)
+	buildInfo.WithLabelValues(revision).Set(1)
 	return nil
 }

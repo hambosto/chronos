@@ -21,19 +21,26 @@ import (
 // payloads carrying Duration fields would fail to convert.
 // These registrations preserve the v1 wire form (nanoseconds
 // as a JSON number) on both marshal and unmarshal.
-var (
-	durationMarshalers = json.MarshalFunc[time.Duration](func(d time.Duration) ([]byte, error) {
-		return strconv.AppendInt(nil, int64(d), 10), nil
+// DurationMarshaler returns the Duration marshaler preserving
+// the v1 wire form (nanoseconds as a JSON number).
+func (JSONConverter) DurationMarshaler() *json.Marshalers {
+	return json.MarshalFunc[time.Duration](func(duration time.Duration) ([]byte, error) {
+		return strconv.AppendInt(nil, int64(duration), 10), nil
 	})
-	durationUnmarshalers = json.UnmarshalFunc[*time.Duration](func(data []byte, d *time.Duration) error {
+}
+
+// DurationUnmarshaler returns the Duration unmarshaler accepting
+// the v1 wire form (nanoseconds as a JSON number).
+func (JSONConverter) DurationUnmarshaler() *json.Unmarshalers {
+	return json.UnmarshalFunc[*time.Duration](func(data []byte, duration *time.Duration) error {
 		ns, err := strconv.ParseInt(string(bytes.TrimSpace(data)), 10, 64)
 		if err != nil {
 			return err
 		}
-		*d = time.Duration(ns)
+		*duration = time.Duration(ns)
 		return nil
 	})
-)
+}
 
 // ErrPayloadValidation reports a payload conversion failure.
 var ErrPayloadValidation = errors.New("converter: payload validation failed")
@@ -86,7 +93,7 @@ func (c JSONConverter) ToPayload(v any) (Payload, error) {
 	case Payload:
 		return Payload{Metadata: maps.Clone(value.Metadata), Data: slices.Clone(value.Data)}, nil
 	}
-	data, err := json.Marshal(v, json.Deterministic(true), json.WithMarshalers(durationMarshalers))
+	data, err := json.Marshal(v, json.Deterministic(true), json.WithMarshalers(c.DurationMarshaler()))
 	if err != nil {
 		return Payload{}, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
 	}
@@ -107,7 +114,7 @@ func (c JSONConverter) FromPayload(p Payload, out any) error {
 		*target = slices.Clone(p.Data)
 		return nil
 	}
-	if err := json.Unmarshal(p.Data, out, json.WithUnmarshalers(durationUnmarshalers)); err != nil {
+	if err := json.Unmarshal(p.Data, out, json.WithUnmarshalers(c.DurationUnmarshaler())); err != nil {
 		return fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
 	}
 	return nil
@@ -130,13 +137,13 @@ func (c JSONConverter) ToFailure(v any) (Payload, error) {
 		if delay, delayOK := err.(interface{ NextRetryDelay() time.Duration }); delayOK && delay.NextRetryDelay() > 0 {
 			attrs["next_retry_delay_ns"] = int64(delay.NextRetryDelay())
 		}
-		data, marshalErr := json.Marshal(attrs, json.Deterministic(true), json.WithMarshalers(durationMarshalers))
+		data, marshalErr := json.Marshal(attrs, json.Deterministic(true), json.WithMarshalers(c.DurationMarshaler()))
 		if marshalErr != nil {
 			return Payload{}, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, marshalErr)
 		}
 		return Payload{Metadata: map[string]string{"encoding": "json"}, Data: data}, nil
 	}
-	data, err := json.Marshal(map[string]any{"value": v}, json.Deterministic(true), json.WithMarshalers(durationMarshalers))
+	data, err := json.Marshal(map[string]any{"value": v}, json.Deterministic(true), json.WithMarshalers(c.DurationMarshaler()))
 	if err != nil {
 		return Payload{}, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
 	}
@@ -158,7 +165,7 @@ func (e *FailureError) Error() string { return e.Message }
 // message was recorded).
 func (c JSONConverter) FromFailure(p Payload) (any, error) {
 	var attrs map[string]any
-	if err := json.Unmarshal(p.Data, &attrs, json.WithUnmarshalers(durationUnmarshalers)); err != nil {
+	if err := json.Unmarshal(p.Data, &attrs, json.WithUnmarshalers(c.DurationUnmarshaler())); err != nil {
 		return nil, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
 	}
 	if message, ok := attrs["message"].(string); ok {

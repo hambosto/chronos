@@ -53,7 +53,7 @@ var errFakeRejected = errors.New("fake verifier: rejected")
 func TestGatewayContracts(t *testing.T) {
 	t.Setenv("CHRONOS_SERVER_ADDR", ":0")
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
-		"persistence.dsn": "postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable",
+		"persistence.dsn": "postgres://chronos@localhost:5432/chronos?sslmode=disable",
 	}})
 	if err != nil {
 		t.Fatal(err)

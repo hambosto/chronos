@@ -12,16 +12,22 @@ import (
 	"github.com/hambosto/chronos/internal/settings"
 )
 
-// Built-in catalog attribute names are system-owned and are
-// rejected as workflow upsert targets (section 7.11).
-var builtinAttributeNames = map[string]bool{
-	"WorkflowId": true, "RunId": true, "WorkflowType": true,
-	"TaskQueue": true, "ExecutionStatus": true, "CloseTime": true,
-	"StartTime": true, "ExecutionTime": true, "HistoryLength": true,
-	"HistorySizeBytes": true, "StateTransitionCount": true,
-	"ParentWorkflowId": true, "ParentRunId": true,
-	"RootWorkflowId": true, "RootRunId": true,
-	"BuildId": true, "ReleaseName": true,
+// IsBuiltinAttribute reports whether name is a built-in
+// catalog attribute: system-owned and rejected as a workflow
+// upsert target (section 7.11).
+func (s *Service) IsBuiltinAttribute(name string) bool {
+	switch name {
+	case "WorkflowId", "RunId", "WorkflowType",
+		"TaskQueue", "ExecutionStatus", "CloseTime",
+		"StartTime", "ExecutionTime", "HistoryLength",
+		"HistorySizeBytes", "StateTransitionCount",
+		"ParentWorkflowId", "ParentRunId",
+		"RootWorkflowId", "RootRunId",
+		"BuildId", "ReleaseName":
+		return true
+	default:
+		return false
+	}
 }
 
 // AnnotationAttributes decodes one ModifyAnnotations
@@ -93,7 +99,7 @@ func (s *Service) ValidateIndexedUpsert(ctx context.Context, tx Tx, namespaceID 
 	limits := settings.Defaults()
 	total := 0
 	for name, value := range upserts {
-		if builtinAttributeNames[name] {
+		if s.IsBuiltinAttribute(name) {
 			return fmt.Errorf("execution: %w: BadIndexedAttributes: built-in attribute %q is system-owned", ErrInvalidCommand, name)
 		}
 		attrType, known := registered[name]

@@ -81,7 +81,7 @@ func TestRunServiceLifecycle(t *testing.T) {
 func TestNewServerInvalidConfig(t *testing.T) {
 	t.Parallel()
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
-		"persistence.dsn": "postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable",
+		"persistence.dsn": "postgres://chronos@localhost:5432/chronos?sslmode=disable",
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -95,7 +95,7 @@ func TestNewServerInvalidConfig(t *testing.T) {
 func TestNewServerInvalidRole(t *testing.T) {
 	t.Parallel()
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
-		"persistence.dsn": "postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable",
+		"persistence.dsn": "postgres://chronos@localhost:5432/chronos?sslmode=disable",
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -111,12 +111,12 @@ func TestNewServerInvalidRole(t *testing.T) {
 func TestNewServerUnreachableDB(t *testing.T) {
 	t.Parallel()
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
-		"persistence.dsn": "postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable",
+		"persistence.dsn": "postgres://chronos@localhost:5432/chronos?sslmode=disable",
 	}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Persistence.DSN = "postgres://chronos:chronos@127.0.0.1:1/chronos?sslmode=disable"
+	cfg.Persistence.DSN = "postgres://chronos@127.0.0.1:1/chronos?sslmode=disable"
 	cfg.Persistence.PingTimeout = 2 * time.Second
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -124,7 +124,7 @@ func TestNewServerUnreachableDB(t *testing.T) {
 	if !errors.Is(err, bootstrap.ErrDatabaseUnavailable) {
 		t.Errorf("err = %v, want ErrDatabaseUnavailable", err)
 	}
-	if err != nil && strings.Contains(err.Error(), "chronos:chronos@") {
+	if err != nil && strings.Contains(err.Error(), "chronos@") {
 		t.Errorf("error must not contain DSN credentials: %v", err)
 	}
 }
