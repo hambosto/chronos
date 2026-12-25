@@ -9,7 +9,7 @@ import (
 )
 
 // InsertRow inserts one queue task from the core domain value.
-func (r Repository) InsertRow(ctx context.Context, req execution.QueueTask) error {
+func (r Repository) InsertRow(ctx context.Context, req *execution.QueueTask) error {
 	if err := r.q.InsertQueueTask(ctx, query.InsertQueueTaskParams{
 		NamespaceID: req.NamespaceID, Queue: req.Queue, Kind: req.Kind,
 		WorkflowID: req.WorkflowID, RunID: req.RunID, ScheduledEventID: req.ScheduledEventID,
@@ -33,7 +33,7 @@ func (r Repository) DeleteForRun(ctx context.Context, in execution.Key) error {
 }
 
 // InsertTimerRow inserts one timer task from the core domain value.
-func (r Repository) InsertTimerRow(ctx context.Context, in execution.Timer) error {
+func (r Repository) InsertTimerRow(ctx context.Context, in *execution.Timer) error {
 	if err := r.q.InsertTimerTask(ctx, query.InsertTimerTaskParams{
 		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
 		Kind: in.Kind, FireAt: in.FireAt, EventID: in.EventID, Attempt: in.Attempt,

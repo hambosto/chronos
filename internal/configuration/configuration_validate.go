@@ -9,7 +9,7 @@ import (
 // the loader substitutes environment-specific values (the dev DSN) before
 // calling it, never the other way round. Error strings never include
 // secret values such as the DSN.
-func (c Config) Validate() error {
+func (c *Config) Validate() error {
 	if c.Server.Addr == "" {
 		return ErrServerAddrRequired
 	}

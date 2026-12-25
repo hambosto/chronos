@@ -65,7 +65,7 @@ func TestConformance_T05_sdk_core(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	cl, err := sdkclient.New(sdkclient.Options{
+	cl, err := sdkclient.New(&sdkclient.Options{
 		Host: addr, Namespace: nsName, APIKey: plaintext,
 		Identity: "sdk-test",
 	})
@@ -107,7 +107,7 @@ func TestConformance_T05_sdk_core(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	handle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "hello-1", TaskQueue: "sdk-queue", WorkflowType: "Hello",
 		Args: []any{"world"}, RequestID: "hello-req-1",
 	})
@@ -128,7 +128,7 @@ func TestConformance_T05_sdk_core(t *testing.T) {
 	}
 	// errors.Is surface: already-started (checked through the
 	// engine since the SDK handle path needs a known run).
-	if _, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	if _, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "hello-1", TaskQueue: "sdk-queue", WorkflowType: "Hello",
 		Args: []any{"again"}, RequestID: "hello-req-2",
 	}); err != nil && errors.Is(err, sdkclient.ErrServer) {
@@ -136,7 +136,7 @@ func TestConformance_T05_sdk_core(t *testing.T) {
 	}
 	cancelCtx, cancelNow := context.WithCancel(ctx)
 	cancelNow()
-	if _, err := cl.ExecuteWorkflow(cancelCtx, sdkclient.WorkflowOptions{
+	if _, err := cl.ExecuteWorkflow(cancelCtx, &sdkclient.WorkflowOptions{
 		ID: "never-" + suffix, TaskQueue: "sdk-queue",
 	}); err == nil {
 		t.Error("canceled execute returned nil error")

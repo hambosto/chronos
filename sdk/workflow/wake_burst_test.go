@@ -10,14 +10,14 @@ import (
 
 // TestWakeBurstNotDropped proves resolving more parked futures
 // than the old wake buffer (64) in one burst loses no wakes:
-// all 80 waiters complete.
+// all 80 Waiters complete.
 func TestWakeBurstNotDropped(t *testing.T) {
 	t.Parallel()
-	const waiters = 80
+	const Waiters = 80
 	sched := workflow.NewScheduler(workflow.ExecutionInfo{WorkflowID: "burst"}, time.Unix(0, 0))
 	var settabbles []*workflow.SettableFuture[int]
 	var futures []*workflow.Future[int]
-	for range waiters {
+	for range Waiters {
 		f, s := workflow.NewSettableFuture[int]()
 		futures = append(futures, f)
 		settabbles = append(settabbles, s)
@@ -25,7 +25,7 @@ func TestWakeBurstNotDropped(t *testing.T) {
 	}
 	got := 0
 	sched.Spawn(func(ctx workflow.Context) {
-		for i := range waiters {
+		for i := range Waiters {
 			workflow.Go(ctx, func(c workflow.Context) {
 				if _, err := futures[i].Get(c); err == nil {
 					got++
@@ -43,9 +43,9 @@ func TestWakeBurstNotDropped(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 	if err := sched.Run(ctx); err != nil {
-		t.Fatalf("run (lost wakes?): %v; got=%d/%d", err, got, waiters)
+		t.Fatalf("run (lost wakes?): %v; got=%d/%d", err, got, Waiters)
 	}
-	if got != waiters {
-		t.Fatalf("got %d/%d results", got, waiters)
+	if got != Waiters {
+		t.Fatalf("got %d/%d results", got, Waiters)
 	}
 }

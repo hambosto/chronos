@@ -10,8 +10,6 @@ import (
 	"github.com/hambosto/chronos/internal/administration"
 )
 
-// NamespaceAdmin is the gateway's consumer-declared administration
-// port (section 18.2): the namespace operations the handler serves.
 // SecondsPerDay converts retention days to seconds.
 const SecondsPerDay = 24 * 60 * 60
 
@@ -77,7 +75,7 @@ func (h NamespaceHandler) DescribeNamespace(ctx context.Context, req *chronos.De
 	if err != nil {
 		return nil, AdminError(err)
 	}
-	return &chronos.DescribeNamespaceResponse{NamespaceInfo: h.Info(ns)}, nil
+	return &chronos.DescribeNamespaceResponse{NamespaceInfo: h.Info(&ns)}, nil
 }
 
 // ListNamespaces lists namespaces; cluster-scoped (system role only).
@@ -99,7 +97,7 @@ func (h NamespaceHandler) ListNamespaces(ctx context.Context, req *chronos.ListN
 	}
 	out := make([]*chronos.NamespaceInfo, 0, len(rows))
 	for _, ns := range rows {
-		out = append(out, h.Info(ns))
+		out = append(out, h.Info(&ns))
 	}
 	return &chronos.ListNamespacesResponse{Namespaces: out}, nil
 }
@@ -170,7 +168,7 @@ func (h NamespaceHandler) DescribeNamespaceRestore(_ context.Context, _ *chronos
 }
 
 // Info translates one administration view to the wire shape.
-func (h NamespaceHandler) Info(namespace administration.Namespace) *chronos.NamespaceInfo {
+func (h NamespaceHandler) Info(namespace *administration.Namespace) *chronos.NamespaceInfo {
 	return &chronos.NamespaceInfo{
 		Id: namespace.ID.String(), Name: namespace.Name, State: namespace.State,
 		RetentionDays:    namespace.RetentionSeconds / SecondsPerDay,

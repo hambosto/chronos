@@ -22,7 +22,7 @@ type Tx interface {
 	// Now returns the transaction timestamp fetched from PostgreSQL.
 	Now() time.Time
 	// InsertKey stores one API key row (hash + prefix only).
-	InsertKey(ctx context.Context, in StoredKey) error
+	InsertKey(ctx context.Context, in *StoredKey) error
 	// KeyByHash returns the key row for a stored hash.
 	KeyByHash(ctx context.Context, hash string) (StoredKey, error)
 	// KeysByName returns key rows newest-first, capped at limit.

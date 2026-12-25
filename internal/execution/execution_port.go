@@ -206,7 +206,7 @@ type Tx interface { //nolint:interfacebloat // section 18a.3: Tx is the transact
 	NamespaceID(ctx context.Context, name string) (uuid.UUID, error)
 	// ClaimCurrent inserts the current pointer if absent, serializing
 	// concurrent starts per workflow ID before the lock.
-	ClaimCurrent(ctx context.Context, in Current) error
+	ClaimCurrent(ctx context.Context, in *Current) error
 	// LockCurrent locks the current-execution row for update.
 	LockCurrent(ctx context.Context, in CurrentKey) (Current, error)
 	// CurrentRun resolves the current run ID for one workflow ID.
@@ -220,17 +220,17 @@ type Tx interface { //nolint:interfacebloat // section 18a.3: Tx is the transact
 	// ExecutionSnapshot reads one execution row without locking.
 	ExecutionSnapshot(ctx context.Context, in Key) (Execution, error)
 	// InsertExecution inserts one execution row.
-	InsertExecution(ctx context.Context, in Execution) error
+	InsertExecution(ctx context.Context, in *Execution) error
 	// UpdateExecution applies one CAS execution-state update.
-	UpdateExecution(ctx context.Context, in Write) error
+	UpdateExecution(ctx context.Context, in *Write) error
 	// UpsertCurrent points current_executions at the given run.
-	UpsertCurrent(ctx context.Context, in Current) error
+	UpsertCurrent(ctx context.Context, in *Current) error
 	// LockCatalog locks one catalog row for update.
 	LockCatalog(ctx context.Context, in CatalogKey) (Catalog, error)
 	// InsertCatalog inserts one catalog row.
-	InsertCatalog(ctx context.Context, in Catalog) error
+	InsertCatalog(ctx context.Context, in *Catalog) error
 	// UpdateCatalog updates one catalog row.
-	UpdateCatalog(ctx context.Context, in Catalog) error
+	UpdateCatalog(ctx context.Context, in *Catalog) error
 	// ListIndexedAttributeDefs lists one namespace's
 	// registered typed attributes (W14 validation).
 	ListIndexedAttributeDefs(ctx context.Context, in CatalogKey) ([]IndexedAttributeDef, error)
@@ -240,7 +240,7 @@ type Tx interface { //nolint:interfacebloat // section 18a.3: Tx is the transact
 	// DeleteQueueTask deletes one queue row by id (claim cleanup).
 	DeleteQueueTask(ctx context.Context, id int64) error
 	// InsertQueueTask inserts one queue task.
-	InsertQueueTask(ctx context.Context, in QueueTask) error
+	InsertQueueTask(ctx context.Context, in *QueueTask) error
 	// DeleteQueueTasksForRun deletes pending queue tasks for one run.
 	DeleteQueueTasksForRun(ctx context.Context, in Key) error
 	// DeleteQueueTaskByScheduled deletes one scheduled workflow task
@@ -256,18 +256,18 @@ type Tx interface { //nolint:interfacebloat // section 18a.3: Tx is the transact
 	// row by scheduled event (terminal/retry replaces the lease row).
 	DeleteActivityQueueTaskByScheduled(ctx context.Context, in Key, ScheduledEventID int64) error
 	// RecordPoller upserts one poller's liveness stamps (Q02).
-	RecordPoller(ctx context.Context, in PollerKey) error
+	RecordPoller(ctx context.Context, in *PollerKey) error
 	// RecordQueueEvent appends one add/dispatch/delete queue-stats
 	// event inside the caller's transaction (Q02 rates).
-	RecordQueueEvent(ctx context.Context, in QueueEvent) error
+	RecordQueueEvent(ctx context.Context, in *QueueEvent) error
 	// ListPollers returns pollers live at now (5-minute expiry, Q02).
-	ListPollers(ctx context.Context, in PollerKey) ([]PollerRow, error)
+	ListPollers(ctx context.Context, in *PollerKey) ([]PollerRow, error)
 	// BacklogStats returns the pending count and oldest visible_at.
 	BacklogStats(ctx context.Context, in QueueStatsKey) (int64, time.Time, error)
 	// RateCounts returns 30-second window event counts (Q02).
 	RateCounts(ctx context.Context, in QueueStatsKey) (map[string]int64, error)
 	// InsertTimer inserts one timer task.
-	InsertTimer(ctx context.Context, in Timer) error
+	InsertTimer(ctx context.Context, in *Timer) error
 	// ClaimDueTimer claims one due timer row lock-first
 	// inside the caller's transaction (activity timeouts and
 	// user timers; widened per milestone).
@@ -438,7 +438,7 @@ type Execution struct {
 
 // Write is one CAS execution-state update.
 type Write struct {
-	Row               Execution
+	Row               *Execution
 	ExpectedDBVersion int64
 }
 

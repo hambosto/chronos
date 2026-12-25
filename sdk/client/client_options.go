@@ -27,7 +27,7 @@ type Options struct {
 }
 
 // Validate reports the first invalid field combination.
-func (o Options) Validate() error {
+func (o *Options) Validate() error {
 	if o.RPCTimeout < 0 {
 		return ErrNegativeRPCTimeout
 	}

@@ -150,15 +150,15 @@ func TestLoadTopologyKeyRejected(t *testing.T) {
 
 func TestLoadNoSecretInErrors(t *testing.T) {
 	t.Parallel()
-	const canary = "CANARYSECRETVALUE"
+	const Canary = "CANARYSECRETVALUE"
 	_, err := configuration.Load(configuration.Options{Overrides: map[string]any{
-		"persistence.dsn": "postgres://user:" + canary + "@host:5432/db",
+		"persistence.dsn": "postgres://user:" + Canary + "@host:5432/db",
 		ServicesKey:       []string{BogusRole},
 	}})
 	if err == nil {
 		t.Fatal("expected validation error")
 	}
-	if strings.Contains(err.Error(), canary) {
+	if strings.Contains(err.Error(), Canary) {
 		t.Errorf("error must not contain the DSN secret: %q", err.Error())
 	}
 }

@@ -122,7 +122,7 @@ func (c *Channel[T]) Send(ctx Context, value T) error {
 // channel closes (zero value + false on close-drain). Taking a
 // value frees a slot: the longest-waiting parked sender moves
 // its value into the buffer and wakes.
-func (c *Channel[T]) Receive(ctx Context) (T, bool, error) {
+func (c *Channel[T]) Receive(ctx Context) (value T, ok bool, err error) {
 	scope, ok := ctx.(*SchedulerScope)
 	if !ok {
 		var zero T

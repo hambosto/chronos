@@ -49,12 +49,12 @@ func (a WorkerAdapter) RecordHeartbeatByID(ctx context.Context, in execution.Hea
 
 // CompleteActivityByID completes one activity by ID through
 // the engine.
-func (a WorkerAdapter) CompleteActivityByID(ctx context.Context, in execution.ActivityCompleteByIDRequest) error {
+func (a WorkerAdapter) CompleteActivityByID(ctx context.Context, in *execution.ActivityCompleteByIDRequest) error {
 	return a.Engine.CompleteActivityByID(ctx, in)
 }
 
 // FailActivityByID fails one activity by ID through the engine.
-func (a WorkerAdapter) FailActivityByID(ctx context.Context, in execution.ActivityFailByIDRequest) error {
+func (a WorkerAdapter) FailActivityByID(ctx context.Context, in *execution.ActivityFailByIDRequest) error {
 	return a.Engine.FailActivityByID(ctx, in)
 }
 
@@ -90,6 +90,6 @@ func (a WorkerAdapter) TimeoutWorkflowTask(ctx context.Context, in execution.Tim
 }
 
 // CompleteQueryTask records one query answer through the engine.
-func (a WorkerAdapter) CompleteQueryTask(ctx context.Context, in execution.CompleteQueryRequest) error {
+func (a WorkerAdapter) CompleteQueryTask(ctx context.Context, in *execution.CompleteQueryRequest) error {
 	return a.Engine.CompleteQueryTask(ctx, in)
 }

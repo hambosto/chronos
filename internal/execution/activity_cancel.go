@@ -42,8 +42,8 @@ type CancelActivityByIDRequest struct {
 func (s *Service) RequestCancelActivityState(
 	ctx context.Context,
 	txn Tx,
-	row Execution,
-	mutable MutableState,
+	row *Execution,
+	mutable *MutableState,
 	act *ActivityState,
 	completedID int64,
 ) (bool, error) {
@@ -75,7 +75,7 @@ func (s *Service) RequestCancelActivityState(
 			return false, err
 		}
 		row.MutableState = encoded
-		if err := txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
+		if err := txn.UpdateExecution(ctx, &Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
 			return false, err
 		}
 		return true, nil
@@ -102,7 +102,7 @@ func (s *Service) RequestCancelActivityState(
 	if err := txn.AppendEvents(ctx, batch); err != nil {
 		return false, err
 	}
-	if err := txn.InsertQueueTask(ctx, QueueTask{
+	if err := txn.InsertQueueTask(ctx, &QueueTask{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: scheduledID, Attempt: 1,
@@ -110,7 +110,7 @@ func (s *Service) RequestCancelActivityState(
 	}); err != nil {
 		return false, err
 	}
-	if err := txn.RecordQueueEvent(ctx, QueueEvent{
+	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		Event: QueueEventAdd, At: now,
 	}); err != nil {
@@ -125,7 +125,7 @@ func (s *Service) RequestCancelActivityState(
 		return false, err
 	}
 	row.MutableState = encoded
-	if err := txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
+	if err := txn.UpdateExecution(ctx, &Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
 		return false, err
 	}
 	if err := s.SyncCatalog(ctx, txn, CatalogKey{
@@ -145,7 +145,7 @@ func (s *Service) RequestCancelActivityState(
 // activity ID, or to a schedule earlier in the same command
 // batch. An unknown target aborts the whole completion with
 // BadRequestCancelActivityAttributes before any event appends.
-func (s *Service) ValidateCancelActivity(attrs CancelAttributes, mutable MutableState, batch map[string]bool) error {
+func (s *Service) ValidateCancelActivity(attrs CancelAttributes, mutable *MutableState, batch map[string]bool) error {
 	if attrs.ScheduledEventID > 0 {
 		if _, _, open := mutable.ActivityByScheduled(attrs.ScheduledEventID); open {
 			return nil
@@ -178,7 +178,7 @@ func (s *Service) CancelActivity(ctx context.Context, in CancelActivityRequest) 
 		if err != nil {
 			return err
 		}
-		_, err = s.RequestCancelActivityState(ctx, tx, row, mutable, act, row.NextEventID)
+		_, err = s.RequestCancelActivityState(ctx, tx, &row, &mutable, act, row.NextEventID)
 		return err
 	})
 }
@@ -195,7 +195,7 @@ func (s *Service) CancelActivityByID(ctx context.Context, in CancelActivityByIDR
 		if err != nil {
 			return err
 		}
-		_, err = s.RequestCancelActivityState(ctx, tx, row, mutable, act, row.NextEventID)
+		_, err = s.RequestCancelActivityState(ctx, tx, &row, &mutable, act, row.NextEventID)
 		return err
 	})
 }

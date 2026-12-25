@@ -103,11 +103,11 @@ func TestSchedulerDeterministicOrder(t *testing.T) {
 // deadlock under -race (M2.5 Accept).
 func TestSchedulerStress(t *testing.T) {
 	t.Parallel()
-	const total = 10000
+	const Total = 10000
 	sched := workflow.NewScheduler(workflow.ExecutionInfo{WorkflowID: "stress"}, time.Unix(0, 0))
 	count := 0
 	sched.Spawn(func(ctx workflow.Context) {
-		for range total {
+		for range Total {
 			workflow.Go(ctx, func(_ workflow.Context) {
 				count++
 			})
@@ -118,8 +118,8 @@ func TestSchedulerStress(t *testing.T) {
 	if err := sched.Run(ctx); err != nil {
 		t.Fatalf("stress run: %v", err)
 	}
-	if count != total {
-		t.Errorf("count = %d, want %d", count, total)
+	if count != Total {
+		t.Errorf("count = %d, want %d", count, Total)
 	}
 }
 

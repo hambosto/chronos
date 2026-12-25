@@ -99,7 +99,7 @@ func TestConformance_W04_signals(t *testing.T) {
 
 	// --- Raw buffered flow (wf-raw): signals during an
 	// outstanding task buffer and flush in arrival order.
-	runRaw, err := engine.StartWorkflow(ctx, execution.StartRequest{
+	runRaw, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-raw",
 		WorkflowType: "Order", TaskQueue: "sig-raw",
 		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-raw",
@@ -113,20 +113,20 @@ func TestConformance_W04_signals(t *testing.T) {
 	if err != nil {
 		t.Fatalf("poll sig-raw: %v", err)
 	}
-	if err := engine.SignalWorkflow(ctx, execution.SignalRequest{
+	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
 		NamespaceID: nsID, WorkflowID: "wf-raw", Name: "first",
 		Input: []byte(`{"v":1}`), RequestID: "req-sig-a",
 	}); err != nil {
 		t.Fatalf("signal wf-raw first: %v", err)
 	}
 	// Transport retry of the same request ID appends nothing.
-	if err := engine.SignalWorkflow(ctx, execution.SignalRequest{
+	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
 		NamespaceID: nsID, WorkflowID: "wf-raw", Name: "first",
 		Input: []byte(`{"v":1}`), RequestID: "req-sig-a",
 	}); err != nil {
 		t.Fatalf("signal wf-raw first retry: %v", err)
 	}
-	if err := engine.SignalWorkflow(ctx, execution.SignalRequest{
+	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
 		NamespaceID: nsID, WorkflowID: "wf-raw", Name: "second",
 		Input: []byte(`{"v":2}`), RequestID: "req-sig-b",
 	}); err != nil {
@@ -198,7 +198,7 @@ func TestConformance_W04_signals(t *testing.T) {
 		t.Errorf("poll wf-raw after empty completion err = %v, want ErrPollTimeout", err)
 	}
 	// Idle signal appends directly and schedules the next task.
-	if err := engine.SignalWorkflow(ctx, execution.SignalRequest{
+	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
 		NamespaceID: nsID, WorkflowID: "wf-raw", Name: "third",
 		Input: []byte(`{"v":3}`), RequestID: "req-sig-c",
 	}); err != nil {
@@ -218,7 +218,7 @@ func TestConformance_W04_signals(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("complete wf-raw terminal: %v", err)
 	}
-	if err := engine.SignalWorkflow(ctx, execution.SignalRequest{
+	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
 		NamespaceID: nsID, WorkflowID: "wf-raw", Name: "late", Input: []byte(`{}`),
 	}); !errors.Is(err, execution.ErrExecutionClosed) {
 		t.Errorf("signal closed wf-raw err = %v, want ErrExecutionClosed", err)
@@ -230,7 +230,7 @@ func TestConformance_W04_signals(t *testing.T) {
 	}
 
 	// --- skip_generate_workflow_task: appends, no schedule.
-	runSkip, err := engine.StartWorkflow(ctx, execution.StartRequest{
+	runSkip, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-skip",
 		WorkflowType: "Order", TaskQueue: "sig-skip",
 		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-skip",
@@ -247,7 +247,7 @@ func TestConformance_W04_signals(t *testing.T) {
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{Token: claimSkip1.Token}); err != nil {
 		t.Fatalf("complete wf-skip first: %v", err)
 	}
-	if err := engine.SignalWorkflow(ctx, execution.SignalRequest{
+	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
 		NamespaceID: nsID, WorkflowID: "wf-skip", Name: "quiet", Input: []byte(`{}`),
 		SkipGenerateWorkflowTask: true,
 	}); err != nil {
@@ -258,7 +258,7 @@ func TestConformance_W04_signals(t *testing.T) {
 	}); !errors.Is(err, dispatch.ErrPollTimeout) {
 		t.Errorf("poll wf-skip after skip signal err = %v, want ErrPollTimeout", err)
 	}
-	if err := engine.SignalWorkflow(ctx, execution.SignalRequest{
+	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
 		NamespaceID: nsID, WorkflowID: "wf-skip", Name: "go", Input: []byte(`{}`),
 	}); err != nil {
 		t.Fatalf("signal wf-skip go: %v", err)
@@ -299,7 +299,7 @@ func TestConformance_W04_signals(t *testing.T) {
 	}
 
 	// --- Signal-while-closing via the signal API.
-	runClose, err := engine.StartWorkflow(ctx, execution.StartRequest{
+	runClose, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-close",
 		WorkflowType: "Order", TaskQueue: "sig-close",
 		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-close",
@@ -313,7 +313,7 @@ func TestConformance_W04_signals(t *testing.T) {
 	if err != nil {
 		t.Fatalf("poll sig-close: %v", err)
 	}
-	if err := engine.SignalWorkflow(ctx, execution.SignalRequest{
+	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
 		NamespaceID: nsID, WorkflowID: "wf-close", Name: "last", Input: []byte(`{}`),
 	}); err != nil {
 		t.Fatalf("signal wf-close buffered: %v", err)
@@ -349,7 +349,7 @@ func TestConformance_W04_signals(t *testing.T) {
 	if err := json.Unmarshal(closeEvents[3].Data, &closeAttrs); err != nil || closeAttrs.Cause != "UnhandledCommand" {
 		t.Errorf("wf-close cause = %q (err %v), want UnhandledCommand", closeAttrs.Cause, err)
 	}
-	if err := engine.SignalWorkflow(ctx, execution.SignalRequest{
+	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
 		NamespaceID: nsID, WorkflowID: "wf-close", Name: "more", Input: []byte(`{}`),
 	}); !errors.Is(err, execution.ErrBusyWorkflow) {
 		t.Errorf("signal wf-close during retry err = %v, want ErrBusyWorkflow", err)
@@ -376,24 +376,24 @@ func TestConformance_W04_signals(t *testing.T) {
 	}
 
 	// --- Signal validation errors.
-	if err := engine.SignalWorkflow(ctx, execution.SignalRequest{
+	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
 		NamespaceID: nsID, WorkflowID: "wf-missing", Name: "x", Input: []byte(`{}`),
 	}); !errors.Is(err, execution.ErrExecutionNotFound) {
 		t.Errorf("signal missing err = %v, want ErrExecutionNotFound", err)
 	}
-	if err := engine.SignalWorkflow(ctx, execution.SignalRequest{
+	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
 		NamespaceID: nsID, WorkflowID: "wf-raw", Name: "", Input: []byte(`{}`),
 	}); !errors.Is(err, execution.ErrInvalidSignal) {
 		t.Errorf("signal empty name err = %v, want ErrInvalidSignal", err)
 	}
-	if err := engine.SignalWorkflow(ctx, execution.SignalRequest{
+	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
 		NamespaceID: nsID, WorkflowID: strings.Repeat("x", 1001), Name: "x", Input: []byte(`{}`),
 	}); !errors.Is(err, execution.ErrLimitExceeded) {
 		t.Errorf("signal long id err = %v, want ErrLimitExceeded", err)
 	}
 
 	// --- SDK end-to-end delivery.
-	handle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "sig-e2e-1", TaskQueue: "sig-queue", WorkflowType: "WaitSignal",
 		Args: []any{"in"}, RequestID: "req-sig-e2e-1",
 	})
@@ -417,7 +417,7 @@ func TestConformance_W04_signals(t *testing.T) {
 	}
 
 	// Signal-or-start creates atomically, then signals existing.
-	sosHandle, err := cl.SignalOrStartWorkflow(ctx, sdkclient.SignalOrStartOptions{
+	sosHandle, err := cl.SignalOrStartWorkflow(ctx, &sdkclient.SignalOrStartOptions{
 		WorkflowOptions: sdkclient.WorkflowOptions{
 			ID: "sig-sos-1", TaskQueue: "sig-queue", WorkflowType: "WaitOne",
 			Args: []any{"in"}, RequestID: "req-sig-sos-1",
@@ -440,14 +440,14 @@ func TestConformance_W04_signals(t *testing.T) {
 		t.Errorf("signal-or-start result = %q, want created", sosResult)
 	}
 
-	existingHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	existingHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "sig-sos-2", TaskQueue: "sig-queue", WorkflowType: "WaitOne",
 		Args: []any{"in"}, RequestID: "req-sig-sos-2",
 	})
 	if err != nil {
 		t.Fatalf("execute sig-sos-2: %v", err)
 	}
-	againHandle, err := cl.SignalOrStartWorkflow(ctx, sdkclient.SignalOrStartOptions{
+	againHandle, err := cl.SignalOrStartWorkflow(ctx, &sdkclient.SignalOrStartOptions{
 		WorkflowOptions: sdkclient.WorkflowOptions{
 			ID: "sig-sos-2", TaskQueue: "sig-queue", WorkflowType: "WaitOne",
 			RequestID: "req-sig-sos-2b",
@@ -473,7 +473,7 @@ func TestConformance_W04_signals(t *testing.T) {
 	// Transport dedupe at the SDK: same request ID twice
 	// delivers once; a different ID with the same name and
 	// input shape delivers again (no app-key dedupe).
-	countHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	countHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "sig-count-1", TaskQueue: "sig-queue", WorkflowType: "WaitCount",
 		Args: []any{"in"}, RequestID: "req-sig-count-1",
 	})

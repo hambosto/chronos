@@ -56,7 +56,7 @@ type MutableState struct {
 // WorkflowTaskScheduled event ID from the index (0 when no
 // task is scheduled-not-started). Signal/query appends use it
 // to choose direct-append vs schedule (sections 7.2.5/7.6).
-func (s MutableState) PendingScheduledID() int64 {
+func (s *MutableState) PendingScheduledID() int64 {
 	var pending int64
 	for _, ref := range s.Events {
 		switch ref.Type {
@@ -83,7 +83,7 @@ func DecodeMutableState(data []byte) (MutableState, error) {
 }
 
 // Encode serializes the mutable state for persistence.
-func (s MutableState) Encode() ([]byte, error) {
+func (s *MutableState) Encode() ([]byte, error) {
 	if s.Events == nil {
 		s.Events = []MutableEventRef{}
 	}

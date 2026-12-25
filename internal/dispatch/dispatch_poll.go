@@ -18,10 +18,10 @@ var ErrPollTimeout = errors.New("dispatch: poll timed out with no task")
 // MaxPollTimeout caps one long-poll (section 7.2 step 1).
 const MaxPollTimeout = 60 * time.Second
 
-// sweepInterval bounds wakeup latency when a notification is
+// SweepInterval bounds wakeup latency when a notification is
 // missed: the claim sweep re-attempts at this cadence regardless
 // of LISTEN availability (section 3 fallback).
-const sweepInterval = 500 * time.Millisecond
+const SweepInterval = 500 * time.Millisecond
 
 // PollRequest selects one long-poll (section 7.2 step 1). Timeout
 // zero or negative means the 60s maximum; longer values clamp to
@@ -52,7 +52,7 @@ func (s *Service) Poll(ctx context.Context, req PollRequest) (execution.ClaimedT
 	// even on an empty poll (Q02); the stamp transaction is
 	// short and outside any claim transaction.
 	if s.stats != nil && req.Identity != "" {
-		if err := s.stats.RecordPoller(ctx, execution.PollerKey{
+		if err := s.stats.RecordPoller(ctx, &execution.PollerKey{
 			NamespaceID: req.NamespaceID, Queue: req.Queue, Kind: "workflow",
 			Identity: req.Identity,
 		}); err != nil {
@@ -75,14 +75,14 @@ func (s *Service) Poll(ctx context.Context, req PollRequest) (execution.ClaimedT
 		// Wait outside any transaction: wakeup notification, a
 		// bounded sweep timer, or ctx end — never time.After in
 		// this loop (timer stopped on every exit path).
-		waitCtx, waitCancel := context.WithTimeout(ctx, sweepInterval)
+		waitCtx, waitCancel := context.WithTimeout(ctx, SweepInterval)
 		if s.wakeup != nil {
 			if err := s.wakeup.Wait(waitCtx); err != nil && ctx.Err() != nil {
 				waitCancel()
 				return execution.ClaimedTask{}, ErrPollTimeout
 			}
 		} else {
-			timer := time.NewTimer(sweepInterval)
+			timer := time.NewTimer(SweepInterval)
 			select {
 			case <-waitCtx.Done():
 				timer.Stop()

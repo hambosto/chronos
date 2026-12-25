@@ -23,7 +23,7 @@ import (
 // activity queues to notify. The caller holds the execution lock
 // and validated the batch (ValidateCommands); queue/timer rows
 // insert in the same transaction.
-func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, mutable *MutableState, commands []Command, validated ValidatedCommands, batch []persistence.Event, nextID, historyLen, historyBytes int64, now time.Time, completedEventID int64) ([]persistence.Event, int64, int64, int64, map[string]bool, error) {
+func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mutable *MutableState, commands []Command, validated *ValidatedCommands, batch []persistence.Event, nextID, historyLen, historyBytes int64, now time.Time, completedEventID int64) ([]persistence.Event, int64, int64, int64, map[string]bool, error) { //nolint:gocritic // batch-threading carrier: batch+counters+notify set thread through completion steps (§18a.6); a result struct would churn every caller for no behavior gain
 	notifyQueues := map[string]bool{}
 	for index, command := range commands {
 		switch command.Kind {
@@ -64,7 +64,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 			nextID++
 			historyLen++
 			historyBytes += int64(len(data))
-			if err := txn.InsertQueueTask(ctx, QueueTask{
+			if err := txn.InsertQueueTask(ctx, &QueueTask{
 				NamespaceID: row.NamespaceID, Queue: attrs.TaskQueue, Kind: KindActivity,
 				WorkflowID: row.WorkflowID, RunID: row.RunID,
 				ScheduledEventID: scheduledID, Attempt: 1,
@@ -72,7 +72,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 			}); err != nil {
 				return nil, 0, 0, 0, nil, err
 			}
-			if err := txn.RecordQueueEvent(ctx, QueueEvent{
+			if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 				NamespaceID: row.NamespaceID, Queue: attrs.TaskQueue, Kind: KindActivity,
 				Event: QueueEventAdd, At: now,
 			}); err != nil {
@@ -93,7 +93,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 			}
 			mutable.Activities[attrs.ActivityID] = scheduledState
 			if attrs.ScheduleToStartNs > 0 {
-				if err := txn.InsertTimer(ctx, Timer{
+				if err := txn.InsertTimer(ctx, &Timer{
 					NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 					Kind:    TimerActivityScheduleToStart,
 					FireAt:  now.Add(time.Duration(attrs.ScheduleToStartNs)),
@@ -104,7 +104,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 				}
 			}
 			if attrs.ScheduleToCloseNs > 0 {
-				if err := txn.InsertTimer(ctx, Timer{
+				if err := txn.InsertTimer(ctx, &Timer{
 					NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 					Kind:    TimerActivityScheduleToClose,
 					FireAt:  now.Add(time.Duration(attrs.ScheduleToCloseNs)),
@@ -173,7 +173,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 				WorkflowTaskCompletedID: completedEventID, StartToFireNs: attrs.StartToFireNs,
 			}
 			mutable.Timers[attrs.TimerID] = startedState
-			if err := txn.InsertTimer(ctx, Timer{
+			if err := txn.InsertTimer(ctx, &Timer{
 				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 				Kind:    TimerUser,
 				FireAt:  now.Add(time.Duration(attrs.StartToFireNs)),
@@ -334,7 +334,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 // wakeIDs/wakeOutcomes for the caller to fire after commit
 // (DECISIONS section 74). Pending updates the batch addressed
 // leave mutable state; completed ones record for dedupe.
-func (s *Service) ApplyUpdateResponses(row Execution, mutable *MutableState, validated ValidatedCommands, batch []persistence.Event, nextID, historyLen, historyBytes int64, now time.Time, completedEventID int64, wakeIDs *[]string, wakeOutcomes *[]UpdateOutcome) ([]persistence.Event, int64, int64, int64, error) {
+func (s *Service) ApplyUpdateResponses(row *Execution, mutable *MutableState, validated *ValidatedCommands, batch []persistence.Event, nextID, historyLen, historyBytes int64, now time.Time, completedEventID int64, wakeIDs *[]string, wakeOutcomes *[]UpdateOutcome) (outBatch []persistence.Event, outNextID, outHistoryLen, outHistoryBytes int64, err error) {
 	for _, updateID := range validated.UpdateOrder {
 		for _, response := range validated.UpdateResponses[updateID] {
 			switch response.Outcome {

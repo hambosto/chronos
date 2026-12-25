@@ -138,7 +138,7 @@ func (h WorkerHandler) CompleteActivityById(ctx context.Context, req *chronos.Co
 		}
 		runID = parsed
 	}
-	if err := h.Worker.CompleteActivityByID(ctx, execution.ActivityCompleteByIDRequest{
+	if err := h.Worker.CompleteActivityByID(ctx, &execution.ActivityCompleteByIDRequest{
 		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(),
 		ActivityID: req.GetActivityId(), RunID: runID,
 		Result: req.GetResult().GetData(),
@@ -166,7 +166,7 @@ func (h WorkerHandler) FailActivityById(ctx context.Context, req *chronos.FailAc
 		}
 		runID = parsed
 	}
-	if err := h.Worker.FailActivityByID(ctx, execution.ActivityFailByIDRequest{
+	if err := h.Worker.FailActivityByID(ctx, &execution.ActivityFailByIDRequest{
 		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(),
 		ActivityID: req.GetActivityId(), RunID: runID,
 		Failure: req.GetFailure().GetData(), FailureType: req.GetFailureType(),

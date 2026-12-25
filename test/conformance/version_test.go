@@ -75,7 +75,7 @@ func TestConformance_W12_versions(t *testing.T) {
 			return fmt.Sprintf("v%d:%v:%s", version, changed, finish), nil
 		})
 	})
-	handle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "gate-1", TaskQueue: "version-queue", WorkflowType: "GateWF",
 		Args: []any{"in"}, RequestID: "req-gate-1",
 	})
@@ -145,7 +145,7 @@ func TestConformance_W12_versions(t *testing.T) {
 			return "old:" + finish, nil
 		})
 	})
-	absentHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	absentHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "gate-absent-1", TaskQueue: "version-queue-absent", WorkflowType: "AbsentGateWF",
 		Args: []any{"in"}, RequestID: "req-gate-absent-1",
 	})
@@ -228,7 +228,7 @@ func TestConformance_W12_versions(t *testing.T) {
 			return "low", nil
 		})
 	})
-	lowHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	lowHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "gate-low-1", TaskQueue: "version-queue-low", WorkflowType: "LowGateWF",
 		Args: []any{"in"}, RequestID: "req-gate-low-1",
 	})

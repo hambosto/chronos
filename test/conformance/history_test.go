@@ -24,7 +24,7 @@ func TestConformance_I1I2I7_history(t *testing.T) {
 	engine := server.Engine()
 	runID := uuid.NewV7()
 
-	if _, err := engine.StartWorkflow(ctx, execution.StartRequest{
+	if _, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "hist-wf",
 		WorkflowType: "T", TaskQueue: "q", RunID: runID, Input: []byte("{}"),
 	}); err != nil {

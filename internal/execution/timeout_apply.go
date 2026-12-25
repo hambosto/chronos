@@ -14,7 +14,7 @@ import (
 // caller holds the execution lock, the row is still running,
 // and the timer row is already consumed. New-run creation on
 // retry is M6.5 scope; new_run_id stays null until then.
-func (s *Service) ApplyExecutionTimeout(ctx context.Context, txn Tx, row Execution, kind string) error {
+func (s *Service) ApplyExecutionTimeout(ctx context.Context, txn Tx, row *Execution, kind string) error {
 	timeoutType := TimeoutTypeExecution
 	if kind == TimerRunTimeout {
 		timeoutType = TimeoutTypeRun
@@ -27,8 +27,8 @@ func (s *Service) ApplyExecutionTimeout(ctx context.Context, txn Tx, row Executi
 	if err != nil {
 		return fmt.Errorf("execution: execution timed out data: %w", err)
 	}
-	return s.Terminate(ctx, txn, TerminateRequest{
-		Execution: row,
+	return s.Terminate(ctx, txn, &TerminateRequest{
+		Execution: *row,
 		Status:    StatusTimedOut,
 		EventType: EventExecutionTimedOut,
 		EventData: data,

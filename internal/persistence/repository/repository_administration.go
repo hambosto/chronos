@@ -21,7 +21,7 @@ import (
 // with struct fields take the slice's request structs.
 
 // InsertNamespace inserts one namespace row.
-func (r Repositories) InsertNamespace(ctx context.Context, req administration.InsertNamespace) error {
+func (r Repositories) InsertNamespace(ctx context.Context, req *administration.InsertNamespace) error {
 	record := req.Namespace
 	dataJSON, err := json.Marshal(record.Data, json.Deterministic(true))
 	if err != nil {
@@ -30,7 +30,7 @@ func (r Repositories) InsertNamespace(ctx context.Context, req administration.In
 	if record.Data == nil {
 		dataJSON = nil
 	}
-	err = r.Namespaces.Insert(ctx, namespace.InsertParams{
+	err = r.Namespaces.Insert(ctx, &namespace.InsertParams{
 		ID: record.ID, Name: record.Name, RetentionSeconds: record.RetentionSeconds,
 		Description: record.Description, IsGlobal: record.IsGlobal,
 		ActiveCluster: record.ActiveCluster, Data: dataJSON, CreatedAt: req.CreatedAt,
@@ -56,7 +56,7 @@ func (r Repositories) NamespaceByName(ctx context.Context, name string) (adminis
 		}
 		return administration.Namespace{}, fmt.Errorf("repository: namespace by name: %w", err)
 	}
-	return r.Namespace(row), nil
+	return r.Namespace(&row), nil
 }
 
 // ListNamespaces returns namespaces in name order.
@@ -67,13 +67,13 @@ func (r Repositories) ListNamespaces(ctx context.Context, in administration.List
 	}
 	out := make([]administration.Namespace, 0, len(rows))
 	for i := range rows {
-		out = append(out, r.Namespace(rows[i]))
+		out = append(out, r.Namespace(&rows[i]))
 	}
 	return out, nil
 }
 
 // UpdateNamespace updates one namespace row.
-func (r Repositories) UpdateNamespace(ctx context.Context, req administration.Namespace) error {
+func (r Repositories) UpdateNamespace(ctx context.Context, req *administration.Namespace) error {
 	dataJSON, err := json.Marshal(req.Data, json.Deterministic(true))
 	if err != nil {
 		return fmt.Errorf("repository: marshal namespace data: %w", err)
@@ -81,7 +81,7 @@ func (r Repositories) UpdateNamespace(ctx context.Context, req administration.Na
 	if req.Data == nil {
 		dataJSON = nil
 	}
-	err = r.Namespaces.Update(ctx, query.UpdateNamespaceParams{
+	err = r.Namespaces.Update(ctx, &query.UpdateNamespaceParams{
 		ID: req.ID, RetentionSeconds: req.RetentionSeconds, Description: &req.Description,
 		IsGlobal: req.IsGlobal, ActiveCluster: &req.ActiveCluster,
 		Archival: nil, Data: dataJSON, State: req.State,
@@ -96,7 +96,7 @@ func (r Repositories) UpdateNamespace(ctx context.Context, req administration.Na
 }
 
 // Namespace converts one generated namespace row at the adapter boundary.
-func (r Repositories) Namespace(row query.Namespace) administration.Namespace {
+func (r Repositories) Namespace(row *query.Namespace) administration.Namespace {
 	out := administration.Namespace{
 		ID: row.ID, Name: row.Name, State: row.State,
 		RetentionSeconds: row.RetentionSeconds, IsGlobal: row.IsGlobal,

@@ -89,8 +89,8 @@ type Worker struct {
 }
 
 // New constructs a Worker. Validation failures return errors.
-func New(client *client.Client, taskQueue string, opts Options) (*Worker, error) {
-	if client == nil {
+func New(chronosClient *client.Client, taskQueue string, opts Options) (*Worker, error) {
+	if chronosClient == nil {
 		return nil, ErrClientRequired
 	}
 	if taskQueue == "" {
@@ -104,7 +104,7 @@ func New(client *client.Client, taskQueue string, opts Options) (*Worker, error)
 		logger = zap.NewNop()
 	}
 	worker := &Worker{
-		client:     client,
+		client:            chronosClient,
 		taskQueue:  taskQueue,
 		opts:       opts,
 		logger:     logger,

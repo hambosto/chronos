@@ -14,6 +14,15 @@ import (
 	"time"
 )
 
+// Activity timeout kinds.
+const (
+	TimeoutScheduleToStart TimeoutKind = "SCHEDULE_TO_START"
+	TimeoutStartToClose    TimeoutKind = "START_TO_CLOSE"
+	TimeoutScheduleToClose TimeoutKind = "SCHEDULE_TO_CLOSE"
+	TimeoutHeartbeat       TimeoutKind = "HEARTBEAT"
+	TimeoutUnspecified     TimeoutKind = "TIMEOUT_UNSPECIFIED"
+)
+
 // ErrNonDeterminism reports replayed code issuing an activity
 // that does not match the next recorded ActivityScheduled
 // (section 7.3). The worker replayer translates it into its
@@ -54,14 +63,14 @@ type ActivityOptions struct {
 
 // WithActivityOptions returns a context carrying activity
 // options for subsequent ExecuteActivity calls on it.
-func WithActivityOptions(ctx Context, opts ActivityOptions) Context {
+func WithActivityOptions(ctx Context, opts *ActivityOptions) Context {
 	scope, ok := ctx.(*SchedulerScope)
 	if !ok || scope.sched == nil {
 		return ctx
 	}
 	return &SchedulerScope{
 		scope: scope.scope, now: scope.now, info: scope.info,
-		sched: scope.sched, activityOptions: &opts,
+		sched: scope.sched, activityOptions: opts,
 	}
 }
 
@@ -142,15 +151,6 @@ func (e *ActivityError) Unwrap() error { return e.cause }
 
 // TimeoutKind names an activity timeout (Appendix B).
 type TimeoutKind string
-
-// Activity timeout kinds.
-const (
-	TimeoutScheduleToStart TimeoutKind = "SCHEDULE_TO_START"
-	TimeoutStartToClose    TimeoutKind = "START_TO_CLOSE"
-	TimeoutScheduleToClose TimeoutKind = "SCHEDULE_TO_CLOSE"
-	TimeoutHeartbeat       TimeoutKind = "HEARTBEAT"
-	TimeoutUnspecified     TimeoutKind = "TIMEOUT_UNSPECIFIED"
-)
 
 // TimeoutError is the typed activity timeout failure
 // (Appendix B): kind plus last heartbeat details when known.

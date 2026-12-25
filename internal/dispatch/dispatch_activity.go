@@ -24,7 +24,7 @@ func (s *Service) PollActivityTasks(ctx context.Context, req PollRequest) (execu
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	if s.stats != nil && req.Identity != "" {
-		if err := s.stats.RecordPoller(ctx, execution.PollerKey{
+		if err := s.stats.RecordPoller(ctx, &execution.PollerKey{
 			NamespaceID: req.NamespaceID, Queue: req.Queue, Kind: "activity",
 			Identity: req.Identity,
 		}); err != nil {
@@ -44,14 +44,14 @@ func (s *Service) PollActivityTasks(ctx context.Context, req PollRequest) (execu
 		if ctx.Err() != nil {
 			return execution.ClaimedActivity{}, ErrPollTimeout
 		}
-		waitCtx, waitCancel := context.WithTimeout(ctx, sweepInterval)
+		waitCtx, waitCancel := context.WithTimeout(ctx, SweepInterval)
 		if s.wakeup != nil {
 			if err := s.wakeup.Wait(waitCtx); err != nil && ctx.Err() != nil {
 				waitCancel()
 				return execution.ClaimedActivity{}, ErrPollTimeout
 			}
 		} else {
-			timer := time.NewTimer(sweepInterval)
+			timer := time.NewTimer(SweepInterval)
 			select {
 			case <-waitCtx.Done():
 				timer.Stop()

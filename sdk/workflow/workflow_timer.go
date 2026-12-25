@@ -7,6 +7,9 @@ import (
 	"time"
 )
 
+// TimerIDAttrKey is the StartTimer timer_id attribute key (Appendix D.1).
+const TimerIDAttrKey = "timer_id"
+
 // Timer is one durable server timer (section 7.5): its row
 // lives in timer_tasks, so a sleeping workflow holds no worker
 // memory. Get parks until TimerFired resolves it (or
@@ -59,9 +62,6 @@ type RecordedTimer struct {
 	Fired          bool
 	Canceled       bool
 }
-
-// TimerIDAttrKey is the StartTimer timer_id attribute key (Appendix D.1).
-const TimerIDAttrKey = "timer_id"
 
 // NewTimer starts a durable timer firing after d and returns
 // its handle (section 7.5). Timer IDs are deterministic

@@ -56,7 +56,7 @@ type InsertParams struct {
 // Insert inserts one namespace row inside the caller's transaction.
 // Duplicate names map to ErrNameTaken at this boundary; the service
 // maps that to its own sentinel.
-func (r Repository) Insert(ctx context.Context, params InsertParams) error {
+func (r Repository) Insert(ctx context.Context, params *InsertParams) error {
 	activeCluster := params.ActiveCluster
 	err := r.q.InsertNamespace(ctx, query.InsertNamespaceParams{
 		ID: params.ID, Name: params.Name, RetentionSeconds: params.RetentionSeconds,
@@ -99,8 +99,8 @@ func (r Repository) List(ctx context.Context, prefix string, offset, limit int32
 
 // Update applies namespace field updates inside the caller's
 // transaction; zero rows affected means the namespace is gone.
-func (r Repository) Update(ctx context.Context, params query.UpdateNamespaceParams) error {
-	n, err := r.q.UpdateNamespace(ctx, params)
+func (r Repository) Update(ctx context.Context, params *query.UpdateNamespaceParams) error {
+	n, err := r.q.UpdateNamespace(ctx, *params)
 	if err != nil {
 		return fmt.Errorf("namespace: update: %w", err)
 	}

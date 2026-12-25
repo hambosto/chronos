@@ -43,7 +43,7 @@ const (
 const PollInterval = 100 * time.Millisecond
 
 // New constructs a Client over opts. It performs no network I/O.
-func New(opts Options) (*Client, error) {
+func New(opts *Options) (*Client, error) {
 	if err := opts.Validate(); err != nil {
 		return nil, fmt.Errorf("client options: %w", err)
 	}
@@ -66,7 +66,7 @@ func New(opts Options) (*Client, error) {
 	// (section 9: no I/O at New); constructing the Wire value
 	// here is allocation only.
 	return &Client{
-		opts:   opts,
+		opts:   *opts,
 		logger: logger,
 		wire: wire.New(wire.Options{
 			Host:     opts.Host,
@@ -235,7 +235,7 @@ func (h *WorkflowHandle) Get(ctx context.Context, out any) error {
 // ExecuteWorkflow starts a workflow and returns its handle. The
 // start itself is synchronous (the server round-trip completes
 // before returning); the handle's Get observes completion.
-func (c *Client) ExecuteWorkflow(ctx context.Context, opts WorkflowOptions) (*WorkflowHandle, error) {
+func (c *Client) ExecuteWorkflow(ctx context.Context, opts *WorkflowOptions) (*WorkflowHandle, error) {
 	callCtx, cancel, err := c.CallContext(ctx)
 	if err != nil {
 		return nil, err
@@ -258,7 +258,7 @@ func (c *Client) ExecuteWorkflow(ctx context.Context, opts WorkflowOptions) (*Wo
 	if err != nil {
 		return nil, err
 	}
-	runID, err := c.wire.StartWorkflow(callCtx, wire.StartRequest{
+	runID, err := c.wire.StartWorkflow(callCtx, &wire.StartRequest{
 		Namespace:               c.opts.Namespace,
 		WorkflowID:              opts.ID,
 		TaskQueue:               opts.TaskQueue,

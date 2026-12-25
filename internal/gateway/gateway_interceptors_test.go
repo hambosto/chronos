@@ -59,7 +59,7 @@ func TestGatewayContracts(t *testing.T) {
 		t.Fatal(err)
 	}
 	logger := zap.NewNop()
-	server, err := gateway.NewServer(gateway.Options{
+	server, err := gateway.NewServer(&gateway.Options{
 		Server: cfg.Server,
 		Logger: logger,
 		Interceptors: []connect.ServerInterceptor{

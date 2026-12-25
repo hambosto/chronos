@@ -92,7 +92,7 @@ func Defaults() Limits {
 
 // CheckIdentifier evaluates an identifier length (limit.MaxIDLength).
 // Namespace names are identifiers (Appendix A: namespace included).
-func (l Limits) CheckIdentifier(length int) Verdict {
+func (l *Limits) CheckIdentifier(length int) Verdict {
 	if int64(length) > int64(l.MaxIDLength) {
 		return Verdict{Level: LevelError, Cause: "IdentifierTooLong"}
 	}
@@ -101,7 +101,7 @@ func (l Limits) CheckIdentifier(length int) Verdict {
 
 // CheckPayload evaluates one payload size against the warn/error
 // thresholds (Appendix A pipeline step 2).
-func (l Limits) CheckPayload(size int64) Verdict {
+func (l *Limits) CheckPayload(size int64) Verdict {
 	if size >= l.PayloadErrorBytes {
 		return Verdict{Level: LevelError, Warn: true, Cause: PayloadsTooLargeCause}
 	}
@@ -112,7 +112,7 @@ func (l Limits) CheckPayload(size int64) Verdict {
 }
 
 // CheckHistoryCount evaluates accumulated event count.
-func (l Limits) CheckHistoryCount(count int64) Verdict {
+func (l *Limits) CheckHistoryCount(count int64) Verdict {
 	if count >= l.HistoryCountError {
 		return Verdict{Level: LevelError, Warn: true, Cause: "HistoryCountLimitExceeded"}
 	}
@@ -123,7 +123,7 @@ func (l Limits) CheckHistoryCount(count int64) Verdict {
 }
 
 // CheckHistorySize evaluates accumulated history bytes.
-func (l Limits) CheckHistorySize(size int64) Verdict {
+func (l *Limits) CheckHistorySize(size int64) Verdict {
 	if size >= l.HistorySizeError {
 		return Verdict{Level: LevelError, Warn: true, Cause: "HistorySizeLimitExceeded"}
 	}
@@ -136,7 +136,7 @@ func (l Limits) CheckHistorySize(size int64) Verdict {
 // CheckTransaction evaluates one transaction's write-set size against
 // the engine-transaction cap (Appendix A: 4 MiB, independent of the
 // transport cap).
-func (l Limits) CheckTransaction(size int64) Verdict {
+func (l *Limits) CheckTransaction(size int64) Verdict {
 	if size > l.TransactionBytes {
 		return Verdict{Level: LevelError, Warn: true, Cause: "TransactionTooLarge"}
 	}

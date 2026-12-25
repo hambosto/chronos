@@ -127,7 +127,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 				// timeout through the retry policy (requeue or
 				// terminal), then claim the next due row.
 				failure := jsontext.Value(`{"type":"TimeoutError","kind":"START_TO_CLOSE","message":"start-to-close timeout"}`)
-				if _, err := s.ResolveActivityFailure(ctx, txn, row, mutable, act, actID, failure, "TimeoutError", TimeoutKindStartToClose); err != nil {
+				if _, err := s.ResolveActivityFailure(ctx, txn, &row, &mutable, act, actID, failure, "TimeoutError", TimeoutKindStartToClose); err != nil {
 					return fmt.Errorf("execution: resolve crashed attempt: %w", err)
 				}
 				return nil
@@ -170,7 +170,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 				return fmt.Errorf("execution: delete schedule-to-start timer: %w", err)
 			}
 			if act.StartToCloseNs > 0 {
-				if err := txn.InsertTimer(ctx, Timer{
+				if err := txn.InsertTimer(ctx, &Timer{
 					NamespaceID: claimed.NamespaceID, WorkflowID: claimed.WorkflowID, RunID: claimed.RunID,
 					Kind:    TimerActivityStartToClose,
 					FireAt:  now.Add(time.Duration(act.StartToCloseNs)),
@@ -181,7 +181,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 				}
 			}
 			if act.HeartbeatTimeoutNs > 0 {
-				if err := txn.InsertTimer(ctx, Timer{
+				if err := txn.InsertTimer(ctx, &Timer{
 					NamespaceID: claimed.NamespaceID, WorkflowID: claimed.WorkflowID, RunID: claimed.RunID,
 					Kind:    TimerActivityHeartbeat,
 					FireAt:  now.Add(time.Duration(act.HeartbeatTimeoutNs)),
@@ -191,7 +191,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 					return err
 				}
 			}
-			if err := txn.RecordQueueEvent(ctx, QueueEvent{
+			if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 				NamespaceID: claimed.NamespaceID, Queue: req.Queue, Kind: KindActivity,
 				Event: QueueEventDispatch, At: now,
 			}); err != nil {
@@ -204,8 +204,8 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 				return err
 			}
 			row.MutableState = encoded
-			if err := txn.UpdateExecution(ctx, Write{
-				Row: row, ExpectedDBVersion: previousVersion,
+			if err := txn.UpdateExecution(ctx, &Write{
+				Row: &row, ExpectedDBVersion: previousVersion,
 			}); err != nil {
 				return err
 			}

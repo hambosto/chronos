@@ -34,65 +34,65 @@ func TestTimerValidation(t *testing.T) {
 		{
 			name: "start ok",
 			run: func() error {
-				return svc.ValidateStartTimer(execution.TimerAttributes{TimerID: "2"}, open, map[string]bool{})
+				return svc.ValidateStartTimer(execution.TimerAttributes{TimerID: "2"}, &open, map[string]bool{})
 			},
 		},
 		{
 			name:    "start empty id",
-			run:     func() error { return svc.ValidateStartTimer(execution.TimerAttributes{}, open, map[string]bool{}) },
+			run:     func() error { return svc.ValidateStartTimer(execution.TimerAttributes{}, &open, map[string]bool{}) },
 			wantErr: BadStartTimerCause,
 		},
 		{
 			name: "start negative duration",
 			run: func() error {
-				return svc.ValidateStartTimer(execution.TimerAttributes{TimerID: "2", StartToFireNs: -1}, open, map[string]bool{})
+				return svc.ValidateStartTimer(execution.TimerAttributes{TimerID: "2", StartToFireNs: -1}, &open, map[string]bool{})
 			},
 			wantErr: BadStartTimerCause,
 		},
 		{
 			name: "start duplicate open",
 			run: func() error {
-				return svc.ValidateStartTimer(execution.TimerAttributes{TimerID: "1"}, open, map[string]bool{})
+				return svc.ValidateStartTimer(execution.TimerAttributes{TimerID: "1"}, &open, map[string]bool{})
 			},
 			wantErr: StartTimerDupCause,
 		},
 		{
 			name: "start duplicate batch",
 			run: func() error {
-				return svc.ValidateStartTimer(execution.TimerAttributes{TimerID: "2"}, open, map[string]bool{"2": true})
+				return svc.ValidateStartTimer(execution.TimerAttributes{TimerID: "2"}, &open, map[string]bool{"2": true})
 			},
 			wantErr: StartTimerDupCause,
 		},
 		{
 			name: "cancel open ok",
 			run: func() error {
-				return svc.ValidateCancelTimer(execution.TimerCancelAttributes{TimerID: "1"}, open, map[string]bool{}, map[string]bool{})
+				return svc.ValidateCancelTimer(execution.TimerCancelAttributes{TimerID: "1"}, &open, map[string]bool{}, map[string]bool{})
 			},
 		},
 		{
 			name: "cancel same-batch start ok",
 			run: func() error {
-				return svc.ValidateCancelTimer(execution.TimerCancelAttributes{TimerID: "9"}, open, map[string]bool{"9": true}, map[string]bool{})
+				return svc.ValidateCancelTimer(execution.TimerCancelAttributes{TimerID: "9"}, &open, map[string]bool{"9": true}, map[string]bool{})
 			},
 		},
 		{
 			name: "cancel unknown",
 			run: func() error {
-				return svc.ValidateCancelTimer(execution.TimerCancelAttributes{TimerID: MissingID}, open, map[string]bool{}, map[string]bool{})
+				return svc.ValidateCancelTimer(execution.TimerCancelAttributes{TimerID: MissingID}, &open, map[string]bool{}, map[string]bool{})
 			},
 			wantErr: BadCancelTimerCause,
 		},
 		{
 			name: "cancel double",
 			run: func() error {
-				return svc.ValidateCancelTimer(execution.TimerCancelAttributes{TimerID: "1"}, open, map[string]bool{}, map[string]bool{"1": true})
+				return svc.ValidateCancelTimer(execution.TimerCancelAttributes{TimerID: "1"}, &open, map[string]bool{}, map[string]bool{"1": true})
 			},
 			wantErr: BadCancelTimerCause,
 		},
 		{
 			name: "cancel empty id",
 			run: func() error {
-				return svc.ValidateCancelTimer(execution.TimerCancelAttributes{}, open, map[string]bool{}, map[string]bool{})
+				return svc.ValidateCancelTimer(execution.TimerCancelAttributes{}, &open, map[string]bool{}, map[string]bool{})
 			},
 			wantErr: BadCancelTimerCause,
 		},

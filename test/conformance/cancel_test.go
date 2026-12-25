@@ -62,7 +62,7 @@ func TestConformance_A05_cancel(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	cl, err := sdkclient.New(sdkclient.Options{
+	cl, err := sdkclient.New(&sdkclient.Options{
 		Host: addr, Namespace: h.Namespace(), APIKey: h.Plaintext(),
 		Identity: "cancel-test",
 	})
@@ -79,7 +79,7 @@ func TestConformance_A05_cancel(t *testing.T) {
 		t.Fatalf("worker New: %v", err)
 	}
 	if err := w.RegisterWorkflow("CancelNowait", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			ActivityID:             "cact",
 			StartToCloseTimeout:    30 * time.Second,
 			ScheduleToCloseTimeout: 30 * time.Second,
@@ -121,7 +121,7 @@ func TestConformance_A05_cancel(t *testing.T) {
 			t.Error("worker did not stop")
 		}
 	})
-	nowaitHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	nowaitHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "cancel-1", TaskQueue: "cancel-queue", WorkflowType: "CancelNowait",
 		Args: []any{"in"}, RequestID: "cancel-req-1",
 	})
@@ -146,7 +146,7 @@ func TestConformance_A05_cancel(t *testing.T) {
 		t.Fatalf("wait worker New: %v", err)
 	}
 	if err := w2.RegisterWorkflow("CancelWait", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			ActivityID:             "wact",
 			StartToCloseTimeout:    30 * time.Second,
 			ScheduleToCloseTimeout: 30 * time.Second,
@@ -191,7 +191,7 @@ func TestConformance_A05_cancel(t *testing.T) {
 			t.Error("wait worker did not stop")
 		}
 	})
-	waitHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	waitHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "cancelwait-1", TaskQueue: "cancelwait-queue", WorkflowType: "CancelWait",
 		Args: []any{"in"}, RequestID: "cancelwait-req-1",
 	})
@@ -215,7 +215,7 @@ func TestConformance_A05_cancel(t *testing.T) {
 		t.Fatalf("dup worker New: %v", err)
 	}
 	if err := mw.RegisterWorkflow("CancelDup", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			ActivityID:             "dact",
 			StartToCloseTimeout:    30 * time.Second,
 			ScheduleToCloseTimeout: 30 * time.Second,
@@ -240,7 +240,7 @@ func TestConformance_A05_cancel(t *testing.T) {
 			t.Error("dup worker did not stop")
 		}
 	})
-	dupHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	dupHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "canceldup-1", TaskQueue: "canceldup-queue", WorkflowType: "CancelDup",
 		Args: []any{"in"}, RequestID: "canceldup-req-1",
 	})

@@ -58,7 +58,7 @@ func NewHarnessWithTimeout(t *testing.T, addr string, timeout time.Duration) *Ha
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	t.Cleanup(cancel)
-	server, err := bootstrap.NewServer(ctx, cfg)
+	server, err := bootstrap.NewServer(ctx, &cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -75,7 +75,7 @@ func (w *Worker) RunActivityLoop(ctx context.Context) error {
 			if task.StartToClose > 0 {
 				execCtx, execCancel = context.WithTimeout(ctx, task.StartToClose)
 			}
-			if err := w.ExecuteActivityTask(execCtx, task); err != nil {
+			if err := w.ExecuteActivityTask(execCtx, &task); err != nil {
 				w.logger.Error("activity task execution failed",
 					zap.String("activity_id", task.ActivityID),
 					zap.String("activity_type", task.ActivityType),
@@ -94,7 +94,7 @@ func (w *Worker) RunActivityLoop(ctx context.Context) error {
 // A panic fails the attempt (ActivityWorkerUnhandledFailure),
 // never the worker process; ErrCompletionPending leaves the
 // attempt for async completion (A04).
-func (w *Worker) ExecuteActivityTask(ctx context.Context, task client.ActivityTask) (err error) {
+func (w *Worker) ExecuteActivityTask(ctx context.Context, task *client.ActivityTask) (err error) {
 	activityFunc, ok := w.ActivityFuncFor(task.ActivityType)
 	if !ok {
 		failure, ferr := json.Marshal(map[string]any{
@@ -117,7 +117,7 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task client.ActivityTa
 			return fmt.Errorf("worker: decode activity input: %w", derr)
 		}
 	}
-	actCtx := activity.NewContext(ctx, activity.AttemptInfo{
+	actCtx := activity.NewContext(ctx, &activity.AttemptInfo{
 		ActivityID: task.ActivityID, ActivityType: task.ActivityType,
 		Attempt: task.Attempt, WorkflowID: task.WorkflowID, RunID: task.RunID,
 		ScheduledEventID: task.ScheduledEventID, StartedEventID: task.StartedEventID,

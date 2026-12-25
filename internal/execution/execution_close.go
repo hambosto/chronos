@@ -35,7 +35,7 @@ type CloseRequest struct {
 // current pointer closed when it still references this run (I7 across
 // all stores). Callers: StartWorkflow (policy replacement) and
 // CloseExecution.
-func (s *Service) Terminate(ctx context.Context, txn Tx, req TerminateRequest) error {
+func (s *Service) Terminate(ctx context.Context, txn Tx, req *TerminateRequest) error {
 	if req.Execution.State == StateClosed {
 		return ErrExecutionClosed
 	}
@@ -65,7 +65,7 @@ func (s *Service) Terminate(ctx context.Context, txn Tx, req TerminateRequest) e
 	}}); err != nil {
 		return err
 	}
-	if err := txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: req.Execution.DBVersion}); err != nil {
+	if err := txn.UpdateExecution(ctx, &Write{Row: &row, ExpectedDBVersion: req.Execution.DBVersion}); err != nil {
 		return err
 	}
 	key := Key{NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID}
@@ -84,7 +84,7 @@ func (s *Service) Terminate(ctx context.Context, txn Tx, req TerminateRequest) e
 			return fmt.Errorf("execution: marshal mutable state: %w", merr)
 		}
 		row.MutableState = encoded
-		if err := txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: req.Execution.DBVersion + 1}); err != nil {
+		if err := txn.UpdateExecution(ctx, &Write{Row: &row, ExpectedDBVersion: req.Execution.DBVersion + 1}); err != nil {
 			return err
 		}
 	}
@@ -98,7 +98,7 @@ func (s *Service) Terminate(ctx context.Context, txn Tx, req TerminateRequest) e
 	historySize := row.HistoryBytes
 	catalog.HistoryLength = &historyLen
 	catalog.HistorySizeBytes = &historySize
-	if err := txn.UpdateCatalog(ctx, catalog); err != nil {
+	if err := txn.UpdateCatalog(ctx, &catalog); err != nil {
 		return err
 	}
 	current, err := txn.LockCurrent(ctx, CurrentKey{
@@ -111,7 +111,7 @@ func (s *Service) Terminate(ctx context.Context, txn Tx, req TerminateRequest) e
 		return fmt.Errorf("execution: lock current: %w", err)
 	}
 	if current.RunID == row.RunID {
-		return txn.UpsertCurrent(ctx, Current{
+		return txn.UpsertCurrent(ctx, &Current{
 			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 			State: StateClosed, Status: req.Status,
 		})
@@ -136,6 +136,6 @@ func (s *Service) CloseExecution(ctx context.Context, req CloseRequest) error {
 			}
 			return fmt.Errorf("execution: lock execution: %w", err)
 		}
-		return s.Terminate(ctx, txn, TerminateRequest{Execution: row, Status: req.Status, Reason: "closed"})
+		return s.Terminate(ctx, txn, &TerminateRequest{Execution: row, Status: req.Status, Reason: "closed"})
 	})
 }

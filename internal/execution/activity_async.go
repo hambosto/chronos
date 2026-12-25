@@ -38,7 +38,7 @@ type ActivityFailByIDRequest struct {
 // by workflow/activity ID (optional run ID narrows to one run;
 // empty resolves the current run, section 7.4). Any later
 // completion is rejected (first terminal outcome wins, §69).
-func (s *Service) CompleteActivityByID(ctx context.Context, req ActivityCompleteByIDRequest) error {
+func (s *Service) CompleteActivityByID(ctx context.Context, req *ActivityCompleteByIDRequest) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
@@ -51,13 +51,13 @@ func (s *Service) CompleteActivityByID(ctx context.Context, req ActivityComplete
 		if len(result) == 0 {
 			result = []byte("null")
 		}
-		return s.AppendActivityTerminal(ctx, txn, row, mutable, act, actKey, EventActivityCompleted, jsontext.Value(result), "", "")
+		return s.AppendActivityTerminal(ctx, txn, &row, &mutable, act, actKey, EventActivityCompleted, jsontext.Value(result), "", "")
 	})
 }
 
 // FailActivityByID fails one open activity addressed by
 // workflow/activity ID through the retry policy (A01).
-func (s *Service) FailActivityByID(ctx context.Context, req ActivityFailByIDRequest) error {
+func (s *Service) FailActivityByID(ctx context.Context, req *ActivityFailByIDRequest) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
@@ -80,7 +80,7 @@ func (s *Service) FailActivityByID(ctx context.Context, req ActivityFailByIDRequ
 		if len(failure) == 0 {
 			failure = []byte("null")
 		}
-		_, resolveErr := s.ResolveActivityFailure(ctx, txn, row, mutable, act, actKey, jsontext.Value(failure), failureType, "")
+		_, resolveErr := s.ResolveActivityFailure(ctx, txn, &row, &mutable, act, actKey, jsontext.Value(failure), failureType, "")
 		return resolveErr
 	})
 }

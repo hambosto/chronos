@@ -8,28 +8,28 @@ import "time"
 // added interval. There is no inter-attempt backoff; a failed or
 // timed-out task reschedules immediately at the next attempt.
 const (
-	taskTimeoutExtensionBase = 5 * time.Second
-	taskTimeoutExtensionCap  = 10 * time.Minute
+	TaskTimeoutExtensionBase = 5 * time.Second
+	TaskTimeoutExtensionCap  = 10 * time.Minute
 )
 
 // StartedTimeout returns the start-to-close timeout for this
 // claim: the configured workflow task timeout (default 10s when
 // unset, section 7.2.6) plus the post-attempt-3 extension.
-func (c ClaimedTask) StartedTimeout() time.Duration {
+func (c *ClaimedTask) StartedTimeout() time.Duration {
 	base := time.Duration(c.TaskTimeoutSeconds) * time.Second
 	if base <= 0 {
 		base = DefaultLeaseTimeout
 	}
 	extension := time.Duration(0)
-	step := taskTimeoutExtensionBase
+	Step := TaskTimeoutExtensionBase
 	for attempt := 3; attempt < int(c.Attempt); attempt++ {
-		extension += step
-		if extension >= taskTimeoutExtensionCap {
-			extension = taskTimeoutExtensionCap
+		extension += Step
+		if extension >= TaskTimeoutExtensionCap {
+			extension = TaskTimeoutExtensionCap
 			break
 		}
-		step *= 2
-		step = min(step, taskTimeoutExtensionCap)
+		Step *= 2
+		Step = min(Step, TaskTimeoutExtensionCap)
 	}
 	return base + extension
 }

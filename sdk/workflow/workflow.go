@@ -54,7 +54,7 @@ func NewExecutionContext(ctx context.Context, info Info, now time.Time) Executio
 }
 
 // Done returns the cancellation channel.
-func (c ExecutionContext) Done() <-chan struct{} {
+func (c *ExecutionContext) Done() <-chan struct{} {
 	if c.ctx == nil {
 		return nil
 	}
@@ -62,7 +62,7 @@ func (c ExecutionContext) Done() <-chan struct{} {
 }
 
 // Err returns the cancellation cause (ErrCanceled-shaped).
-func (c ExecutionContext) Err() error {
+func (c *ExecutionContext) Err() error {
 	if c.ctx == nil {
 		return nil
 	}
@@ -73,7 +73,7 @@ func (c ExecutionContext) Err() error {
 }
 
 // Deadline returns the task deadline.
-func (c ExecutionContext) Deadline() (time.Time, bool) {
+func (c *ExecutionContext) Deadline() (time.Time, bool) {
 	if c.ctx == nil {
 		return time.Time{}, false
 	}
@@ -81,7 +81,7 @@ func (c ExecutionContext) Deadline() (time.Time, bool) {
 }
 
 // Value returns context values (scheduler values land M2.5).
-func (c ExecutionContext) Value(key any) any {
+func (c *ExecutionContext) Value(key any) any {
 	if c.ctx == nil {
 		return nil
 	}
@@ -89,7 +89,7 @@ func (c ExecutionContext) Value(key any) any {
 }
 
 // Now returns the task's event time (replay-deterministic).
-func (c ExecutionContext) Now() time.Time { return c.now }
+func (c *ExecutionContext) Now() time.Time { return c.now }
 
 // Info returns the executing workflow identity.
-func (c ExecutionContext) Info() ExecutionInfo { return c.info }
+func (c *ExecutionContext) Info() ExecutionInfo { return c.info }

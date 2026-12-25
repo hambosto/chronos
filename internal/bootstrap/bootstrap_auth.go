@@ -75,7 +75,7 @@ func SeedBootstrapAdminKey(ctx context.Context, svc *authentication.Service) err
 		envKey = base64.RawURLEncoding.EncodeToString(raw)
 		fmt.Fprintln(os.Stderr, "chronos bootstrap admin key (print once):", envKey)
 	}
-	_, _, err = svc.MintWithPlaintext(ctx, authentication.MintPlaintextRequest{
+	_, _, err = svc.MintWithPlaintext(ctx, &authentication.MintPlaintextRequest{
 		Name: "bootstrap-admin", Role: authentication.RoleAdmin,
 		Namespaces: []string{authentication.SystemNamespace}, Plaintext: envKey,
 	})

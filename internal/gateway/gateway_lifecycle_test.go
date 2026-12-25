@@ -21,7 +21,7 @@ import (
 func TestGatewayLifecycle(t *testing.T) {
 	t.Parallel()
 	logger := zap.NewNop()
-	server, err := gateway.NewServer(gateway.Options{
+	server, err := gateway.NewServer(&gateway.Options{
 		Server: configuration.ServerConfig{
 			Addr:                 "127.0.0.1:0",
 			RPCReadHeaderTimeout: 10 * time.Second,
@@ -73,7 +73,7 @@ func TestGatewayLifecycle(t *testing.T) {
 	}
 
 	// Invalid settings are rejected.
-	bad, err := gateway.NewServer(gateway.Options{
+	bad, err := gateway.NewServer(&gateway.Options{
 		Server: configuration.ServerConfig{Addr: ":0"},
 		Logger: logger,
 	})

@@ -129,7 +129,7 @@ type StartRequest struct {
 }
 
 // StartWorkflow starts a workflow and returns the run ID.
-func (w *Wire) StartWorkflow(ctx context.Context, req StartRequest) (string, error) {
+func (w *Wire) StartWorkflow(ctx context.Context, req *StartRequest) (string, error) {
 	workflowClient, _ := w.Clients()
 	resp, err := workflowClient.StartWorkflow(ctx, &chronos.StartWorkflowRequest{
 		Namespace:               req.Namespace,
@@ -211,7 +211,7 @@ type SignalRequest struct {
 }
 
 // SignalWorkflow delivers one signal (section 7.6).
-func (w *Wire) SignalWorkflow(ctx context.Context, req SignalRequest) error {
+func (w *Wire) SignalWorkflow(ctx context.Context, req *SignalRequest) error {
 	workflowClient, _ := w.Clients()
 	_, err := workflowClient.SignalWorkflow(ctx, &chronos.SignalWorkflowRequest{
 		Namespace: req.Namespace, WorkflowId: req.WorkflowID, RunId: req.RunID,
@@ -276,7 +276,7 @@ type UpdateResponse struct {
 
 // UpdateWorkflow registers or attaches to one update and
 // waits for the configured stage (plain values, §7.6).
-func (w *Wire) UpdateWorkflow(ctx context.Context, req UpdateRequest) (UpdateResponse, error) {
+func (w *Wire) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (UpdateResponse, error) {
 	workflowClient, _ := w.Clients()
 	resp, err := workflowClient.UpdateWorkflow(ctx, &chronos.UpdateWorkflowRequest{
 		Namespace: req.Namespace, WorkflowId: req.WorkflowID, RunId: req.RunID,
@@ -316,7 +316,7 @@ func (w *Wire) PollUpdate(ctx context.Context, namespace, workflowID, runID, upd
 
 // QueryWorkflow runs one query and returns the answer
 // payload (plain values, section 7.6).
-func (w *Wire) QueryWorkflow(ctx context.Context, namespace, workflowID, runID, queryType string, inputMetadata map[string]string, inputData []byte) (map[string]string, []byte, error) {
+func (w *Wire) QueryWorkflow(ctx context.Context, namespace, workflowID, runID, queryType string, inputMetadata map[string]string, inputData []byte) (answerMetadata map[string]string, answerData []byte, err error) {
 	workflowClient, _ := w.Clients()
 	resp, err := workflowClient.QueryWorkflow(ctx, &chronos.QueryWorkflowRequest{
 		Namespace: namespace, WorkflowId: workflowID, RunId: runID,
@@ -331,7 +331,7 @@ func (w *Wire) QueryWorkflow(ctx context.Context, namespace, workflowID, runID, 
 
 // SignalOrStartWorkflow signals or atomically starts and
 // signals one workflow (section 7.6); returns the run ID.
-func (w *Wire) SignalOrStartWorkflow(ctx context.Context, req SignalOrStartRequest) (string, error) {
+func (w *Wire) SignalOrStartWorkflow(ctx context.Context, req *SignalOrStartRequest) (string, error) {
 	workflowClient, _ := w.Clients()
 	resp, err := workflowClient.SignalOrStartWorkflow(ctx, &chronos.SignalOrStartWorkflowRequest{
 		Namespace: req.Namespace, WorkflowId: req.WorkflowID,

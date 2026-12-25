@@ -8,11 +8,11 @@ import (
 	"time"
 )
 
-// heartbeatThrottleFraction is the SDK-side heartbeat throttle
+// HeartbeatThrottleFraction is the SDK-side heartbeat throttle
 // (Appendix A: 80% of the heartbeat timeout). Sends inside the
 // window are dropped locally; server-visible gaps stay under
 // the timeout whenever callers heartbeat at least that often.
-const heartbeatThrottleFraction = 0.8
+const HeartbeatThrottleFraction = 0.8
 
 // RecordHeartbeat reports progress details to the server,
 // extends the heartbeat timeout, and surfaces cancel/pause
@@ -41,7 +41,7 @@ func RecordHeartbeat(ctx context.Context, details any) error {
 	}
 	act.mu.Lock()
 	throttled := act.info.HeartbeatTimeout > 0 && act.sent &&
-		time.Since(act.lastSent) < time.Duration(float64(act.info.HeartbeatTimeout)*heartbeatThrottleFraction)
+		time.Since(act.lastSent) < time.Duration(float64(act.info.HeartbeatTimeout)*HeartbeatThrottleFraction)
 	act.mu.Unlock()
 	if throttled {
 		return nil

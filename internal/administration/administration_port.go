@@ -22,13 +22,13 @@ type Tx interface {
 	// Now returns the transaction timestamp fetched from PostgreSQL.
 	Now() time.Time
 	// InsertNamespace inserts one namespace row.
-	InsertNamespace(ctx context.Context, in InsertNamespace) error
+	InsertNamespace(ctx context.Context, in *InsertNamespace) error
 	// NamespaceByName returns one namespace by name.
 	NamespaceByName(ctx context.Context, name string) (Namespace, error)
 	// ListNamespaces returns namespaces in name order.
 	ListNamespaces(ctx context.Context, in ListNamespacesQuery) ([]Namespace, error)
 	// UpdateNamespace updates one namespace row.
-	UpdateNamespace(ctx context.Context, in Namespace) error
+	UpdateNamespace(ctx context.Context, in *Namespace) error
 }
 
 // InsertNamespace carries one namespace insert.

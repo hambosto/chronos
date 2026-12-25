@@ -19,7 +19,7 @@ type MarkerAttributes struct {
 // MarkerAttributes decodes one RecordMarker command's
 // result payload (worker commands ride Result, section
 // 7.2).
-func (c Command) MarkerAttributes() (MarkerAttributes, error) {
+func (c *Command) MarkerAttributes() (MarkerAttributes, error) {
 	var attrs MarkerAttributes
 	if len(c.Result) == 0 {
 		return MarkerAttributes{}, fmt.Errorf("execution: %w: BadRecordMarkerAttributes: empty attributes", ErrInvalidCommand)

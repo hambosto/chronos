@@ -47,7 +47,7 @@ func (s *Service) CompleteActivity(ctx context.Context, req ActivityCompleteRequ
 		if len(result) == 0 {
 			result = []byte("null")
 		}
-		return s.AppendActivityTerminal(ctx, txn, row, mutable, act, key, EventActivityCompleted, jsontext.Value(result), "", "")
+		return s.AppendActivityTerminal(ctx, txn, &row, &mutable, act, key, EventActivityCompleted, jsontext.Value(result), "", "")
 	})
 }
 
@@ -81,7 +81,7 @@ func (s *Service) FailActivity(ctx context.Context, req ActivityFailRequest) err
 		if len(failure) == 0 {
 			failure = []byte("null")
 		}
-		_, resolveErr := s.ResolveActivityFailure(ctx, txn, row, mutable, act, key, jsontext.Value(failure), failureType, "")
+		_, resolveErr := s.ResolveActivityFailure(ctx, txn, &row, &mutable, act, key, jsontext.Value(failure), failureType, "")
 		return resolveErr
 	})
 }
@@ -127,8 +127,8 @@ func (s *Service) LockedActivity(ctx context.Context, tx Tx, decoded ActivityTas
 func (s *Service) AppendActivityTerminal(
 	ctx context.Context,
 	txn Tx,
-	row Execution,
-	mutable MutableState,
+	row *Execution,
+	mutable *MutableState,
 	act *ActivityState,
 	key string,
 	terminalType string,
@@ -190,7 +190,7 @@ func (s *Service) AppendActivityTerminal(
 			return err
 		}
 		row.MutableState = encoded
-		return txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion})
+		return txn.UpdateExecution(ctx, &Write{Row: row, ExpectedDBVersion: previousVersion})
 	}
 	if err := txn.AppendEvents(ctx, events); err != nil {
 		return err
@@ -212,7 +212,7 @@ func (s *Service) AppendActivityTerminal(
 	row.HistoryLength++
 	row.HistoryBytes += 2
 	nextID++
-	if err := txn.InsertQueueTask(ctx, QueueTask{
+	if err := txn.InsertQueueTask(ctx, &QueueTask{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: workflowScheduledID, Attempt: 1,
@@ -220,7 +220,7 @@ func (s *Service) AppendActivityTerminal(
 	}); err != nil {
 		return err
 	}
-	if err := txn.RecordQueueEvent(ctx, QueueEvent{
+	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		Event: QueueEventAdd, At: now,
 	}); err != nil {
@@ -232,7 +232,7 @@ func (s *Service) AppendActivityTerminal(
 	}
 	row.NextEventID = nextID
 	row.MutableState = encoded
-	if err := txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
+	if err := txn.UpdateExecution(ctx, &Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
 		return err
 	}
 	if err := s.SyncCatalog(ctx, txn, CatalogKey{

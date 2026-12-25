@@ -15,7 +15,7 @@ import (
 	"testing"
 )
 
-const modulePath = "github.com/hambosto/chronos"
+const ModulePath = "github.com/hambosto/chronos"
 
 // Expected package paths (section 17.1 tree) reused as allowlist keys.
 const (
@@ -96,9 +96,9 @@ func TestArchitectureBoundaries(t *testing.T) {
 	// listed may import no internal package; owning tasks extend this.
 	internalAllowed := map[string][]string{
 		"cmd/chronos": {
-			modulePath + "/internal/bootstrap",
+			ModulePath + "/internal/bootstrap",
 		},
-		BootstrapPath: {modulePath + "/internal"},
+		BootstrapPath: {ModulePath + "/internal"},
 		// internal/configuration, internal/observability and
 		// internal/persistence import no other internal package.
 		// Gateway handlers are adapters: they import core slice types
@@ -106,64 +106,64 @@ func TestArchitectureBoundaries(t *testing.T) {
 		// DECISIONS §66 narrows the section 17.2 gateway row to
 		// contracts-only — repositories/query/pool stay banned).
 		GatewayPath: {
-			modulePath + "/internal/configuration",
-			modulePath + "/internal/administration",
-			modulePath + "/internal/authentication",
-			modulePath + "/internal/dispatch",
-			modulePath + "/internal/execution",
-			modulePath + "/internal/persistence",
-			modulePath + "/internal/settings",
+			ModulePath + "/internal/configuration",
+			ModulePath + "/internal/administration",
+			ModulePath + "/internal/authentication",
+			ModulePath + "/internal/dispatch",
+			ModulePath + "/internal/execution",
+			ModulePath + "/internal/persistence",
+			ModulePath + "/internal/settings",
 		},
 		AdministrationPath: {
-			modulePath + "/internal/settings",
+			ModulePath + "/internal/settings",
 		},
 		AuthenticationPath: {},
 		PoolPath: {
-			modulePath + "/internal/persistence",
-			modulePath + "/internal/persistence/migrations",
+			ModulePath + "/internal/persistence",
+			ModulePath + "/internal/persistence/migrations",
 		},
 		// The bundle implements each slice's Tx surface (section
 		// 18a.6): adapters import core slices, never the reverse.
 		RepositoryPath: {
-			modulePath + "/internal/administration",
-			modulePath + "/internal/authentication",
-			modulePath + "/internal/execution",
-			modulePath + "/internal/persistence",
+			ModulePath + "/internal/administration",
+			ModulePath + "/internal/authentication",
+			ModulePath + "/internal/execution",
+			ModulePath + "/internal/persistence",
 		},
 		ApikeyPath: {
-			modulePath + "/internal/persistence",
-			modulePath + "/internal/persistence/query",
+			ModulePath + "/internal/persistence",
+			ModulePath + "/internal/persistence/query",
 		},
 		CatalogPath: {
-			modulePath + "/internal/execution",
-			modulePath + "/internal/persistence",
-			modulePath + "/internal/persistence/query",
+			ModulePath + "/internal/execution",
+			ModulePath + "/internal/persistence",
+			ModulePath + "/internal/persistence/query",
 		},
 		ExecutionPath: {
-			modulePath + "/internal/persistence",
-			modulePath + "/internal/settings",
+			ModulePath + "/internal/persistence",
+			ModulePath + "/internal/settings",
 		},
 		DispatchPath: {
-			modulePath + "/internal/execution",
-			modulePath + "/internal/persistence",
+			ModulePath + "/internal/execution",
+			ModulePath + "/internal/persistence",
 		},
 		RepoExecutionPath: {
-			modulePath + "/internal/execution",
-			modulePath + "/internal/persistence",
-			modulePath + "/internal/persistence/query",
+			ModulePath + "/internal/execution",
+			ModulePath + "/internal/persistence",
+			ModulePath + "/internal/persistence/query",
 		},
 		RepoHistoryPath: {
-			modulePath + "/internal/persistence",
-			modulePath + "/internal/persistence/query",
+			ModulePath + "/internal/persistence",
+			ModulePath + "/internal/persistence/query",
 		},
 		RepoNamespacePath: {
-			modulePath + "/internal/persistence",
-			modulePath + "/internal/persistence/query",
+			ModulePath + "/internal/persistence",
+			ModulePath + "/internal/persistence/query",
 		},
 		RepoQueuePath: {
-			modulePath + "/internal/execution",
-			modulePath + "/internal/persistence",
-			modulePath + "/internal/persistence/query",
+			ModulePath + "/internal/execution",
+			ModulePath + "/internal/persistence",
+			ModulePath + "/internal/persistence/query",
 		},
 	}
 	// External module prefixes allowed per package (prefix match).
@@ -382,8 +382,8 @@ func TestArchitectureBoundaries(t *testing.T) {
 					}
 					continue
 				}
-				if imp == modulePath || strings.HasPrefix(imp, modulePath+"/") {
-					rest := strings.TrimPrefix(imp, modulePath+"/")
+				if imp == ModulePath || strings.HasPrefix(imp, ModulePath+"/") {
+					rest := strings.TrimPrefix(imp, ModulePath+"/")
 					switch {
 					case strings.HasPrefix(rest, "internal/"):
 						allowed := false
@@ -494,10 +494,10 @@ func TestArchitectureBoundaries(t *testing.T) {
 			if impErr != nil {
 				t.Fatalf("import path %s in %s: %v", spec.Path.Value, path, impErr)
 			}
-			if strings.HasPrefix(imp, modulePath+"/internal/") {
+			if strings.HasPrefix(imp, ModulePath+"/internal/") {
 				t.Errorf("%s: sdk/ must not import %s (section 17.2)", path, imp)
 			}
-			if imp == modulePath+"/api" || strings.HasPrefix(imp, modulePath+"/api/") {
+			if imp == ModulePath+"/api" || strings.HasPrefix(imp, ModulePath+"/api/") {
 				if !strings.HasPrefix(rel, "sdk/internal/wire/") && !strings.HasPrefix(rel, "sdk/proxy/") {
 					t.Errorf("%s: sdk/ api import %s outside sdk/internal/wire (section 17.2, DECISIONS section 66)", path, imp)
 				}

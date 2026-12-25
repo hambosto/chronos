@@ -103,7 +103,7 @@ func TestConformance_W14_attributes(t *testing.T) {
 		})
 	})
 
-	handle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "attr-1", TaskQueue: "attr-queue", WorkflowType: "AttrWF",
 		Args: []any{"in"}, RequestID: "req-attr-1",
 		Annotations: map[string]string{"drop-me": "x", "keep": "y"},
@@ -183,7 +183,7 @@ func TestConformance_W14_attributes(t *testing.T) {
 
 	// --- Raw invalid upserts fail the whole completion and
 	// leave the catalog untouched.
-	runRaw, err := engine.StartWorkflow(ctx, execution.StartRequest{
+	runRaw, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-attr-raw",
 		WorkflowType: "Order", TaskQueue: "attr-raw",
 		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-attr-raw",

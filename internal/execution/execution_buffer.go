@@ -26,7 +26,7 @@ type BufferRequest struct {
 // (section 7.2.5; DECISIONS section 65). Completion flushes the
 // buffer in arrival order after WorkflowTaskCompleted. With no
 // outstanding task there is nothing to buffer into.
-func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, req BufferRequest) error {
+func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, req *BufferRequest) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
@@ -40,7 +40,7 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, req BufferRequest
 			}
 			return fmt.Errorf("execution: lock execution: %w", err)
 		}
-		if _, err := s.LockedWorkflowTask(row); err != nil {
+		if _, err := s.LockedWorkflowTask(&row); err != nil {
 			return ErrNoWorkflowTask
 		}
 		mutable, err := DecodeMutableState(row.MutableState)
@@ -69,8 +69,8 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, req BufferRequest
 			return err
 		}
 		row.MutableState = encoded
-		return txn.UpdateExecution(ctx, Write{
-			Row: row, ExpectedDBVersion: previousVersion,
+		return txn.UpdateExecution(ctx, &Write{
+			Row: &row, ExpectedDBVersion: previousVersion,
 		})
 	})
 }

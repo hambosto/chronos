@@ -102,7 +102,8 @@ type UpdateDelivery struct {
 // attach only when completed; close-before-accept is
 // not-found, close-after-accept is
 // AcceptedUpdateCompletedWorkflow.
-func (s *Service) UpdateWorkflow(ctx context.Context, req UpdateRequest) (UpdateResponse, error) {
+func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (UpdateResponse, error) {
+	limits := settings.Defaults()
 	if ctx == nil {
 		return UpdateResponse{}, persistence.ErrNilContext
 	}
@@ -117,11 +118,11 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req UpdateRequest) (Update
 		return UpdateResponse{}, ErrInvalidUpdate
 	}
 	for _, text := range []string{req.Name, req.UpdateID, req.WorkflowID, req.RequestID} {
-		if verdict := settings.Defaults().CheckIdentifier(len(text)); verdict.Level == settings.LevelError {
+		if verdict := limits.CheckIdentifier(len(text)); verdict.Level == settings.LevelError {
 			return UpdateResponse{}, fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 		}
 	}
-	if verdict := settings.Defaults().CheckPayload(int64(len(req.Input))); verdict.Level == settings.LevelError {
+	if verdict := limits.CheckPayload(int64(len(req.Input))); verdict.Level == settings.LevelError {
 		return UpdateResponse{}, fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 	}
 	waiter, err := s.RegisterUpdateWaiter(req.UpdateID)
@@ -131,7 +132,7 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req UpdateRequest) (Update
 	defer s.UnregisterUpdateWaiter(req.UpdateID)
 	alreadyAccepted := &UpdateResponse{}
 	err = s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
-		row, err := s.SignalTarget(ctx, txn, SignalRequest{
+		row, err := s.SignalTarget(ctx, txn, &SignalRequest{
 			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
 		})
 		if err != nil {
@@ -194,7 +195,7 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req UpdateRequest) (Update
 			}}); err != nil {
 				return err
 			}
-			if err := txn.InsertQueueTask(ctx, QueueTask{
+			if err := txn.InsertQueueTask(ctx, &QueueTask{
 				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 				WorkflowID: row.WorkflowID, RunID: row.RunID,
 				ScheduledEventID: row.NextEventID, Attempt: 1,
@@ -206,7 +207,7 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req UpdateRequest) (Update
 			row.HistoryLength++
 			row.HistoryBytes += 2
 		}
-		if err := s.PersistQueryBuffer(ctx, txn, row, mutable); err != nil {
+		if err := s.PersistQueryBuffer(ctx, txn, &row, &mutable); err != nil {
 			return err
 		}
 		if scheduledEvent {
@@ -271,7 +272,7 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req UpdateRequest) (Update
 // after acceptance, completed outcomes ride waiter delivery
 // only — a poll after completion reports completed with no
 // payload (the UpdateWorkflow caller holds the outcome).
-func (s *Service) PollUpdate(ctx context.Context, req UpdateRequest) (UpdateResponse, error) {
+func (s *Service) PollUpdate(ctx context.Context, req *UpdateRequest) (UpdateResponse, error) {
 	if ctx == nil {
 		return UpdateResponse{}, persistence.ErrNilContext
 	}
@@ -280,7 +281,7 @@ func (s *Service) PollUpdate(ctx context.Context, req UpdateRequest) (UpdateResp
 	}
 	resp := UpdateResponse{UpdateID: req.UpdateID}
 	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
-		row, err := s.SignalTarget(ctx, txn, SignalRequest{
+		row, err := s.SignalTarget(ctx, txn, &SignalRequest{
 			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
 		})
 		if err != nil {
@@ -310,14 +311,14 @@ func (s *Service) PollUpdate(ctx context.Context, req UpdateRequest) (UpdateResp
 		if err != nil {
 			return err
 		}
-		for i := range history {
-			if history[i].Type != EventUpdateCompleted {
+		for idx := range history {
+			if history[idx].Type != EventUpdateCompleted {
 				continue
 			}
 			var attrs struct {
 				UpdateID string `json:"update_id"`
 			}
-			if jsonErr := json.Unmarshal(history[i].Data, &attrs); jsonErr == nil && attrs.UpdateID == req.UpdateID {
+			if jsonErr := json.Unmarshal(history[idx].Data, &attrs); jsonErr == nil && attrs.UpdateID == req.UpdateID {
 				resp.Stage = UpdateStageCompleted
 			}
 		}
@@ -358,12 +359,12 @@ func (s *Service) UnregisterUpdateWaiter(updateID string) {
 // WakeUpdate delivers one outcome to the registered waiter,
 // or buffers it when the caller is between stages (accepted
 // re-wait): a confirmed stage is never lost.
-func (s *Service) WakeUpdate(updateID string, outcome UpdateOutcome) {
+func (s *Service) WakeUpdate(updateID string, outcome *UpdateOutcome) {
 	s.mu.Lock()
 	if s.bufferedOutcomes == nil {
 		s.bufferedOutcomes = map[string][]UpdateOutcome{}
 	}
-	s.bufferedOutcomes[updateID] = append(s.bufferedOutcomes[updateID], outcome)
+	s.bufferedOutcomes[updateID] = append(s.bufferedOutcomes[updateID], *outcome)
 	waiter, exists := s.updateWaiters[updateID]
 	delete(s.updateWaiters, updateID)
 	s.mu.Unlock()
@@ -371,7 +372,7 @@ func (s *Service) WakeUpdate(updateID string, outcome UpdateOutcome) {
 		return
 	}
 	select {
-	case waiter <- outcome:
+	case waiter <- *outcome:
 	default:
 	}
 }

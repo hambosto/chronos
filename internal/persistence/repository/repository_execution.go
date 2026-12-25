@@ -18,7 +18,7 @@ import (
 // execution domain values at this adapter boundary (section 18.2).
 
 // ClaimCurrent inserts the current pointer for our run if absent.
-func (r Repositories) ClaimCurrent(ctx context.Context, in execution.Current) error {
+func (r Repositories) ClaimCurrent(ctx context.Context, in *execution.Current) error {
 	return r.Executions.ClaimCurrent(ctx, in)
 }
 
@@ -40,7 +40,7 @@ func (r Repositories) LockExecution(ctx context.Context, in execution.Key) (exec
 	if err != nil {
 		return execution.Execution{}, err
 	}
-	return r.ExecutionRow(row), nil
+	return r.ExecutionRow(&row), nil
 }
 
 // CurrentRun resolves the current pointer without locking.
@@ -61,7 +61,7 @@ func (r Repositories) ExecutionSnapshot(ctx context.Context, in execution.Key) (
 	if err != nil {
 		return execution.Execution{}, err
 	}
-	return r.ExecutionRow(row), nil
+	return r.ExecutionRow(&row), nil
 }
 
 // LockClosedExecutions locks retained closed executions, newest first.
@@ -72,7 +72,7 @@ func (r Repositories) LockClosedExecutions(ctx context.Context, in execution.Wor
 	}
 	out := make([]execution.Execution, 0, len(rows))
 	for i := range rows {
-		out = append(out, r.ExecutionRow(rows[i]))
+		out = append(out, r.ExecutionRow(&rows[i]))
 	}
 	return out, nil
 }
@@ -83,21 +83,21 @@ func (r Repositories) ExecutionByRequestID(ctx context.Context, in execution.Req
 	if err != nil {
 		return execution.Execution{}, err
 	}
-	return r.ExecutionRow(row), nil
+	return r.ExecutionRow(&row), nil
 }
 
 // InsertExecution inserts one execution row inside the transaction.
-func (r Repositories) InsertExecution(ctx context.Context, in execution.Execution) error {
+func (r Repositories) InsertExecution(ctx context.Context, in *execution.Execution) error {
 	return r.Executions.InsertRow(ctx, in)
 }
 
 // UpdateExecution applies one CAS execution-state update.
-func (r Repositories) UpdateExecution(ctx context.Context, in execution.Write) error {
+func (r Repositories) UpdateExecution(ctx context.Context, in *execution.Write) error {
 	return r.Executions.UpdateState(ctx, in)
 }
 
 // UpsertCurrent points current_executions at the given run.
-func (r Repositories) UpsertCurrent(ctx context.Context, in execution.Current) error {
+func (r Repositories) UpsertCurrent(ctx context.Context, in *execution.Current) error {
 	return r.Executions.UpsertCurrent(ctx, in)
 }
 
@@ -107,16 +107,16 @@ func (r Repositories) LockCatalog(ctx context.Context, in execution.CatalogKey) 
 	if err != nil {
 		return execution.Catalog{}, err
 	}
-	return r.CatalogRow(row), nil
+	return r.CatalogRow(&row), nil
 }
 
 // InsertCatalog inserts one catalog row inside the transaction.
-func (r Repositories) InsertCatalog(ctx context.Context, in execution.Catalog) error {
+func (r Repositories) InsertCatalog(ctx context.Context, in *execution.Catalog) error {
 	return r.Catalog.InsertRow(ctx, in)
 }
 
 // UpdateCatalog updates one catalog row inside the transaction.
-func (r Repositories) UpdateCatalog(ctx context.Context, in execution.Catalog) error {
+func (r Repositories) UpdateCatalog(ctx context.Context, in *execution.Catalog) error {
 	return r.Catalog.UpdateRow(ctx, in)
 }
 
@@ -140,22 +140,22 @@ func (r Repositories) DeleteQueueTask(ctx context.Context, id int64) error {
 }
 
 // InsertQueueTask inserts one queue task inside the transaction.
-func (r Repositories) InsertQueueTask(ctx context.Context, in execution.QueueTask) error {
+func (r Repositories) InsertQueueTask(ctx context.Context, in *execution.QueueTask) error {
 	return r.TaskQueues.InsertRow(ctx, in)
 }
 
 // RecordPoller upserts one poller liveness row inside the transaction.
-func (r Repositories) RecordPoller(ctx context.Context, in execution.PollerKey) error {
+func (r Repositories) RecordPoller(ctx context.Context, in *execution.PollerKey) error {
 	return r.TaskQueues.RecordPoller(ctx, in.NamespaceID, in.Queue, in.Kind, in.Identity, in.At)
 }
 
 // RecordQueueEvent appends one queue-stats event inside the transaction.
-func (r Repositories) RecordQueueEvent(ctx context.Context, in execution.QueueEvent) error {
+func (r Repositories) RecordQueueEvent(ctx context.Context, in *execution.QueueEvent) error {
 	return r.TaskQueues.RecordEvent(ctx, in.NamespaceID, in.Queue, in.Kind, in.Event, in.At)
 }
 
 // ListPollers returns live poller rows inside the transaction.
-func (r Repositories) ListPollers(ctx context.Context, in execution.PollerKey) ([]execution.PollerRow, error) {
+func (r Repositories) ListPollers(ctx context.Context, in *execution.PollerKey) ([]execution.PollerRow, error) {
 	rows, err := r.TaskQueues.ListPollers(ctx, in.NamespaceID, in.Queue, in.Kind, in.At)
 	if err != nil {
 		return nil, err
@@ -202,7 +202,7 @@ func (r Repositories) DeleteQueueTasksForRun(ctx context.Context, in execution.K
 }
 
 // InsertTimer inserts one timer task inside the transaction.
-func (r Repositories) InsertTimer(ctx context.Context, in execution.Timer) error {
+func (r Repositories) InsertTimer(ctx context.Context, in *execution.Timer) error {
 	return r.TaskQueues.InsertTimerRow(ctx, in)
 }
 
@@ -286,7 +286,7 @@ func (r Repositories) NamespaceID(ctx context.Context, name string) (uuid.UUID, 
 }
 
 // ExecutionRow converts one generated execution row at the adapter boundary.
-func (r Repositories) ExecutionRow(row query.Execution) execution.Execution {
+func (r Repositories) ExecutionRow(row *query.Execution) execution.Execution {
 	return execution.Execution{
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 		Kind: row.Kind, WorkflowType: row.WorkflowType, TaskQueue: row.TaskQueue,
@@ -311,7 +311,7 @@ func (r Repositories) ExecutionRow(row query.Execution) execution.Execution {
 }
 
 // CatalogRow converts one generated catalog row at the adapter boundary.
-func (r Repositories) CatalogRow(row query.Catalog) execution.Catalog {
+func (r Repositories) CatalogRow(row *query.Catalog) execution.Catalog {
 	return execution.Catalog{
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 		Kind: row.Kind, WorkflowType: row.WorkflowType, ActivityID: row.ActivityID,

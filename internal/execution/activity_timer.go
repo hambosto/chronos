@@ -10,14 +10,14 @@ import (
 	"github.com/hambosto/chronos/internal/persistence"
 )
 
-// timerSweepInterval caps processor sleep when no timer is
+// TimerSweepInterval caps processor sleep when no timer is
 // near: correctness never depends on the wakeup, only latency
 // (section 7.5 bounded nearest-due fallback).
-const timerSweepInterval = 500 * time.Millisecond
+const TimerSweepInterval = 500 * time.Millisecond
 
-// timerRetryInterval paces retries after transient store
+// TimerRetryInterval paces retries after transient store
 // errors inside the processor loop.
-const timerRetryInterval = 100 * time.Millisecond
+const TimerRetryInterval = 100 * time.Millisecond
 
 // ActivityTimeoutFailure builds the recorded TimeoutError
 // failure payload for one timeout kind (Appendix B).
@@ -33,8 +33,7 @@ func (s *Service) ActivityTimeoutFailure(kind string) []byte {
 	case TimeoutKindHeartbeat:
 		message = "heartbeat timeout"
 	}
-	return []byte(fmt.Sprintf(
-		`{"type":"TimeoutError","kind":%q,"message":%q}`, kind, message))
+	return fmt.Appendf(nil, `{"type":"TimeoutError","kind":%q,"message":%q}`, kind, message)
 }
 
 // RunTimerProcessor is the durable timer actor (section 7.5):
@@ -55,11 +54,11 @@ func (s *Service) RunTimerProcessor(ctx context.Context) error {
 		}
 		processed, wait, err := s.ProcessDueTimer(ctx)
 		if err != nil {
-			wait = timerRetryInterval
+			wait = TimerRetryInterval
 		} else if processed {
 			continue
 		}
-		wait = max(min(wait, timerSweepInterval), 0)
+		wait = max(min(wait, TimerSweepInterval), 0)
 		timer := time.NewTimer(wait)
 		select {
 		case <-ctx.Done():
@@ -115,7 +114,7 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 			return nil
 		}
 		if timer.Kind == TimerExecutionTimeout || timer.Kind == TimerRunTimeout {
-			return s.ApplyExecutionTimeout(ctx, txn, row, timer.Kind)
+			return s.ApplyExecutionTimeout(ctx, txn, &row, timer.Kind)
 		}
 		if timer.EventID == nil {
 			return nil
@@ -129,13 +128,13 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 			if !found {
 				return nil
 			}
-			return s.ApplyTimerFired(ctx, txn, row, mutable, open, timerKey)
+			return s.ApplyTimerFired(ctx, txn, &row, &mutable, open, timerKey)
 		}
 		act, actKey, found := mutable.ActivityByScheduled(*timer.EventID)
 		if !found {
 			return nil
 		}
-		return s.ApplyActivityTimer(ctx, txn, row, mutable, act, actKey, timer)
+		return s.ApplyActivityTimer(ctx, txn, &row, &mutable, act, actKey, &timer)
 	})
 	if err != nil {
 		return false, 0, err
@@ -151,11 +150,11 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 func (s *Service) ApplyActivityTimer(
 	ctx context.Context,
 	txn Tx,
-	row Execution,
-	mutable MutableState,
+	row *Execution,
+	mutable *MutableState,
 	act *ActivityState,
 	actKey string,
-	timer TimerRow,
+	timer *TimerRow,
 ) error {
 	switch timer.Kind {
 	case TimerActivityScheduleToStart:

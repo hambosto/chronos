@@ -26,6 +26,12 @@ const EncodingJSON = "json"
 // DecimalBase is the radix for Duration nanosecond encoding.
 const DecimalBase = 10
 
+// JSONConverter is the default PayloadConverter: values marshal
+// as JSON; []byte and jsontext.Value pass through unwrapped.
+// Metadata always carries encoding=json so stored payloads stay
+// self-describing across converter changes.
+type JSONConverter struct{}
+
 // DurationMarshaler returns the duration marshaler preserving
 // the v1 wire form (nanoseconds as a JSON number): json/v2
 // (unlike v1) refuses to encode time.Duration, so user payloads
@@ -74,12 +80,6 @@ type FailureConverter interface {
 	// FromFailure decodes a failure Payload back into a value.
 	FromFailure(p Payload) (any, error)
 }
-
-// JSONConverter is the default PayloadConverter: values marshal
-// as JSON; []byte and jsontext.Value pass through unwrapped.
-// Metadata always carries encoding=json so stored payloads stay
-// self-describing across converter changes.
-type JSONConverter struct{}
 
 // NewJSONConverter constructs the default JSON converter.
 func NewJSONConverter() JSONConverter { return JSONConverter{} }

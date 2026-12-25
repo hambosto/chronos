@@ -16,6 +16,19 @@ import (
 	"sync"
 )
 
+const (
+	// EventYield is a cooperative yield (ready again now).
+	EventYield EventKind = iota
+	// EventParked is a blocking park until woken.
+	EventParked
+	// EventSpawn asks the dispatcher to start a coroutine.
+	EventSpawn
+	// EventFinished reports a coroutine body returned.
+	EventFinished
+	// EventPanicked reports a recovered coroutine panic.
+	EventPanicked
+)
+
 // ErrSchedulerStopped reports a park attempted after teardown
 // began (the task is being abandoned; the coroutine must exit).
 var ErrSchedulerStopped = errors.New("coroutine: scheduler stopped")
@@ -56,19 +69,6 @@ type Coroutine func(ctx Scope)
 
 // EventKind classifies a dispatcher message.
 type EventKind int
-
-const (
-	// EventYield is a cooperative yield (ready again now).
-	EventYield EventKind = iota
-	// EventParked is a blocking park until woken.
-	EventParked
-	// EventSpawn asks the dispatcher to start a coroutine.
-	EventSpawn
-	// EventFinished reports a coroutine body returned.
-	EventFinished
-	// EventPanicked reports a recovered coroutine panic.
-	EventPanicked
-)
 
 // Event is one dispatcher message from a coroutine (section
 // 18a.5: a yield sends on the shared events channel, then
@@ -296,8 +296,7 @@ func (s *Scheduler) Dispatch(ctx context.Context, boundary bool) error {
 				s.parkedList = append(s.parkedList, current)
 			case EventSpawn:
 				total++
-				ready = append(ready, s.Start(event.Spawn))
-				ready = append(ready, current)
+				ready = append(ready, s.Start(event.Spawn), current)
 			case EventFinished:
 				finished++
 			case EventPanicked:

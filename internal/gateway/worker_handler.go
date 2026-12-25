@@ -38,7 +38,7 @@ type WorkerPort interface { //nolint:interfacebloat // section 18.2: the gateway
 	// TimeoutWorkflowTask records a task timeout and reschedules.
 	TimeoutWorkflowTask(ctx context.Context, in execution.TimeoutRequest) error
 	// CompleteQueryTask records one worker query answer.
-	CompleteQueryTask(ctx context.Context, in execution.CompleteQueryRequest) error
+	CompleteQueryTask(ctx context.Context, in *execution.CompleteQueryRequest) error
 	// PollActivityTask long-polls one activity task (section 7.4).
 	PollActivityTask(ctx context.Context, in dispatch.PollRequest) (execution.ClaimedActivity, error)
 	// CompleteActivity records one activity completion by token.
@@ -50,9 +50,9 @@ type WorkerPort interface { //nolint:interfacebloat // section 18.2: the gateway
 	// RecordHeartbeatByID stores heartbeat details by ID.
 	RecordHeartbeatByID(ctx context.Context, in execution.HeartbeatByIDRequest) (execution.HeartbeatResponse, error)
 	// CompleteActivityByID completes one activity by ID.
-	CompleteActivityByID(ctx context.Context, in execution.ActivityCompleteByIDRequest) error
+	CompleteActivityByID(ctx context.Context, in *execution.ActivityCompleteByIDRequest) error
 	// FailActivityByID fails one activity by ID.
-	FailActivityByID(ctx context.Context, in execution.ActivityFailByIDRequest) error
+	FailActivityByID(ctx context.Context, in *execution.ActivityFailByIDRequest) error
 	// CancelActivity requests cancellation by token.
 	CancelActivity(ctx context.Context, in execution.CancelActivityRequest) error
 	// CancelActivityByID requests cancellation by ID.
@@ -97,13 +97,13 @@ func (h WorkerHandler) PollWorkflowTasks(ctx context.Context, req *chronos.PollW
 		return nil, WorkerError(err)
 	}
 	history := make([]*chronos.Payload, 0, len(claimed.History))
-	for i := range claimed.History {
+	for idx := range claimed.History {
 		history = append(history, &chronos.Payload{
-			Data: claimed.History[i].Data,
+			Data: claimed.History[idx].Data,
 			Metadata: map[string]string{
-				EventTypeKey:   claimed.History[i].Type,
-				EventIDKey:     fmt.Sprint(claimed.History[i].EventID),
-				EventTimeNsKey: fmt.Sprint(claimed.History[i].Timestamp.UnixNano()),
+				EventTypeKey:   claimed.History[idx].Type,
+				EventIDKey:     fmt.Sprint(claimed.History[idx].EventID),
+				EventTimeNsKey: fmt.Sprint(claimed.History[idx].Timestamp.UnixNano()),
 			},
 		})
 	}
@@ -139,7 +139,7 @@ func (h WorkerHandler) CompleteQueryTask(ctx context.Context, req *chronos.Compl
 	if _, ok := VerifiedKeyFromContext(ctx); !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
 	}
-	if err := h.Worker.CompleteQueryTask(ctx, execution.CompleteQueryRequest{
+	if err := h.Worker.CompleteQueryTask(ctx, &execution.CompleteQueryRequest{
 		Token: req.GetTaskToken(), QueryID: req.GetQueryId(),
 		Answer:         req.GetAnswer().GetData(),
 		AnswerMetadata: req.GetAnswer().GetMetadata(),
@@ -222,9 +222,9 @@ func (h WorkerHandler) DescribeTaskQueue(ctx context.Context, req *chronos.Descr
 	if err != nil {
 		return nil, WorkerError(err)
 	}
-	pollers := make([]*chronos.PollerSample, 0, len(desc.Pollers))
+	Pollers := make([]*chronos.PollerSample, 0, len(desc.Pollers))
 	for _, poller := range desc.Pollers {
-		pollers = append(pollers, &chronos.PollerSample{
+		Pollers = append(Pollers, &chronos.PollerSample{
 			Identity:             poller.Identity,
 			LastPollEpochNanos:   poller.LastPollAt.UnixNano(),
 			LastAccessEpochNanos: poller.LastAccessAt.UnixNano(),
@@ -233,7 +233,7 @@ func (h WorkerHandler) DescribeTaskQueue(ctx context.Context, req *chronos.Descr
 	return &chronos.DescribeTaskQueueResponse{
 		Queue:                desc.Queue,
 		Kind:                 desc.Kind,
-		Pollers:              pollers,
+		Pollers:              Pollers,
 		BacklogCount:         desc.BacklogCount,
 		OldestTaskAgeSeconds: desc.OldestTaskAgeSeconds,
 		AddRatePerSec:        desc.AddRatePerSec,

@@ -31,7 +31,7 @@ func TestConformance_Q02_describe(t *testing.T) {
 	// Three starts enqueue three workflow tasks; one poll claims
 	// one and records the poller.
 	for _, id := range []string{"wf-tq-1", "wf-tq-2", "wf-tq-3"} {
-		if _, err := engine.StartWorkflow(ctx, execution.StartRequest{
+		if _, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 			NamespaceID: nsID, Namespace: nsName, WorkflowID: id,
 			WorkflowType: "Order", TaskQueue: "tq-main",
 			RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-" + id,

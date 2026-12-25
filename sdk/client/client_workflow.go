@@ -47,7 +47,7 @@ func (c *Client) SignalWorkflow(ctx context.Context, workflowID, name string, in
 	if err != nil {
 		return err
 	}
-	return c.TranslateError(c.wire.SignalWorkflow(callCtx, wire.SignalRequest{
+	return c.TranslateError(c.wire.SignalWorkflow(callCtx, &wire.SignalRequest{
 		Namespace: c.opts.Namespace, WorkflowID: workflowID, RunID: opts.RunID,
 		Name: name, InputMetadata: payload.Metadata, InputData: payload.Data,
 		Identity: c.opts.Identity, RequestID: opts.RequestID, Headers: opts.Headers,
@@ -96,7 +96,7 @@ func (c *Client) UpdateWorkflow(ctx context.Context, workflowID, name string, in
 	if err != nil {
 		return UpdateResponse{}, err
 	}
-	resp, err := c.wire.UpdateWorkflow(callCtx, wire.UpdateRequest{
+	resp, err := c.wire.UpdateWorkflow(callCtx, &wire.UpdateRequest{
 		Namespace: c.opts.Namespace, WorkflowID: workflowID,
 		Name: name, InputMetadata: payload.Metadata, InputData: payload.Data,
 		Identity: c.opts.Identity, RequestID: opts.RequestID,
@@ -209,7 +209,7 @@ type SignalOrStartOptions struct {
 // SignalOrStartWorkflow signals the current run when usable,
 // else atomically starts one and signals it (section 7.6),
 // returning a handle to the resulting run.
-func (c *Client) SignalOrStartWorkflow(ctx context.Context, opts SignalOrStartOptions) (*WorkflowHandle, error) {
+func (c *Client) SignalOrStartWorkflow(ctx context.Context, opts *SignalOrStartOptions) (*WorkflowHandle, error) {
 	callCtx, cancel, err := c.CallContext(ctx)
 	if err != nil {
 		return nil, err
@@ -234,7 +234,7 @@ func (c *Client) SignalOrStartWorkflow(ctx context.Context, opts SignalOrStartOp
 	if err != nil {
 		return nil, err
 	}
-	runID, err := c.wire.SignalOrStartWorkflow(callCtx, wire.SignalOrStartRequest{
+	runID, err := c.wire.SignalOrStartWorkflow(callCtx, &wire.SignalOrStartRequest{
 		Namespace: c.opts.Namespace, WorkflowID: opts.ID, Name: opts.SignalName,
 		InputMetadata: signalInput.Metadata, InputData: signalInput.Data,
 		TaskQueue: opts.TaskQueue, WorkflowType: opts.WorkflowType,

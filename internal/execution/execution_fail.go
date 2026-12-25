@@ -55,7 +55,7 @@ func (s *Service) FailWorkflowTask(ctx context.Context, req FailRequest) error {
 			}
 			return fmt.Errorf("execution: lock execution: %w", err)
 		}
-		state, err := s.LockedWorkflowTask(row)
+		state, err := s.LockedWorkflowTask(&row)
 		if err != nil {
 			return err
 		}
@@ -66,7 +66,7 @@ func (s *Service) FailWorkflowTask(ctx context.Context, req FailRequest) error {
 		if state.Attempt > 1 && req.Cause != UnhandledCommandCause {
 			return ErrWorkflowTaskAttemptDropped
 		}
-		return s.RescheduleWorkflowTask(ctx, txn, row, state, "WorkflowTaskFailed", req.Cause)
+		return s.RescheduleWorkflowTask(ctx, txn, &row, state, "WorkflowTaskFailed", req.Cause)
 	})
 }
 
@@ -92,7 +92,7 @@ func (s *Service) TimeoutWorkflowTask(ctx context.Context, in TimeoutRequest) er
 			}
 			return fmt.Errorf("execution: lock execution: %w", err)
 		}
-		state, err := s.LockedWorkflowTask(row)
+		state, err := s.LockedWorkflowTask(&row)
 		if err != nil {
 			return err
 		}
@@ -100,14 +100,14 @@ func (s *Service) TimeoutWorkflowTask(ctx context.Context, in TimeoutRequest) er
 			state.Attempt != decoded.Attempt || row.State != StateRunning {
 			return ErrStaleToken
 		}
-		return s.RescheduleWorkflowTask(ctx, txn, row, state, "WorkflowTaskTimedOut", "")
+		return s.RescheduleWorkflowTask(ctx, txn, &row, state, "WorkflowTaskTimedOut", "")
 	})
 }
 
 // LockedWorkflowTask decodes the in-flight record from a locked
 // execution row's mutable state. Missing record is ErrStaleToken:
 // no outstanding task means no token can be valid (I3/I6).
-func (s *Service) LockedWorkflowTask(row Execution) (WorkflowTaskState, error) {
+func (s *Service) LockedWorkflowTask(row *Execution) (WorkflowTaskState, error) {
 	mutable, err := DecodeMutableState(row.MutableState)
 	if err != nil {
 		return WorkflowTaskState{}, err
@@ -122,7 +122,7 @@ func (s *Service) LockedWorkflowTask(row Execution) (WorkflowTaskState, error) {
 // recorded when present), schedules the next task at attempt+1,
 // clears the in-flight record, and notifies pollers — all inside
 // the caller's transaction (section 7.2.6).
-func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row Execution, state WorkflowTaskState, eventType, cause string) error {
+func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row *Execution, state WorkflowTaskState, eventType, cause string) error {
 	now := txn.Now()
 	mutable, err := DecodeMutableState(row.MutableState)
 	if err != nil {
@@ -169,7 +169,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row Execut
 	if err := txn.AppendEvents(ctx, batch); err != nil {
 		return err
 	}
-	if err := txn.InsertQueueTask(ctx, QueueTask{
+	if err := txn.InsertQueueTask(ctx, &QueueTask{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: scheduledID, Attempt: state.Attempt + 1,
@@ -177,7 +177,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row Execut
 	}); err != nil {
 		return err
 	}
-	if err := txn.RecordQueueEvent(ctx, QueueEvent{
+	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		Event: QueueEventAdd, At: now,
 	}); err != nil {
@@ -201,7 +201,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row Execut
 		return err
 	}
 	row.MutableState = encoded
-	if err := txn.UpdateExecution(ctx, Write{
+	if err := txn.UpdateExecution(ctx, &Write{
 		Row: row, ExpectedDBVersion: previousVersion,
 	}); err != nil {
 		return err

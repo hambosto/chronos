@@ -241,7 +241,7 @@ func (c *Client) CompleteActivityByID(ctx context.Context, workflowID, activityI
 		return err
 	}
 	defer cancel()
-	return c.TranslateError(c.wire.CompleteActivityByID(callCtx, wire.ActivityByIDRequest{
+	return c.TranslateError(c.wire.CompleteActivityByID(callCtx, &wire.ActivityByIDRequest{
 		Namespace: c.opts.Namespace, WorkflowID: workflowID,
 		ActivityID: activityID, RunID: runID, Result: result.Data,
 	}))
@@ -255,7 +255,7 @@ func (c *Client) FailActivityByID(ctx context.Context, workflowID, activityID, r
 		return err
 	}
 	defer cancel()
-	return c.TranslateError(c.wire.FailActivityByID(callCtx, wire.ActivityByIDRequest{
+	return c.TranslateError(c.wire.FailActivityByID(callCtx, &wire.ActivityByIDRequest{
 		Namespace: c.opts.Namespace, WorkflowID: workflowID,
 		ActivityID: activityID, RunID: runID, Failure: failure.Data,
 	}))

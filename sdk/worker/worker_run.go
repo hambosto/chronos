@@ -103,7 +103,7 @@ func (w *Worker) Run(ctx context.Context) error {
 		if task.TaskTimeout > 0 {
 			execCtx, execCancel = context.WithTimeout(runCtx, task.TaskTimeout)
 		}
-		err = w.ExecuteTask(execCtx, task)
+		err = w.ExecuteTask(execCtx, &task)
 		// The task blew its start-to-close bound (section
 		// 7.2.6): record WorkflowTaskTimedOut so the server
 		// reschedules the next attempt immediately.

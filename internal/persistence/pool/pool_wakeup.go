@@ -28,6 +28,7 @@ var ErrWakeupUnavailable = errors.New("persistence: wakeup pool is required")
 //
 // pool_wakeup.go owns only the wakeup surface; pool wiring lives in
 // pool.go (section 18.1).
+
 // WakeupPollInterval is the wakeup poll cadence.
 const WakeupPollInterval = 100 * time.Millisecond
 

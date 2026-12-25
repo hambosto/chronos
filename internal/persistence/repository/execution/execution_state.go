@@ -29,7 +29,7 @@ func (r Repository) LockExecution(ctx context.Context, in execution.Key) (query.
 // UpdateState applies a state write at the expected db_version
 // (optimistic concurrency, section 4.2): zero rows affected means the
 // version moved under the caller.
-func (r Repository) UpdateState(ctx context.Context, req execution.Write) error {
+func (r Repository) UpdateState(ctx context.Context, req *execution.Write) error {
 	affected, err := r.q.UpdateExecutionState(ctx, query.UpdateExecutionStateParams{
 		State:               req.Row.State,
 		Status:              req.Row.Status,

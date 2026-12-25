@@ -32,7 +32,7 @@ func TestConformance_N02_apikeys(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
-	server, err := bootstrap.NewServer(ctx, cfg)
+	server, err := bootstrap.NewServer(ctx, &cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

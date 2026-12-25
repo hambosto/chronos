@@ -65,7 +65,7 @@ func TestConformance_A04_async(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	cl, err := sdkclient.New(sdkclient.Options{
+	cl, err := sdkclient.New(&sdkclient.Options{
 		Host: addr, Namespace: h.Namespace(), APIKey: h.Plaintext(),
 		Identity: "async-test",
 	})
@@ -82,7 +82,7 @@ func TestConformance_A04_async(t *testing.T) {
 		t.Fatalf("worker New: %v", err)
 	}
 	if err := w.RegisterWorkflow("AsyncCharge", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			ActivityID:          "async-act",
 			StartToCloseTimeout: 30 * time.Second,
 		})
@@ -110,7 +110,7 @@ func TestConformance_A04_async(t *testing.T) {
 			t.Error("worker did not stop")
 		}
 	})
-	handle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "async-1", TaskQueue: "async-queue", WorkflowType: "AsyncCharge",
 		Args: []any{"in"}, RequestID: "async-req-1",
 	})
@@ -174,7 +174,7 @@ func TestConformance_A04_async(t *testing.T) {
 		t.Fatalf("token worker New: %v", err)
 	}
 	if err := mw.RegisterWorkflow("AsyncToken", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			ActivityID:          "tok-act",
 			StartToCloseTimeout: 30 * time.Second,
 		})
@@ -196,7 +196,7 @@ func TestConformance_A04_async(t *testing.T) {
 			t.Error("token worker did not stop")
 		}
 	})
-	tokenHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	tokenHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "asynctok-1", TaskQueue: "asynctok-queue", WorkflowType: "AsyncToken",
 		Args: []any{"in"}, RequestID: "asynctok-req-1",
 	})
@@ -242,7 +242,7 @@ func TestConformance_A04_async(t *testing.T) {
 		t.Fatalf("asyncfail worker New: %v", err)
 	}
 	if err := fw.RegisterWorkflow("AsyncCharge", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			ActivityID:          "async-act",
 			StartToCloseTimeout: 30 * time.Second,
 		})
@@ -264,7 +264,7 @@ func TestConformance_A04_async(t *testing.T) {
 			t.Error("asyncfail worker did not stop")
 		}
 	})
-	failHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	failHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "asyncfail-1", TaskQueue: "asyncfail-queue", WorkflowType: "AsyncCharge",
 		Args: []any{"in"}, RequestID: "asyncfail-req-1",
 	})

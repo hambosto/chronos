@@ -32,7 +32,7 @@ func TestConformance_W01_W02_start(t *testing.T) {
 		RunID: uuid.NewV7(), Input: []byte(`{"id":1}`), RequestID: "req-1",
 	}
 	start := base
-	runID, err := engine.StartWorkflow(ctx, start)
+	runID, err := engine.StartWorkflow(ctx, &start)
 	if err != nil {
 		t.Fatalf("start: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestConformance_W01_W02_start(t *testing.T) {
 		t.Errorf("run id = %v, want caller-minted %v", runID, start.RunID)
 	}
 	// Transport dedupe: same request_id returns the existing run.
-	again, err := engine.StartWorkflow(ctx, start)
+	again, err := engine.StartWorkflow(ctx, &start)
 	if err != nil {
 		t.Fatalf("start retry: %v", err)
 	}
@@ -51,7 +51,7 @@ func TestConformance_W01_W02_start(t *testing.T) {
 	conflict := base
 	conflict.RunID = uuid.NewV7()
 	conflict.RequestID = "req-2"
-	if _, err := engine.StartWorkflow(ctx, conflict); !errors.Is(err, execution.ErrWorkflowAlreadyStarted) {
+	if _, err := engine.StartWorkflow(ctx, &conflict); !errors.Is(err, execution.ErrWorkflowAlreadyStarted) {
 		t.Errorf("conflict fail err = %v, want ErrWorkflowAlreadyStarted", err)
 	}
 	// Use existing returns the running handle.
@@ -59,7 +59,7 @@ func TestConformance_W01_W02_start(t *testing.T) {
 	useExisting.RunID = uuid.NewV7()
 	useExisting.RequestID = "req-3"
 	useExisting.ConflictPolicy = execution.ConflictUseExisting
-	got, err := engine.StartWorkflow(ctx, useExisting)
+	got, err := engine.StartWorkflow(ctx, &useExisting)
 	if err != nil {
 		t.Fatalf("use existing: %v", err)
 	}
@@ -87,16 +87,16 @@ func TestConformance_W01_W02_start(t *testing.T) {
 	}
 	// Concurrent same-ID starts with distinct request_ids: exactly one
 	// wins; the rest get WorkflowAlreadyStarted (no double-start race).
-	const racers = 8
+	const Racers = 8
 	var wg sync.WaitGroup
-	results := make(chan error, racers)
-	for i := range racers {
+	results := make(chan error, Racers)
+	for i := range Racers {
 		req := base
 		req.WorkflowID = "race-1"
 		req.RunID = uuid.NewV7()
 		req.RequestID = "race-req-" + suffix + "-" + string(rune('a'+i))
 		wg.Go(func() {
-			_, err := engine.StartWorkflow(ctx, req)
+			_, err := engine.StartWorkflow(ctx, &req)
 			results <- err
 		})
 	}
@@ -113,21 +113,21 @@ func TestConformance_W01_W02_start(t *testing.T) {
 			t.Errorf("race start err = %v", err)
 		}
 	}
-	if wins != 1 || conflicts != racers-1 {
-		t.Errorf("race outcome wins=%d conflicts=%d, want 1/%d", wins, conflicts, racers-1)
+	if wins != 1 || conflicts != Racers-1 {
+		t.Errorf("race outcome wins=%d conflicts=%d, want 1/%d", wins, conflicts, Racers-1)
 	}
 	// Concurrent same-request_id retries all return the same run.
 	retryRun := uuid.NewV7()
 	var retryWG sync.WaitGroup
-	retryResults := make(chan uuid.UUID, racers)
+	retryResults := make(chan uuid.UUID, Racers)
 	var retryErrs sync.Map
-	for range racers {
+	for range Racers {
 		req := base
 		req.WorkflowID = "race-2"
 		req.RequestID = "shared-req-" + suffix
 		req.RunID = retryRun
 		retryWG.Go(func() {
-			id, err := engine.StartWorkflow(ctx, req)
+			id, err := engine.StartWorkflow(ctx, &req)
 			if err != nil {
 				retryErrs.Store(id, err)
 				return
@@ -151,7 +151,7 @@ func TestConformance_W01_W02_start(t *testing.T) {
 	term.RunID = uuid.NewV7()
 	term.RequestID = "req-term"
 	term.ConflictPolicy = execution.ConflictTerminateExisting
-	newRun, err := engine.StartWorkflow(ctx, term)
+	newRun, err := engine.StartWorkflow(ctx, &term)
 	if err != nil {
 		t.Fatalf("terminate existing: %v", err)
 	}
@@ -172,7 +172,7 @@ func TestConformance_W01_W02_start(t *testing.T) {
 	reject.RunID = uuid.NewV7()
 	reject.RequestID = "req-reject"
 	reject.ReusePolicy = execution.ReuseRejectDuplicate
-	if _, err := engine.StartWorkflow(ctx, reject); !errors.Is(err, execution.ErrWorkflowAlreadyStarted) {
+	if _, err := engine.StartWorkflow(ctx, &reject); !errors.Is(err, execution.ErrWorkflowAlreadyStarted) {
 		t.Errorf("reject_duplicate err = %v, want ErrWorkflowAlreadyStarted", err)
 	}
 	// Close the running replacement as failed: failed-only reuse now
@@ -186,7 +186,7 @@ func TestConformance_W01_W02_start(t *testing.T) {
 	failedOnly.RunID = uuid.NewV7()
 	failedOnly.RequestID = "req-failed-only"
 	failedOnly.ReusePolicy = execution.ReuseAllowDuplicateFailedOnly
-	failedOnlyNew, err := engine.StartWorkflow(ctx, failedOnly)
+	failedOnlyNew, err := engine.StartWorkflow(ctx, &failedOnly)
 	if err != nil {
 		t.Fatalf("allow_duplicate_failed_only after failed close: %v", err)
 	}
@@ -201,14 +201,14 @@ func TestConformance_W01_W02_start(t *testing.T) {
 	completedOnly.RunID = uuid.NewV7()
 	completedOnly.RequestID = "req-completed-only"
 	completedOnly.ReusePolicy = execution.ReuseAllowDuplicateFailedOnly
-	if _, err := engine.StartWorkflow(ctx, completedOnly); !errors.Is(err, execution.ErrWorkflowAlreadyStarted) {
+	if _, err := engine.StartWorkflow(ctx, &completedOnly); !errors.Is(err, execution.ErrWorkflowAlreadyStarted) {
 		t.Errorf("failed_only after completed err = %v, want ErrWorkflowAlreadyStarted", err)
 	}
 	allowed := base
 	allowed.RunID = uuid.NewV7()
 	allowed.RequestID = "req-allow"
 	allowed.ReusePolicy = execution.ReuseAllowDuplicate
-	if _, err := engine.StartWorkflow(ctx, allowed); err != nil {
+	if _, err := engine.StartWorkflow(ctx, &allowed); err != nil {
 		t.Fatalf("allow_duplicate after completed: %v", err)
 	}
 	// Terminate-if-running reuse policy terminates the running run.
@@ -216,7 +216,7 @@ func TestConformance_W01_W02_start(t *testing.T) {
 	termReuse.RunID = uuid.NewV7()
 	termReuse.RequestID = "req-term-reuse"
 	termReuse.ReusePolicy = execution.ReuseTerminateIfRunning
-	termReuseRun, err := engine.StartWorkflow(ctx, termReuse)
+	termReuseRun, err := engine.StartWorkflow(ctx, &termReuse)
 	if err != nil {
 		t.Fatalf("terminate_if_running: %v", err)
 	}

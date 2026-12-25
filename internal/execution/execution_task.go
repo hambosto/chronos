@@ -108,7 +108,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 				if err := txn.DeleteQueueTask(ctx, claimed.ID); err != nil {
 					return fmt.Errorf("execution: delete query task: %w", err)
 				}
-				if err := txn.RecordQueueEvent(ctx, QueueEvent{
+				if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 					NamespaceID: claimed.NamespaceID, Queue: req.Queue, Kind: KindWorkflow,
 					Event: QueueEventDispatch, At: now,
 				}); err != nil {
@@ -180,7 +180,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 			if err := txn.DeleteQueueTask(ctx, claimed.ID); err != nil {
 				return fmt.Errorf("execution: delete claimed task: %w", err)
 			}
-			if err := txn.RecordQueueEvent(ctx, QueueEvent{
+			if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 				NamespaceID: claimed.NamespaceID, Queue: req.Queue, Kind: KindWorkflow,
 				Event: QueueEventDispatch, At: now,
 			}); err != nil {
@@ -197,17 +197,18 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 				StartedEventID:   startedID,
 				Attempt:          attempt,
 				DBVersion:        row.DBVersion,
-				TimeoutSeconds: ClaimedTask{
-					Attempt: attempt, TaskTimeoutSeconds: row.TaskTimeoutS,
-				}.StartedTimeout().Seconds(),
+				TimeoutSeconds: func() float64 {
+					ct := ClaimedTask{Attempt: attempt, TaskTimeoutSeconds: row.TaskTimeoutS}
+					return ct.StartedTimeout().Seconds()
+				}(),
 			}
 			encoded, err := mutable.Encode()
 			if err != nil {
 				return err
 			}
 			row.MutableState = encoded
-			if err := txn.UpdateExecution(ctx, Write{
-				Row: row, ExpectedDBVersion: previousVersion,
+			if err := txn.UpdateExecution(ctx, &Write{
+				Row: &row, ExpectedDBVersion: previousVersion,
 			}); err != nil {
 				return err
 			}

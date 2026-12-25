@@ -27,12 +27,12 @@ const (
 
 // WorkflowEngine is the gateway's consumer-declared engine port (section 18.2).
 type WorkflowEngine interface {
-	StartWorkflow(ctx context.Context, req execution.StartRequest) (uuid.UUID, error)
-	SignalWorkflow(ctx context.Context, in execution.SignalRequest) error
-	SignalOrStartWorkflow(ctx context.Context, in execution.SignalOrStartRequest) (uuid.UUID, error)
-	QueryWorkflow(ctx context.Context, in execution.QueryRequest) (execution.QueryOutcome, error)
-	UpdateWorkflow(ctx context.Context, in execution.UpdateRequest) (execution.UpdateResponse, error)
-	PollUpdate(ctx context.Context, in execution.UpdateRequest) (execution.UpdateResponse, error)
+	StartWorkflow(ctx context.Context, req *execution.StartRequest) (uuid.UUID, error)
+	SignalWorkflow(ctx context.Context, in *execution.SignalRequest) error
+	SignalOrStartWorkflow(ctx context.Context, in *execution.SignalOrStartRequest) (uuid.UUID, error)
+	QueryWorkflow(ctx context.Context, in *execution.QueryRequest) (execution.QueryOutcome, error)
+	UpdateWorkflow(ctx context.Context, in *execution.UpdateRequest) (execution.UpdateResponse, error)
+	PollUpdate(ctx context.Context, in *execution.UpdateRequest) (execution.UpdateResponse, error)
 	DescribeWorkflow(ctx context.Context, in execution.DescribeRequest) (execution.Description, error)
 	GetHistory(ctx context.Context, in execution.HistoryRequest) ([]persistence.Event, error)
 }
@@ -59,7 +59,8 @@ func (h WorkflowHandler) StartWorkflow(ctx context.Context, req *chronos.StartWo
 		return nil, err
 	}
 	if h.Logger != nil {
-		if verdict := settings.Defaults().CheckPayload(int64(len(req.GetInput().GetData()))); verdict.Warn {
+		limits := settings.Defaults()
+		if verdict := limits.CheckPayload(int64(len(req.GetInput().GetData()))); verdict.Warn {
 			h.Logger.Warn("payload size warning", zap.String("cause", verdict.Cause))
 		}
 	}
@@ -67,7 +68,7 @@ func (h WorkflowHandler) StartWorkflow(ctx context.Context, req *chronos.StartWo
 	if err != nil {
 		return nil, AdminError(err)
 	}
-	runID, err := h.Engine.StartWorkflow(ctx, execution.StartRequest{
+	runID, err := h.Engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID:             ns.ID,
 		Namespace:               req.GetNamespace(),
 		WorkflowID:              req.GetWorkflowId(),
@@ -110,7 +111,7 @@ func (h WorkflowHandler) SignalWorkflow(ctx context.Context, req *chronos.Signal
 		}
 		runID = parsed
 	}
-	if err := h.Engine.SignalWorkflow(ctx, execution.SignalRequest{
+	if err := h.Engine.SignalWorkflow(ctx, &execution.SignalRequest{
 		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
 		Name: req.GetSignalName(), Input: req.GetInput().GetData(),
 		Identity: req.GetIdentity(), RequestID: req.GetRequestId(),
@@ -138,7 +139,7 @@ func (h WorkflowHandler) SignalOrStartWorkflow(ctx context.Context, req *chronos
 	if req.GetStartInput() != nil {
 		startInput = req.GetStartInput().GetData()
 	}
-	runID, err := h.Engine.SignalOrStartWorkflow(ctx, execution.SignalOrStartRequest{
+	runID, err := h.Engine.SignalOrStartWorkflow(ctx, &execution.SignalOrStartRequest{
 		Start: execution.StartRequest{
 			NamespaceID: namespace.ID, Namespace: req.GetNamespace(),
 			WorkflowID: req.GetWorkflowId(), WorkflowType: req.GetWorkflowType(),
@@ -184,7 +185,7 @@ func (h WorkflowHandler) QueryWorkflow(ctx context.Context, req *chronos.QueryWo
 		}
 		runID = parsed
 	}
-	outcome, err := h.Engine.QueryWorkflow(ctx, execution.QueryRequest{
+	outcome, err := h.Engine.QueryWorkflow(ctx, &execution.QueryRequest{
 		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
 		Type: req.GetQueryType(), Input: req.GetInput().GetData(),
 		QueryID: uuid.NewV7().String(),
@@ -217,7 +218,7 @@ func (h WorkflowHandler) UpdateWorkflow(ctx context.Context, req *chronos.Update
 		}
 		runID = parsed
 	}
-	resp, err := h.Engine.UpdateWorkflow(ctx, execution.UpdateRequest{
+	resp, err := h.Engine.UpdateWorkflow(ctx, &execution.UpdateRequest{
 		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
 		Name: req.GetUpdateName(), Input: req.GetInput().GetData(),
 		Identity: req.GetIdentity(), RequestID: req.GetRequestId(),
@@ -252,7 +253,7 @@ func (h WorkflowHandler) PollUpdate(ctx context.Context, req *chronos.PollUpdate
 		}
 		runID = parsed
 	}
-	resp, err := h.Engine.PollUpdate(ctx, execution.UpdateRequest{
+	resp, err := h.Engine.PollUpdate(ctx, &execution.UpdateRequest{
 		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
 		UpdateID: req.GetUpdateId(), RequestID: req.GetUpdateId(),
 	})
@@ -318,13 +319,13 @@ func (h WorkflowHandler) GetHistory(ctx context.Context, req *chronos.GetHistory
 		return nil, ExecutionError(err)
 	}
 	out := make([]*chronos.Payload, 0, len(events))
-	for i := range events {
+	for idx := range events {
 		out = append(out, &chronos.Payload{
-			Data: events[i].Data,
+			Data: events[idx].Data,
 			Metadata: map[string]string{
-				EventTypeKey:   events[i].Type,
-				EventIDKey:     fmt.Sprint(events[i].EventID),
-				EventTimeNsKey: fmt.Sprint(events[i].Timestamp.UnixNano()),
+				EventTypeKey:   events[idx].Type,
+				EventIDKey:     fmt.Sprint(events[idx].EventID),
+				EventTimeNsKey: fmt.Sprint(events[idx].Timestamp.UnixNano()),
 			},
 		})
 	}

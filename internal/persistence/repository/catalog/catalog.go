@@ -42,7 +42,7 @@ func (r Repository) Lock(ctx context.Context, in execution.CatalogKey) (query.Ca
 
 // InsertRow inserts one catalog row from the core domain value
 // (same transaction as execution/history/tasks, X07).
-func (r Repository) InsertRow(ctx context.Context, req execution.Catalog) error {
+func (r Repository) InsertRow(ctx context.Context, req *execution.Catalog) error {
 	if err := r.q.InsertCatalog(ctx, query.InsertCatalogParams{
 		NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
 		Kind: req.Kind, WorkflowType: req.WorkflowType, ActivityID: req.ActivityID,
@@ -75,7 +75,7 @@ func (r Repository) ListDefs(ctx context.Context, namespaceID execution.CatalogK
 }
 
 // UpdateRow updates one catalog row; zero rows affected means the row is gone.
-func (r Repository) UpdateRow(ctx context.Context, req execution.Catalog) error {
+func (r Repository) UpdateRow(ctx context.Context, req *execution.Catalog) error {
 	affected, err := r.q.UpdateCatalog(ctx, query.UpdateCatalogParams{
 		Status: req.Status, Paused: req.Paused, CloseTime: req.CloseTime,
 		HistoryLength: req.HistoryLength, HistorySizeBytes: req.HistorySizeBytes,

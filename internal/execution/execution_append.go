@@ -107,7 +107,7 @@ func (s *Service) AppendEvents(ctx context.Context, req AppendRequest) error {
 		row.MutableState = encoded
 		row.HistoryLength = historyLen
 		row.HistoryBytes = historyBytes
-		if err := txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: row.DBVersion - 1}); err != nil {
+		if err := txn.UpdateExecution(ctx, &Write{Row: &row, ExpectedDBVersion: row.DBVersion - 1}); err != nil {
 			return err
 		}
 		return s.SyncCatalog(ctx, txn, CatalogKey{NamespaceID: req.NamespaceID, RunID: req.RunID}, historyLen, historyBytes, "", nil)
@@ -151,12 +151,12 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 			if pageErr != nil {
 				return fmt.Errorf("execution: history: %w", pageErr)
 			}
-			for i := range page {
+			for idx := range page {
 				var attrs map[string]any
-				if err := json.Unmarshal(page[i].Data, &attrs); err != nil {
-					return fmt.Errorf("execution: decode page[i] %d: %w", page[i].EventID, err)
+				if err := json.Unmarshal(page[idx].Data, &attrs); err != nil {
+					return fmt.Errorf("execution: decode page[idx] %d: %w", page[idx].EventID, err)
 				}
-				if page[i].Type == EventExecutionStarted {
+				if page[idx].Type == EventExecutionStarted {
 					if v, ok := attrs[IdentityKey].(string); ok {
 						rebuilt.Identity = v
 					}
@@ -191,7 +191,7 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 				// Buffered signals fold into the signals list in
 				// arrival order (section 7.2.5), matching the fold
 				// completion persists; verify must reproduce it (I2).
-				if page[i].Type == EventSignaled {
+				if page[idx].Type == EventSignaled {
 					if v, ok := attrs["name"].(string); ok {
 						rebuilt.Signals = append(rebuilt.Signals, v)
 					}
@@ -199,16 +199,16 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 						rebuilt.SignalRequestIDs = append(rebuilt.SignalRequestIDs, v)
 					}
 				}
-				if page[i].Type == EventWorkflowTaskFailed && attrs["cause"] == UnhandledCommandCause {
+				if page[idx].Type == EventWorkflowTaskFailed && attrs["cause"] == UnhandledCommandCause {
 					rebuilt.ClosingRetry = true
 				}
-				if page[i].Type == EventWorkflowTaskCompleted {
+				if page[idx].Type == EventWorkflowTaskCompleted {
 					rebuilt.ClosingRetry = false
 					rebuilt.HasCompletedTask = true
 					rebuilt.CompletedCleanly = true
 					rebuilt.FailedAttempt = 0
 				}
-				if page[i].Type == EventWorkflowTaskFailed || page[i].Type == EventWorkflowTaskTimedOut {
+				if page[idx].Type == EventWorkflowTaskFailed || page[idx].Type == EventWorkflowTaskTimedOut {
 					rebuilt.CompletedCleanly = false
 					if attemptFloat, ok := attrs[AttemptKey].(float64); ok {
 						attempt, convErr := safecast.Convert[int32](attemptFloat)
@@ -218,10 +218,10 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 						rebuilt.FailedAttempt = attempt
 					}
 				}
-				if page[i].Type == EventExecutionTerminated {
+				if page[idx].Type == EventExecutionTerminated {
 					rebuilt.CompletedCleanly = false
 				}
-				if page[i].Type == EventAnnotationsModified {
+				if page[idx].Type == EventAnnotationsModified {
 					if v, ok := attrs["upserted_annotations"].(map[string]any); ok {
 						if rebuilt.Annotations == nil {
 							rebuilt.Annotations = map[string]string{}
@@ -237,7 +237,7 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 						}
 					}
 				}
-				if page[i].Type == EventIndexedAttributesUpserted {
+				if page[idx].Type == EventIndexedAttributesUpserted {
 					if v, ok := attrs["indexed_attributes"].(map[string]any); ok {
 						if rebuilt.IndexedAttributes == nil {
 							rebuilt.IndexedAttributes = map[string]any{}
@@ -245,15 +245,15 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 						maps.Copy(rebuilt.IndexedAttributes, v)
 					}
 				}
-				if page[i].Type == EventUpdateAccepted {
+				if page[idx].Type == EventUpdateAccepted {
 					if v, updateOK := attrs["update_id"].(string); updateOK {
 						if rebuilt.AcceptedUpdates == nil {
 							rebuilt.AcceptedUpdates = map[string]int64{}
 						}
-						rebuilt.AcceptedUpdates[v] = page[i].EventID
+						rebuilt.AcceptedUpdates[v] = page[idx].EventID
 					}
 				}
-				if page[i].Type == EventUpdateCompleted {
+				if page[idx].Type == EventUpdateCompleted {
 					if v, updateOK := attrs["update_id"].(string); updateOK {
 						delete(rebuilt.AcceptedUpdates, v)
 						if rebuilt.CompletedUpdates == nil {
@@ -262,7 +262,7 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 						rebuilt.CompletedUpdates[v] = true
 					}
 				}
-				rebuilt.AppendEventRef(page[i].EventID, page[i].Type)
+				rebuilt.AppendEventRef(page[idx].EventID, page[idx].Type)
 			}
 			if len(page) < HistoryPageSize {
 				break

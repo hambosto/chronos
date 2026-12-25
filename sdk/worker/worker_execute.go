@@ -50,7 +50,7 @@ const DecimalBase = 10
 
 // ExecuteTask runs one delivered workflow task (M2.4 fresh
 // execution; replay lands M2.5/M2.6).
-func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
+func (w *Worker) ExecuteTask(ctx context.Context, task *client.Task) error {
 	// Decode (workflow_type, input) from the ExecutionStarted
 	// event in delivered history (input rides as raw JSON — no
 	// decode/re-encode round trip).

@@ -104,7 +104,7 @@ func TestConformance_W11_effects(t *testing.T) {
 		})
 	})
 
-	handle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "effect-1", TaskQueue: "marker-queue", WorkflowType: "EffectWF",
 		Args: []any{"in"}, RequestID: "req-effect-1",
 	})
@@ -196,7 +196,7 @@ func TestConformance_W11_effects(t *testing.T) {
 		})
 	})
 	refreshValue = "v1"
-	refreshHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	refreshHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "refresh-1", TaskQueue: "marker-queue-r", WorkflowType: "RefreshWF",
 		Args: []any{"in"}, RequestID: "req-refresh-1",
 	})
@@ -232,7 +232,7 @@ func TestConformance_W11_effects(t *testing.T) {
 
 	// Marker failure feeds back as an error on replay.
 	effectRuns.Store(0)
-	failHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	failHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "effect-fail-1", TaskQueue: "marker-queue", WorkflowType: "EffectFailWF",
 		Args: []any{"in"}, RequestID: "req-effect-fail-1",
 	})
@@ -277,7 +277,7 @@ func TestConformance_W11_effects(t *testing.T) {
 	dispatcher := h.Server().Dispatcher()
 	nsID := h.NamespaceID()
 	nsName := h.Namespace()
-	runRaw, err := engine.StartWorkflow(ctx, execution.StartRequest{
+	runRaw, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-marker-raw",
 		WorkflowType: "Order", TaskQueue: "marker-raw",
 		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-marker-raw",

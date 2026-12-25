@@ -26,7 +26,7 @@ type StatsPort interface {
 	// DescribeTaskQueue returns one queue's stats core (Q02).
 	DescribeTaskQueue(ctx context.Context, in execution.DescribeQueueRequest) (execution.QueueDescription, error)
 	// RecordPoller stamps one poller's liveness (Q02).
-	RecordPoller(ctx context.Context, in execution.PollerKey) error
+	RecordPoller(ctx context.Context, in *execution.PollerKey) error
 }
 
 // Wakeup is the dispatcher wakeup port (section 18.2): Wait blocks

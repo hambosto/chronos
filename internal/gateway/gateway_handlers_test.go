@@ -15,6 +15,19 @@ import (
 	"github.com/hambosto/chronos/internal/persistence"
 )
 
+// Fixture names shared across gateway handler tests.
+const (
+	TeamA        = "team-a"
+	TeamX        = "team-x"
+	WorkflowOne  = "wf-1"
+	PlaintextKey = "plaintext"
+	StateRunning = "running"
+	KeyPrefix    = "prefix12"
+	WriterRole   = "writer"
+	ReaderRole   = "reader"
+	AdminRole    = "admin"
+)
+
 // FakeEngine is the hand-written test fake for the gateway engine
 // port (section 18a.10).
 type FakeEngine struct {
@@ -22,7 +35,7 @@ type FakeEngine struct {
 }
 
 // StartWorkflow records the request and returns a fixed run ID.
-func (f FakeEngine) StartWorkflow(_ context.Context, req execution.StartRequest) (uuid.UUID, error) {
+func (f FakeEngine) StartWorkflow(_ context.Context, req *execution.StartRequest) (uuid.UUID, error) {
 	if f.StartErr != nil {
 		return uuid.UUID{}, f.StartErr
 	}
@@ -30,25 +43,25 @@ func (f FakeEngine) StartWorkflow(_ context.Context, req execution.StartRequest)
 }
 
 // SignalWorkflow succeeds.
-func (f FakeEngine) SignalWorkflow(_ context.Context, _ execution.SignalRequest) error { return nil }
+func (f FakeEngine) SignalWorkflow(_ context.Context, _ *execution.SignalRequest) error { return nil }
 
 // SignalOrStartWorkflow returns the minted start run ID.
-func (f FakeEngine) SignalOrStartWorkflow(_ context.Context, in execution.SignalOrStartRequest) (uuid.UUID, error) {
+func (f FakeEngine) SignalOrStartWorkflow(_ context.Context, in *execution.SignalOrStartRequest) (uuid.UUID, error) {
 	return in.Start.RunID, nil
 }
 
 // QueryWorkflow returns a fixed answer.
-func (f FakeEngine) QueryWorkflow(_ context.Context, _ execution.QueryRequest) (execution.QueryOutcome, error) {
+func (f FakeEngine) QueryWorkflow(_ context.Context, _ *execution.QueryRequest) (execution.QueryOutcome, error) {
 	return execution.QueryOutcome{AnswerData: []byte(`"ok"`)}, nil
 }
 
 // UpdateWorkflow returns a fixed completed outcome.
-func (f FakeEngine) UpdateWorkflow(_ context.Context, req execution.UpdateRequest) (execution.UpdateResponse, error) {
+func (f FakeEngine) UpdateWorkflow(_ context.Context, req *execution.UpdateRequest) (execution.UpdateResponse, error) {
 	return execution.UpdateResponse{UpdateID: req.UpdateID, Stage: execution.UpdateStageCompleted}, nil
 }
 
 // PollUpdate returns a fixed admitted stage.
-func (f FakeEngine) PollUpdate(_ context.Context, req execution.UpdateRequest) (execution.UpdateResponse, error) {
+func (f FakeEngine) PollUpdate(_ context.Context, req *execution.UpdateRequest) (execution.UpdateResponse, error) {
 	return execution.UpdateResponse{UpdateID: req.UpdateID, Stage: execution.UpdateStageAdmitted}, nil
 }
 
@@ -87,19 +100,6 @@ func (f FakeAPIKeys) List(_ context.Context) ([]authentication.Key, error) {
 
 // Revoke records nothing and succeeds.
 func (f FakeAPIKeys) Revoke(_ context.Context, _ string) error { return nil }
-
-// Fixture names shared across gateway handler tests.
-const (
-	TeamA        = "team-a"
-	TeamX        = "team-x"
-	WorkflowOne  = "wf-1"
-	PlaintextKey = "plaintext"
-	StateRunning = "running"
-	KeyPrefix    = "prefix12"
-	WriterRole   = "writer"
-	ReaderRole   = "reader"
-	AdminRole    = "admin"
-)
 
 func TestWorkflowHandlerContracts(t *testing.T) {
 	t.Parallel()

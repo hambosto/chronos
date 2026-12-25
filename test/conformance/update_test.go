@@ -120,7 +120,7 @@ func TestConformance_W06_updates(t *testing.T) {
 		})
 	})
 
-	handle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "update-1", TaskQueue: "update-queue", WorkflowType: "UpdateWF",
 		Args: []any{"in"}, RequestID: "req-update-1",
 	})
@@ -258,7 +258,7 @@ func TestConformance_W06_updates(t *testing.T) {
 
 	// --- Raw protocol: delivery behind an outstanding task,
 	// close-before-accept, close-after-accept.
-	runRaw, err := engine.StartWorkflow(ctx, execution.StartRequest{
+	runRaw, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-uraw",
 		WorkflowType: "Order", TaskQueue: "upd-raw",
 		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-uraw",
@@ -274,7 +274,7 @@ func TestConformance_W06_updates(t *testing.T) {
 	}
 	rawResult := make(chan UpdateResult, 1)
 	go func() {
-		resp, uerr := engine.UpdateWorkflow(ctx, execution.UpdateRequest{
+		resp, uerr := engine.UpdateWorkflow(ctx, &execution.UpdateRequest{
 			NamespaceID: nsID, WorkflowID: "wf-uraw", Name: "add",
 			Input: []byte(`"ok:raw"`), RequestID: "upd-raw-1",
 		})
@@ -372,7 +372,7 @@ func TestConformance_W06_updates(t *testing.T) {
 
 	// Close-before-accept: pending update on a workflow
 	// that closes in the same task resolves not-found.
-	runPending, err := engine.StartWorkflow(ctx, execution.StartRequest{
+	runPending, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-upending",
 		WorkflowType: "Order", TaskQueue: "upd-pending",
 		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-upending",
@@ -391,7 +391,7 @@ func TestConformance_W06_updates(t *testing.T) {
 	}
 	pendingResult := make(chan UpdateResult, 1)
 	go func() {
-		resp, uerr := engine.UpdateWorkflow(ctx, execution.UpdateRequest{
+		resp, uerr := engine.UpdateWorkflow(ctx, &execution.UpdateRequest{
 			NamespaceID: nsID, WorkflowID: "wf-upending", Name: "add",
 			Input: []byte(`"ok:x"`), RequestID: "upd-pend-1",
 		})
@@ -419,7 +419,7 @@ func TestConformance_W06_updates(t *testing.T) {
 	}
 
 	// Validation.
-	if _, err := engine.UpdateWorkflow(ctx, execution.UpdateRequest{
+	if _, err := engine.UpdateWorkflow(ctx, &execution.UpdateRequest{
 		NamespaceID: nsID, WorkflowID: "wf-uraw", Name: "",
 		UpdateID: "x",
 	}); !errors.Is(err, execution.ErrInvalidUpdate) {

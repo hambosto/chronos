@@ -17,7 +17,7 @@ func TestRecordHeartbeatThrottle(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		calls := 0
-		ctx := activity.NewContext(t.Context(), activity.AttemptInfo{
+		ctx := activity.NewContext(t.Context(), &activity.AttemptInfo{
 			ActivityID: "a1", HeartbeatTimeout: time.Second,
 			HeartbeatDetails: []byte(`"progress-50"`),
 		}, func(_ []byte) (bool, bool, error) {
@@ -55,7 +55,7 @@ func TestRecordHeartbeatThrottle(t *testing.T) {
 
 	// Cancel flag delivery: context cause is ErrCanceled.
 	synctest.Test(t, func(t *testing.T) {
-		ctx := activity.NewContext(t.Context(), activity.AttemptInfo{
+		ctx := activity.NewContext(t.Context(), &activity.AttemptInfo{
 			ActivityID: "a2",
 		}, func(_ []byte) (bool, bool, error) {
 			return true, false, nil

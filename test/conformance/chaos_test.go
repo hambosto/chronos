@@ -67,7 +67,7 @@ func TestConformance_M37_chaos(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	cl, err := sdkclient.New(sdkclient.Options{
+	cl, err := sdkclient.New(&sdkclient.Options{
 		Host: addr, Namespace: h.Namespace(), APIKey: h.Plaintext(),
 		Identity: "chaos-test",
 	})
@@ -76,9 +76,9 @@ func TestConformance_M37_chaos(t *testing.T) {
 	}
 	defer func() { _ = cl.Close() }()
 
-	const fleet = 6
-	handles := make([]*sdkclient.WorkflowHandle, 0, fleet)
-	for i := 0; i < fleet; i++ {
+	const Fleet = 6
+	handles := make([]*sdkclient.WorkflowHandle, 0, Fleet)
+	for i := 0; i < Fleet; i++ {
 		id := fmt.Sprintf("chaos-%d", i)
 		w, err := worker.New(cl, "chaos-queue", worker.Options{
 			Identity: fmt.Sprintf("chaos-worker-%d", i),
@@ -87,7 +87,7 @@ func TestConformance_M37_chaos(t *testing.T) {
 			t.Fatalf("worker %d New: %v", i, err)
 		}
 		if err := w.RegisterWorkflow("ChaosCharge", func(wctx workflow.Context, input any) (any, error) {
-			ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+			ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 				StartToCloseTimeout:    time.Second,
 				ScheduleToCloseTimeout: 120 * time.Second,
 				RetryPolicy: &workflow.RetryPolicy{
@@ -126,7 +126,7 @@ func TestConformance_M37_chaos(t *testing.T) {
 				t.Error("chaos worker did not stop")
 			}
 		})
-		handle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+		handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 			ID: id, TaskQueue: "chaos-queue", WorkflowType: "ChaosCharge",
 			Args: []any{id}, RequestID: fmt.Sprintf("chaos-req-%d", i),
 		})
@@ -232,7 +232,7 @@ func TestConformance_M37_chaos(t *testing.T) {
 	// (dense history + exactly one terminal is the check the
 	// harness can make; goleak in TestMain proves no worker
 	// goroutine survives).
-	if calls.Load() < fleet {
-		t.Errorf("chaos handler calls = %d, want >= %d", calls.Load(), fleet)
+	if calls.Load() < Fleet {
+		t.Errorf("chaos handler calls = %d, want >= %d", calls.Load(), Fleet)
 	}
 }

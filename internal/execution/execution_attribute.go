@@ -32,7 +32,7 @@ func (s *Service) IsBuiltinAttribute(name string) bool {
 
 // AnnotationAttributes decodes one ModifyAnnotations
 // command (Appendix D.1: merged upserts; empty deletes).
-func (c Command) AnnotationAttributes() (map[string]string, error) {
+func (c *Command) AnnotationAttributes() (map[string]string, error) {
 	if len(c.Result) == 0 {
 		return nil, fmt.Errorf("execution: %w: BadModifyAnnotationsAttributes: empty attributes", ErrInvalidCommand)
 	}
@@ -63,7 +63,7 @@ func (c Command) AnnotationAttributes() (map[string]string, error) {
 
 // IndexedAttributes decodes one UpsertIndexedAttributes
 // command into typed values (Appendix D.1).
-func (c Command) IndexedAttributes() (map[string]any, error) {
+func (c *Command) IndexedAttributes() (map[string]any, error) {
 	if len(c.Result) == 0 {
 		return nil, fmt.Errorf("execution: %w: BadIndexedAttributes: empty attributes", ErrInvalidCommand)
 	}
@@ -114,7 +114,7 @@ func (s *Service) ValidateIndexedUpsert(ctx context.Context, tx Tx, namespaceID 
 			return fmt.Errorf("execution: %w: BadIndexedAttributes: %q value too large", ErrInvalidCommand, name)
 		}
 		total += len(encoded) + len(name)
-		if err := s.CheckIndexedType(name, attrType, value, limits); err != nil {
+		if err := s.CheckIndexedType(name, attrType, value, &limits); err != nil {
 			return err
 		}
 	}
@@ -165,7 +165,7 @@ func (s *Service) SyncCatalogAttributes(
 		}
 		catalog.IndexedAttributes = encoded
 	}
-	if err := txn.UpdateCatalog(ctx, catalog); err != nil {
+	if err := txn.UpdateCatalog(ctx, &catalog); err != nil {
 		return fmt.Errorf("execution: catalog upsert update: %w", err)
 	}
 	return nil
@@ -173,7 +173,7 @@ func (s *Service) SyncCatalogAttributes(
 
 // CheckIndexedType validates one value against its
 // registered type (section 7.11 limits).
-func (s *Service) CheckIndexedType(name, attrType string, value any, limits settings.Limits) error {
+func (s *Service) CheckIndexedType(name, attrType string, value any, limits *settings.Limits) error {
 	switch attrType {
 	case "Bool":
 		if _, ok := value.(bool); !ok {

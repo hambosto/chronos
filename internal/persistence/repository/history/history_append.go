@@ -21,21 +21,21 @@ func (r Repository) ListEvents(ctx context.Context, params query.ListHistoryEven
 //
 // history_append.go owns only append mechanics (section 18.1).
 func (r Repository) AppendEvents(ctx context.Context, events []persistence.Event) error {
-	for i := range events {
+	for idx := range events {
 		row := query.AppendHistoryEventParams{
-			NamespaceID:       events[i].NamespaceID,
-			WorkflowID:        events[i].WorkflowID,
-			RunID:             events[i].RunID,
-			EventID:           events[i].EventID,
-			EventTime:         events[i].Timestamp,
-			EventType:         events[i].Type,
-			Version:           events[i].Version,
-			Data:              events[i].Data,
-			EventGroupMarkers: events[i].EventGroupMarkers,
-			Principal:         events[i].Principal,
+			NamespaceID:       events[idx].NamespaceID,
+			WorkflowID:        events[idx].WorkflowID,
+			RunID:             events[idx].RunID,
+			EventID:           events[idx].EventID,
+			EventTime:         events[idx].Timestamp,
+			EventType:         events[idx].Type,
+			Version:           events[idx].Version,
+			Data:              events[idx].Data,
+			EventGroupMarkers: events[idx].EventGroupMarkers,
+			Principal:         events[idx].Principal,
 		}
 		if err := r.q.AppendHistoryEvent(ctx, row); err != nil {
-			return fmt.Errorf("history: append events[i] %d: %w", events[i].EventID, err)
+			return fmt.Errorf("history: append events[idx] %d: %w", events[idx].EventID, err)
 		}
 	}
 	return nil

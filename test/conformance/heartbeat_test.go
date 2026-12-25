@@ -61,7 +61,7 @@ func TestConformance_A03_heartbeat(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	cl, err := sdkclient.New(sdkclient.Options{
+	cl, err := sdkclient.New(&sdkclient.Options{
 		Host: addr, Namespace: h.Namespace(), APIKey: h.Plaintext(),
 		Identity: "heartbeat-test",
 	})
@@ -82,7 +82,7 @@ func TestConformance_A03_heartbeat(t *testing.T) {
 		t.Fatalf("resume worker1 New: %v", err)
 	}
 	if err := rw1.RegisterWorkflow("ResumeCharge", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout:    30 * time.Second,
 			ScheduleToCloseTimeout: 30 * time.Second,
 			HeartbeatTimeout:       400 * time.Millisecond,
@@ -117,7 +117,7 @@ func TestConformance_A03_heartbeat(t *testing.T) {
 	}
 	rw1Done := make(chan error, 1)
 	go func() { rw1Done <- rw1.Run(ctx) }()
-	resumeHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	resumeHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "resume-1", TaskQueue: "hb-resume-queue", WorkflowType: "ResumeCharge",
 		Args: []any{"in"}, RequestID: "resume-req-1",
 	})
@@ -140,7 +140,7 @@ func TestConformance_A03_heartbeat(t *testing.T) {
 		t.Fatalf("resume worker2 New: %v", err)
 	}
 	if err := rw2.RegisterWorkflow("ResumeCharge", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout:    30 * time.Second,
 			ScheduleToCloseTimeout: 30 * time.Second,
 			HeartbeatTimeout:       400 * time.Millisecond,
@@ -208,7 +208,7 @@ func TestConformance_A03_heartbeat(t *testing.T) {
 		t.Fatalf("extend worker New: %v", err)
 	}
 	if err := w.RegisterWorkflow("ExtendCharge", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout:    30 * time.Second,
 			ScheduleToCloseTimeout: 30 * time.Second,
 			HeartbeatTimeout:       time.Second,
@@ -247,7 +247,7 @@ func TestConformance_A03_heartbeat(t *testing.T) {
 			t.Error("extend worker did not stop")
 		}
 	})
-	extendHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	extendHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "extend-1", TaskQueue: "hb-extend-queue", WorkflowType: "ExtendCharge",
 		Args: []any{"in"}, RequestID: "extend-req-1",
 	})
@@ -273,7 +273,7 @@ func TestConformance_A03_heartbeat(t *testing.T) {
 		t.Fatalf("manual worker New: %v", err)
 	}
 	if err := mw.RegisterWorkflow("ManualHB", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout:    30 * time.Second,
 			ScheduleToCloseTimeout: 30 * time.Second,
 			HeartbeatTimeout:       30 * time.Second,
@@ -296,7 +296,7 @@ func TestConformance_A03_heartbeat(t *testing.T) {
 			t.Error("manual worker did not stop")
 		}
 	})
-	manualHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	manualHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "hbmanual-1", TaskQueue: "hbmanual-queue", WorkflowType: "ManualHB",
 		Args: []any{"x"}, RequestID: "hbmanual-req-1",
 	})

@@ -12,7 +12,7 @@ import (
 // A identifier limits, non-negative duration, and timer ID
 // uniqueness among open timers (plus this batch). Failures are
 // ErrInvalidCommand with the Appendix D cause named.
-func (s *Service) ValidateStartTimer(attrs TimerAttributes, mutable MutableState, batch map[string]bool) error {
+func (s *Service) ValidateStartTimer(attrs TimerAttributes, mutable *MutableState, batch map[string]bool) error {
 	if attrs.TimerID == "" {
 		return fmt.Errorf("execution: %w: BadStartTimerAttributes: timer_id is required", ErrInvalidCommand)
 	}
@@ -38,7 +38,7 @@ func (s *Service) ValidateStartTimer(attrs TimerAttributes, mutable MutableState
 // open (or started earlier in this batch) and not already
 // canceled in this batch. Failures are ErrInvalidCommand with
 // the Appendix D cause named.
-func (s *Service) ValidateCancelTimer(attrs TimerCancelAttributes, mutable MutableState, batchStarted, batchCanceled map[string]bool) error {
+func (s *Service) ValidateCancelTimer(attrs TimerCancelAttributes, mutable *MutableState, batchStarted, batchCanceled map[string]bool) error {
 	if attrs.TimerID == "" {
 		return fmt.Errorf("execution: %w: BadCancelTimerAttributes: timer_id is required", ErrInvalidCommand)
 	}

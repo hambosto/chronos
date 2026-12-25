@@ -56,7 +56,7 @@ func NewSignalChannel(ctx Context, name string) *SignalChannel {
 // parking until one arrives in a later task (sections
 // 7.3/7.6). The value is the raw converter payload bytes;
 // decode with Decode or the payload converter.
-func (c *SignalChannel) Receive(ctx Context) ([]byte, bool, error) {
+func (c *SignalChannel) Receive(ctx Context) (value []byte, ok bool, err error) {
 	return c.channel.Receive(ctx)
 }
 

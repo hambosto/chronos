@@ -33,5 +33,5 @@ func (s *Service) SyncCatalog(ctx context.Context, txn Tx, key CatalogKey, histo
 		catalog.Status = closeStatus
 		catalog.CloseTime = closeTime
 	}
-	return txn.UpdateCatalog(ctx, catalog)
+	return txn.UpdateCatalog(ctx, &catalog)
 }

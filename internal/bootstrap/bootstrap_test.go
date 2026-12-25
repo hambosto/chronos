@@ -20,6 +20,12 @@ import (
 	"github.com/hambosto/chronos/test/testdb"
 )
 
+// TestDSN is the unreachable dummy DSN for validation tests; DSNKey its config key.
+const (
+	DSNKey  = "persistence.dsn"
+	TestDSN = "postgres://chronos@localhost:5432/chronos?sslmode=disable"
+)
+
 // TestMain ensures the integration-test database (testcontainers
 // when the compose DSN is unset, DECISIONS section 58 A5), runs the
 // suite, verifies no goroutines leak (section 18a.9; pgxpool's
@@ -78,12 +84,6 @@ func TestRunServiceLifecycle(t *testing.T) {
 	}
 }
 
-// TestDSN is the unreachable dummy DSN for validation tests; DSNKey its config key.
-const (
-	DSNKey  = "persistence.dsn"
-	TestDSN = "postgres://chronos@localhost:5432/chronos?sslmode=disable"
-)
-
 func TestNewServerInvalidConfig(t *testing.T) {
 	t.Parallel()
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
@@ -93,7 +93,7 @@ func TestNewServerInvalidConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Server.Addr = ""
-	if _, err := bootstrap.NewServer(t.Context(), cfg); !errors.Is(err, bootstrap.ErrConfigInvalid) {
+	if _, err := bootstrap.NewServer(t.Context(), &cfg); !errors.Is(err, bootstrap.ErrConfigInvalid) {
 		t.Errorf("err = %v, want ErrConfigInvalid", err)
 	}
 }
@@ -109,7 +109,7 @@ func TestNewServerInvalidRole(t *testing.T) {
 	cfg.Server.Services = []string{"bogus"}
 	// Configuration validation rejects the unknown role first; the
 	// constructor role check is defense-in-depth behind it.
-	if _, err := bootstrap.NewServer(t.Context(), cfg); !errors.Is(err, bootstrap.ErrConfigInvalid) {
+	if _, err := bootstrap.NewServer(t.Context(), &cfg); !errors.Is(err, bootstrap.ErrConfigInvalid) {
 		t.Errorf("err = %v, want ErrConfigInvalid", err)
 	}
 }
@@ -126,7 +126,7 @@ func TestNewServerUnreachableDB(t *testing.T) {
 	cfg.Persistence.PingTimeout = 2 * time.Second
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	_, err = bootstrap.NewServer(ctx, cfg)
+	_, err = bootstrap.NewServer(ctx, &cfg)
 	if !errors.Is(err, bootstrap.ErrDatabaseUnavailable) {
 		t.Errorf("err = %v, want ErrDatabaseUnavailable", err)
 	}
@@ -152,7 +152,7 @@ func TestServerHandlerWithPool(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	server, err := bootstrap.NewServer(ctx, cfg)
+	server, err := bootstrap.NewServer(ctx, &cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

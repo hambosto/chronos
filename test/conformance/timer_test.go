@@ -44,7 +44,7 @@ func (h *Harness) StopTimerServer(cancel context.CancelFunc, runErr chan error) 
 // server (timer-test lifecycle helper).
 func (h *Harness) TimerClient(addr, identity string) *sdkclient.Client {
 	h.t.Helper()
-	cl, err := sdkclient.New(sdkclient.Options{
+	cl, err := sdkclient.New(&sdkclient.Options{
 		Host: addr, Namespace: h.Namespace(), APIKey: h.Plaintext(),
 		Identity: identity,
 	})
@@ -139,7 +139,7 @@ func TestConformance_W07_timers(t *testing.T) {
 		})
 	})
 
-	sleepHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	sleepHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "sleep-1", TaskQueue: "timer-queue", WorkflowType: "Sleep300",
 		Args: []any{"in"}, RequestID: "sleep-req-1",
 	})
@@ -161,7 +161,7 @@ func TestConformance_W07_timers(t *testing.T) {
 	}
 	h.AssertTimerHistory(history, "sleep-1", 1, 0, int64(300*time.Millisecond))
 
-	cancelHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	cancelHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "cancel-1", TaskQueue: "timer-queue", WorkflowType: "CancelTimerWF",
 		Args: []any{"in"}, RequestID: "cancel-req-1",
 	})
@@ -237,14 +237,14 @@ func (h *Harness) AssertTimerHistory(history []sdkclient.HistoryEvent, label str
 // rows from durable history (latency-gate measurement).
 func (h *Harness) ReadTimerEvents(pool *pgxpool.Pool) (map[string]time.Time, []time.Duration) {
 	h.t.Helper()
-	const query = `
+	const Query = `
 		SELECT workflow_id, event_type, event_time, data->>'timer_id',
 		       (data->>'start_to_fire_timeout_ns')::bigint
 		FROM history_events
 		WHERE namespace_id = $1 AND workflow_id LIKE 'stagger-%'
 		  AND event_type IN ('TimerStarted', 'TimerFired')
 		ORDER BY event_id`
-	rows, err := pool.Query(context.Background(), query, h.NamespaceID())
+	rows, err := pool.Query(context.Background(), Query, h.NamespaceID())
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -317,7 +317,7 @@ func TestConformance_W07_restart(t *testing.T) {
 			return "slept", nil
 		})
 	})
-	handle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "sleep-restart-1", TaskQueue: "timer-restart-queue", WorkflowType: "Sleep1500",
 		Args: []any{"in"}, RequestID: "sleep-restart-req-1",
 	})
@@ -359,7 +359,7 @@ func TestConformance_W07_restart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server2, err := bootstrap.NewServer(ctx, cfg)
+	server2, err := bootstrap.NewServer(ctx, &cfg)
 	if err != nil {
 		t.Fatalf("server2 New: %v", err)
 	}
@@ -450,12 +450,12 @@ func TestConformance_W07_latency(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	cl := h.TimerClient(addr, "timer-latency-test")
-	const workflows = 100
-	const timersEach = 100
-	const step = 1500 * time.Millisecond
-	for i := range workflows {
+	const Workflows = 100
+	const TimersEach = 100
+	const Step = 1500 * time.Millisecond
+	for i := range Workflows {
 		id := fmt.Sprintf("stagger-%d", i)
-		if _, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+		if _, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 			ID: id, TaskQueue: "timer-latency-queue", WorkflowType: "StaggeredTimers",
 			Args: []any{"in"}, RequestID: id + "-req",
 		}); err != nil {
@@ -464,18 +464,18 @@ func TestConformance_W07_latency(t *testing.T) {
 	}
 	// Arm by claiming tasks in dispatcher order (whichever
 	// execution a claim returns), completing each cleanly.
-	for armed := 0; armed < workflows; armed++ {
+	for armed := 0; armed < Workflows; armed++ {
 		pollCtx, pollCancel := context.WithTimeout(ctx, 30*time.Second)
 		task, err := cl.PollWorkflowTask(pollCtx, "timer-latency-queue", "latency-arm", 30*time.Second)
 		pollCancel()
 		if err != nil || len(task.Token) == 0 {
 			t.Fatalf("poll arm task %d: %v token=%d", armed, err, len(task.Token))
 		}
-		commands := make([]sdkclient.Command, 0, timersEach)
-		for j := range timersEach {
+		commands := make([]sdkclient.Command, 0, TimersEach)
+		for j := range TimersEach {
 			attrs, mErr := json.Marshal(map[string]any{
 				"timer_id":                 strconv.Itoa(j + 1),
-				"start_to_fire_timeout_ns": int64(time.Duration(j+1) * step),
+				"start_to_fire_timeout_ns": int64(time.Duration(j+1) * Step),
 			}, json.Deterministic(true))
 			if mErr != nil {
 				t.Fatal(mErr)
@@ -497,7 +497,7 @@ func TestConformance_W07_latency(t *testing.T) {
 	deadline := time.Now().Add(240 * time.Second)
 	for {
 		_, lags := h.ReadTimerEvents(pool)
-		if len(lags) == workflows*timersEach {
+		if len(lags) == Workflows*TimersEach {
 			var maxLag time.Duration
 			for _, lag := range lags {
 				if lag > maxLag {
@@ -518,7 +518,7 @@ func TestConformance_W07_latency(t *testing.T) {
 			for _, lag := range lags {
 				maxLag = max(maxLag, lag)
 			}
-			t.Fatalf("only %d/%d timers fired before deadline (partial max lag %v)", len(lags), workflows*timersEach, maxLag)
+			t.Fatalf("only %d/%d timers fired before deadline (partial max lag %v)", len(lags), Workflows*TimersEach, maxLag)
 		}
 		time.Sleep(500 * time.Millisecond)
 	}

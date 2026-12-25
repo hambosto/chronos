@@ -14,7 +14,7 @@ import (
 // start-to-close already defaulted from schedule-to-close),
 // open-activity ID uniqueness, and the pending-activity limit.
 // Failures are ErrInvalidCommand with the Appendix D cause named.
-func (s *Service) ValidateScheduleActivity(attrs ActivityAttributes, mutable MutableState, batch map[string]bool) error {
+func (s *Service) ValidateScheduleActivity(attrs *ActivityAttributes, mutable *MutableState, batch map[string]bool) error {
 	if attrs.ActivityID == "" || attrs.ActivityType == "" || attrs.TaskQueue == "" {
 		return fmt.Errorf("execution: %w: BadScheduleActivityAttributes: activity_id, activity_type and task_queue are required", ErrInvalidCommand)
 	}

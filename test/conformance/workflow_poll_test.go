@@ -21,7 +21,7 @@ import (
 // the queue row in one transaction, the token carries (namespace,
 // workflow/run, scheduled event, attempt), stale queue rows are
 // dropped without blocking the poll, empty polls time out, and 50
-// concurrent pollers claim 50 tasks exactly once.
+// concurrent Pollers claim 50 tasks exactly once.
 func TestConformance_Q01_poll(t *testing.T) {
 	h := NewHarness(t, "")
 	ctx := h.Context()
@@ -35,7 +35,7 @@ func TestConformance_Q01_poll(t *testing.T) {
 	nsID := h.NamespaceID()
 	// One poll claims the task: token fields, Started appended,
 	// history delivered dense through the started event.
-	runID, err := engine.StartWorkflow(ctx, execution.StartRequest{
+	runID, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-one",
 		WorkflowType: "Order", TaskQueue: "q-one",
 		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-one",
@@ -109,7 +109,7 @@ func TestConformance_Q01_poll(t *testing.T) {
 		nsID, uuid.NewV7()); err != nil {
 		t.Fatalf("seed stale queue row: %v", err)
 	}
-	staleRun, err := engine.StartWorkflow(ctx, execution.StartRequest{
+	staleRun, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-real",
 		WorkflowType: "Order", TaskQueue: "q-stale",
 		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-real",
@@ -128,12 +128,12 @@ func TestConformance_Q01_poll(t *testing.T) {
 		t.Errorf("poll past stale claimed %v, want %v", gotStale.RunID, staleRun)
 	}
 
-	// 50 concurrent pollers claim 50 tasks exactly once each.
-	const pollers = 50
+	// 50 concurrent Pollers claim 50 tasks exactly once each.
+	const Pollers = 50
 	want := map[uuid.UUID]bool{}
-	for i := range pollers {
+	for i := range Pollers {
 		workflowID := fmt.Sprintf("wf-race-%d", i)
-		raceRun, err := engine.StartWorkflow(ctx, execution.StartRequest{
+		raceRun, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 			NamespaceID: nsID, Namespace: nsName, WorkflowID: workflowID,
 			WorkflowType: "Order", TaskQueue: "q-race",
 			RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-" + workflowID,
@@ -144,9 +144,9 @@ func TestConformance_Q01_poll(t *testing.T) {
 		want[raceRun] = false
 	}
 	var wg sync.WaitGroup
-	got := make(chan execution.ClaimedTask, pollers)
-	errs := make(chan error, pollers)
-	for range pollers {
+	got := make(chan execution.ClaimedTask, Pollers)
+	errs := make(chan error, Pollers)
+	for range Pollers {
 		wg.Go(func() {
 			claimed, err := dispatcher.Poll(ctx, dispatch.PollRequest{
 				NamespaceID: nsID, Queue: "q-race", Identity: "racer",
@@ -177,7 +177,7 @@ func TestConformance_Q01_poll(t *testing.T) {
 			t.Errorf("validate raced token %v: %v", claimed.WorkflowID, err)
 		}
 	}
-	if claimedCount != pollers {
-		t.Errorf("claimed %d tasks, want %d", claimedCount, pollers)
+	if claimedCount != Pollers {
+		t.Errorf("claimed %d tasks, want %d", claimedCount, Pollers)
 	}
 }

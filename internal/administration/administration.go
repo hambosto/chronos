@@ -92,7 +92,8 @@ func (s *Service) RegisterNamespace(ctx context.Context, req RegisterRequest) (u
 	if req.Name == "" {
 		return uuid.UUID{}, ErrInvalidName
 	}
-	if verdict := settings.Defaults().CheckIdentifier(len(req.Name)); verdict.Level == settings.LevelError {
+	limits := settings.Defaults()
+	if verdict := limits.CheckIdentifier(len(req.Name)); verdict.Level == settings.LevelError {
 		return uuid.UUID{}, fmt.Errorf("administration: %s: %w", verdict.Cause, ErrInvalidName)
 	}
 	retention := req.RetentionSeconds
@@ -118,7 +119,7 @@ func (s *Service) RegisterNamespace(ctx context.Context, req RegisterRequest) (u
 		Data: req.Data,
 	}
 	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		return tx.InsertNamespace(ctx, InsertNamespace{Namespace: namespace, CreatedAt: tx.Now()})
+		return tx.InsertNamespace(ctx, &InsertNamespace{Namespace: namespace, CreatedAt: tx.Now()})
 	})
 	if err != nil {
 		return uuid.UUID{}, err
@@ -188,7 +189,7 @@ func (s *Service) UpdateNamespace(ctx context.Context, name, description string)
 			return ErrNamespaceNotFound
 		}
 		row.Description = description
-		return txn.UpdateNamespace(ctx, row)
+		return txn.UpdateNamespace(ctx, &row)
 	})
 }
 
@@ -207,7 +208,7 @@ func (s *Service) DeprecateNamespace(ctx context.Context, name string) error {
 			return ErrNamespaceNotFound
 		}
 		row.State = "deprecated"
-		return txn.UpdateNamespace(ctx, row)
+		return txn.UpdateNamespace(ctx, &row)
 	})
 }
 
@@ -230,6 +231,6 @@ func (s *Service) DeleteNamespace(ctx context.Context, name string, confirm bool
 			return nil
 		}
 		row.State = StateDeleted
-		return txn.UpdateNamespace(ctx, row)
+		return txn.UpdateNamespace(ctx, &row)
 	})
 }

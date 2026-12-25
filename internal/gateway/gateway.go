@@ -164,7 +164,7 @@ type Server struct {
 // HTTP/1 plus unencrypted HTTP/2 (h2c) for cleartext gRPC clients, and
 // caps streamed bytes with MaxBytesHandler (section 18.8). TLS is
 // configured by the caller.
-func NewServer(opts Options) (*Server, error) {
+func NewServer(opts *Options) (*Server, error) {
 	if opts.Server.RPCReadHeaderTimeout <= 0 || opts.Server.RPCIdleTimeout <= 0 {
 		return nil, ErrServerSettingsInvalid
 	}

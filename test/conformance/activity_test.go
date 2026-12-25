@@ -71,7 +71,7 @@ func TestConformance_M31_activity(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	cl, err := sdkclient.New(sdkclient.Options{
+	cl, err := sdkclient.New(&sdkclient.Options{
 		Host: addr, Namespace: h.Namespace(), APIKey: h.Plaintext(),
 		Identity: "activity-test",
 	})
@@ -85,7 +85,7 @@ func TestConformance_M31_activity(t *testing.T) {
 		t.Fatalf("worker New: %v", err)
 	}
 	if err := w.RegisterWorkflow("OrderCharge", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout: 30 * time.Second,
 		})
 		result, err := workflow.ExecuteActivity(ctx2, "ChargeCard", input).Get(wctx)
@@ -112,7 +112,7 @@ func TestConformance_M31_activity(t *testing.T) {
 		}
 	})
 
-	handle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "charge-1", TaskQueue: "activity-queue", WorkflowType: "OrderCharge",
 		Args: []any{"42"}, RequestID: "charge-req-1",
 	})
@@ -178,7 +178,7 @@ func TestConformance_M31_activity(t *testing.T) {
 	}
 	replayer := worker.NewWorkflowReplayer()
 	if err := replayer.RegisterWorkflow("OrderCharge", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout: 30 * time.Second,
 		})
 		result, err := workflow.ExecuteActivity(ctx2, "ChargeCard", input).Get(wctx)
@@ -194,7 +194,7 @@ func TestConformance_M31_activity(t *testing.T) {
 	}
 	changed := worker.NewWorkflowReplayer()
 	if err := changed.RegisterWorkflow("OrderCharge", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout: 30 * time.Second,
 		})
 		_, err := workflow.ExecuteActivity(ctx2, "WrongType", input).Get(wctx)
@@ -214,7 +214,7 @@ func TestConformance_M31_activity(t *testing.T) {
 		t.Fatalf("manual worker New: %v", err)
 	}
 	if err := mw.RegisterWorkflow("ManualCharge", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout: 30 * time.Second,
 		})
 		result, err := workflow.ExecuteActivity(ctx2, "ManualAct", input).Get(wctx)
@@ -235,7 +235,7 @@ func TestConformance_M31_activity(t *testing.T) {
 			t.Error("manual worker did not stop")
 		}
 	})
-	manualHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	manualHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "manual-1", TaskQueue: "manual-queue", WorkflowType: "ManualCharge",
 		Args: []any{"x"}, RequestID: "manual-req-1",
 	})
@@ -284,7 +284,7 @@ func TestConformance_M31_activity(t *testing.T) {
 	// Duplicate activity ID rejected; scheduling does not
 	// reschedule a workflow task (the activity completion
 	// drives the next task).
-	if _, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	if _, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "dup-1", TaskQueue: "dup-queue", WorkflowType: "OrderCharge",
 		Args: []any{"y"}, RequestID: "dup-req-1",
 	}); err != nil {
@@ -325,7 +325,7 @@ func TestConformance_M31_activity(t *testing.T) {
 		t.Fatalf("crash worker1 New: %v", err)
 	}
 	if err := cw1.RegisterWorkflow("CrashCharge", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout: time.Second,
 			RetryPolicy:         &workflow.RetryPolicy{InitialInterval: 100 * time.Millisecond, MaximumAttempts: 5},
 		})
@@ -349,7 +349,7 @@ func TestConformance_M31_activity(t *testing.T) {
 	}
 	cw1Done := make(chan error, 1)
 	go func() { cw1Done <- cw1.Run(ctx) }()
-	crashHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	crashHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "crash-1", TaskQueue: "crash-queue", WorkflowType: "CrashCharge",
 		Args: []any{"z"}, RequestID: "crash-req-1",
 	})
@@ -367,7 +367,7 @@ func TestConformance_M31_activity(t *testing.T) {
 		t.Fatalf("crash worker2 New: %v", err)
 	}
 	if err := cw2.RegisterWorkflow("CrashCharge", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout: time.Second,
 			RetryPolicy:         &workflow.RetryPolicy{InitialInterval: 100 * time.Millisecond, MaximumAttempts: 5},
 		})

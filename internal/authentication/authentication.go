@@ -88,7 +88,7 @@ type StoredKey struct {
 }
 
 // HasSystemRole reports whether the key scopes to every namespace.
-func (k Key) HasSystemRole() bool {
+func (k *Key) HasSystemRole() bool {
 	return slices.Contains(k.Namespaces, SystemNamespace)
 }
 
@@ -104,7 +104,7 @@ const (
 // System-scoped keys allow every namespace; empty scope means all
 // namespaces (section 6 api_keys.namespaces default). Role hierarchy:
 // admin > operator > writer > reader; worker matches only worker.
-func (k Key) Allows(namespace, role string) bool {
+func (k *Key) Allows(namespace, role string) bool {
 	rank := map[string]int{
 		RoleReader: RankReader, RoleWriter: RankWriter, RoleOperator: RankOperator, RoleAdmin: RankAdmin,
 	}
@@ -183,7 +183,7 @@ func (s *Service) Mint(ctx context.Context, req MintRequest) (Key, string, error
 		return Key{}, "", fmt.Errorf("authentication: mint key: %w", err)
 	}
 	plaintext := base64.RawURLEncoding.EncodeToString(raw)
-	key, err := s.Store(ctx, MintPlaintextRequest{
+	key, err := s.Store(ctx, &MintPlaintextRequest{
 		Name: req.Name, Role: req.Role, Namespaces: req.Namespaces,
 		Plaintext: plaintext, TTLSeconds: req.TTLSeconds,
 	})
@@ -195,7 +195,7 @@ func (s *Service) Mint(ctx context.Context, req MintRequest) (Key, string, error
 
 // MintWithPlaintext stores a caller-supplied plaintext key. The
 // plaintext is hashed immediately and never stored.
-func (s *Service) MintWithPlaintext(ctx context.Context, req MintPlaintextRequest) (Key, string, error) {
+func (s *Service) MintWithPlaintext(ctx context.Context, req *MintPlaintextRequest) (Key, string, error) {
 	if ctx == nil {
 		return Key{}, "", ErrNilContext
 	}
@@ -214,7 +214,7 @@ func (s *Service) MintWithPlaintext(ctx context.Context, req MintPlaintextReques
 
 // Store hashes the request plaintext and inserts the row; expiry
 // derives from the transaction timestamp (section 18.6).
-func (s *Service) Store(ctx context.Context, req MintPlaintextRequest) (Key, error) {
+func (s *Service) Store(ctx context.Context, req *MintPlaintextRequest) (Key, error) {
 	prefix := req.Plaintext
 	if len(prefix) > MaxPrefixLen {
 		prefix = prefix[:8]
@@ -226,7 +226,7 @@ func (s *Service) Store(ctx context.Context, req MintPlaintextRequest) (Key, err
 			at := txn.Now().Add(time.Duration(req.TTLSeconds) * time.Second)
 			expiresAt = &at
 		}
-		return txn.InsertKey(ctx, StoredKey{
+		return txn.InsertKey(ctx, &StoredKey{
 			ID: newID, Name: req.Name, KeyHash: HashKey(req.Plaintext), Prefix: prefix,
 			Role: req.Role, Namespaces: req.Namespaces, ExpiresAt: expiresAt,
 			CreatedAt: txn.Now(),

@@ -37,7 +37,7 @@ func TestConformance_N01_namespaces(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
-	server, err := bootstrap.NewServer(ctx, cfg)
+	server, err := bootstrap.NewServer(ctx, &cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestConformance_N01_namespaces(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
-	found := slices.ContainsFunc(list, func(n administration.Namespace) bool { return n.Name == name })
+	found := slices.ContainsFunc(list, func(n *administration.Namespace) bool { return n.Name == name })
 	if !found {
 		t.Error("namespace missing from list")
 	}
@@ -121,7 +121,7 @@ func TestConformance_N01_namespaces(t *testing.T) {
 	}
 	engine := server.Engine()
 	runID := uuid.NewV7()
-	if _, err := engine.StartWorkflow(ctx, execution.StartRequest{
+	if _, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID: id, Namespace: name, WorkflowID: strings.Repeat("w", 1),
 		WorkflowType: "T", TaskQueue: "q", RunID: runID, Input: []byte("{}"),
 	}); err != nil {

@@ -20,8 +20,8 @@ import (
 func (s *Service) ResolveActivityFailure(
 	ctx context.Context,
 	txn Tx,
-	row Execution,
-	mutable MutableState,
+	row *Execution,
+	mutable *MutableState,
 	act *ActivityState,
 	key string,
 	failure jsontext.Value,
@@ -79,7 +79,7 @@ func (s *Service) ResolveActivityFailure(
 			return false, fmt.Errorf("execution: delete attempt timer: %w", err)
 		}
 	}
-	if err := txn.InsertQueueTask(ctx, QueueTask{
+	if err := txn.InsertQueueTask(ctx, &QueueTask{
 		NamespaceID: row.NamespaceID, Queue: act.TaskQueue, Kind: KindActivity,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: act.ScheduledEventID, Attempt: act.Attempt,
@@ -88,7 +88,7 @@ func (s *Service) ResolveActivityFailure(
 	}); err != nil {
 		return false, err
 	}
-	if err := txn.RecordQueueEvent(ctx, QueueEvent{
+	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: act.TaskQueue, Kind: KindActivity,
 		Event: QueueEventAdd, At: now,
 	}); err != nil {
@@ -101,7 +101,7 @@ func (s *Service) ResolveActivityFailure(
 	previousVersion := row.DBVersion
 	row.DBVersion++
 	row.MutableState = encoded
-	if err := txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
+	if err := txn.UpdateExecution(ctx, &Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
 		return false, err
 	}
 	if err := txn.NotifyTasks(ctx, act.TaskQueue); err != nil {

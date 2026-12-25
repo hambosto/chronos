@@ -55,7 +55,7 @@ func (s *Service) DescribeTaskQueue(ctx context.Context, req DescribeQueueReques
 		key := QueueStatsKey{
 			NamespaceID: req.NamespaceID, Queue: req.Queue, Kind: req.Kind, At: now,
 		}
-		pollers, err := txn.ListPollers(ctx, PollerKey{
+		pollers, err := txn.ListPollers(ctx, &PollerKey{
 			NamespaceID: req.NamespaceID, Queue: req.Queue, Kind: req.Kind,
 			Identity: "", At: now,
 		})
@@ -111,7 +111,7 @@ func (s *Service) DescribeTaskQueue(ctx context.Context, req DescribeQueueReques
 // its own transaction (Q02). Poll records before waiting and
 // after claiming, so describe's last-poll/last-access are fresh
 // regardless of delivery.
-func (s *Service) RecordPoller(ctx context.Context, req PollerKey) error {
+func (s *Service) RecordPoller(ctx context.Context, req *PollerKey) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}

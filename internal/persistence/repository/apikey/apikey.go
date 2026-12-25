@@ -29,8 +29,8 @@ func New(q *query.Queries) Repository {
 }
 
 // Insert stores one API key row (hash + prefix only, never plaintext).
-func (r Repository) Insert(ctx context.Context, params query.InsertAPIKeyParams) error {
-	if err := r.q.InsertAPIKey(ctx, params); err != nil {
+func (r Repository) Insert(ctx context.Context, params *query.InsertAPIKeyParams) error {
+	if err := r.q.InsertAPIKey(ctx, *params); err != nil {
 		return fmt.Errorf("apikey: insert: %w", err)
 	}
 	return nil

@@ -78,19 +78,20 @@ type CompleteQueryRequest struct {
 // otherwise it buffers the single allowed query until the
 // next claimed task carries it. Queries never append query
 // events and carry no principal.
-func (s *Service) QueryWorkflow(ctx context.Context, req QueryRequest) (QueryOutcome, error) {
+func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOutcome, error) {
 	if ctx == nil {
 		return QueryOutcome{}, persistence.ErrNilContext
 	}
 	if req.Type == "" || req.QueryID == "" {
 		return QueryOutcome{}, ErrInvalidQuery
 	}
+	limits := settings.Defaults()
 	for _, text := range []string{req.Type, req.WorkflowID} {
-		if verdict := settings.Defaults().CheckIdentifier(len(text)); verdict.Level == settings.LevelError {
+		if verdict := limits.CheckIdentifier(len(text)); verdict.Level == settings.LevelError {
 			return QueryOutcome{}, fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 		}
 	}
-	if verdict := settings.Defaults().CheckPayload(int64(len(req.Input))); verdict.Level == settings.LevelError {
+	if verdict := limits.CheckPayload(int64(len(req.Input))); verdict.Level == settings.LevelError {
 		return QueryOutcome{}, fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 	}
 	waiter, err := s.RegisterQueryWaiter(req.QueryID)
@@ -100,7 +101,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, req QueryRequest) (QueryOut
 	defer s.UnregisterQueryWaiter(req.QueryID)
 	var direct *QueryOutcome
 	err = s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
-		row, err := s.SignalTarget(ctx, txn, SignalRequest{
+		row, err := s.SignalTarget(ctx, txn, &SignalRequest{
 			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
 		})
 		if err != nil {
@@ -136,7 +137,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, req QueryRequest) (QueryOut
 			// through a phantom queue row (no lifecycle
 			// events append, section 7.6).
 			mutable.BufferedQuery = buffered
-			if err := txn.InsertQueueTask(ctx, QueueTask{
+			if err := txn.InsertQueueTask(ctx, &QueueTask{
 				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 				WorkflowID: row.WorkflowID, RunID: row.RunID,
 				ScheduledEventID: row.NextEventID, Attempt: 1,
@@ -144,13 +145,13 @@ func (s *Service) QueryWorkflow(ctx context.Context, req QueryRequest) (QueryOut
 			}); err != nil {
 				return err
 			}
-			if err := txn.RecordQueueEvent(ctx, QueueEvent{
+			if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 				Event: QueueEventAdd, At: now,
 			}); err != nil {
 				return err
 			}
-			if err := s.PersistQueryBuffer(ctx, txn, row, mutable); err != nil {
+			if err := s.PersistQueryBuffer(ctx, txn, &row, &mutable); err != nil {
 				return err
 			}
 			return txn.NotifyTasks(ctx, row.TaskQueue)
@@ -171,7 +172,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, req QueryRequest) (QueryOut
 			}
 			scheduledEvent = &event
 			mutable.AppendEventRef(row.NextEventID, EventWorkflowTaskScheduled)
-			if err := txn.InsertQueueTask(ctx, QueueTask{
+			if err := txn.InsertQueueTask(ctx, &QueueTask{
 				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 				WorkflowID: row.WorkflowID, RunID: row.RunID,
 				ScheduledEventID: row.NextEventID, Attempt: 1,
@@ -179,7 +180,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, req QueryRequest) (QueryOut
 			}); err != nil {
 				return err
 			}
-			if err := txn.RecordQueueEvent(ctx, QueueEvent{
+			if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 				Event: QueueEventAdd, At: now,
 			}); err != nil {
@@ -194,7 +195,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, req QueryRequest) (QueryOut
 			row.HistoryLength++
 			row.HistoryBytes += 2
 		}
-		if err := s.PersistQueryBuffer(ctx, txn, row, mutable); err != nil {
+		if err := s.PersistQueryBuffer(ctx, txn, &row, &mutable); err != nil {
 			return err
 		}
 		if scheduledEvent != nil {
@@ -224,7 +225,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, req QueryRequest) (QueryOut
 		// later query is not stuck behind it. Cleanup is
 		// best-effort; the caller sees its own ctx error.
 		if cleanupErr := s.persistence.Transact(context.WithoutCancel(ctx), func(ctx context.Context, txn Tx) error {
-			row, err := s.SignalTarget(ctx, txn, SignalRequest{
+			row, err := s.SignalTarget(ctx, txn, &SignalRequest{
 				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
 			})
 			if err != nil {
@@ -238,7 +239,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, req QueryRequest) (QueryOut
 				return nil
 			}
 			mutable.BufferedQuery = nil
-			return s.PersistQueryBuffer(ctx, txn, row, mutable)
+			return s.PersistQueryBuffer(ctx, txn, &row, &mutable)
 		}); cleanupErr != nil {
 			return QueryOutcome{}, ctx.Err()
 		}
@@ -249,7 +250,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, req QueryRequest) (QueryOut
 // CompleteQueryTask records one worker query answer and wakes
 // the waiting caller (section 7.6). It writes no history
 // event and attributes no principal.
-func (s *Service) CompleteQueryTask(ctx context.Context, req CompleteQueryRequest) error {
+func (s *Service) CompleteQueryTask(ctx context.Context, req *CompleteQueryRequest) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
@@ -275,7 +276,7 @@ func (s *Service) CompleteQueryTask(ctx context.Context, req CompleteQueryReques
 			return ErrQueryNotFound
 		}
 		mutable.BufferedQuery = nil
-		return s.PersistQueryBuffer(ctx, txn, row, mutable)
+		return s.PersistQueryBuffer(ctx, txn, &row, &mutable)
 	})
 	if err != nil {
 		return err
@@ -327,7 +328,7 @@ func (s *Service) WakeQuery(queryID string, outcome QueryOutcome) {
 // PersistQueryBuffer CAS-writes mutable state after a query
 // buffer mutation inside the caller's transaction, tracking
 // the in-flight task's db_version like buffered events do.
-func (s *Service) PersistQueryBuffer(ctx context.Context, txn Tx, row Execution, mutable MutableState) error {
+func (s *Service) PersistQueryBuffer(ctx context.Context, txn Tx, row *Execution, mutable *MutableState) error {
 	previousVersion := row.DBVersion
 	row.DBVersion++
 	if mutable.WorkflowTask != nil {
@@ -338,5 +339,5 @@ func (s *Service) PersistQueryBuffer(ctx context.Context, txn Tx, row Execution,
 		return err
 	}
 	row.MutableState = encoded
-	return txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion})
+	return txn.UpdateExecution(ctx, &Write{Row: row, ExpectedDBVersion: previousVersion})
 }

@@ -26,39 +26,39 @@ func TestCancelActivityValidation(t *testing.T) {
 		{
 			name: "cancel open by scheduled ok",
 			run: func() error {
-				return svc.ValidateCancelActivity(execution.CancelAttributes{ScheduledEventID: 7}, open, map[string]bool{})
+				return svc.ValidateCancelActivity(execution.CancelAttributes{ScheduledEventID: 7}, &open, map[string]bool{})
 			},
 		},
 		{
 			name: "cancel open by activity id ok",
 			run: func() error {
-				return svc.ValidateCancelActivity(execution.CancelAttributes{ActivityID: "a1"}, open, map[string]bool{})
+				return svc.ValidateCancelActivity(execution.CancelAttributes{ActivityID: "a1"}, &open, map[string]bool{})
 			},
 		},
 		{
 			name: "cancel same-batch schedule ok",
 			run: func() error {
-				return svc.ValidateCancelActivity(execution.CancelAttributes{ActivityID: "a2"}, open, map[string]bool{"a2": true})
+				return svc.ValidateCancelActivity(execution.CancelAttributes{ActivityID: "a2"}, &open, map[string]bool{"a2": true})
 			},
 		},
 		{
 			name: "cancel unknown scheduled and id",
 			run: func() error {
-				return svc.ValidateCancelActivity(execution.CancelAttributes{ScheduledEventID: 99, ActivityID: MissingID}, open, map[string]bool{})
+				return svc.ValidateCancelActivity(execution.CancelAttributes{ScheduledEventID: 99, ActivityID: MissingID}, &open, map[string]bool{})
 			},
 			wantErr: true,
 		},
 		{
 			name: "cancel unknown activity id",
 			run: func() error {
-				return svc.ValidateCancelActivity(execution.CancelAttributes{ActivityID: MissingID}, open, map[string]bool{"a2": true})
+				return svc.ValidateCancelActivity(execution.CancelAttributes{ActivityID: MissingID}, &open, map[string]bool{"a2": true})
 			},
 			wantErr: true,
 		},
 		{
 			name: "cancel no target",
 			run: func() error {
-				return svc.ValidateCancelActivity(execution.CancelAttributes{}, open, map[string]bool{})
+				return svc.ValidateCancelActivity(execution.CancelAttributes{}, &open, map[string]bool{})
 			},
 			wantErr: true,
 		},

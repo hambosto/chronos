@@ -36,6 +36,6 @@ type ServerConfig struct {
 // HasRole reports whether the role is enabled. The literal "all" enables
 // every role and is accepted here so hand-built configs validate the same
 // way loaded ones do.
-func (s ServerConfig) HasRole(role string) bool {
+func (s *ServerConfig) HasRole(role string) bool {
 	return slices.Contains(s.Services, RoleAllServices) || slices.Contains(s.Services, role)
 }

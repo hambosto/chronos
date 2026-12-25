@@ -20,8 +20,8 @@ import (
 // adapter boundary (section 18.2).
 
 // InsertKey stores one API key row (hash + prefix only, never plaintext).
-func (r Repositories) InsertKey(ctx context.Context, in authentication.StoredKey) error {
-	return r.APIKeys.Insert(ctx, query.InsertAPIKeyParams{
+func (r Repositories) InsertKey(ctx context.Context, in *authentication.StoredKey) error {
+	return r.APIKeys.Insert(ctx, &query.InsertAPIKeyParams{
 		ID: in.ID, Name: in.Name, KeyHash: in.KeyHash, Prefix: in.Prefix,
 		Role: in.Role, Namespaces: in.Namespaces, ExpiresAt: in.ExpiresAt,
 		CreatedAt: in.CreatedAt, RevokedAt: in.RevokedAt,
@@ -40,7 +40,7 @@ func (r Repositories) KeyByHash(ctx context.Context, hash string) (authenticatio
 		}
 		return authentication.StoredKey{}, fmt.Errorf("repository: key by hash: %w", err)
 	}
-	return r.StoredKey(row), nil
+	return r.StoredKey(&row), nil
 }
 
 // Keys returns key rows newest-first, capped at limit.
@@ -51,7 +51,7 @@ func (r Repositories) Keys(ctx context.Context, limit int32) ([]authentication.S
 	}
 	out := make([]authentication.StoredKey, 0, len(rows))
 	for i := range rows {
-		out = append(out, r.StoredKey(rows[i]))
+		out = append(out, r.StoredKey(&rows[i]))
 	}
 	return out, nil
 }
@@ -68,7 +68,7 @@ func (r Repositories) RevokeKey(ctx context.Context, name string, at time.Time) 
 }
 
 // StoredKey converts one generated api_keys row at the adapter boundary.
-func (r Repositories) StoredKey(row query.ApiKey) authentication.StoredKey {
+func (r Repositories) StoredKey(row *query.ApiKey) authentication.StoredKey {
 	return authentication.StoredKey{
 		ID: row.ID, Name: row.Name, KeyHash: row.KeyHash, Prefix: row.Prefix,
 		Role: row.Role, Namespaces: row.Namespaces, ExpiresAt: row.ExpiresAt,

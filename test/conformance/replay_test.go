@@ -61,7 +61,7 @@ func TestConformance_W03_T05_replay(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	cl, err := sdkclient.New(sdkclient.Options{
+	cl, err := sdkclient.New(&sdkclient.Options{
 		Host: addr, Namespace: nsName, APIKey: plaintext, Identity: "replay-test",
 	})
 	if err != nil {
@@ -88,7 +88,7 @@ func TestConformance_W03_T05_replay(t *testing.T) {
 			t.Error("worker did not stop")
 		}
 	}()
-	handle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "hello-replay", TaskQueue: "replay-queue", WorkflowType: "Hello",
 		Args: []any{"world"}, RequestID: "hello-replay-req",
 	})

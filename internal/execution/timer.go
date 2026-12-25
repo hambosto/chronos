@@ -47,7 +47,7 @@ type TimerAttributes struct {
 // TimerAttributes decodes one StartTimer command's attributes
 // from its Result payload (method on Command so the decode
 // rule lives with the command type, section 18.2).
-func (c Command) TimerAttributes() (TimerAttributes, error) {
+func (c *Command) TimerAttributes() (TimerAttributes, error) {
 	var attrs TimerAttributes
 	if len(c.Result) == 0 {
 		return attrs, fmt.Errorf("execution: %w: empty StartTimer attributes", ErrInvalidCommand)
@@ -67,7 +67,7 @@ type TimerCancelAttributes struct {
 // TimerCancelAttributes decodes one CancelTimer command's
 // attributes from its Result payload (method on Command so
 // the decode rule lives with the command type).
-func (c Command) TimerCancelAttributes() (TimerCancelAttributes, error) {
+func (c *Command) TimerCancelAttributes() (TimerCancelAttributes, error) {
 	var attrs TimerCancelAttributes
 	if len(c.Result) == 0 {
 		return attrs, fmt.Errorf("execution: %w: empty CancelTimer attributes", ErrInvalidCommand)

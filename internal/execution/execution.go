@@ -100,7 +100,7 @@ func New(persist Persistence) *Service {
 // (task timeout 0 means 10s, over 120s rejected; run timeout
 // defaults to the execution timeout), payload and identifier
 // limits. Idempotent: StartInTx re-normalizes its input.
-func (s *Service) NormalizeStart(req StartRequest) (StartRequest, error) {
+func (s *Service) NormalizeStart(req *StartRequest) (StartRequest, error) {
 	if req.RunID == (uuid.UUID{}) {
 		return StartRequest{}, ErrRunIDRequired
 	}
@@ -116,11 +116,12 @@ func (s *Service) NormalizeStart(req StartRequest) (StartRequest, error) {
 	default:
 		return StartRequest{}, ErrInvalidPolicy
 	}
-	if verdict := settings.Defaults().CheckPayload(int64(len(req.Input))); verdict.Level == settings.LevelError {
+	limits := settings.Defaults()
+	if verdict := limits.CheckPayload(int64(len(req.Input))); verdict.Level == settings.LevelError {
 		return StartRequest{}, fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 	}
 	for _, id := range []string{req.WorkflowID, req.WorkflowType, req.TaskQueue, req.Identity, req.RequestID} {
-		if verdict := settings.Defaults().CheckIdentifier(len(id)); verdict.Level == settings.LevelError {
+		if verdict := limits.CheckIdentifier(len(id)); verdict.Level == settings.LevelError {
 			return StartRequest{}, fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 		}
 	}
@@ -150,12 +151,12 @@ func (s *Service) NormalizeStart(req StartRequest) (StartRequest, error) {
 	}
 	req.TaskTimeoutSeconds = int64(taskTimeout)
 	req.RunTimeoutSeconds = int64(runTimeout)
-	return req, nil
+	return *req, nil
 }
 
 // StartWorkflow runs the one-transaction start (section 7.1) by
 // delegating to StartInTx inside its own transaction.
-func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUID, error) {
+func (s *Service) StartWorkflow(ctx context.Context, req *StartRequest) (uuid.UUID, error) {
 	if ctx == nil {
 		return uuid.UUID{}, persistence.ErrNilContext
 	}
@@ -188,13 +189,13 @@ func (s *Service) StartWorkflow(ctx context.Context, req StartRequest) (uuid.UUI
 // in-transaction pg_notify wakeup delivered at commit. Shared
 // by StartWorkflow and SignalOrStartWorkflow (DECISIONS
 // section 73(3): one transaction start-if-absent + signal).
-func (s *Service) StartInTx(ctx context.Context, txn Tx, req StartRequest) (uuid.UUID, error) {
+func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uuid.UUID, error) {
 	var result uuid.UUID
 	normalized, err := s.NormalizeStart(req)
 	if err != nil {
 		return uuid.UUID{}, err
 	}
-	req = normalized
+	req = &normalized
 	execTimeout, convErr := safecast.Convert[int32](req.ExecutionTimeoutSeconds)
 	if convErr != nil {
 		return uuid.UUID{}, fmt.Errorf("execution: execution timeout: %w", ErrInvalidPolicy)
@@ -236,7 +237,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req StartRequest) (uuid
 		// ID even when no current row exists yet: the claim insert
 		// waits on a concurrent winner's transaction, then the lock
 		// reads the authoritative pointer.
-		if err := txn.ClaimCurrent(ctx, Current{
+		if err := txn.ClaimCurrent(ctx, &Current{
 			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
 			State: StateRunning, Status: StatusRunning,
 		}); err != nil {
@@ -281,7 +282,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req StartRequest) (uuid
 					req.ConflictPolicy == ConflictTerminateExisting
 				switch {
 				case terminate:
-					if err := s.Terminate(ctx, txn, TerminateRequest{
+					if err := s.Terminate(ctx, txn, &TerminateRequest{
 						Execution: currentExec, Status: StatusTerminated, Reason: "replaced by start",
 					}); err != nil {
 						return err
@@ -346,7 +347,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req StartRequest) (uuid
 			return fmt.Errorf("execution: started data: %w", err)
 		}
 		startAnnotations := maps.Clone(req.Annotations)
-		mutableJSON, err := MutableState{
+		seedMutable := MutableState{
 			RequestID:   req.RequestID,
 			Input:       jsontext.Value(req.Input),
 			Identity:    req.Identity,
@@ -356,7 +357,8 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req StartRequest) (uuid
 				{ID: StartedEventID, Type: EventExecutionStarted},
 				{ID: ScheduledEventID, Type: EventWorkflowTaskScheduled},
 			},
-		}.Encode()
+		}
+		mutableJSON, err := seedMutable.Encode()
 		if err != nil {
 			return err
 		}
@@ -369,7 +371,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req StartRequest) (uuid
 			runTimeoutPtr = &runTimeout
 		}
 		now := txn.Now()
-		if err := txn.InsertExecution(ctx, Execution{
+		if err := txn.InsertExecution(ctx, &Execution{
 			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
 			Kind: KindWorkflow, WorkflowType: req.WorkflowType, TaskQueue: req.TaskQueue,
 			State: StateRunning, Status: StatusRunning, Paused: false,
@@ -382,7 +384,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req StartRequest) (uuid
 		}); err != nil {
 			return err
 		}
-		if err := txn.UpsertCurrent(ctx, Current{
+		if err := txn.UpsertCurrent(ctx, &Current{
 			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
 			State: StateRunning, Status: StatusRunning,
 		}); err != nil {
@@ -400,21 +402,21 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req StartRequest) (uuid
 		}); err != nil {
 			return err
 		}
-		if err := txn.InsertQueueTask(ctx, QueueTask{
+		if err := txn.InsertQueueTask(ctx, &QueueTask{
 			NamespaceID: req.NamespaceID, Queue: req.TaskQueue, Kind: KindWorkflow,
 			WorkflowID: req.WorkflowID, RunID: req.RunID, ScheduledEventID: ScheduledEventID,
 			Attempt: 1, Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
 		}); err != nil {
 			return err
 		}
-		if err := txn.RecordQueueEvent(ctx, QueueEvent{
+		if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 			NamespaceID: req.NamespaceID, Queue: req.TaskQueue, Kind: KindWorkflow,
 			Event: QueueEventAdd, At: now,
 		}); err != nil {
 			return err
 		}
 		if execTimeout > 0 {
-			if err := txn.InsertTimer(ctx, Timer{
+			if err := txn.InsertTimer(ctx, &Timer{
 				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
 				Kind:   TimerExecutionTimeout,
 				FireAt: now.Add(time.Duration(execTimeout) * time.Second), Version: 0,
@@ -423,7 +425,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req StartRequest) (uuid
 			}
 		}
 		if runTimeout > 0 {
-			if err := txn.InsertTimer(ctx, Timer{
+			if err := txn.InsertTimer(ctx, &Timer{
 				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
 				Kind:   TimerRunTimeout,
 				FireAt: now.Add(time.Duration(runTimeout) * time.Second), Version: 0,
@@ -434,7 +436,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req StartRequest) (uuid
 		historyLength := int64(ScheduledHistoryLength)
 		historySize := historyBytes
 		transitions := int64(1)
-		if err := txn.InsertCatalog(ctx, Catalog{
+		if err := txn.InsertCatalog(ctx, &Catalog{
 			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
 			Kind: KindWorkflow, WorkflowType: req.WorkflowType,
 			Status: StatusRunning, TaskQueue: req.TaskQueue, Paused: false,

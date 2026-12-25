@@ -18,8 +18,8 @@ import (
 func (s *Service) ApplyTimerFired(
 	ctx context.Context,
 	txn Tx,
-	row Execution,
-	mutable MutableState,
+	row *Execution,
+	mutable *MutableState,
 	timer *TimerState,
 	key string,
 ) error {
@@ -47,7 +47,7 @@ func (s *Service) ApplyTimerFired(
 			return err
 		}
 		row.MutableState = encoded
-		return txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion})
+		return txn.UpdateExecution(ctx, &Write{Row: row, ExpectedDBVersion: previousVersion})
 	}
 	firedID := row.NextEventID
 	workflowScheduledID := firedID + 1
@@ -69,7 +69,7 @@ func (s *Service) ApplyTimerFired(
 	row.HistoryLength += 2
 	row.HistoryBytes += int64(len(data)) + EmptyEventBytes
 	nextID := workflowScheduledID + 1
-	if err := txn.InsertQueueTask(ctx, QueueTask{
+	if err := txn.InsertQueueTask(ctx, &QueueTask{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: workflowScheduledID, Attempt: 1,
@@ -77,7 +77,7 @@ func (s *Service) ApplyTimerFired(
 	}); err != nil {
 		return err
 	}
-	if err := txn.RecordQueueEvent(ctx, QueueEvent{
+	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		Event: QueueEventAdd, At: now,
 	}); err != nil {
@@ -89,7 +89,7 @@ func (s *Service) ApplyTimerFired(
 	}
 	row.NextEventID = nextID
 	row.MutableState = encoded
-	if err := txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
+	if err := txn.UpdateExecution(ctx, &Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
 		return err
 	}
 	if err := s.SyncCatalog(ctx, txn, CatalogKey{

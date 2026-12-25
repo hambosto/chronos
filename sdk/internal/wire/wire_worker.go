@@ -245,7 +245,7 @@ type ActivityByIDRequest struct {
 }
 
 // CompleteActivityByID completes one activity by ID.
-func (w *Wire) CompleteActivityByID(ctx context.Context, req ActivityByIDRequest) error {
+func (w *Wire) CompleteActivityByID(ctx context.Context, req *ActivityByIDRequest) error {
 	_, workerClient := w.Clients()
 	_, err := workerClient.CompleteActivityById(ctx, &chronos.CompleteActivityByIdRequest{
 		Namespace:  req.Namespace,
@@ -261,7 +261,7 @@ func (w *Wire) CompleteActivityByID(ctx context.Context, req ActivityByIDRequest
 }
 
 // FailActivityByID fails one activity by ID.
-func (w *Wire) FailActivityByID(ctx context.Context, req ActivityByIDRequest) error {
+func (w *Wire) FailActivityByID(ctx context.Context, req *ActivityByIDRequest) error {
 	_, workerClient := w.Clients()
 	_, err := workerClient.FailActivityById(ctx, &chronos.FailActivityByIdRequest{
 		Namespace:  req.Namespace,

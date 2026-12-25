@@ -85,13 +85,13 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 		if !ok {
 			return errWrongTx
 		}
-		if err := repos.Namespaces.Insert(ctx, namespace.InsertParams{
+		if err := repos.Namespaces.Insert(ctx, &namespace.InsertParams{
 			ID: nsID, Name: "ns-" + nsID.String(), RetentionSeconds: 259200,
 			CreatedAt: repos.Now(),
 		}); err != nil {
 			return err
 		}
-		return repos.Executions.InsertRow(ctx, execution.Execution{
+		return repos.Executions.InsertRow(ctx, &execution.Execution{
 			NamespaceID: nsID, WorkflowID: "wf", RunID: runID, Kind: "workflow",
 			WorkflowType: "T", TaskQueue: "q", State: StateRunning, Status: StateRunning,
 			Paused: false, NextEventID: 1, DBVersion: 0, TaskTimeoutS: 10,
@@ -103,10 +103,10 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const workers = 20
+	const Workers = 20
 	var succeeded atomic.Int64
 	var waitGroup sync.WaitGroup
-	for range workers {
+	for range Workers {
 		waitGroup.Go(func() {
 			for range 100 {
 				err := bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
@@ -119,8 +119,8 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 						return err
 					}
 					row.DBVersion++
-					return repos.UpdateExecution(ctx, execution.Write{
-						Row: row, ExpectedDBVersion: row.DBVersion - 1,
+					return repos.UpdateExecution(ctx, &execution.Write{
+						Row: &row, ExpectedDBVersion: row.DBVersion - 1,
 					})
 				})
 				if err == nil {
@@ -136,8 +136,8 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 		})
 	}
 	waitGroup.Wait()
-	if got := succeeded.Load(); got != workers {
-		t.Errorf("succeeded = %d, want %d", got, workers)
+	if got := succeeded.Load(); got != Workers {
+		t.Errorf("succeeded = %d, want %d", got, Workers)
 	}
 	var finalVersion int64
 	err = bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
@@ -155,7 +155,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if finalVersion != workers {
-		t.Errorf("db_version = %d, want %d (lost update)", finalVersion, workers)
+	if finalVersion != Workers {
+		t.Errorf("db_version = %d, want %d (lost update)", finalVersion, Workers)
 	}
 }

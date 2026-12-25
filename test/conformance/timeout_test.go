@@ -68,7 +68,7 @@ func TestConformance_A02_timeouts(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	cl, err := sdkclient.New(sdkclient.Options{
+	cl, err := sdkclient.New(&sdkclient.Options{
 		Host: addr, Namespace: h.Namespace(), APIKey: h.Plaintext(),
 		Identity: "timeout-test",
 	})
@@ -85,7 +85,7 @@ func TestConformance_A02_timeouts(t *testing.T) {
 		t.Fatalf("sts worker New: %v", err)
 	}
 	if err := stsWorker.RegisterWorkflow("STSTimeout", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			ScheduleToStartTimeout: 300 * time.Millisecond,
 			StartToCloseTimeout:    30 * time.Second,
 		})
@@ -104,7 +104,7 @@ func TestConformance_A02_timeouts(t *testing.T) {
 			t.Error("sts worker did not stop")
 		}
 	})
-	stsHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	stsHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "sts-1", TaskQueue: "sts-queue", WorkflowType: "STSTimeout",
 		Args: []any{"in"}, RequestID: "sts-req-1",
 	})
@@ -162,7 +162,7 @@ func TestConformance_A02_timeouts(t *testing.T) {
 		t.Fatalf("worker New: %v", err)
 	}
 	if err := w.RegisterWorkflow("STCRetry", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout: 500 * time.Millisecond,
 			RetryPolicy: &workflow.RetryPolicy{
 				InitialInterval: 100 * time.Millisecond, MaximumAttempts: 3,
@@ -186,7 +186,7 @@ func TestConformance_A02_timeouts(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := w.RegisterWorkflow("SCTOTimeout", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout:    30 * time.Second,
 			ScheduleToCloseTimeout: 700 * time.Millisecond,
 		})
@@ -203,7 +203,7 @@ func TestConformance_A02_timeouts(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := w.RegisterWorkflow("HBRetry", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout:    30 * time.Second,
 			ScheduleToCloseTimeout: 30 * time.Second,
 			HeartbeatTimeout:       400 * time.Millisecond,
@@ -229,7 +229,7 @@ func TestConformance_A02_timeouts(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := w.RegisterWorkflow("HBExhaust", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout:    30 * time.Second,
 			ScheduleToCloseTimeout: 30 * time.Second,
 			HeartbeatTimeout:       400 * time.Millisecond,
@@ -267,7 +267,7 @@ func TestConformance_A02_timeouts(t *testing.T) {
 	})
 
 	// --- Start-to-close timeout retries, then succeeds.
-	stcHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	stcHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "stc-1", TaskQueue: "timeout-queue", WorkflowType: "STCRetry",
 		Args: []any{"in"}, RequestID: "stc-req-1",
 	})
@@ -288,7 +288,7 @@ func TestConformance_A02_timeouts(t *testing.T) {
 	}
 
 	// --- Schedule-to-close expiry is terminal overall.
-	sctoHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	sctoHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "scto-1", TaskQueue: "timeout-queue", WorkflowType: "SCTOTimeout",
 		Args: []any{"in"}, RequestID: "scto-req-1",
 	})
@@ -339,7 +339,7 @@ func TestConformance_A02_timeouts(t *testing.T) {
 	}
 
 	// --- Heartbeat timeout retries without any heartbeat.
-	hbHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	hbHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "hb-1", TaskQueue: "timeout-queue", WorkflowType: "HBRetry",
 		Args: []any{"in"}, RequestID: "hb-req-1",
 	})
@@ -360,7 +360,7 @@ func TestConformance_A02_timeouts(t *testing.T) {
 	}
 
 	// --- Heartbeat timeout with one attempt: terminal.
-	hbExHandle, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	hbExHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "hbex-1", TaskQueue: "timeout-queue", WorkflowType: "HBExhaust",
 		Args: []any{"in"}, RequestID: "hbex-req-1",
 	})
@@ -409,7 +409,7 @@ func TestConformance_A02_timeouts(t *testing.T) {
 	}
 
 	// --- Validation and start-to-close defaulting (raw RPC).
-	if _, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	if _, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "rawto-1", TaskQueue: "raw-timeout-queue", WorkflowType: "STCRetry",
 		Args: []any{"in"}, RequestID: "rawto-req-1",
 	}); err != nil {
@@ -485,7 +485,7 @@ func TestConformance_A02_timer_restart(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	cl, err := sdkclient.New(sdkclient.Options{
+	cl, err := sdkclient.New(&sdkclient.Options{
 		Host: addr, Namespace: h.Namespace(), APIKey: h.Plaintext(),
 		Identity: "restart-test",
 	})
@@ -498,7 +498,7 @@ func TestConformance_A02_timer_restart(t *testing.T) {
 		t.Fatalf("worker1 New: %v", err)
 	}
 	if err := w1.RegisterWorkflow("RestartCharge", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			ScheduleToStartTimeout: 600 * time.Millisecond,
 			StartToCloseTimeout:    30 * time.Second,
 		})
@@ -509,7 +509,7 @@ func TestConformance_A02_timer_restart(t *testing.T) {
 	}
 	w1Done := make(chan error, 1)
 	go func() { w1Done <- w1.Run(ctx) }()
-	if _, err := cl.ExecuteWorkflow(ctx, sdkclient.WorkflowOptions{
+	if _, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID: "restart-1", TaskQueue: "restart-queue", WorkflowType: "RestartCharge",
 		Args: []any{"in"}, RequestID: "restart-req-1",
 	}); err != nil {
@@ -555,7 +555,7 @@ func TestConformance_A02_timer_restart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server2, err := bootstrap.NewServer(ctx, cfg)
+	server2, err := bootstrap.NewServer(ctx, &cfg)
 	if err != nil {
 		t.Fatalf("server2 New: %v", err)
 	}
@@ -588,7 +588,7 @@ func TestConformance_A02_timer_restart(t *testing.T) {
 		t.Fatalf("worker2 New: %v", err)
 	}
 	if err := w2.RegisterWorkflow("RestartCharge", func(wctx workflow.Context, input any) (any, error) {
-		ctx2 := workflow.WithActivityOptions(wctx, workflow.ActivityOptions{
+		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			ScheduleToStartTimeout: 600 * time.Millisecond,
 			StartToCloseTimeout:    30 * time.Second,
 		})

@@ -36,7 +36,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	// fails UnhandledCommand per §73(3) instead of applying
 	// its commands), then a clean completion's commands apply
 	// in order (I4).
-	runA, err := engine.StartWorkflow(ctx, execution.StartRequest{
+	runA, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-a",
 		WorkflowType: "Order", TaskQueue: "q-a",
 		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-a",
@@ -51,13 +51,13 @@ func TestConformance_M22_complete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("poll q-a: %v", err)
 	}
-	if err := engine.BufferWorkflowTaskEvent(ctx, execution.BufferRequest{
+	if err := engine.BufferWorkflowTaskEvent(ctx, &execution.BufferRequest{
 		NamespaceID: nsID, WorkflowID: "wf-a", RunID: runA,
 		EventType: "Signaled", Data: []byte(`{"name":"first"}`),
 	}); err != nil {
 		t.Fatalf("buffer first: %v", err)
 	}
-	if err := engine.BufferWorkflowTaskEvent(ctx, execution.BufferRequest{
+	if err := engine.BufferWorkflowTaskEvent(ctx, &execution.BufferRequest{
 		NamespaceID: nsID, WorkflowID: "wf-a", RunID: runA,
 		EventType: "Signaled", Data: []byte(`{"name":"second"}`),
 	}); err != nil {
@@ -114,7 +114,7 @@ func TestConformance_M22_complete(t *testing.T) {
 		}
 	}
 	// New signals during the closing retry are BusyWorkflow.
-	if err := engine.SignalWorkflow(ctx, execution.SignalRequest{
+	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
 		NamespaceID: nsID, WorkflowID: "wf-a", Name: "late", Input: []byte(`{}`),
 	}); !errors.Is(err, execution.ErrBusyWorkflow) {
 		t.Errorf("signal during closing retry err = %v, want ErrBusyWorkflow", err)
@@ -174,7 +174,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	// does NOT reschedule (DECISIONS §73(4)): a task parked
 	// on a future event waits until a signal schedules its
 	// next task instead of spinning fresh attempts.
-	runB, err := engine.StartWorkflow(ctx, execution.StartRequest{
+	runB, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-b",
 		WorkflowType: "Order", TaskQueue: "q-b",
 		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-b",
@@ -200,7 +200,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	}); !errors.Is(err, dispatch.ErrPollTimeout) {
 		t.Errorf("poll q-b after empty completion err = %v, want ErrPollTimeout", err)
 	}
-	if err := engine.SignalWorkflow(ctx, execution.SignalRequest{
+	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
 		NamespaceID: nsID, WorkflowID: "wf-b", Name: "wake", Input: []byte(`{}`),
 	}); err != nil {
 		t.Fatalf("signal wf-b wake: %v", err)
@@ -365,7 +365,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	}
 
 	// Buffering with no outstanding task is a precondition error.
-	runC, err := engine.StartWorkflow(ctx, execution.StartRequest{
+	runC, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-c",
 		WorkflowType: "Order", TaskQueue: "q-c",
 		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-c",
@@ -373,7 +373,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("start wf-c: %v", err)
 	}
-	if err := engine.BufferWorkflowTaskEvent(ctx, execution.BufferRequest{
+	if err := engine.BufferWorkflowTaskEvent(ctx, &execution.BufferRequest{
 		NamespaceID: nsID, WorkflowID: "wf-c", RunID: runC,
 		EventType: "Signaled", Data: []byte(`{}`),
 	}); !errors.Is(err, execution.ErrNoWorkflowTask) {

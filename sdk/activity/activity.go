@@ -72,13 +72,13 @@ type Context struct {
 // (worker-runtime wiring). The returned context is canceled
 // with ErrCanceled/ErrPaused when a heartbeat reports those
 // flags (context.Cause exposes the sentinel, section 9.3).
-func NewContext(ctx context.Context, info AttemptInfo, heartbeat HeartbeatFunc, logger *zap.Logger) *Context {
+func NewContext(ctx context.Context, info *AttemptInfo, heartbeat HeartbeatFunc, logger *zap.Logger) *Context {
 	if logger == nil {
 		logger = zap.NewNop()
 	}
 	derived, cancel := context.WithCancelCause(ctx)
 	return &Context{
-		Context: derived, info: info, heartbeat: heartbeat, logger: logger,
+		Context: derived, info: *info, heartbeat: heartbeat, logger: logger,
 		resumeDetails: info.HeartbeatDetails, cancel: cancel,
 	}
 }

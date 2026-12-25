@@ -37,7 +37,7 @@ func TestConformance_Harness_health(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	server, err := bootstrap.NewServer(ctx, cfg)
+	server, err := bootstrap.NewServer(ctx, &cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

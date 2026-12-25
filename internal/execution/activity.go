@@ -10,6 +10,13 @@ import (
 	"time"
 )
 
+// Activity retry/lease defaults (Appendix B).
+const (
+	DefaultLeaseTimeout       = 10 * time.Second
+	DefaultBackoffCoefficient = 2.0
+	MaxIntervalMultiple       = 100
+)
+
 // ErrStaleActivityToken reports an activity task token whose
 // activity identity or attempt no longer matches the locked
 // mutable state: the attempt completed, failed, timed out, or was
@@ -66,13 +73,6 @@ type ActivityState struct {
 // deferral keys on presence, not on materialized values).
 func (a *ActivityState) HasRetryPolicy() bool { return a.RetryPolicy != nil }
 
-// Activity retry/lease defaults (Appendix B).
-const (
-	DefaultLeaseTimeout       = 10 * time.Second
-	DefaultBackoffCoefficient = 2.0
-	MaxIntervalMultiple       = 100
-)
-
 // Lease returns the crash-redelivery lease for one dispatch: the
 // start-to-close timeout (which defaults from schedule-to-close
 // at schedule time, so it is always set on a valid activity).
@@ -127,7 +127,7 @@ type ActivityAttributes struct {
 // ScheduleAttributes decodes one ScheduleActivity command's
 // attributes from its Result payload (method on Command so the
 // decode rule lives with the command type, section 18.2).
-func (c Command) ScheduleAttributes() (ActivityAttributes, error) {
+func (c *Command) ScheduleAttributes() (ActivityAttributes, error) {
 	var attrs ActivityAttributes
 	if len(c.Result) == 0 {
 		return attrs, fmt.Errorf("execution: %w: empty ScheduleActivity attributes", ErrInvalidCommand)
@@ -149,7 +149,7 @@ type CancelAttributes struct {
 // CancelAttributes decodes one RequestCancelActivity
 // command's attributes from its Result payload (method on
 // Command so the decode rule lives with the command type).
-func (c Command) CancelAttributes() (CancelAttributes, error) {
+func (c *Command) CancelAttributes() (CancelAttributes, error) {
 	var attrs CancelAttributes
 	if len(c.Result) == 0 {
 		return attrs, fmt.Errorf("execution: %w: empty RequestCancelActivity attributes", ErrInvalidCommand)

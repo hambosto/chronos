@@ -66,7 +66,7 @@ type Server struct {
 // (CHRONOS_BOOTSTRAP_ADMIN_KEY when set, otherwise minted and printed
 // once to stderr). Both stores are PostgreSQL in the same database
 // (DECISIONS section 21/56/57); the pool below is the only datastore.
-func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
+func NewServer(ctx context.Context, cfg *configuration.Config) (*Server, error) {
 	if ctx == nil {
 		return nil, ErrNilContext
 	}
@@ -138,7 +138,7 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 		metrics:    metricsHandler,
 		server:     cfg.Server,
 	}
-	httpServer, err := gateway.NewServer(gateway.Options{
+	httpServer, err := gateway.NewServer(&gateway.Options{
 		Server: cfg.Server,
 		Logger: logger,
 		Interceptors: []connect.ServerInterceptor{
@@ -172,7 +172,7 @@ func NewLoadedServer(ctx context.Context) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrConfigInvalid, err)
 	}
-	return NewServer(ctx, cfg)
+	return NewServer(ctx, &cfg)
 }
 
 // Grace returns the configured shutdown drain bound
