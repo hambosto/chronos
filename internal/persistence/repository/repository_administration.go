@@ -66,8 +66,8 @@ func (r Repositories) ListNamespaces(ctx context.Context, in administration.List
 		return nil, err
 	}
 	out := make([]administration.Namespace, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, r.Namespace(row))
+	for i := range rows {
+		out = append(out, r.Namespace(rows[i]))
 	}
 	return out, nil
 }

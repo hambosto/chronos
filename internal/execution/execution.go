@@ -91,8 +91,8 @@ type Service struct {
 }
 
 // New constructs the execution service over its persistence port.
-func New(persistence Persistence) *Service {
-	return &Service{persistence: persistence, queryWaiters: map[string]chan QueryOutcome{}, updateWaiters: map[string]chan UpdateOutcome{}}
+func New(persist Persistence) *Service {
+	return &Service{persistence: persist, queryWaiters: map[string]chan QueryOutcome{}, updateWaiters: map[string]chan UpdateOutcome{}}
 }
 
 // NormalizeStart validates one start request and applies its

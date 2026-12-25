@@ -50,8 +50,8 @@ func (r Repositories) Keys(ctx context.Context, limit int32) ([]authentication.S
 		return nil, err
 	}
 	out := make([]authentication.StoredKey, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, r.StoredKey(row))
+	for i := range rows {
+		out = append(out, r.StoredKey(rows[i]))
 	}
 	return out, nil
 }

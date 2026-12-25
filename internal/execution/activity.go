@@ -99,9 +99,9 @@ func (a *ActivityState) TimerPayload() []byte {
 
 // ActivityByScheduled finds the open activity answering one
 // scheduled event, returning its map key for fold updates.
-func (s *MutableState) ActivityByScheduled(ScheduledEventID int64) (*ActivityState, string, bool) {
+func (s *MutableState) ActivityByScheduled(scheduledEventID int64) (*ActivityState, string, bool) {
 	for id, act := range s.Activities {
-		if act.ScheduledEventID == ScheduledEventID {
+		if act.ScheduledEventID == scheduledEventID {
 			return act, id, true
 		}
 	}

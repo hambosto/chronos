@@ -71,8 +71,8 @@ func (r Repositories) LockClosedExecutions(ctx context.Context, in execution.Wor
 		return nil, err
 	}
 	out := make([]execution.Execution, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, r.ExecutionRow(row))
+	for i := range rows {
+		out = append(out, r.ExecutionRow(rows[i]))
 	}
 	return out, nil
 }
@@ -180,8 +180,8 @@ func (r Repositories) RateCounts(ctx context.Context, in execution.QueueStatsKey
 }
 
 // DeleteQueueTaskByScheduled deletes one scheduled workflow queue row.
-func (r Repositories) DeleteQueueTaskByScheduled(ctx context.Context, in execution.Key, ScheduledEventID int64) error {
-	return r.TaskQueues.DeleteByScheduled(ctx, in, ScheduledEventID)
+func (r Repositories) DeleteQueueTaskByScheduled(ctx context.Context, in execution.Key, scheduledEventID int64) error {
+	return r.TaskQueues.DeleteByScheduled(ctx, in, scheduledEventID)
 }
 
 // LeaseActivityTask renews one claimed activity row's lease inside
@@ -192,8 +192,8 @@ func (r Repositories) LeaseActivityTask(ctx context.Context, id int64, attempt i
 
 // DeleteActivityQueueTaskByScheduled deletes one activity queue row
 // by scheduled event inside the transaction (execution surface).
-func (r Repositories) DeleteActivityQueueTaskByScheduled(ctx context.Context, in execution.Key, ScheduledEventID int64) error {
-	return r.TaskQueues.DeleteActivityByScheduled(ctx, in, ScheduledEventID)
+func (r Repositories) DeleteActivityQueueTaskByScheduled(ctx context.Context, in execution.Key, scheduledEventID int64) error {
+	return r.TaskQueues.DeleteActivityByScheduled(ctx, in, scheduledEventID)
 }
 
 // DeleteQueueTasksForRun deletes pending queue tasks for one run.
@@ -225,8 +225,8 @@ func (r Repositories) NextTimerWait(ctx context.Context) (time.Duration, error) 
 
 // DeleteTimerByScheduledKind deletes pending timers of one
 // kind for one scheduled event inside the transaction.
-func (r Repositories) DeleteTimerByScheduledKind(ctx context.Context, in execution.Key, ScheduledEventID int64, kind string) error {
-	return r.TaskQueues.DeleteTimerForScheduledKind(ctx, in.NamespaceID, in.WorkflowID, in.RunID, ScheduledEventID, kind)
+func (r Repositories) DeleteTimerByScheduledKind(ctx context.Context, in execution.Key, scheduledEventID int64, kind string) error {
+	return r.TaskQueues.DeleteTimerForScheduledKind(ctx, in.NamespaceID, in.WorkflowID, in.RunID, scheduledEventID, kind)
 }
 
 // DeleteTimerTask deletes one timer row by id inside the
@@ -237,14 +237,14 @@ func (r Repositories) DeleteTimerTask(ctx context.Context, id int64) error {
 
 // DeleteActivityTimers deletes all pending activity timers for
 // one scheduled activity inside the transaction.
-func (r Repositories) DeleteActivityTimers(ctx context.Context, in execution.Key, ScheduledEventID int64) error {
-	return r.TaskQueues.DeleteTimersForActivity(ctx, in.NamespaceID, in.WorkflowID, in.RunID, ScheduledEventID)
+func (r Repositories) DeleteActivityTimers(ctx context.Context, in execution.Key, scheduledEventID int64) error {
+	return r.TaskQueues.DeleteTimersForActivity(ctx, in.NamespaceID, in.WorkflowID, in.RunID, scheduledEventID)
 }
 
 // DeleteActivityTimerByKind deletes pending timers of one kind
 // for one scheduled activity inside the transaction.
-func (r Repositories) DeleteActivityTimerByKind(ctx context.Context, in execution.Key, ScheduledEventID int64, kind string) error {
-	return r.TaskQueues.DeleteTimerForActivityKind(ctx, in.NamespaceID, in.WorkflowID, in.RunID, ScheduledEventID, kind)
+func (r Repositories) DeleteActivityTimerByKind(ctx context.Context, in execution.Key, scheduledEventID int64, kind string) error {
+	return r.TaskQueues.DeleteTimerForActivityKind(ctx, in.NamespaceID, in.WorkflowID, in.RunID, scheduledEventID, kind)
 }
 
 // NotifyTasks issues the in-transaction chronos_tasks wakeup.
@@ -262,12 +262,12 @@ func (r Repositories) HistoryEvents(ctx context.Context, in execution.HistoryQue
 		return nil, err
 	}
 	out := make([]persistence.Event, 0, len(rows))
-	for _, row := range rows {
+	for i := range rows {
 		out = append(out, persistence.Event{
-			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-			EventID: row.EventID, Type: row.EventType, Timestamp: row.EventTime,
-			Version: row.Version, Data: row.Data,
-			EventGroupMarkers: row.EventGroupMarkers, Principal: row.Principal,
+			NamespaceID: rows[i].NamespaceID, WorkflowID: rows[i].WorkflowID, RunID: rows[i].RunID,
+			EventID: rows[i].EventID, Type: rows[i].EventType, Timestamp: rows[i].EventTime,
+			Version: rows[i].Version, Data: rows[i].Data,
+			EventGroupMarkers: rows[i].EventGroupMarkers, Principal: rows[i].Principal,
 		})
 	}
 	return out, nil

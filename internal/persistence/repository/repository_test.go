@@ -61,7 +61,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
 	}
 	ctx := t.Context()
-	pool, err := pool.Open(ctx, pool.Options{
+	dbPool, err := pool.Open(ctx, pool.Options{
 		DSN: dsn, MaxConns: 20, MinConns: 2, MaxConnLifetime: time.Hour,
 		MaxConnIdleTime: 30 * time.Minute, PingTimeout: 5 * time.Second,
 	})
@@ -69,14 +69,14 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() {
-		if err := pool.Close(); err != nil {
+		if err := dbPool.Close(); err != nil {
 			t.Errorf("Close: %v", err)
 		}
 	}()
-	if _, _, err := pool.Migrate(ctx); err != nil {
+	if _, _, err := dbPool.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	bundle := repository.New(pool.PGX())
+	bundle := repository.New(dbPool.PGX())
 	nsID := uuid.NewV7()
 	runID := uuid.NewV7()
 	key := execution.Key{NamespaceID: nsID, WorkflowID: "wf", RunID: runID}

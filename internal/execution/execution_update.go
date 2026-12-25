@@ -247,12 +247,16 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req UpdateRequest) (Update
 						return resp, nil
 					}
 				}
+				// Replace the consumed waiter registration: the old
+				// channel already delivered an accepted outcome, so
+				// unregister it before registering the fresh waiter
+				// (re-registering the same ID otherwise conflicts).
+				s.UnregisterUpdateWaiter(req.UpdateID)
 				fresh, regErr := s.RegisterUpdateWaiter(req.UpdateID)
 				if regErr != nil {
 					return resp, nil
 				}
 				waiter = fresh
-				defer s.UnregisterUpdateWaiter(req.UpdateID)
 				continue
 			}
 			return resp, nil
@@ -306,14 +310,14 @@ func (s *Service) PollUpdate(ctx context.Context, req UpdateRequest) (UpdateResp
 		if err != nil {
 			return err
 		}
-		for _, event := range history {
-			if event.Type != EventUpdateCompleted {
+		for i := range history {
+			if history[i].Type != EventUpdateCompleted {
 				continue
 			}
 			var attrs struct {
 				UpdateID string `json:"update_id"`
 			}
-			if jsonErr := json.Unmarshal(event.Data, &attrs); jsonErr == nil && attrs.UpdateID == req.UpdateID {
+			if jsonErr := json.Unmarshal(history[i].Data, &attrs); jsonErr == nil && attrs.UpdateID == req.UpdateID {
 				resp.Stage = UpdateStageCompleted
 			}
 		}

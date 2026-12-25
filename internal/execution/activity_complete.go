@@ -179,9 +179,9 @@ func (s *Service) AppendActivityTerminal(
 	previousVersion := row.DBVersion
 	row.DBVersion++
 	if mutable.WorkflowTask != nil {
-		for _, event := range events {
+		for i := range events {
 			mutable.BufferedEvents = append(mutable.BufferedEvents, BufferedEvent{
-				Type: event.Type, Data: event.Data,
+				Type: events[i].Type, Data: events[i].Data,
 			})
 		}
 		mutable.WorkflowTask.DBVersion = row.DBVersion
@@ -195,10 +195,10 @@ func (s *Service) AppendActivityTerminal(
 	if err := txn.AppendEvents(ctx, events); err != nil {
 		return err
 	}
-	for _, event := range events {
-		mutable.AppendEventRef(event.EventID, event.Type)
+	for i := range events {
+		mutable.AppendEventRef(events[i].EventID, events[i].Type)
 		row.HistoryLength++
-		row.HistoryBytes += int64(len(event.Data))
+		row.HistoryBytes += int64(len(events[i].Data))
 	}
 	workflowScheduledID := nextID
 	if err := txn.AppendEvents(ctx, []persistence.Event{{

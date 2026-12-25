@@ -28,9 +28,9 @@ func (t *TimerState) TimerPayload() []byte {
 
 // TimerByScheduled finds the open timer answering one
 // TimerStarted event, returning its map key for fold updates.
-func (s *MutableState) TimerByScheduled(ScheduledEventID int64) (*TimerState, string, bool) {
+func (s *MutableState) TimerByScheduled(scheduledEventID int64) (*TimerState, string, bool) {
 	for id, timer := range s.Timers {
-		if timer.ScheduledEventID == ScheduledEventID {
+		if timer.ScheduledEventID == scheduledEventID {
 			return timer, id, true
 		}
 	}

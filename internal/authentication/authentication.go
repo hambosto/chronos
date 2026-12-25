@@ -307,10 +307,10 @@ func (s *Service) List(ctx context.Context) ([]Key, error) {
 			return err
 		}
 		out = make([]Key, 0, len(rows))
-		for _, row := range rows {
+		for i := range rows {
 			out = append(out, Key{
-				ID: row.ID, Name: row.Name, Role: row.Role, Namespaces: row.Namespaces,
-				Prefix: row.Prefix, ExpiresAt: row.ExpiresAt, Revoked: row.RevokedAt != nil,
+				ID: rows[i].ID, Name: rows[i].Name, Role: rows[i].Role, Namespaces: rows[i].Namespaces,
+				Prefix: rows[i].Prefix, ExpiresAt: rows[i].ExpiresAt, Revoked: rows[i].RevokedAt != nil,
 			})
 		}
 		return nil

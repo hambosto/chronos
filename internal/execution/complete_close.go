@@ -103,8 +103,8 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn Tx, row Executi
 	mutable.ClosingRetry = true
 	mutable.CompletedCleanly = false
 	mutable.FailedAttempt = state.Attempt
-	for _, event := range batch {
-		mutable.AppendEventRef(event.EventID, event.Type)
+	for i := range batch {
+		mutable.AppendEventRef(batch[i].EventID, batch[i].Type)
 	}
 	encoded, err := mutable.Encode()
 	if err != nil {

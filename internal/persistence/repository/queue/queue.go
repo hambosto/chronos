@@ -126,10 +126,10 @@ func (r Repository) RateCounts(ctx context.Context, namespaceID uuid.UUID, queue
 }
 
 // DeleteByScheduled deletes one scheduled workflow queue row.
-func (r Repository) DeleteByScheduled(ctx context.Context, in execution.Key, ScheduledEventID int64) error {
+func (r Repository) DeleteByScheduled(ctx context.Context, in execution.Key, scheduledEventID int64) error {
 	if _, err := r.q.DeleteQueueTaskByScheduled(ctx, query.DeleteQueueTaskByScheduledParams{
 		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
-		ScheduledEventID: ScheduledEventID,
+		ScheduledEventID: scheduledEventID,
 	}); err != nil {
 		return fmt.Errorf("queue: delete scheduled task: %w", err)
 	}
@@ -138,10 +138,10 @@ func (r Repository) DeleteByScheduled(ctx context.Context, in execution.Key, Sch
 
 // DeleteActivityByScheduled deletes one scheduled activity queue row
 // (terminal outcome or retry requeue replaces the lease row).
-func (r Repository) DeleteActivityByScheduled(ctx context.Context, in execution.Key, ScheduledEventID int64) error {
+func (r Repository) DeleteActivityByScheduled(ctx context.Context, in execution.Key, scheduledEventID int64) error {
 	if _, err := r.q.DeleteActivityQueueTaskByScheduled(ctx, query.DeleteActivityQueueTaskByScheduledParams{
 		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
-		ScheduledEventID: ScheduledEventID,
+		ScheduledEventID: scheduledEventID,
 	}); err != nil {
 		return fmt.Errorf("queue: delete scheduled activity task: %w", err)
 	}

@@ -214,8 +214,8 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 		mutable.HasCompletedTask = true
 		mutable.CompletedCleanly = true
 		mutable.FailedAttempt = 0
-		for _, event := range batch {
-			mutable.AppendEventRef(event.EventID, event.Type)
+		for i := range batch {
+			mutable.AppendEventRef(batch[i].EventID, batch[i].Type)
 		}
 		encoded, err := mutable.Encode()
 		if err != nil {

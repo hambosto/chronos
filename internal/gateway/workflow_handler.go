@@ -318,13 +318,13 @@ func (h WorkflowHandler) GetHistory(ctx context.Context, req *chronos.GetHistory
 		return nil, ExecutionError(err)
 	}
 	out := make([]*chronos.Payload, 0, len(events))
-	for _, event := range events {
+	for i := range events {
 		out = append(out, &chronos.Payload{
-			Data: event.Data,
+			Data: events[i].Data,
 			Metadata: map[string]string{
-				EventTypeKey:   event.Type,
-				EventIDKey:     fmt.Sprint(event.EventID),
-				EventTimeNsKey: fmt.Sprint(event.Timestamp.UnixNano()),
+				EventTypeKey:   events[i].Type,
+				EventIDKey:     fmt.Sprint(events[i].EventID),
+				EventTimeNsKey: fmt.Sprint(events[i].Timestamp.UnixNano()),
 			},
 		})
 	}
