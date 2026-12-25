@@ -16,7 +16,10 @@ func TestCancelActivityValidation(t *testing.T) {
 	t.Parallel()
 	svc := execution.New(nil)
 	open := execution.MutableState{Activities: map[string]*execution.ActivityState{
-		"a1": {ID: "a1", ScheduledEventID: 7},
+		"a1": {
+			ID:               "a1",
+			ScheduledEventID: 7,
+		},
 	}}
 	cases := []struct {
 		run     func() error
@@ -44,7 +47,10 @@ func TestCancelActivityValidation(t *testing.T) {
 		{
 			name: "cancel unknown scheduled and id",
 			run: func() error {
-				return svc.ValidateCancelActivity(execution.CancelAttributes{ScheduledEventID: 99, ActivityID: MissingID}, &open, map[string]bool{})
+				return svc.ValidateCancelActivity(execution.CancelAttributes{
+					ScheduledEventID: 99,
+					ActivityID:       MissingID,
+				}, &open, map[string]bool{})
 			},
 			wantErr: true,
 		},

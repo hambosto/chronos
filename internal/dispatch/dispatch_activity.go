@@ -25,15 +25,19 @@ func (s *Service) PollActivityTasks(ctx context.Context, req PollRequest) (execu
 	defer cancel()
 	if s.stats != nil && req.Identity != "" {
 		if err := s.stats.RecordPoller(ctx, &execution.PollerKey{
-			NamespaceID: req.NamespaceID, Queue: req.Queue, Kind: "activity",
-			Identity: req.Identity,
+			NamespaceID: req.NamespaceID,
+			Queue:       req.Queue,
+			Kind:        "activity",
+			Identity:    req.Identity,
 		}); err != nil {
 			return execution.ClaimedActivity{}, err
 		}
 	}
 	for {
 		claimed, err := s.claimer.ClaimActivityTask(ctx, execution.ClaimRequest{
-			NamespaceID: req.NamespaceID, Queue: req.Queue, Identity: req.Identity,
+			NamespaceID: req.NamespaceID,
+			Queue:       req.Queue,
+			Identity:    req.Identity,
 		})
 		if err == nil {
 			return claimed, nil

@@ -30,7 +30,11 @@ func (a VerifierAdapter) Verify(ctx context.Context, plaintext string) (gateway.
 	if err != nil {
 		return gateway.VerifiedKey{}, err
 	}
-	return gateway.VerifiedKey{Name: key.Name, Role: key.Role, Namespaces: key.Namespaces}, nil
+	return gateway.VerifiedKey{
+		Name:       key.Name,
+		Role:       key.Role,
+		Namespaces: key.Namespaces,
+	}, nil
 }
 
 // AuthenticationTransactor adapts the repository bundle to the
@@ -76,8 +80,10 @@ func SeedBootstrapAdminKey(ctx context.Context, svc *authentication.Service) err
 		fmt.Fprintln(os.Stderr, "chronos bootstrap admin key (print once):", envKey)
 	}
 	_, _, err = svc.MintWithPlaintext(ctx, &authentication.MintPlaintextRequest{
-		Name: "bootstrap-admin", Role: authentication.RoleAdmin,
-		Namespaces: []string{authentication.SystemNamespace}, Plaintext: envKey,
+		Name:       "bootstrap-admin",
+		Role:       authentication.RoleAdmin,
+		Namespaces: []string{authentication.SystemNamespace},
+		Plaintext:  envKey,
 	})
 	if err == nil {
 		return nil

@@ -9,7 +9,13 @@ import (
 
 func TestNewLoggerLevels(t *testing.T) {
 	t.Parallel()
-	for _, level := range []string{"debug", "info", "warn", "error", ""} {
+	for _, level := range []string{
+		"debug",
+		"info",
+		"warn",
+		"error",
+		"",
+	} {
 		logger, err := observability.NewLogger(level, "")
 		if err != nil {
 			t.Errorf("level %q: %v", level, err)

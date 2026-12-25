@@ -11,11 +11,21 @@ import (
 // InsertRow inserts one queue task from the core domain value.
 func (r Repository) InsertRow(ctx context.Context, req *execution.QueueTask) error {
 	if err := r.q.InsertQueueTask(ctx, query.InsertQueueTaskParams{
-		NamespaceID: req.NamespaceID, Queue: req.Queue, Kind: req.Kind,
-		WorkflowID: req.WorkflowID, RunID: req.RunID, ScheduledEventID: req.ScheduledEventID,
-		Attempt: req.Attempt, Priority: req.Priority, FairnessKey: req.FairnessKey,
-		FairnessWeight: req.FairnessWeight, Vtime: req.Vtime, ConcurrencyKey: req.ConcurrencyKey,
-		Build: req.Build, VisibleAt: req.VisibleAt, ExpiresAt: req.ExpiresAt,
+		NamespaceID:      req.NamespaceID,
+		Queue:            req.Queue,
+		Kind:             req.Kind,
+		WorkflowID:       req.WorkflowID,
+		RunID:            req.RunID,
+		ScheduledEventID: req.ScheduledEventID,
+		Attempt:          req.Attempt,
+		Priority:         req.Priority,
+		FairnessKey:      req.FairnessKey,
+		FairnessWeight:   req.FairnessWeight,
+		Vtime:            req.Vtime,
+		ConcurrencyKey:   req.ConcurrencyKey,
+		Build:            req.Build,
+		VisibleAt:        req.VisibleAt,
+		ExpiresAt:        req.ExpiresAt,
 	}); err != nil {
 		return fmt.Errorf("queue: insert task: %w", err)
 	}
@@ -25,7 +35,9 @@ func (r Repository) InsertRow(ctx context.Context, req *execution.QueueTask) err
 // DeleteForRun deletes pending queue tasks for one run (termination cleanup).
 func (r Repository) DeleteForRun(ctx context.Context, in execution.Key) error {
 	if _, err := r.q.DeleteQueueTasksForRun(ctx, query.DeleteQueueTasksForRunParams{
-		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
+		NamespaceID: in.NamespaceID,
+		WorkflowID:  in.WorkflowID,
+		RunID:       in.RunID,
 	}); err != nil {
 		return fmt.Errorf("queue: delete tasks: %w", err)
 	}
@@ -35,9 +47,15 @@ func (r Repository) DeleteForRun(ctx context.Context, in execution.Key) error {
 // InsertTimerRow inserts one timer task from the core domain value.
 func (r Repository) InsertTimerRow(ctx context.Context, in *execution.Timer) error {
 	if err := r.q.InsertTimerTask(ctx, query.InsertTimerTaskParams{
-		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
-		Kind: in.Kind, FireAt: in.FireAt, EventID: in.EventID, Attempt: in.Attempt,
-		Version: in.Version, Payload: in.Payload,
+		NamespaceID: in.NamespaceID,
+		WorkflowID:  in.WorkflowID,
+		RunID:       in.RunID,
+		Kind:        in.Kind,
+		FireAt:      in.FireAt,
+		EventID:     in.EventID,
+		Attempt:     in.Attempt,
+		Version:     in.Version,
+		Payload:     in.Payload,
 	}); err != nil {
 		return fmt.Errorf("queue: insert timer: %w", err)
 	}
@@ -47,7 +65,9 @@ func (r Repository) InsertTimerRow(ctx context.Context, in *execution.Timer) err
 // DeleteTimersForRun deletes timer tasks for one run (termination cleanup).
 func (r Repository) DeleteTimersForRun(ctx context.Context, in execution.Key) error {
 	if _, err := r.q.DeleteTimerTasksForRun(ctx, query.DeleteTimerTasksForRunParams{
-		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
+		NamespaceID: in.NamespaceID,
+		WorkflowID:  in.WorkflowID,
+		RunID:       in.RunID,
 	}); err != nil {
 		return fmt.Errorf("queue: delete timers: %w", err)
 	}

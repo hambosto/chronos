@@ -106,7 +106,10 @@ const (
 // admin > operator > writer > reader; worker matches only worker.
 func (k *Key) Allows(namespace, role string) bool {
 	rank := map[string]int{
-		RoleReader: RankReader, RoleWriter: RankWriter, RoleOperator: RankOperator, RoleAdmin: RankAdmin,
+		RoleReader:   RankReader,
+		RoleWriter:   RankWriter,
+		RoleOperator: RankOperator,
+		RoleAdmin:    RankAdmin,
 	}
 	got, isRanked := rank[k.Role]
 	want, wantRanked := rank[role]
@@ -184,8 +187,11 @@ func (s *Service) Mint(ctx context.Context, req MintRequest) (Key, string, error
 	}
 	plaintext := base64.RawURLEncoding.EncodeToString(raw)
 	key, err := s.Store(ctx, &MintPlaintextRequest{
-		Name: req.Name, Role: req.Role, Namespaces: req.Namespaces,
-		Plaintext: plaintext, TTLSeconds: req.TTLSeconds,
+		Name:       req.Name,
+		Role:       req.Role,
+		Namespaces: req.Namespaces,
+		Plaintext:  plaintext,
+		TTLSeconds: req.TTLSeconds,
 	})
 	if err != nil {
 		return Key{}, "", err
@@ -227,17 +233,26 @@ func (s *Service) Store(ctx context.Context, req *MintPlaintextRequest) (Key, er
 			expiresAt = &at
 		}
 		return txn.InsertKey(ctx, &StoredKey{
-			ID: newID, Name: req.Name, KeyHash: HashKey(req.Plaintext), Prefix: prefix,
-			Role: req.Role, Namespaces: req.Namespaces, ExpiresAt: expiresAt,
-			CreatedAt: txn.Now(),
+			ID:         newID,
+			Name:       req.Name,
+			KeyHash:    HashKey(req.Plaintext),
+			Prefix:     prefix,
+			Role:       req.Role,
+			Namespaces: req.Namespaces,
+			ExpiresAt:  expiresAt,
+			CreatedAt:  txn.Now(),
 		})
 	})
 	if err != nil {
 		return Key{}, err
 	}
 	return Key{
-		ID: newID, Name: req.Name, Role: req.Role, Namespaces: req.Namespaces,
-		Prefix: prefix, ExpiresAt: expiresAt,
+		ID:         newID,
+		Name:       req.Name,
+		Role:       req.Role,
+		Namespaces: req.Namespaces,
+		Prefix:     prefix,
+		ExpiresAt:  expiresAt,
 	}, nil
 }
 
@@ -274,8 +289,13 @@ func (s *Service) Verify(ctx context.Context, plaintext string) (Key, error) {
 			return ErrInvalidKey
 		}
 		out = Key{
-			ID: row.ID, Name: row.Name, Role: row.Role, Namespaces: row.Namespaces,
-			Prefix: row.Prefix, ExpiresAt: row.ExpiresAt, Revoked: row.RevokedAt != nil,
+			ID:         row.ID,
+			Name:       row.Name,
+			Role:       row.Role,
+			Namespaces: row.Namespaces,
+			Prefix:     row.Prefix,
+			ExpiresAt:  row.ExpiresAt,
+			Revoked:    row.RevokedAt != nil,
 		}
 		return nil
 	})
@@ -309,8 +329,13 @@ func (s *Service) List(ctx context.Context) ([]Key, error) {
 		out = make([]Key, 0, len(rows))
 		for i := range rows {
 			out = append(out, Key{
-				ID: rows[i].ID, Name: rows[i].Name, Role: rows[i].Role, Namespaces: rows[i].Namespaces,
-				Prefix: rows[i].Prefix, ExpiresAt: rows[i].ExpiresAt, Revoked: rows[i].RevokedAt != nil,
+				ID:         rows[i].ID,
+				Name:       rows[i].Name,
+				Role:       rows[i].Role,
+				Namespaces: rows[i].Namespaces,
+				Prefix:     rows[i].Prefix,
+				ExpiresAt:  rows[i].ExpiresAt,
+				Revoked:    rows[i].RevokedAt != nil,
 			})
 		}
 		return nil

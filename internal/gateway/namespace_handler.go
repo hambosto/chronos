@@ -53,7 +53,10 @@ func (h NamespaceHandler) RegisterNamespace(ctx context.Context, req *chronos.Re
 	if err != nil {
 		return nil, AdminError(err)
 	}
-	return &chronos.RegisterNamespaceResponse{Id: namespaceID.String(), Name: req.GetName()}, nil
+	return &chronos.RegisterNamespaceResponse{
+		Id:   namespaceID.String(),
+		Name: req.GetName(),
+	}, nil
 }
 
 // DescribeNamespace describes one namespace.
@@ -170,10 +173,14 @@ func (h NamespaceHandler) DescribeNamespaceRestore(_ context.Context, _ *chronos
 // Info translates one administration view to the wire shape.
 func (h NamespaceHandler) Info(namespace *administration.Namespace) *chronos.NamespaceInfo {
 	return &chronos.NamespaceInfo{
-		Id: namespace.ID.String(), Name: namespace.Name, State: namespace.State,
+		Id:               namespace.ID.String(),
+		Name:             namespace.Name,
+		State:            namespace.State,
 		RetentionDays:    namespace.RetentionSeconds / SecondsPerDay,
 		RetentionSeconds: namespace.RetentionSeconds,
-		Description:      namespace.Description, IsGlobal: namespace.IsGlobal,
-		ActiveCluster: namespace.ActiveCluster, Data: namespace.Data,
+		Description:      namespace.Description,
+		IsGlobal:         namespace.IsGlobal,
+		ActiveCluster:    namespace.ActiveCluster,
+		Data:             namespace.Data,
 	}
 }

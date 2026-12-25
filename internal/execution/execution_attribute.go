@@ -143,7 +143,10 @@ func (s *Service) SyncCatalogAttributes(
 	if !touchedAnnotations && !touchedIndexed {
 		return nil
 	}
-	key := CatalogKey{NamespaceID: namespaceID, RunID: runID}
+	key := CatalogKey{
+		NamespaceID: namespaceID,
+		RunID:       runID,
+	}
 	catalog, err := txn.LockCatalog(ctx, key)
 	if err != nil {
 		if errors.Is(err, persistence.ErrNoRows) {

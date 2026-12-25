@@ -78,7 +78,10 @@ func Recorded[T any](ctx Context, name string, produce func() (T, error)) (T, er
 	if merr != nil {
 		return zero, merr
 	}
-	sched.commands = append(sched.commands, Command{Kind: RecordMarkerKind, Attrs: encoded})
+	sched.commands = append(sched.commands, Command{
+		Kind:  RecordMarkerKind,
+		Attrs: encoded,
+	})
 	sched.markerSeq++
 	return value, err
 }
@@ -129,7 +132,10 @@ func RecordedRefreshable[T any](ctx Context, name string, produce func() (T, err
 					if merr != nil {
 						return zero, merr
 					}
-					sched.commands = append(sched.commands, Command{Kind: RecordMarkerKind, Attrs: encoded})
+					sched.commands = append(sched.commands, Command{
+						Kind:  RecordMarkerKind,
+						Attrs: encoded,
+					})
 					sched.markerSeq++
 					return fresh, nil
 				}
@@ -160,7 +166,10 @@ func RecordedRefreshable[T any](ctx Context, name string, produce func() (T, err
 	if merr != nil {
 		return zero, merr
 	}
-	sched.commands = append(sched.commands, Command{Kind: RecordMarkerKind, Attrs: encoded})
+	sched.commands = append(sched.commands, Command{
+		Kind:  RecordMarkerKind,
+		Attrs: encoded,
+	})
 	sched.markerSeq++
 	return value, err
 }

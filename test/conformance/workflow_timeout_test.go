@@ -82,8 +82,12 @@ func TestConformance_W13_timeouts(t *testing.T) {
 
 	// Execution timeout: chain closes with ExecutionTimedOut.
 	execHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "exec-to-1", TaskQueue: "w13-queue", WorkflowType: "BlockLong",
-		Args: []any{"in"}, RequestID: "exec-to-req-1", ExecutionTimeout: time.Second,
+		ID:               "exec-to-1",
+		TaskQueue:        "w13-queue",
+		WorkflowType:     "BlockLong",
+		Args:             []any{"in"},
+		RequestID:        "exec-to-req-1",
+		ExecutionTimeout: time.Second,
 	})
 	if err != nil {
 		t.Fatalf("execute exec-to: %v", err)
@@ -101,8 +105,12 @@ func TestConformance_W13_timeouts(t *testing.T) {
 
 	// Run timeout only.
 	runHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "run-to-1", TaskQueue: "w13-queue", WorkflowType: "BlockLong",
-		Args: []any{"in"}, RequestID: "run-to-req-1", RunTimeout: time.Second,
+		ID:           "run-to-1",
+		TaskQueue:    "w13-queue",
+		WorkflowType: "BlockLong",
+		Args:         []any{"in"},
+		RequestID:    "run-to-req-1",
+		RunTimeout:   time.Second,
 	})
 	if err != nil {
 		t.Fatalf("execute run-to: %v", err)
@@ -118,8 +126,12 @@ func TestConformance_W13_timeouts(t *testing.T) {
 	// Run timeout defaults to the execution timeout (stored
 	// row; both timers due together, execution row first).
 	if _, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "default-to-1", TaskQueue: "w13-queue", WorkflowType: "BlockLong",
-		Args: []any{"in"}, RequestID: "default-to-req-1", ExecutionTimeout: 2 * time.Second,
+		ID:               "default-to-1",
+		TaskQueue:        "w13-queue",
+		WorkflowType:     "BlockLong",
+		Args:             []any{"in"},
+		RequestID:        "default-to-req-1",
+		ExecutionTimeout: 2 * time.Second,
 	}); err != nil {
 		t.Fatalf("execute default-to: %v", err)
 	}
@@ -143,14 +155,22 @@ func TestConformance_W13_timeouts(t *testing.T) {
 	// Validation: task timeout above the 120s maximum and
 	// negative execution timeout are rejected at start.
 	if _, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "bad-task-to", TaskQueue: "w13-queue", WorkflowType: "Quick",
-		Args: []any{"in"}, RequestID: "bad-task-to-req", TaskTimeout: 121 * time.Second,
+		ID:           "bad-task-to",
+		TaskQueue:    "w13-queue",
+		WorkflowType: "Quick",
+		Args:         []any{"in"},
+		RequestID:    "bad-task-to-req",
+		TaskTimeout:  121 * time.Second,
 	}); err == nil {
 		t.Error("start with 121s task timeout accepted, want rejection")
 	}
 	if _, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "bad-exec-to", TaskQueue: "w13-queue", WorkflowType: "Quick",
-		Args: []any{"in"}, RequestID: "bad-exec-to-req", ExecutionTimeout: -time.Second,
+		ID:               "bad-exec-to",
+		TaskQueue:        "w13-queue",
+		WorkflowType:     "Quick",
+		Args:             []any{"in"},
+		RequestID:        "bad-exec-to-req",
+		ExecutionTimeout: -time.Second,
 	}); err == nil {
 		t.Error("start with negative execution timeout accepted, want rejection")
 	}
@@ -159,8 +179,11 @@ func TestConformance_W13_timeouts(t *testing.T) {
 	// the timeout, attempt increments, worker completes the
 	// rescheduled task. Zero task timeout defaults to 10s.
 	if _, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "task-to-1", TaskQueue: "raw-w13-queue", WorkflowType: "Quick",
-		Args: []any{"in"}, RequestID: "task-to-req-1",
+		ID:           "task-to-1",
+		TaskQueue:    "raw-w13-queue",
+		WorkflowType: "Quick",
+		Args:         []any{"in"},
+		RequestID:    "task-to-req-1",
 	}); err != nil {
 		t.Fatalf("execute task-to: %v", err)
 	}
@@ -231,8 +254,12 @@ func TestConformance_W13_timeouts(t *testing.T) {
 	// reaches a task boundary blows the 1s task timeout and
 	// the worker records WorkflowTaskTimedOut itself.
 	if _, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "busy-1", TaskQueue: "w13-queue", WorkflowType: "BusyYield",
-		Args: []any{"in"}, RequestID: "busy-req-1", TaskTimeout: time.Second,
+		ID:           "busy-1",
+		TaskQueue:    "w13-queue",
+		WorkflowType: "BusyYield",
+		Args:         []any{"in"},
+		RequestID:    "busy-req-1",
+		TaskTimeout:  time.Second,
 	}); err != nil {
 		t.Fatalf("execute busy: %v", err)
 	}
@@ -283,8 +310,12 @@ func TestConformance_W13_timeouts_restart(t *testing.T) {
 	}
 	cl := h.TimerClient(addr, "w13-restart-test")
 	if _, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "restart-to-1", TaskQueue: "w13-restart-queue", WorkflowType: "BlockLong",
-		Args: []any{"in"}, RequestID: "restart-to-req-1", ExecutionTimeout: 3 * time.Second,
+		ID:               "restart-to-1",
+		TaskQueue:        "w13-restart-queue",
+		WorkflowType:     "BlockLong",
+		Args:             []any{"in"},
+		RequestID:        "restart-to-req-1",
+		ExecutionTimeout: 3 * time.Second,
 	}); err != nil {
 		t.Fatalf("execute restart-to: %v", err)
 	}

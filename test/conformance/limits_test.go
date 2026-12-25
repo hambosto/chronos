@@ -21,33 +21,69 @@ func TestConformance_L02_limits(t *testing.T) {
 		check func() settings.Verdict
 		want  settings.Level
 	}{
-		{"payload below warn", func() settings.Verdict {
-			return lim.CheckPayload(100)
-		}, settings.LevelOK},
-		{"payload at warn", func() settings.Verdict {
-			return lim.CheckPayload(lim.PayloadWarnBytes)
-		}, settings.LevelWarn},
-		{"payload at error", func() settings.Verdict {
-			return lim.CheckPayload(lim.PayloadErrorBytes)
-		}, settings.LevelError},
-		{"history count warn", func() settings.Verdict {
-			return lim.CheckHistoryCount(10240)
-		}, settings.LevelWarn},
-		{"history count error", func() settings.Verdict {
-			return lim.CheckHistoryCount(51200)
-		}, settings.LevelError},
-		{"history size warn", func() settings.Verdict {
-			return lim.CheckHistorySize(10 << 20)
-		}, settings.LevelWarn},
-		{"history size error", func() settings.Verdict {
-			return lim.CheckHistorySize(50 << 20)
-		}, settings.LevelError},
-		{"transaction at cap", func() settings.Verdict {
-			return lim.CheckTransaction(4 << 20)
-		}, settings.LevelOK},
-		{"transaction over cap", func() settings.Verdict {
-			return lim.CheckTransaction((4 << 20) + 1)
-		}, settings.LevelError},
+		{
+			"payload below warn",
+			func() settings.Verdict {
+				return lim.CheckPayload(100)
+			},
+			settings.LevelOK,
+		},
+		{
+			"payload at warn",
+			func() settings.Verdict {
+				return lim.CheckPayload(lim.PayloadWarnBytes)
+			},
+			settings.LevelWarn,
+		},
+		{
+			"payload at error",
+			func() settings.Verdict {
+				return lim.CheckPayload(lim.PayloadErrorBytes)
+			},
+			settings.LevelError,
+		},
+		{
+			"history count warn",
+			func() settings.Verdict {
+				return lim.CheckHistoryCount(10240)
+			},
+			settings.LevelWarn,
+		},
+		{
+			"history count error",
+			func() settings.Verdict {
+				return lim.CheckHistoryCount(51200)
+			},
+			settings.LevelError,
+		},
+		{
+			"history size warn",
+			func() settings.Verdict {
+				return lim.CheckHistorySize(10 << 20)
+			},
+			settings.LevelWarn,
+		},
+		{
+			"history size error",
+			func() settings.Verdict {
+				return lim.CheckHistorySize(50 << 20)
+			},
+			settings.LevelError,
+		},
+		{
+			"transaction at cap",
+			func() settings.Verdict {
+				return lim.CheckTransaction(4 << 20)
+			},
+			settings.LevelOK,
+		},
+		{
+			"transaction over cap",
+			func() settings.Verdict {
+				return lim.CheckTransaction((4 << 20) + 1)
+			},
+			settings.LevelError,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

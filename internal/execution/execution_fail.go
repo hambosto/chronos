@@ -157,29 +157,48 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row *Execu
 	scheduledID := failedID + 1
 	batch := []persistence.Event{
 		{
-			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-			EventID: failedID, Type: eventType, Timestamp: now, Data: data,
+			NamespaceID: row.NamespaceID,
+			WorkflowID:  row.WorkflowID,
+			RunID:       row.RunID,
+			EventID:     failedID,
+			Type:        eventType,
+			Timestamp:   now,
+			Data:        data,
 		},
 		{
-			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-			EventID: scheduledID, Type: EventWorkflowTaskScheduled,
-			Timestamp: now, Data: []byte(`{}`),
+			NamespaceID: row.NamespaceID,
+			WorkflowID:  row.WorkflowID,
+			RunID:       row.RunID,
+			EventID:     scheduledID,
+			Type:        EventWorkflowTaskScheduled,
+			Timestamp:   now,
+			Data:        []byte(`{}`),
 		},
 	}
 	if err := txn.AppendEvents(ctx, batch); err != nil {
 		return err
 	}
 	if err := txn.InsertQueueTask(ctx, &QueueTask{
-		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-		WorkflowID: row.WorkflowID, RunID: row.RunID,
-		ScheduledEventID: scheduledID, Attempt: state.Attempt + 1,
-		Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+		NamespaceID:      row.NamespaceID,
+		Queue:            row.TaskQueue,
+		Kind:             KindWorkflow,
+		WorkflowID:       row.WorkflowID,
+		RunID:            row.RunID,
+		ScheduledEventID: scheduledID,
+		Attempt:          state.Attempt + 1,
+		Priority:         DefaultTaskPriority,
+		FairnessWeight:   1,
+		Vtime:            0,
+		VisibleAt:        now,
 	}); err != nil {
 		return err
 	}
 	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
-		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-		Event: QueueEventAdd, At: now,
+		NamespaceID: row.NamespaceID,
+		Queue:       row.TaskQueue,
+		Kind:        KindWorkflow,
+		Event:       QueueEventAdd,
+		At:          now,
 	}); err != nil {
 		return err
 	}
@@ -202,12 +221,14 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row *Execu
 	}
 	row.MutableState = encoded
 	if err := txn.UpdateExecution(ctx, &Write{
-		Row: row, ExpectedDBVersion: previousVersion,
+		Row:               row,
+		ExpectedDBVersion: previousVersion,
 	}); err != nil {
 		return err
 	}
 	if err := s.SyncCatalog(ctx, txn, CatalogKey{
-		NamespaceID: row.NamespaceID, RunID: row.RunID,
+		NamespaceID: row.NamespaceID,
+		RunID:       row.RunID,
 	}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 		return err
 	}

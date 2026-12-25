@@ -123,7 +123,9 @@ func (s *Service) ValidateCommands(ctx context.Context, txn Tx, namespaceID uuid
 				validated.UpdateOrder = append(validated.UpdateOrder, command.UpdateID)
 			}
 			validated.UpdateResponses[command.UpdateID] = append(validated.UpdateResponses[command.UpdateID], CommandResponse{
-				Outcome: command.Outcome, Result: command.Result, Failure: command.Failure,
+				Outcome: command.Outcome,
+				Result:  command.Result,
+				Failure: command.Failure,
 			})
 		case CommandRecordMarker:
 			attrs, err := command.MarkerAttributes()

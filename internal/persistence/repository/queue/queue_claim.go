@@ -90,7 +90,9 @@ func (r Repository) ClaimActivityTask(ctx context.Context, req persistence.Claim
 // due again exactly when its start-to-close lease lapses (§7.4).
 func (r Repository) Lease(ctx context.Context, id int64, attempt int32, visibleAt time.Time) error {
 	affected, err := r.q.LeaseQueueTask(ctx, query.LeaseQueueTaskParams{
-		VisibleAt: visibleAt, Attempt: attempt, ID: id,
+		VisibleAt: visibleAt,
+		Attempt:   attempt,
+		ID:        id,
 	})
 	if err != nil {
 		return fmt.Errorf("queue: lease task: %w", err)

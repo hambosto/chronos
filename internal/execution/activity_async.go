@@ -100,7 +100,8 @@ func (s *Service) LockedActivityByID(
 ) (Execution, *ActivityState, MutableState, string, error) {
 	if runID == (uuid.UUID{}) {
 		current, err := txn.CurrentRun(ctx, CurrentKey{
-			NamespaceID: namespaceID, WorkflowID: workflowID,
+			NamespaceID: namespaceID,
+			WorkflowID:  workflowID,
 		})
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
@@ -111,7 +112,9 @@ func (s *Service) LockedActivityByID(
 		runID = current.RunID
 	}
 	row, err := txn.LockExecution(ctx, Key{
-		NamespaceID: namespaceID, WorkflowID: workflowID, RunID: runID,
+		NamespaceID: namespaceID,
+		WorkflowID:  workflowID,
+		RunID:       runID,
 	})
 	if err != nil {
 		if errors.Is(err, persistence.ErrNoRows) {

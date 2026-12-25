@@ -62,8 +62,10 @@ func TestConformance_A03_heartbeat(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	cl, err := sdkclient.New(&sdkclient.Options{
-		Host: addr, Namespace: h.Namespace(), APIKey: h.Plaintext(),
-		Identity: "heartbeat-test",
+		Host:      addr,
+		Namespace: h.Namespace(),
+		APIKey:    h.Plaintext(),
+		Identity:  "heartbeat-test",
 	})
 	if err != nil {
 		t.Fatalf("client New: %v", err)
@@ -87,7 +89,8 @@ func TestConformance_A03_heartbeat(t *testing.T) {
 			ScheduleToCloseTimeout: 30 * time.Second,
 			HeartbeatTimeout:       400 * time.Millisecond,
 			RetryPolicy: &workflow.RetryPolicy{
-				InitialInterval: 100 * time.Millisecond, MaximumAttempts: 3,
+				InitialInterval: 100 * time.Millisecond,
+				MaximumAttempts: 3,
 			},
 		})
 		result, err := workflow.ExecuteActivity(ctx2, "ResumeAct", input).Get(wctx)
@@ -118,8 +121,11 @@ func TestConformance_A03_heartbeat(t *testing.T) {
 	rw1Done := make(chan error, 1)
 	go func() { rw1Done <- rw1.Run(ctx) }()
 	resumeHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "resume-1", TaskQueue: "hb-resume-queue", WorkflowType: "ResumeCharge",
-		Args: []any{"in"}, RequestID: "resume-req-1",
+		ID:           "resume-1",
+		TaskQueue:    "hb-resume-queue",
+		WorkflowType: "ResumeCharge",
+		Args:         []any{"in"},
+		RequestID:    "resume-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute resume: %v", err)
@@ -145,7 +151,8 @@ func TestConformance_A03_heartbeat(t *testing.T) {
 			ScheduleToCloseTimeout: 30 * time.Second,
 			HeartbeatTimeout:       400 * time.Millisecond,
 			RetryPolicy: &workflow.RetryPolicy{
-				InitialInterval: 100 * time.Millisecond, MaximumAttempts: 3,
+				InitialInterval: 100 * time.Millisecond,
+				MaximumAttempts: 3,
 			},
 		})
 		result, err := workflow.ExecuteActivity(ctx2, "ResumeAct", input).Get(wctx)
@@ -248,8 +255,11 @@ func TestConformance_A03_heartbeat(t *testing.T) {
 		}
 	})
 	extendHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "extend-1", TaskQueue: "hb-extend-queue", WorkflowType: "ExtendCharge",
-		Args: []any{"in"}, RequestID: "extend-req-1",
+		ID:           "extend-1",
+		TaskQueue:    "hb-extend-queue",
+		WorkflowType: "ExtendCharge",
+		Args:         []any{"in"},
+		RequestID:    "extend-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute extend: %v", err)
@@ -297,8 +307,11 @@ func TestConformance_A03_heartbeat(t *testing.T) {
 		}
 	})
 	manualHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "hbmanual-1", TaskQueue: "hbmanual-queue", WorkflowType: "ManualHB",
-		Args: []any{"x"}, RequestID: "hbmanual-req-1",
+		ID:           "hbmanual-1",
+		TaskQueue:    "hbmanual-queue",
+		WorkflowType: "ManualHB",
+		Args:         []any{"x"},
+		RequestID:    "hbmanual-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute manualhb: %v", err)

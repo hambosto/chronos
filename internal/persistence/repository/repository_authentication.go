@@ -22,9 +22,15 @@ import (
 // InsertKey stores one API key row (hash + prefix only, never plaintext).
 func (r Repositories) InsertKey(ctx context.Context, in *authentication.StoredKey) error {
 	return r.APIKeys.Insert(ctx, &query.InsertAPIKeyParams{
-		ID: in.ID, Name: in.Name, KeyHash: in.KeyHash, Prefix: in.Prefix,
-		Role: in.Role, Namespaces: in.Namespaces, ExpiresAt: in.ExpiresAt,
-		CreatedAt: in.CreatedAt, RevokedAt: in.RevokedAt,
+		ID:         in.ID,
+		Name:       in.Name,
+		KeyHash:    in.KeyHash,
+		Prefix:     in.Prefix,
+		Role:       in.Role,
+		Namespaces: in.Namespaces,
+		ExpiresAt:  in.ExpiresAt,
+		CreatedAt:  in.CreatedAt,
+		RevokedAt:  in.RevokedAt,
 	})
 }
 
@@ -70,8 +76,14 @@ func (r Repositories) RevokeKey(ctx context.Context, name string, at time.Time) 
 // StoredKey converts one generated api_keys row at the adapter boundary.
 func (r Repositories) StoredKey(row *query.ApiKey) authentication.StoredKey {
 	return authentication.StoredKey{
-		ID: row.ID, Name: row.Name, KeyHash: row.KeyHash, Prefix: row.Prefix,
-		Role: row.Role, Namespaces: row.Namespaces, ExpiresAt: row.ExpiresAt,
-		CreatedAt: row.CreatedAt, RevokedAt: row.RevokedAt,
+		ID:         row.ID,
+		Name:       row.Name,
+		KeyHash:    row.KeyHash,
+		Prefix:     row.Prefix,
+		Role:       row.Role,
+		Namespaces: row.Namespaces,
+		ExpiresAt:  row.ExpiresAt,
+		CreatedAt:  row.CreatedAt,
+		RevokedAt:  row.RevokedAt,
 	}
 }

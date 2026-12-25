@@ -69,13 +69,34 @@ func TestConformance_W14_attributes(t *testing.T) {
 	}
 	defer pool.Close()
 	defs := []struct{ name, typ string }{
-		{"CustomerId", "Keyword"},
-		{"PriorityScore", "Int"},
-		{"Ratio", "Double"},
-		{"Flagged", "Bool"},
-		{"DueAt", "Datetime"},
-		{"Tags", "KeywordList"},
-		{"Notes", "Text"},
+		{
+			"CustomerId",
+			"Keyword",
+		},
+		{
+			"PriorityScore",
+			"Int",
+		},
+		{
+			"Ratio",
+			"Double",
+		},
+		{
+			"Flagged",
+			"Bool",
+		},
+		{
+			"DueAt",
+			"Datetime",
+		},
+		{
+			"Tags",
+			"KeywordList",
+		},
+		{
+			"Notes",
+			"Text",
+		},
 	}
 	for _, def := range defs {
 		if _, err := pool.Exec(ctx,
@@ -88,7 +109,8 @@ func TestConformance_W14_attributes(t *testing.T) {
 	h.RunTimerWorker(cl, "attr-queue", "attr-worker", func(w *worker.Worker) error {
 		return w.RegisterWorkflow("AttrWF", func(wctx workflow.Context, _ any) (any, error) {
 			if err := workflow.UpsertAnnotations(wctx, map[string]string{
-				"trace": "abc", "drop-me": "",
+				"trace":   "abc",
+				"drop-me": "",
 			}); err != nil {
 				return nil, err
 			}
@@ -104,9 +126,15 @@ func TestConformance_W14_attributes(t *testing.T) {
 	})
 
 	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "attr-1", TaskQueue: "attr-queue", WorkflowType: "AttrWF",
-		Args: []any{"in"}, RequestID: "req-attr-1",
-		Annotations: map[string]string{"drop-me": "x", "keep": "y"},
+		ID:           "attr-1",
+		TaskQueue:    "attr-queue",
+		WorkflowType: "AttrWF",
+		Args:         []any{"in"},
+		RequestID:    "req-attr-1",
+		Annotations: map[string]string{
+			"drop-me": "x",
+			"keep":    "y",
+		},
 	})
 	if err != nil {
 		t.Fatalf("execute AttrWF: %v", err)
@@ -121,8 +149,11 @@ func TestConformance_W14_attributes(t *testing.T) {
 		t.Fatalf("AttrWF result = %q, want upserted", result)
 	}
 	events, err := engine.GetHistory(ctx, execution.HistoryRequest{
-		NamespaceID: nsID, WorkflowID: "attr-1", RunID: MustRunID(t, handle.RunID()),
-		FromEventID: 1, Limit: 200,
+		NamespaceID: nsID,
+		WorkflowID:  "attr-1",
+		RunID:       MustRunID(t, handle.RunID()),
+		FromEventID: 1,
+		Limit:       200,
 	})
 	if err != nil {
 		t.Fatalf("history attr-1: %v", err)
@@ -176,7 +207,9 @@ func TestConformance_W14_attributes(t *testing.T) {
 		t.Errorf("catalog indexed = %v, want CustomerId=c-42 PriorityScore=7", mergedIndexed)
 	}
 	if err := engine.VerifyMutableState(ctx, execution.VerifyRequest{
-		NamespaceID: nsID, WorkflowID: "attr-1", RunID: MustRunID(t, handle.RunID()),
+		NamespaceID: nsID,
+		WorkflowID:  "attr-1",
+		RunID:       MustRunID(t, handle.RunID()),
 	}); err != nil {
 		t.Errorf("attr-1 verify (I2): %v", err)
 	}
@@ -184,16 +217,24 @@ func TestConformance_W14_attributes(t *testing.T) {
 	// --- Raw invalid upserts fail the whole completion and
 	// leave the catalog untouched.
 	runRaw, err := engine.StartWorkflow(ctx, &execution.StartRequest{
-		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-attr-raw",
-		WorkflowType: "Order", TaskQueue: "attr-raw",
-		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-attr-raw",
-		Annotations: map[string]string{"keep": "me"},
+		NamespaceID:  nsID,
+		Namespace:    nsName,
+		WorkflowID:   "wf-attr-raw",
+		WorkflowType: "Order",
+		TaskQueue:    "attr-raw",
+		RunID:        uuid.NewV7(),
+		Input:        []byte(`{}`),
+		RequestID:    "req-wf-attr-raw",
+		Annotations:  map[string]string{"keep": "me"},
 	})
 	if err != nil {
 		t.Fatalf("start wf-attr-raw: %v", err)
 	}
 	claim1, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-		NamespaceID: nsID, Queue: "attr-raw", Identity: "raw-1", Timeout: 10 * time.Second,
+		NamespaceID: nsID,
+		Queue:       "attr-raw",
+		Identity:    "raw-1",
+		Timeout:     10 * time.Second,
 	})
 	if err != nil {
 		t.Fatalf("poll attr-raw: %v", err)
@@ -204,7 +245,8 @@ func TestConformance_W14_attributes(t *testing.T) {
 		Result: jsontext.Value(`{"indexed_attributes":{"Nope":"x"}}`),
 	}
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
-		Token: claim1.Token, Commands: []execution.Command{unregistered},
+		Token:    claim1.Token,
+		Commands: []execution.Command{unregistered},
 	}); err == nil || !strings.Contains(err.Error(), "BadIndexedAttributes") {
 		t.Errorf("unregistered upsert err = %v, want BadIndexedAttributes", err)
 	}
@@ -214,7 +256,8 @@ func TestConformance_W14_attributes(t *testing.T) {
 		Result: jsontext.Value(`{"indexed_attributes":{"PriorityScore":"seven"}}`),
 	}
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
-		Token: claim1.Token, Commands: []execution.Command{wrongType},
+		Token:    claim1.Token,
+		Commands: []execution.Command{wrongType},
 	}); err == nil || !strings.Contains(err.Error(), "BadIndexedAttributes") {
 		t.Errorf("wrong-type upsert err = %v, want BadIndexedAttributes", err)
 	}
@@ -224,7 +267,8 @@ func TestConformance_W14_attributes(t *testing.T) {
 		Result: jsontext.Value(`{"indexed_attributes":{"WorkflowId":"x"}}`),
 	}
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
-		Token: claim1.Token, Commands: []execution.Command{builtin},
+		Token:    claim1.Token,
+		Commands: []execution.Command{builtin},
 	}); err == nil || !strings.Contains(err.Error(), "BadIndexedAttributes") {
 		t.Errorf("built-in upsert err = %v, want BadIndexedAttributes", err)
 	}
@@ -235,7 +279,8 @@ func TestConformance_W14_attributes(t *testing.T) {
 		Result: jsontext.Value(`{"indexed_attributes":{"CustomerId":"` + longValue + `"}}`),
 	}
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
-		Token: claim1.Token, Commands: []execution.Command{longCmd},
+		Token:    claim1.Token,
+		Commands: []execution.Command{longCmd},
 	}); err == nil || !strings.Contains(err.Error(), "BadIndexedAttributes") {
 		t.Errorf("oversized upsert err = %v, want BadIndexedAttributes", err)
 	}
@@ -246,12 +291,17 @@ func TestConformance_W14_attributes(t *testing.T) {
 		Result: jsontext.Value(`{"indexed_attributes":{"CustomerId":"c-99","DueAt":"2026-12-24T00:00:00Z","Tags":["a","b"],"Ratio":1.5}}`),
 	}
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
-		Token: claim1.Token, Commands: []execution.Command{valid},
+		Token:    claim1.Token,
+		Commands: []execution.Command{valid},
 	}); err != nil {
 		t.Fatalf("valid upsert: %v", err)
 	}
 	rawEvents, err := engine.GetHistory(ctx, execution.HistoryRequest{
-		NamespaceID: nsID, WorkflowID: "wf-attr-raw", RunID: runRaw, FromEventID: 1, Limit: 200,
+		NamespaceID: nsID,
+		WorkflowID:  "wf-attr-raw",
+		RunID:       runRaw,
+		FromEventID: 1,
+		Limit:       200,
 	})
 	if err != nil {
 		t.Fatalf("history wf-attr-raw: %v", err)
@@ -287,7 +337,9 @@ func TestConformance_W14_attributes(t *testing.T) {
 		t.Errorf("raw catalog indexed = %v, want CustomerId=c-99", rawAttrs)
 	}
 	if err := engine.VerifyMutableState(ctx, execution.VerifyRequest{
-		NamespaceID: nsID, WorkflowID: "wf-attr-raw", RunID: runRaw,
+		NamespaceID: nsID,
+		WorkflowID:  "wf-attr-raw",
+		RunID:       runRaw,
 	}); err != nil {
 		t.Errorf("wf-attr-raw verify (I2): %v", err)
 	}

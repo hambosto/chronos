@@ -30,32 +30,47 @@ func TestConformance_Q02_describe(t *testing.T) {
 
 	// Three starts enqueue three workflow tasks; one poll claims
 	// one and records the poller.
-	for _, id := range []string{"wf-tq-1", "wf-tq-2", "wf-tq-3"} {
+	for _, id := range []string{
+		"wf-tq-1",
+		"wf-tq-2",
+		"wf-tq-3",
+	} {
 		if _, err := engine.StartWorkflow(ctx, &execution.StartRequest{
-			NamespaceID: nsID, Namespace: nsName, WorkflowID: id,
-			WorkflowType: "Order", TaskQueue: "tq-main",
-			RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-" + id,
+			NamespaceID:  nsID,
+			Namespace:    nsName,
+			WorkflowID:   id,
+			WorkflowType: "Order",
+			TaskQueue:    "tq-main",
+			RunID:        uuid.NewV7(),
+			Input:        []byte(`{}`),
+			RequestID:    "req-" + id,
 		}); err != nil {
 			t.Fatalf("start %s: %v", id, err)
 		}
 	}
 	if _, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-		NamespaceID: nsID, Queue: "tq-main", Identity: "worker-a",
-		Timeout: 10 * time.Second,
+		NamespaceID: nsID,
+		Queue:       "tq-main",
+		Identity:    "worker-a",
+		Timeout:     10 * time.Second,
 	}); err != nil {
 		t.Fatalf("poll tq-main: %v", err)
 	}
 	// An empty poll master records poller presence too (worker is
 	// alive and polling even without delivery).
 	if _, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-		NamespaceID: nsID, Queue: "tq-main", Identity: "worker-b",
-		Timeout: 200 * time.Millisecond,
+		NamespaceID: nsID,
+		Queue:       "tq-main",
+		Identity:    "worker-b",
+		Timeout:     200 * time.Millisecond,
 	}); err == nil {
 		t.Log("second poll claimed remaining task (expected possible)")
 	}
 
 	desc, err := dispatcher.DescribeTaskQueue(ctx, dispatch.DescribeRequest{
-		NamespaceID: nsID, Queue: "tq-main", Kind: "workflow",
+		NamespaceID: nsID,
+		Queue:       "tq-main",
+		Kind:        "workflow",
 	})
 	if err != nil {
 		t.Fatalf("describe: %v", err)
@@ -86,7 +101,9 @@ func TestConformance_Q02_describe(t *testing.T) {
 	// Kind separation: activity describe on the same queue name
 	// shows no workflow backlog pollers.
 	actDesc, err := dispatcher.DescribeTaskQueue(ctx, dispatch.DescribeRequest{
-		NamespaceID: nsID, Queue: "tq-main", Kind: "activity",
+		NamespaceID: nsID,
+		Queue:       "tq-main",
+		Kind:        "activity",
 	})
 	if err != nil {
 		t.Fatalf("describe activity: %v", err)
@@ -110,7 +127,9 @@ func TestConformance_Q02_describe(t *testing.T) {
 		t.Fatalf("age poller: %v", err)
 	}
 	descAfter, err := dispatcher.DescribeTaskQueue(ctx, dispatch.DescribeRequest{
-		NamespaceID: nsID, Queue: "tq-main", Kind: "workflow",
+		NamespaceID: nsID,
+		Queue:       "tq-main",
+		Kind:        "workflow",
 	})
 	if err != nil {
 		t.Fatalf("describe after expiry: %v", err)

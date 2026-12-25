@@ -72,8 +72,9 @@ func (w *Wire) PollWorkflowTasks(ctx context.Context, req PollRequest) (Task, er
 	updates := make([]Update, 0, len(resp.GetUpdates()))
 	for _, delivery := range resp.GetUpdates() {
 		updates = append(updates, Update{
-			UpdateID: delivery.GetUpdateId(), Name: delivery.GetName(),
-			Input: delivery.GetInput().GetData(),
+			UpdateID: delivery.GetUpdateId(),
+			Name:     delivery.GetName(),
+			Input:    delivery.GetInput().GetData(),
 		})
 	}
 	return Task{
@@ -98,9 +99,12 @@ func (w *Wire) CompleteQueryTask(ctx context.Context, token []byte, queryID stri
 	_, workerClient := w.Clients()
 	_, err := workerClient.CompleteQueryTask(ctx, &chronos.CompleteQueryTaskRequest{
 		TaskToken: token,
-		Answer:    &chronos.Payload{Metadata: answerMetadata, Data: answerData},
-		QueryId:   queryID,
-		Failure:   &chronos.Payload{Data: failureData},
+		Answer: &chronos.Payload{
+			Metadata: answerMetadata,
+			Data:     answerData,
+		},
+		QueryId: queryID,
+		Failure: &chronos.Payload{Data: failureData},
 	})
 	if err != nil {
 		return w.Translate(err)
@@ -331,16 +335,23 @@ func (w *Wire) CompleteWorkflowTask(ctx context.Context, token []byte, commands 
 	wireCommands := make([]*chronos.WorkflowTaskCommand, 0, len(commands))
 	for _, command := range commands {
 		wireCommands = append(wireCommands, &chronos.WorkflowTaskCommand{
-			Kind:     command.Kind,
-			Result:   &chronos.Payload{Metadata: command.ResultMetadata, Data: command.ResultData},
-			Failure:  &chronos.Payload{Metadata: command.FailureMetadata, Data: command.FailureData},
+			Kind: command.Kind,
+			Result: &chronos.Payload{
+				Metadata: command.ResultMetadata,
+				Data:     command.ResultData,
+			},
+			Failure: &chronos.Payload{
+				Metadata: command.FailureMetadata,
+				Data:     command.FailureData,
+			},
 			UpdateId: command.UpdateID,
 			Outcome:  command.Outcome,
 		})
 	}
 	_, workerClient := w.Clients()
 	_, err := workerClient.CompleteWorkflowTask(ctx, &chronos.CompleteWorkflowTaskRequest{
-		TaskToken: token, Commands: wireCommands,
+		TaskToken: token,
+		Commands:  wireCommands,
 	})
 	if err != nil {
 		return w.Translate(err)
@@ -352,7 +363,8 @@ func (w *Wire) CompleteWorkflowTask(ctx context.Context, token []byte, commands 
 func (w *Wire) FailWorkflowTask(ctx context.Context, token []byte, cause string) error {
 	_, workerClient := w.Clients()
 	_, err := workerClient.FailWorkflowTask(ctx, &chronos.FailWorkflowTaskRequest{
-		TaskToken: token, Cause: cause,
+		TaskToken: token,
+		Cause:     cause,
 	})
 	return w.Translate(err)
 }

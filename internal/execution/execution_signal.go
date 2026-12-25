@@ -91,7 +91,9 @@ func (s *Service) SignalOrStartWorkflow(ctx context.Context, req *SignalOrStartR
 		}
 		result = runID
 		row, err := txn.LockExecution(ctx, Key{
-			NamespaceID: req.Signal.NamespaceID, WorkflowID: req.Signal.WorkflowID, RunID: runID,
+			NamespaceID: req.Signal.NamespaceID,
+			WorkflowID:  req.Signal.WorkflowID,
+			RunID:       runID,
 		})
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
@@ -115,7 +117,11 @@ func (s *Service) ValidateSignal(req *SignalRequest) error {
 		return ErrInvalidSignal
 	}
 	limits := settings.Defaults()
-	for _, text := range []string{req.Name, req.WorkflowID, req.RequestID} {
+	for _, text := range []string{
+		req.Name,
+		req.WorkflowID,
+		req.RequestID,
+	} {
 		if verdict := limits.CheckIdentifier(len(text)); verdict.Level == settings.LevelError {
 			return fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 		}
@@ -135,7 +141,8 @@ func (s *Service) SignalTarget(ctx context.Context, txn Tx, req *SignalRequest) 
 		runID = req.RunID
 	} else {
 		current, err := txn.LockCurrent(ctx, CurrentKey{
-			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID,
+			NamespaceID: req.NamespaceID,
+			WorkflowID:  req.WorkflowID,
 		})
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
@@ -146,7 +153,9 @@ func (s *Service) SignalTarget(ctx context.Context, txn Tx, req *SignalRequest) 
 		runID = current.RunID
 	}
 	row, err := txn.LockExecution(ctx, Key{
-		NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: runID,
+		NamespaceID: req.NamespaceID,
+		WorkflowID:  req.WorkflowID,
+		RunID:       runID,
 	})
 	if err != nil {
 		if errors.Is(err, persistence.ErrNoRows) {
@@ -189,8 +198,11 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 		Input                    jsontext.Value    `json:"input"`
 		SkipGenerateWorkflowTask bool              `json:"skip_generate_workflow_task"`
 	}{
-		Name: req.Name, Input: jsontext.Value(input), Identity: req.Identity,
-		RequestID: req.RequestID, Headers: req.Headers,
+		Name:                     req.Name,
+		Input:                    jsontext.Value(input),
+		Identity:                 req.Identity,
+		RequestID:                req.RequestID,
+		Headers:                  req.Headers,
 		SkipGenerateWorkflowTask: req.SkipGenerateWorkflowTask,
 	}, json.Deterministic(true))
 	if err != nil {
@@ -203,7 +215,8 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 		// WorkflowTaskCompleted (or fails UnhandledCommand
 		// when the task was closing).
 		mutable.BufferedEvents = append(mutable.BufferedEvents, BufferedEvent{
-			Type: EventSignaled, Data: data,
+			Type: EventSignaled,
+			Data: data,
 		})
 		previousVersion := row.DBVersion
 		row.DBVersion++
@@ -214,7 +227,8 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 		}
 		row.MutableState = encoded
 		if err := txn.UpdateExecution(ctx, &Write{
-			Row: row, ExpectedDBVersion: previousVersion,
+			Row:               row,
+			ExpectedDBVersion: previousVersion,
 		}); err != nil {
 			return *row, err
 		}
@@ -224,8 +238,13 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 	// task already covers delivery; otherwise schedule one
 	// unless the caller asked to skip generation.
 	batch := []persistence.Event{{
-		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-		EventID: row.NextEventID, Type: EventSignaled, Timestamp: now, Data: data,
+		NamespaceID: row.NamespaceID,
+		WorkflowID:  row.WorkflowID,
+		RunID:       row.RunID,
+		EventID:     row.NextEventID,
+		Type:        EventSignaled,
+		Timestamp:   now,
+		Data:        data,
 	}}
 	nextID := row.NextEventID + 1
 	historyLen := row.HistoryLength + 1
@@ -238,20 +257,35 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 	scheduled := false
 	if !req.SkipGenerateWorkflowTask && mutable.PendingScheduledID() == 0 {
 		batch = append(batch, persistence.Event{
-			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-			EventID: nextID, Type: EventWorkflowTaskScheduled, Timestamp: now, Data: []byte(`{}`),
+			NamespaceID: row.NamespaceID,
+			WorkflowID:  row.WorkflowID,
+			RunID:       row.RunID,
+			EventID:     nextID,
+			Type:        EventWorkflowTaskScheduled,
+			Timestamp:   now,
+			Data:        []byte(`{}`),
 		})
 		if err := txn.InsertQueueTask(ctx, &QueueTask{
-			NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-			WorkflowID: row.WorkflowID, RunID: row.RunID,
-			ScheduledEventID: nextID, Attempt: 1,
-			Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+			NamespaceID:      row.NamespaceID,
+			Queue:            row.TaskQueue,
+			Kind:             KindWorkflow,
+			WorkflowID:       row.WorkflowID,
+			RunID:            row.RunID,
+			ScheduledEventID: nextID,
+			Attempt:          1,
+			Priority:         DefaultTaskPriority,
+			FairnessWeight:   1,
+			Vtime:            0,
+			VisibleAt:        now,
 		}); err != nil {
 			return *row, err
 		}
 		if err := txn.RecordQueueEvent(ctx, &QueueEvent{
-			NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-			Event: QueueEventAdd, At: now,
+			NamespaceID: row.NamespaceID,
+			Queue:       row.TaskQueue,
+			Kind:        KindWorkflow,
+			Event:       QueueEventAdd,
+			At:          now,
 		}); err != nil {
 			return *row, err
 		}
@@ -275,12 +309,14 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 	}
 	row.MutableState = encoded
 	if err := txn.UpdateExecution(ctx, &Write{
-		Row: row, ExpectedDBVersion: previousVersion,
+		Row:               row,
+		ExpectedDBVersion: previousVersion,
 	}); err != nil {
 		return *row, err
 	}
 	if err := s.SyncCatalog(ctx, txn, CatalogKey{
-		NamespaceID: row.NamespaceID, RunID: row.RunID,
+		NamespaceID: row.NamespaceID,
+		RunID:       row.RunID,
 	}, historyLen, historyBytes, "", nil); err != nil {
 		return *row, err
 	}

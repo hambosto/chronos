@@ -38,7 +38,10 @@ func SetUpdateHandler(ctx Context, name string, validator UpdateValidatorFunc, h
 	if scope.sched.updateHandlers == nil {
 		scope.sched.updateHandlers = map[string]UpdateHandlerEntry{}
 	}
-	scope.sched.updateHandlers[name] = UpdateHandlerEntry{Validator: validator, Handler: handler}
+	scope.sched.updateHandlers[name] = UpdateHandlerEntry{
+		Validator: validator,
+		Handler:   handler,
+	}
 	return nil
 }
 

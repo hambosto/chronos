@@ -105,8 +105,11 @@ func TestConformance_W11_effects(t *testing.T) {
 	})
 
 	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "effect-1", TaskQueue: "marker-queue", WorkflowType: "EffectWF",
-		Args: []any{"in"}, RequestID: "req-effect-1",
+		ID:           "effect-1",
+		TaskQueue:    "marker-queue",
+		WorkflowType: "EffectWF",
+		Args:         []any{"in"},
+		RequestID:    "req-effect-1",
 	})
 	if err != nil {
 		t.Fatalf("execute EffectWF: %v", err)
@@ -197,8 +200,11 @@ func TestConformance_W11_effects(t *testing.T) {
 	})
 	refreshValue = "v1"
 	refreshHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "refresh-1", TaskQueue: "marker-queue-r", WorkflowType: "RefreshWF",
-		Args: []any{"in"}, RequestID: "req-refresh-1",
+		ID:           "refresh-1",
+		TaskQueue:    "marker-queue-r",
+		WorkflowType: "RefreshWF",
+		Args:         []any{"in"},
+		RequestID:    "req-refresh-1",
 	})
 	if err != nil {
 		t.Fatalf("execute RefreshWF: %v", err)
@@ -233,8 +239,11 @@ func TestConformance_W11_effects(t *testing.T) {
 	// Marker failure feeds back as an error on replay.
 	effectRuns.Store(0)
 	failHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "effect-fail-1", TaskQueue: "marker-queue", WorkflowType: "EffectFailWF",
-		Args: []any{"in"}, RequestID: "req-effect-fail-1",
+		ID:           "effect-fail-1",
+		TaskQueue:    "marker-queue",
+		WorkflowType: "EffectFailWF",
+		Args:         []any{"in"},
+		RequestID:    "req-effect-fail-1",
 	})
 	if err != nil {
 		t.Fatalf("execute EffectFailWF: %v", err)
@@ -278,15 +287,23 @@ func TestConformance_W11_effects(t *testing.T) {
 	nsID := h.NamespaceID()
 	nsName := h.Namespace()
 	runRaw, err := engine.StartWorkflow(ctx, &execution.StartRequest{
-		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-marker-raw",
-		WorkflowType: "Order", TaskQueue: "marker-raw",
-		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-marker-raw",
+		NamespaceID:  nsID,
+		Namespace:    nsName,
+		WorkflowID:   "wf-marker-raw",
+		WorkflowType: "Order",
+		TaskQueue:    "marker-raw",
+		RunID:        uuid.NewV7(),
+		Input:        []byte(`{}`),
+		RequestID:    "req-wf-marker-raw",
 	})
 	if err != nil {
 		t.Fatalf("start wf-marker-raw: %v", err)
 	}
 	claim, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-		NamespaceID: nsID, Queue: "marker-raw", Identity: "raw-1", Timeout: 10 * time.Second,
+		NamespaceID: nsID,
+		Queue:       "marker-raw",
+		Identity:    "raw-1",
+		Timeout:     10 * time.Second,
 	})
 	if err != nil {
 		t.Fatalf("poll marker raw: %v", err)
@@ -297,7 +314,10 @@ func TestConformance_W11_effects(t *testing.T) {
 	err = engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claim.Token,
 		Commands: []execution.Command{
-			{Kind: "RecordMarker", Result: jsontext.Value(`{"details":"x"}`)},
+			{
+				Kind:   "RecordMarker",
+				Result: jsontext.Value(`{"details":"x"}`),
+			},
 		},
 	})
 	if err == nil || !strings.Contains(err.Error(), "BadRecordMarkerAttributes") {

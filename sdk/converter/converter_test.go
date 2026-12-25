@@ -17,7 +17,10 @@ func TestPayloadDurationRoundTrip(t *testing.T) {
 		Wait time.Duration `json:"wait_ns"`
 	}
 	conv := converter.NewJSONConverter()
-	payload, err := conv.ToPayload(job{Wait: 1500 * time.Millisecond, Name: "x"})
+	payload, err := conv.ToPayload(job{
+		Wait: 1500 * time.Millisecond,
+		Name: "x",
+	})
 	if err != nil {
 		t.Fatalf("ToPayload: %v", err)
 	}

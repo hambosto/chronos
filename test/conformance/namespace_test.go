@@ -55,23 +55,28 @@ func TestConformance_N01_namespaces(t *testing.T) {
 	name := "team-a-" + time.Now().Format("150405.000000")
 	// Retention below the local floor (1h) is rejected; global floor 24h.
 	if _, err := admin.RegisterNamespace(ctx, administration.RegisterRequest{
-		Name: "bad-local-" + name, RetentionSeconds: 3599,
+		Name:             "bad-local-" + name,
+		RetentionSeconds: 3599,
 	}); !errors.Is(err, administration.ErrInvalidRetention) {
 		t.Errorf("local 3599s err = %v, want ErrInvalidRetention", err)
 	}
 	if _, err := admin.RegisterNamespace(ctx, administration.RegisterRequest{
-		Name: "bad-global-" + name, RetentionSeconds: 86399, IsGlobal: true,
+		Name:             "bad-global-" + name,
+		RetentionSeconds: 86399,
+		IsGlobal:         true,
 	}); !errors.Is(err, administration.ErrInvalidRetention) {
 		t.Errorf("global 86399s err = %v, want ErrInvalidRetention", err)
 	}
 	if _, err := admin.RegisterNamespace(ctx, administration.RegisterRequest{
-		Name: "neg-" + name, RetentionSeconds: -1,
+		Name:             "neg-" + name,
+		RetentionSeconds: -1,
 	}); !errors.Is(err, administration.ErrInvalidRetention) {
 		t.Errorf("negative retention err = %v, want ErrInvalidRetention", err)
 	}
 	// Retention 0 selects the 72h default.
 	id, err := admin.RegisterNamespace(ctx, administration.RegisterRequest{
-		Name: name, Data: map[string]string{"owner": "a"},
+		Name: name,
+		Data: map[string]string{"owner": "a"},
 	})
 	if err != nil {
 		t.Fatalf("register %s: %v", name, err)
@@ -114,7 +119,8 @@ func TestConformance_N01_namespaces(t *testing.T) {
 	// invisible from a second namespace.
 	otherName := "team-b-" + time.Now().Format("150405.000000")
 	otherID, err := admin.RegisterNamespace(ctx, administration.RegisterRequest{
-		Name: otherName, RetentionSeconds: 3600,
+		Name:             otherName,
+		RetentionSeconds: 3600,
 	})
 	if err != nil {
 		t.Fatalf("register other: %v", err)
@@ -122,13 +128,20 @@ func TestConformance_N01_namespaces(t *testing.T) {
 	engine := server.Engine()
 	runID := uuid.NewV7()
 	if _, err := engine.StartWorkflow(ctx, &execution.StartRequest{
-		NamespaceID: id, Namespace: name, WorkflowID: strings.Repeat("w", 1),
-		WorkflowType: "T", TaskQueue: "q", RunID: runID, Input: []byte("{}"),
+		NamespaceID:  id,
+		Namespace:    name,
+		WorkflowID:   strings.Repeat("w", 1),
+		WorkflowType: "T",
+		TaskQueue:    "q",
+		RunID:        runID,
+		Input:        []byte("{}"),
 	}); err != nil {
 		t.Fatalf("start in team-a: %v", err)
 	}
 	if _, err := engine.DescribeWorkflow(ctx, execution.DescribeRequest{
-		NamespaceID: otherID, WorkflowID: "w", RunID: runID,
+		NamespaceID: otherID,
+		WorkflowID:  "w",
+		RunID:       runID,
 	}); !errors.Is(err, execution.ErrExecutionNotFound) {
 		t.Errorf("cross-namespace describe err = %v, want ErrExecutionNotFound", err)
 	}

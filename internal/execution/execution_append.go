@@ -51,7 +51,9 @@ func (s *Service) AppendEvents(ctx context.Context, req AppendRequest) error {
 	}
 	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, err := txn.LockExecution(ctx, Key{
-			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
+			NamespaceID: req.NamespaceID,
+			WorkflowID:  req.WorkflowID,
+			RunID:       req.RunID,
 		})
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
@@ -72,9 +74,15 @@ func (s *Service) AppendEvents(ctx context.Context, req AppendRequest) error {
 				return ErrHistoryGap
 			}
 			batch = append(batch, persistence.Event{
-				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
-				EventID: event.EventID, Type: event.Type, Timestamp: now,
-				Version: event.Version, Data: event.Data, Principal: event.Principal,
+				NamespaceID: req.NamespaceID,
+				WorkflowID:  req.WorkflowID,
+				RunID:       req.RunID,
+				EventID:     event.EventID,
+				Type:        event.Type,
+				Timestamp:   now,
+				Version:     event.Version,
+				Data:        event.Data,
+				Principal:   event.Principal,
 			})
 			nextID++
 			historyLen++
@@ -107,10 +115,16 @@ func (s *Service) AppendEvents(ctx context.Context, req AppendRequest) error {
 		row.MutableState = encoded
 		row.HistoryLength = historyLen
 		row.HistoryBytes = historyBytes
-		if err := txn.UpdateExecution(ctx, &Write{Row: &row, ExpectedDBVersion: row.DBVersion - 1}); err != nil {
+		if err := txn.UpdateExecution(ctx, &Write{
+			Row:               &row,
+			ExpectedDBVersion: row.DBVersion - 1,
+		}); err != nil {
 			return err
 		}
-		return s.SyncCatalog(ctx, txn, CatalogKey{NamespaceID: req.NamespaceID, RunID: req.RunID}, historyLen, historyBytes, "", nil)
+		return s.SyncCatalog(ctx, txn, CatalogKey{
+			NamespaceID: req.NamespaceID,
+			RunID:       req.RunID,
+		}, historyLen, historyBytes, "", nil)
 	})
 }
 
@@ -145,8 +159,11 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 		from := int64(1)
 		for {
 			page, pageErr := txn.HistoryEvents(ctx, HistoryQuery{
-				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
-				FromEventID: from, Limit: HistoryPageSize,
+				NamespaceID: req.NamespaceID,
+				WorkflowID:  req.WorkflowID,
+				RunID:       req.RunID,
+				FromEventID: from,
+				Limit:       HistoryPageSize,
 			})
 			if pageErr != nil {
 				return fmt.Errorf("execution: history: %w", pageErr)

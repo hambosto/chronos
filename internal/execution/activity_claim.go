@@ -78,7 +78,9 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		{
 			claimed, err := txn.ClaimActivityTask(ctx, persistence.ClaimRequest{
-				NamespaceID: req.NamespaceID, Queue: req.Queue, Limit: 1,
+				NamespaceID: req.NamespaceID,
+				Queue:       req.Queue,
+				Limit:       1,
 			})
 			if err != nil {
 				if errors.Is(err, persistence.ErrNoRows) {
@@ -146,9 +148,13 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 					return fmt.Errorf("execution: started data: %w", err)
 				}
 				if err := txn.AppendEvents(ctx, []persistence.Event{{
-					NamespaceID: claimed.NamespaceID, WorkflowID: claimed.WorkflowID,
-					RunID: claimed.RunID, EventID: startedID, Type: EventActivityStarted,
-					Timestamp: now, Data: startedData,
+					NamespaceID: claimed.NamespaceID,
+					WorkflowID:  claimed.WorkflowID,
+					RunID:       claimed.RunID,
+					EventID:     startedID,
+					Type:        EventActivityStarted,
+					Timestamp:   now,
+					Data:        startedData,
 				}}); err != nil {
 					return err
 				}
@@ -171,29 +177,40 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 			}
 			if act.StartToCloseNs > 0 {
 				if err := txn.InsertTimer(ctx, &Timer{
-					NamespaceID: claimed.NamespaceID, WorkflowID: claimed.WorkflowID, RunID: claimed.RunID,
-					Kind:    TimerActivityStartToClose,
-					FireAt:  now.Add(time.Duration(act.StartToCloseNs)),
-					EventID: &act.ScheduledEventID, Attempt: &act.Attempt, Version: 0,
-					Payload: act.TimerPayload(),
+					NamespaceID: claimed.NamespaceID,
+					WorkflowID:  claimed.WorkflowID,
+					RunID:       claimed.RunID,
+					Kind:        TimerActivityStartToClose,
+					FireAt:      now.Add(time.Duration(act.StartToCloseNs)),
+					EventID:     &act.ScheduledEventID,
+					Attempt:     &act.Attempt,
+					Version:     0,
+					Payload:     act.TimerPayload(),
 				}); err != nil {
 					return err
 				}
 			}
 			if act.HeartbeatTimeoutNs > 0 {
 				if err := txn.InsertTimer(ctx, &Timer{
-					NamespaceID: claimed.NamespaceID, WorkflowID: claimed.WorkflowID, RunID: claimed.RunID,
-					Kind:    TimerActivityHeartbeat,
-					FireAt:  now.Add(time.Duration(act.HeartbeatTimeoutNs)),
-					EventID: &act.ScheduledEventID, Attempt: &act.Attempt, Version: act.HeartbeatCount,
-					Payload: act.TimerPayload(),
+					NamespaceID: claimed.NamespaceID,
+					WorkflowID:  claimed.WorkflowID,
+					RunID:       claimed.RunID,
+					Kind:        TimerActivityHeartbeat,
+					FireAt:      now.Add(time.Duration(act.HeartbeatTimeoutNs)),
+					EventID:     &act.ScheduledEventID,
+					Attempt:     &act.Attempt,
+					Version:     act.HeartbeatCount,
+					Payload:     act.TimerPayload(),
 				}); err != nil {
 					return err
 				}
 			}
 			if err := txn.RecordQueueEvent(ctx, &QueueEvent{
-				NamespaceID: claimed.NamespaceID, Queue: req.Queue, Kind: KindActivity,
-				Event: QueueEventDispatch, At: now,
+				NamespaceID: claimed.NamespaceID,
+				Queue:       req.Queue,
+				Kind:        KindActivity,
+				Event:       QueueEventDispatch,
+				At:          now,
 			}); err != nil {
 				return err
 			}
@@ -205,12 +222,14 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 			}
 			row.MutableState = encoded
 			if err := txn.UpdateExecution(ctx, &Write{
-				Row: &row, ExpectedDBVersion: previousVersion,
+				Row:               &row,
+				ExpectedDBVersion: previousVersion,
 			}); err != nil {
 				return err
 			}
 			if err := s.SyncCatalog(ctx, txn, CatalogKey{
-				NamespaceID: claimed.NamespaceID, RunID: claimed.RunID,
+				NamespaceID: claimed.NamespaceID,
+				RunID:       claimed.RunID,
 			}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 				return err
 			}
@@ -226,13 +245,21 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 				return err
 			}
 			out = ClaimedActivity{
-				Token: token, NamespaceID: claimed.NamespaceID,
-				WorkflowID: claimed.WorkflowID, RunID: claimed.RunID,
-				ActivityID: act.ID, ActivityType: act.Type, TaskQueue: act.TaskQueue,
-				ScheduledEventID: act.ScheduledEventID, StartedEventID: act.StartedEventID,
-				Attempt: act.Attempt, Input: act.Input,
-				HeartbeatDetails: act.HeartbeatDetails, LastFailure: act.LastFailure,
-				StartToCloseNs: act.StartToCloseNs, ScheduleToCloseNs: act.ScheduleToCloseNs,
+				Token:              token,
+				NamespaceID:        claimed.NamespaceID,
+				WorkflowID:         claimed.WorkflowID,
+				RunID:              claimed.RunID,
+				ActivityID:         act.ID,
+				ActivityType:       act.Type,
+				TaskQueue:          act.TaskQueue,
+				ScheduledEventID:   act.ScheduledEventID,
+				StartedEventID:     act.StartedEventID,
+				Attempt:            act.Attempt,
+				Input:              act.Input,
+				HeartbeatDetails:   act.HeartbeatDetails,
+				LastFailure:        act.LastFailure,
+				StartToCloseNs:     act.StartToCloseNs,
+				ScheduleToCloseNs:  act.ScheduleToCloseNs,
 				HeartbeatTimeoutNs: act.HeartbeatTimeoutNs,
 			}
 			dispatched = true

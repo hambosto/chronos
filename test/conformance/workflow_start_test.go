@@ -27,9 +27,14 @@ func TestConformance_W01_W02_start(t *testing.T) {
 	nsID := h.NamespaceID()
 	suffix := h.Suffix()
 	base := execution.StartRequest{
-		NamespaceID: nsID, Namespace: nsName, WorkflowID: "order-1",
-		WorkflowType: "Order", TaskQueue: "orders",
-		RunID: uuid.NewV7(), Input: []byte(`{"id":1}`), RequestID: "req-1",
+		NamespaceID:  nsID,
+		Namespace:    nsName,
+		WorkflowID:   "order-1",
+		WorkflowType: "Order",
+		TaskQueue:    "orders",
+		RunID:        uuid.NewV7(),
+		Input:        []byte(`{"id":1}`),
+		RequestID:    "req-1",
 	}
 	start := base
 	runID, err := engine.StartWorkflow(ctx, &start)
@@ -68,7 +73,11 @@ func TestConformance_W01_W02_start(t *testing.T) {
 	}
 	// Atomicity spot-check: dense history 1..2 and describe agree.
 	hist, err := engine.GetHistory(ctx, execution.HistoryRequest{
-		NamespaceID: nsID, WorkflowID: "order-1", RunID: runID, FromEventID: 1, Limit: 10,
+		NamespaceID: nsID,
+		WorkflowID:  "order-1",
+		RunID:       runID,
+		FromEventID: 1,
+		Limit:       10,
 	})
 	if err != nil {
 		t.Fatalf("history: %v", err)
@@ -77,7 +86,9 @@ func TestConformance_W01_W02_start(t *testing.T) {
 		t.Errorf("history = %+v, want dense [1 2]", hist)
 	}
 	desc, err := engine.DescribeWorkflow(ctx, execution.DescribeRequest{
-		NamespaceID: nsID, WorkflowID: "order-1", RunID: runID,
+		NamespaceID: nsID,
+		WorkflowID:  "order-1",
+		RunID:       runID,
 	})
 	if err != nil {
 		t.Fatalf("describe: %v", err)
@@ -159,7 +170,9 @@ func TestConformance_W01_W02_start(t *testing.T) {
 		t.Error("terminate_existing must start a new run")
 	}
 	oldDesc, err := engine.DescribeWorkflow(ctx, execution.DescribeRequest{
-		NamespaceID: nsID, WorkflowID: "order-1", RunID: runID,
+		NamespaceID: nsID,
+		WorkflowID:  "order-1",
+		RunID:       runID,
 	})
 	if err != nil {
 		t.Fatalf("describe old: %v", err)
@@ -178,7 +191,10 @@ func TestConformance_W01_W02_start(t *testing.T) {
 	// Close the running replacement as failed: failed-only reuse now
 	// allows (latest retained closed failed), reject still refuses.
 	if err := engine.CloseExecution(ctx, execution.CloseRequest{
-		NamespaceID: nsID, WorkflowID: "order-1", RunID: newRun, Status: "failed",
+		NamespaceID: nsID,
+		WorkflowID:  "order-1",
+		RunID:       newRun,
+		Status:      "failed",
 	}); err != nil {
 		t.Fatalf("close failed: %v", err)
 	}
@@ -193,7 +209,10 @@ func TestConformance_W01_W02_start(t *testing.T) {
 	// Close that one as completed; failed-only must now reject (latest
 	// retained closed is completed, not failed), allow must pass.
 	if err := engine.CloseExecution(ctx, execution.CloseRequest{
-		NamespaceID: nsID, WorkflowID: "order-1", RunID: failedOnlyNew, Status: "completed",
+		NamespaceID: nsID,
+		WorkflowID:  "order-1",
+		RunID:       failedOnlyNew,
+		Status:      "completed",
 	}); err != nil {
 		t.Fatalf("close completed: %v", err)
 	}
@@ -221,7 +240,9 @@ func TestConformance_W01_W02_start(t *testing.T) {
 		t.Fatalf("terminate_if_running: %v", err)
 	}
 	prevDesc, err := engine.DescribeWorkflow(ctx, execution.DescribeRequest{
-		NamespaceID: nsID, WorkflowID: "order-1", RunID: allowed.RunID,
+		NamespaceID: nsID,
+		WorkflowID:  "order-1",
+		RunID:       allowed.RunID,
 	})
 	if err != nil {
 		t.Fatalf("describe replaced: %v", err)

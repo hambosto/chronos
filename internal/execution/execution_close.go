@@ -45,7 +45,10 @@ func (s *Service) Terminate(ctx context.Context, txn Tx, req *TerminateRequest) 
 	eventData := req.EventData
 	if len(eventData) == 0 {
 		var err error
-		eventData, err = json.Marshal(map[string]any{"reason": req.Reason, "status": req.Status}, json.Deterministic(true))
+		eventData, err = json.Marshal(map[string]any{
+			"reason": req.Reason,
+			"status": req.Status,
+		}, json.Deterministic(true))
 		if err != nil {
 			return fmt.Errorf("execution: terminated data: %w", err)
 		}
@@ -59,16 +62,27 @@ func (s *Service) Terminate(ctx context.Context, txn Tx, req *TerminateRequest) 
 	row.HistoryBytes += int64(len(eventData))
 	row.DBVersion++
 	if err := txn.AppendEvents(ctx, []persistence.Event{{
-		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-		EventID: req.Execution.NextEventID, Type: eventType,
-		Timestamp: now, Data: eventData,
+		NamespaceID: row.NamespaceID,
+		WorkflowID:  row.WorkflowID,
+		RunID:       row.RunID,
+		EventID:     req.Execution.NextEventID,
+		Type:        eventType,
+		Timestamp:   now,
+		Data:        eventData,
 	}}); err != nil {
 		return err
 	}
-	if err := txn.UpdateExecution(ctx, &Write{Row: &row, ExpectedDBVersion: req.Execution.DBVersion}); err != nil {
+	if err := txn.UpdateExecution(ctx, &Write{
+		Row:               &row,
+		ExpectedDBVersion: req.Execution.DBVersion,
+	}); err != nil {
 		return err
 	}
-	key := Key{NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID}
+	key := Key{
+		NamespaceID: row.NamespaceID,
+		WorkflowID:  row.WorkflowID,
+		RunID:       row.RunID,
+	}
 	if err := txn.DeleteQueueTasksForRun(ctx, key); err != nil {
 		return err
 	}
@@ -84,11 +98,17 @@ func (s *Service) Terminate(ctx context.Context, txn Tx, req *TerminateRequest) 
 			return fmt.Errorf("execution: marshal mutable state: %w", merr)
 		}
 		row.MutableState = encoded
-		if err := txn.UpdateExecution(ctx, &Write{Row: &row, ExpectedDBVersion: req.Execution.DBVersion + 1}); err != nil {
+		if err := txn.UpdateExecution(ctx, &Write{
+			Row:               &row,
+			ExpectedDBVersion: req.Execution.DBVersion + 1,
+		}); err != nil {
 			return err
 		}
 	}
-	catalog, err := txn.LockCatalog(ctx, CatalogKey{NamespaceID: row.NamespaceID, RunID: row.RunID})
+	catalog, err := txn.LockCatalog(ctx, CatalogKey{
+		NamespaceID: row.NamespaceID,
+		RunID:       row.RunID,
+	})
 	if err != nil {
 		return fmt.Errorf("execution: lock catalog: %w", err)
 	}
@@ -102,7 +122,8 @@ func (s *Service) Terminate(ctx context.Context, txn Tx, req *TerminateRequest) 
 		return err
 	}
 	current, err := txn.LockCurrent(ctx, CurrentKey{
-		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID,
+		NamespaceID: row.NamespaceID,
+		WorkflowID:  row.WorkflowID,
 	})
 	if err != nil {
 		if errors.Is(err, persistence.ErrNoRows) {
@@ -112,8 +133,11 @@ func (s *Service) Terminate(ctx context.Context, txn Tx, req *TerminateRequest) 
 	}
 	if current.RunID == row.RunID {
 		return txn.UpsertCurrent(ctx, &Current{
-			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-			State: StateClosed, Status: req.Status,
+			NamespaceID: row.NamespaceID,
+			WorkflowID:  row.WorkflowID,
+			RunID:       row.RunID,
+			State:       StateClosed,
+			Status:      req.Status,
 		})
 	}
 	return nil
@@ -128,7 +152,9 @@ func (s *Service) CloseExecution(ctx context.Context, req CloseRequest) error {
 	}
 	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, err := txn.LockExecution(ctx, Key{
-			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
+			NamespaceID: req.NamespaceID,
+			WorkflowID:  req.WorkflowID,
+			RunID:       req.RunID,
 		})
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
@@ -136,6 +162,10 @@ func (s *Service) CloseExecution(ctx context.Context, req CloseRequest) error {
 			}
 			return fmt.Errorf("execution: lock execution: %w", err)
 		}
-		return s.Terminate(ctx, txn, &TerminateRequest{Execution: row, Status: req.Status, Reason: "closed"})
+		return s.Terminate(ctx, txn, &TerminateRequest{
+			Execution: row,
+			Status:    req.Status,
+			Reason:    "closed",
+		})
 	})
 }

@@ -80,7 +80,10 @@ func Load(opts Options) (Config, error) {
 	viperCfg.SetDefault("metrics.prometheus.handler_path", "/metrics")
 	viperCfg.SetDefault("logging.level", "info")
 	viperCfg.SetDefault("logging.output_file", "")
-	for _, section := range []string{"internode", "gateway"} {
+	for _, section := range []string{
+		"internode",
+		"gateway",
+	} {
 		viperCfg.SetDefault("tls."+section+".cert_file", "")
 		viperCfg.SetDefault("tls."+section+".key_file", "")
 		viperCfg.SetDefault("tls."+section+".require_client_auth", false)

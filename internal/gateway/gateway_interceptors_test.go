@@ -39,7 +39,10 @@ type FakeVerifier struct {
 // Verify implements gateway.Verifier.
 func (f FakeVerifier) Verify(_ context.Context, plaintext string) (gateway.VerifiedKey, error) {
 	if plaintext == "Bearer "+f.Accepted || plaintext == f.Accepted {
-		return gateway.VerifiedKey{Name: "test", Role: AdminRole}, nil
+		return gateway.VerifiedKey{
+			Name: "test",
+			Role: AdminRole,
+		}, nil
 	}
 	return gateway.VerifiedKey{}, errFakeRejected
 }
@@ -119,7 +122,13 @@ func TestGatewayContracts(t *testing.T) {
 
 	// gRPC-Web codec: same handler, web content type (framed binary;
 	// an empty message is a zero-length frame).
-	req3, err := http.NewRequestWithContext(ctx, http.MethodPost, testServer.URL+"/chronos.HealthService/Check", strings.NewReader(string([]byte{0, 0, 0, 0, 0})))
+	req3, err := http.NewRequestWithContext(ctx, http.MethodPost, testServer.URL+"/chronos.HealthService/Check", strings.NewReader(string([]byte{
+		0,
+		0,
+		0,
+		0,
+		0,
+	})))
 	if err != nil {
 		t.Fatal(err)
 	}

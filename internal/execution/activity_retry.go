@@ -66,31 +66,47 @@ func (s *Service) ResolveActivityFailure(
 	act.LastFailureType = failureType
 	act.LastFailureRetryState = RetryStateInProgress
 	if err := txn.DeleteActivityQueueTaskByScheduled(ctx, Key{
-		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+		NamespaceID: row.NamespaceID,
+		WorkflowID:  row.WorkflowID,
+		RunID:       row.RunID,
 	}, act.ScheduledEventID); err != nil {
 		return false, fmt.Errorf("execution: delete activity queue row: %w", err)
 	}
 	// Per-attempt timers died with the attempt; the overall
 	// schedule-to-close row stays armed across retries.
-	for _, kind := range []string{TimerActivityStartToClose, TimerActivityHeartbeat} {
+	for _, kind := range []string{
+		TimerActivityStartToClose,
+		TimerActivityHeartbeat,
+	} {
 		if err := txn.DeleteActivityTimerByKind(ctx, Key{
-			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+			NamespaceID: row.NamespaceID,
+			WorkflowID:  row.WorkflowID,
+			RunID:       row.RunID,
 		}, act.ScheduledEventID, kind); err != nil {
 			return false, fmt.Errorf("execution: delete attempt timer: %w", err)
 		}
 	}
 	if err := txn.InsertQueueTask(ctx, &QueueTask{
-		NamespaceID: row.NamespaceID, Queue: act.TaskQueue, Kind: KindActivity,
-		WorkflowID: row.WorkflowID, RunID: row.RunID,
-		ScheduledEventID: act.ScheduledEventID, Attempt: act.Attempt,
-		Priority: MaxTaskPriority - act.Priority, FairnessWeight: 1, Vtime: 0,
-		VisibleAt: now.Add(delay),
+		NamespaceID:      row.NamespaceID,
+		Queue:            act.TaskQueue,
+		Kind:             KindActivity,
+		WorkflowID:       row.WorkflowID,
+		RunID:            row.RunID,
+		ScheduledEventID: act.ScheduledEventID,
+		Attempt:          act.Attempt,
+		Priority:         MaxTaskPriority - act.Priority,
+		FairnessWeight:   1,
+		Vtime:            0,
+		VisibleAt:        now.Add(delay),
 	}); err != nil {
 		return false, err
 	}
 	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
-		NamespaceID: row.NamespaceID, Queue: act.TaskQueue, Kind: KindActivity,
-		Event: QueueEventAdd, At: now,
+		NamespaceID: row.NamespaceID,
+		Queue:       act.TaskQueue,
+		Kind:        KindActivity,
+		Event:       QueueEventAdd,
+		At:          now,
 	}); err != nil {
 		return false, err
 	}
@@ -101,7 +117,10 @@ func (s *Service) ResolveActivityFailure(
 	previousVersion := row.DBVersion
 	row.DBVersion++
 	row.MutableState = encoded
-	if err := txn.UpdateExecution(ctx, &Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
+	if err := txn.UpdateExecution(ctx, &Write{
+		Row:               row,
+		ExpectedDBVersion: previousVersion,
+	}); err != nil {
 		return false, err
 	}
 	if err := txn.NotifyTasks(ctx, act.TaskQueue); err != nil {

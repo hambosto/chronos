@@ -94,7 +94,10 @@ func Defaults() Limits {
 // Namespace names are identifiers (Appendix A: namespace included).
 func (l *Limits) CheckIdentifier(length int) Verdict {
 	if int64(length) > int64(l.MaxIDLength) {
-		return Verdict{Level: LevelError, Cause: "IdentifierTooLong"}
+		return Verdict{
+			Level: LevelError,
+			Cause: "IdentifierTooLong",
+		}
 	}
 	return Verdict{Level: LevelOK}
 }
@@ -103,10 +106,18 @@ func (l *Limits) CheckIdentifier(length int) Verdict {
 // thresholds (Appendix A pipeline step 2).
 func (l *Limits) CheckPayload(size int64) Verdict {
 	if size >= l.PayloadErrorBytes {
-		return Verdict{Level: LevelError, Warn: true, Cause: PayloadsTooLargeCause}
+		return Verdict{
+			Level: LevelError,
+			Warn:  true,
+			Cause: PayloadsTooLargeCause,
+		}
 	}
 	if size >= l.PayloadWarnBytes {
-		return Verdict{Level: LevelWarn, Warn: true, Cause: "PayloadSizeWarn"}
+		return Verdict{
+			Level: LevelWarn,
+			Warn:  true,
+			Cause: "PayloadSizeWarn",
+		}
 	}
 	return Verdict{Level: LevelOK}
 }
@@ -114,10 +125,18 @@ func (l *Limits) CheckPayload(size int64) Verdict {
 // CheckHistoryCount evaluates accumulated event count.
 func (l *Limits) CheckHistoryCount(count int64) Verdict {
 	if count >= l.HistoryCountError {
-		return Verdict{Level: LevelError, Warn: true, Cause: "HistoryCountLimitExceeded"}
+		return Verdict{
+			Level: LevelError,
+			Warn:  true,
+			Cause: "HistoryCountLimitExceeded",
+		}
 	}
 	if count >= l.HistoryCountWarn {
-		return Verdict{Level: LevelWarn, Warn: true, Cause: "HistoryCountWarnValue"}
+		return Verdict{
+			Level: LevelWarn,
+			Warn:  true,
+			Cause: "HistoryCountWarnValue",
+		}
 	}
 	return Verdict{Level: LevelOK}
 }
@@ -125,10 +144,18 @@ func (l *Limits) CheckHistoryCount(count int64) Verdict {
 // CheckHistorySize evaluates accumulated history bytes.
 func (l *Limits) CheckHistorySize(size int64) Verdict {
 	if size >= l.HistorySizeError {
-		return Verdict{Level: LevelError, Warn: true, Cause: "HistorySizeLimitExceeded"}
+		return Verdict{
+			Level: LevelError,
+			Warn:  true,
+			Cause: "HistorySizeLimitExceeded",
+		}
 	}
 	if size >= l.HistorySizeWarn {
-		return Verdict{Level: LevelWarn, Warn: true, Cause: "HistorySizeWarn"}
+		return Verdict{
+			Level: LevelWarn,
+			Warn:  true,
+			Cause: "HistorySizeWarn",
+		}
 	}
 	return Verdict{Level: LevelOK}
 }
@@ -138,7 +165,11 @@ func (l *Limits) CheckHistorySize(size int64) Verdict {
 // transport cap).
 func (l *Limits) CheckTransaction(size int64) Verdict {
 	if size > l.TransactionBytes {
-		return Verdict{Level: LevelError, Warn: true, Cause: "TransactionTooLarge"}
+		return Verdict{
+			Level: LevelError,
+			Warn:  true,
+			Cause: "TransactionTooLarge",
+		}
 	}
 	return Verdict{Level: LevelOK}
 }

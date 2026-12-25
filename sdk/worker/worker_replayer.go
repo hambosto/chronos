@@ -135,8 +135,9 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 	recordedEvents := make([]client.HistoryEvent, 0, len(document.Events))
 	for _, event := range document.Events {
 		recordedEvents = append(recordedEvents, client.HistoryEvent{
-			EventID: event.EventID, Type: event.Type,
-			Data: converter.Payload{Data: event.Data},
+			EventID: event.EventID,
+			Type:    event.Type,
+			Data:    converter.Payload{Data: event.Data},
 		})
 	}
 	sched.SetRecordedActivities(r.RecordedActivitiesFromHistory(recordedEvents))
@@ -304,7 +305,9 @@ func (r *WorkflowReplayer) RecordedSignalsFromHistory(events []client.HistoryEve
 			continue
 		}
 		out = append(out, workflow.RecordedSignal{
-			EventID: event.EventID, Name: attrs.Name, Input: []byte(attrs.Input),
+			EventID: event.EventID,
+			Name:    attrs.Name,
+			Input:   []byte(attrs.Input),
 		})
 	}
 	return out
@@ -328,8 +331,11 @@ func (r *WorkflowReplayer) RecordedMarkersFromHistory(events []client.HistoryEve
 			continue
 		}
 		out = append(out, workflow.RecordedMarker{
-			EventID: event.EventID, Key: attrs.MarkerName, Name: attrs.MarkerName,
-			Details: []byte(attrs.Details), Failure: []byte(attrs.Failure),
+			EventID: event.EventID,
+			Key:     attrs.MarkerName,
+			Name:    attrs.MarkerName,
+			Details: []byte(attrs.Details),
+			Failure: []byte(attrs.Failure),
 		})
 	}
 	return out

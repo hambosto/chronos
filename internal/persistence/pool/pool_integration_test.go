@@ -20,8 +20,12 @@ func TestPoolMigrate(t *testing.T) {
 	}
 	ctx := t.Context()
 	p, err := pool.Open(ctx, pool.Options{
-		DSN: dsn, MaxConns: 20, MinConns: 2, MaxConnLifetime: time.Hour,
-		MaxConnIdleTime: 30 * time.Minute, PingTimeout: 5 * time.Second,
+		DSN:             dsn,
+		MaxConns:        20,
+		MinConns:        2,
+		MaxConnLifetime: time.Hour,
+		MaxConnIdleTime: 30 * time.Minute,
+		PingTimeout:     5 * time.Second,
 	})
 	if err != nil {
 		t.Fatalf("Open: %v", err)

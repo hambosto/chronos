@@ -31,9 +31,14 @@ func (r Repositories) InsertNamespace(ctx context.Context, req *administration.I
 		dataJSON = nil
 	}
 	err = r.Namespaces.Insert(ctx, &namespace.InsertParams{
-		ID: record.ID, Name: record.Name, RetentionSeconds: record.RetentionSeconds,
-		Description: record.Description, IsGlobal: record.IsGlobal,
-		ActiveCluster: record.ActiveCluster, Data: dataJSON, CreatedAt: req.CreatedAt,
+		ID:               record.ID,
+		Name:             record.Name,
+		RetentionSeconds: record.RetentionSeconds,
+		Description:      record.Description,
+		IsGlobal:         record.IsGlobal,
+		ActiveCluster:    record.ActiveCluster,
+		Data:             dataJSON,
+		CreatedAt:        req.CreatedAt,
 	})
 	if err != nil {
 		if errors.Is(err, namespace.ErrNameTaken) {
@@ -82,9 +87,14 @@ func (r Repositories) UpdateNamespace(ctx context.Context, req *administration.N
 		dataJSON = nil
 	}
 	err = r.Namespaces.Update(ctx, &query.UpdateNamespaceParams{
-		ID: req.ID, RetentionSeconds: req.RetentionSeconds, Description: &req.Description,
-		IsGlobal: req.IsGlobal, ActiveCluster: &req.ActiveCluster,
-		Archival: nil, Data: dataJSON, State: req.State,
+		ID:               req.ID,
+		RetentionSeconds: req.RetentionSeconds,
+		Description:      &req.Description,
+		IsGlobal:         req.IsGlobal,
+		ActiveCluster:    &req.ActiveCluster,
+		Archival:         nil,
+		Data:             dataJSON,
+		State:            req.State,
 	})
 	if err != nil {
 		if errors.Is(err, persistence.ErrNoRows) {
@@ -98,8 +108,11 @@ func (r Repositories) UpdateNamespace(ctx context.Context, req *administration.N
 // Namespace converts one generated namespace row at the adapter boundary.
 func (r Repositories) Namespace(row *query.Namespace) administration.Namespace {
 	out := administration.Namespace{
-		ID: row.ID, Name: row.Name, State: row.State,
-		RetentionSeconds: row.RetentionSeconds, IsGlobal: row.IsGlobal,
+		ID:               row.ID,
+		Name:             row.Name,
+		State:            row.State,
+		RetentionSeconds: row.RetentionSeconds,
+		IsGlobal:         row.IsGlobal,
 	}
 	if row.Description != nil {
 		out.Description = *row.Description

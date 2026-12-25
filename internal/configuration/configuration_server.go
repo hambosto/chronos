@@ -17,7 +17,12 @@ const (
 
 // AllRoles returns every service role in canonical order.
 func AllRoles() []string {
-	return []string{RoleGateway, RoleEngine, RoleDispatcher, RoleBackground}
+	return []string{
+		RoleGateway,
+		RoleEngine,
+		RoleDispatcher,
+		RoleBackground,
+	}
 }
 
 // ServerConfig holds listener, message-size, timeout and service-role

@@ -58,7 +58,10 @@ func (c *Config) Validate() error {
 	default:
 		return ErrInvalidLoggingLevel
 	}
-	for _, section := range []ServerTLSConfig{c.TLS.Internode, c.TLS.Gateway} {
+	for _, section := range []ServerTLSConfig{
+		c.TLS.Internode,
+		c.TLS.Gateway,
+	} {
 		if (section.CertFile == "") != (section.KeyFile == "") {
 			return ErrTLSFilesUnpaired
 		}

@@ -36,16 +36,23 @@ func TestConformance_Q01_poll(t *testing.T) {
 	// One poll claims the task: token fields, Started appended,
 	// history delivered dense through the started event.
 	runID, err := engine.StartWorkflow(ctx, &execution.StartRequest{
-		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-one",
-		WorkflowType: "Order", TaskQueue: "q-one",
-		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-one",
+		NamespaceID:  nsID,
+		Namespace:    nsName,
+		WorkflowID:   "wf-one",
+		WorkflowType: "Order",
+		TaskQueue:    "q-one",
+		RunID:        uuid.NewV7(),
+		Input:        []byte(`{}`),
+		RequestID:    "req-wf-one",
 	})
 	if err != nil {
 		t.Fatalf("start wf-one: %v", err)
 	}
 	claimed, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-		NamespaceID: nsID, Queue: "q-one", Identity: "worker-1",
-		Timeout: 10 * time.Second,
+		NamespaceID: nsID,
+		Queue:       "q-one",
+		Identity:    "worker-1",
+		Timeout:     10 * time.Second,
 	})
 	if err != nil {
 		t.Fatalf("poll: %v", err)
@@ -89,8 +96,10 @@ func TestConformance_Q01_poll(t *testing.T) {
 	// The claimed task is gone from the queue: a second poll on the
 	// now-empty queue times out instead of redelivering.
 	if _, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-		NamespaceID: nsID, Queue: "q-one", Identity: "worker-1",
-		Timeout: 300 * time.Millisecond,
+		NamespaceID: nsID,
+		Queue:       "q-one",
+		Identity:    "worker-1",
+		Timeout:     300 * time.Millisecond,
 	}); !errors.Is(err, dispatch.ErrPollTimeout) {
 		t.Errorf("empty poll err = %v, want ErrPollTimeout", err)
 	}
@@ -110,16 +119,23 @@ func TestConformance_Q01_poll(t *testing.T) {
 		t.Fatalf("seed stale queue row: %v", err)
 	}
 	staleRun, err := engine.StartWorkflow(ctx, &execution.StartRequest{
-		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-real",
-		WorkflowType: "Order", TaskQueue: "q-stale",
-		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-real",
+		NamespaceID:  nsID,
+		Namespace:    nsName,
+		WorkflowID:   "wf-real",
+		WorkflowType: "Order",
+		TaskQueue:    "q-stale",
+		RunID:        uuid.NewV7(),
+		Input:        []byte(`{}`),
+		RequestID:    "req-wf-real",
 	})
 	if err != nil {
 		t.Fatalf("start wf-real: %v", err)
 	}
 	gotStale, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-		NamespaceID: nsID, Queue: "q-stale", Identity: "worker-2",
-		Timeout: 10 * time.Second,
+		NamespaceID: nsID,
+		Queue:       "q-stale",
+		Identity:    "worker-2",
+		Timeout:     10 * time.Second,
 	})
 	if err != nil {
 		t.Fatalf("poll past stale row: %v", err)
@@ -134,9 +150,14 @@ func TestConformance_Q01_poll(t *testing.T) {
 	for i := range Pollers {
 		workflowID := fmt.Sprintf("wf-race-%d", i)
 		raceRun, err := engine.StartWorkflow(ctx, &execution.StartRequest{
-			NamespaceID: nsID, Namespace: nsName, WorkflowID: workflowID,
-			WorkflowType: "Order", TaskQueue: "q-race",
-			RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-" + workflowID,
+			NamespaceID:  nsID,
+			Namespace:    nsName,
+			WorkflowID:   workflowID,
+			WorkflowType: "Order",
+			TaskQueue:    "q-race",
+			RunID:        uuid.NewV7(),
+			Input:        []byte(`{}`),
+			RequestID:    "req-" + workflowID,
 		})
 		if err != nil {
 			t.Fatalf("start %s: %v", workflowID, err)
@@ -149,8 +170,10 @@ func TestConformance_Q01_poll(t *testing.T) {
 	for range Pollers {
 		wg.Go(func() {
 			claimed, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-				NamespaceID: nsID, Queue: "q-race", Identity: "racer",
-				Timeout: 30 * time.Second,
+				NamespaceID: nsID,
+				Queue:       "q-race",
+				Identity:    "racer",
+				Timeout:     30 * time.Second,
 			})
 			if err != nil {
 				errs <- err

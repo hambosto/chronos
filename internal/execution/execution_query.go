@@ -86,7 +86,10 @@ func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOu
 		return QueryOutcome{}, ErrInvalidQuery
 	}
 	limits := settings.Defaults()
-	for _, text := range []string{req.Type, req.WorkflowID} {
+	for _, text := range []string{
+		req.Type,
+		req.WorkflowID,
+	} {
 		if verdict := limits.CheckIdentifier(len(text)); verdict.Level == settings.LevelError {
 			return QueryOutcome{}, fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 		}
@@ -102,7 +105,9 @@ func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOu
 	var direct *QueryOutcome
 	err = s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, err := s.SignalTarget(ctx, txn, &SignalRequest{
-			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
+			NamespaceID: req.NamespaceID,
+			WorkflowID:  req.WorkflowID,
+			RunID:       req.RunID,
 		})
 		if err != nil {
 			return err
@@ -124,7 +129,10 @@ func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOu
 		}
 		now := txn.Now()
 		buffered := &BufferedQueryState{
-			QueryID: req.QueryID, Type: req.Type, Input: req.Input, Identity: req.Identity,
+			QueryID:  req.QueryID,
+			Type:     req.Type,
+			Input:    req.Input,
+			Identity: req.Identity,
 		}
 		if row.State != StateRunning {
 			if req.Type == "__stack_trace" {
@@ -138,16 +146,26 @@ func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOu
 			// events append, section 7.6).
 			mutable.BufferedQuery = buffered
 			if err := txn.InsertQueueTask(ctx, &QueueTask{
-				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-				WorkflowID: row.WorkflowID, RunID: row.RunID,
-				ScheduledEventID: row.NextEventID, Attempt: 1,
-				Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+				NamespaceID:      row.NamespaceID,
+				Queue:            row.TaskQueue,
+				Kind:             KindWorkflow,
+				WorkflowID:       row.WorkflowID,
+				RunID:            row.RunID,
+				ScheduledEventID: row.NextEventID,
+				Attempt:          1,
+				Priority:         DefaultTaskPriority,
+				FairnessWeight:   1,
+				Vtime:            0,
+				VisibleAt:        now,
 			}); err != nil {
 				return err
 			}
 			if err := txn.RecordQueueEvent(ctx, &QueueEvent{
-				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-				Event: QueueEventAdd, At: now,
+				NamespaceID: row.NamespaceID,
+				Queue:       row.TaskQueue,
+				Kind:        KindWorkflow,
+				Event:       QueueEventAdd,
+				At:          now,
 			}); err != nil {
 				return err
 			}
@@ -166,23 +184,37 @@ func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOu
 		var scheduledEvent *persistence.Event
 		if directDispatch {
 			event := persistence.Event{
-				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-				EventID: row.NextEventID, Type: EventWorkflowTaskScheduled,
-				Timestamp: now, Data: []byte(`{}`),
+				NamespaceID: row.NamespaceID,
+				WorkflowID:  row.WorkflowID,
+				RunID:       row.RunID,
+				EventID:     row.NextEventID,
+				Type:        EventWorkflowTaskScheduled,
+				Timestamp:   now,
+				Data:        []byte(`{}`),
 			}
 			scheduledEvent = &event
 			mutable.AppendEventRef(row.NextEventID, EventWorkflowTaskScheduled)
 			if err := txn.InsertQueueTask(ctx, &QueueTask{
-				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-				WorkflowID: row.WorkflowID, RunID: row.RunID,
-				ScheduledEventID: row.NextEventID, Attempt: 1,
-				Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+				NamespaceID:      row.NamespaceID,
+				Queue:            row.TaskQueue,
+				Kind:             KindWorkflow,
+				WorkflowID:       row.WorkflowID,
+				RunID:            row.RunID,
+				ScheduledEventID: row.NextEventID,
+				Attempt:          1,
+				Priority:         DefaultTaskPriority,
+				FairnessWeight:   1,
+				Vtime:            0,
+				VisibleAt:        now,
 			}); err != nil {
 				return err
 			}
 			if err := txn.RecordQueueEvent(ctx, &QueueEvent{
-				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-				Event: QueueEventAdd, At: now,
+				NamespaceID: row.NamespaceID,
+				Queue:       row.TaskQueue,
+				Kind:        KindWorkflow,
+				Event:       QueueEventAdd,
+				At:          now,
 			}); err != nil {
 				return err
 			}
@@ -200,7 +232,8 @@ func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOu
 		}
 		if scheduledEvent != nil {
 			if err := s.SyncCatalog(ctx, txn, CatalogKey{
-				NamespaceID: row.NamespaceID, RunID: row.RunID,
+				NamespaceID: row.NamespaceID,
+				RunID:       row.RunID,
 			}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 				return err
 			}
@@ -226,7 +259,9 @@ func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOu
 		// best-effort; the caller sees its own ctx error.
 		if cleanupErr := s.persistence.Transact(context.WithoutCancel(ctx), func(ctx context.Context, txn Tx) error {
 			row, err := s.SignalTarget(ctx, txn, &SignalRequest{
-				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
+				NamespaceID: req.NamespaceID,
+				WorkflowID:  req.WorkflowID,
+				RunID:       req.RunID,
 			})
 			if err != nil {
 				return err
@@ -260,7 +295,9 @@ func (s *Service) CompleteQueryTask(ctx context.Context, req *CompleteQueryReque
 	}
 	err = s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, err := txn.LockExecution(ctx, Key{
-			NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
+			NamespaceID: decoded.NamespaceID,
+			WorkflowID:  decoded.WorkflowID,
+			RunID:       decoded.RunID,
 		})
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
@@ -282,7 +319,9 @@ func (s *Service) CompleteQueryTask(ctx context.Context, req *CompleteQueryReque
 		return err
 	}
 	s.WakeQuery(req.QueryID, QueryOutcome{
-		AnswerData: req.Answer, AnswerMetadata: req.AnswerMetadata, FailureData: req.Failure,
+		AnswerData:     req.Answer,
+		AnswerMetadata: req.AnswerMetadata,
+		FailureData:    req.Failure,
 	})
 	return nil
 }
@@ -339,5 +378,8 @@ func (s *Service) PersistQueryBuffer(ctx context.Context, txn Tx, row *Execution
 		return err
 	}
 	row.MutableState = encoded
-	return txn.UpdateExecution(ctx, &Write{Row: row, ExpectedDBVersion: previousVersion})
+	return txn.UpdateExecution(ctx, &Write{
+		Row:               row,
+		ExpectedDBVersion: previousVersion,
+	})
 }

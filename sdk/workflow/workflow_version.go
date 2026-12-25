@@ -69,7 +69,10 @@ func VersionGate(ctx Context, changeID string, minSupported, maxSupported int64)
 	if err != nil {
 		return 0, err
 	}
-	sched.commands = append(sched.commands, Command{Kind: RecordMarkerKind, Attrs: encoded})
+	sched.commands = append(sched.commands, Command{
+		Kind:  RecordMarkerKind,
+		Attrs: encoded,
+	})
 	sched.markerSeq++
 	if maxSupported < minSupported {
 		return 0, fmt.Errorf("workflow: change %q version %d below minimum %d: %w",
@@ -112,7 +115,10 @@ func ChangeGate(ctx Context, changeID string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	sched.commands = append(sched.commands, Command{Kind: RecordMarkerKind, Attrs: encoded})
+	sched.commands = append(sched.commands, Command{
+		Kind:  RecordMarkerKind,
+		Attrs: encoded,
+	})
 	sched.markerSeq++
 	return true, nil
 }

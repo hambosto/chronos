@@ -121,8 +121,11 @@ func TestConformance_W06_updates(t *testing.T) {
 	})
 
 	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "update-1", TaskQueue: "update-queue", WorkflowType: "UpdateWF",
-		Args: []any{"in"}, RequestID: "req-update-1",
+		ID:           "update-1",
+		TaskQueue:    "update-queue",
+		WorkflowType: "UpdateWF",
+		Args:         []any{"in"},
+		RequestID:    "req-update-1",
 	})
 	if err != nil {
 		t.Fatalf("execute UpdateWF: %v", err)
@@ -174,7 +177,8 @@ func TestConformance_W06_updates(t *testing.T) {
 	// the accepted ID returns accepted immediately).
 	dedupeCtx, dedupeCancel := context.WithTimeout(ctx, 10*time.Second)
 	deduped, err := cl.UpdateWorkflow(dedupeCtx, "update-1", "add", "ok:added", sdkclient.UpdateOptions{
-		RequestID: "upd-ok-1", WaitStage: "accepted",
+		RequestID: "upd-ok-1",
+		WaitStage: "accepted",
 	})
 	dedupeCancel()
 	if err != nil {
@@ -259,15 +263,23 @@ func TestConformance_W06_updates(t *testing.T) {
 	// --- Raw protocol: delivery behind an outstanding task,
 	// close-before-accept, close-after-accept.
 	runRaw, err := engine.StartWorkflow(ctx, &execution.StartRequest{
-		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-uraw",
-		WorkflowType: "Order", TaskQueue: "upd-raw",
-		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-uraw",
+		NamespaceID:  nsID,
+		Namespace:    nsName,
+		WorkflowID:   "wf-uraw",
+		WorkflowType: "Order",
+		TaskQueue:    "upd-raw",
+		RunID:        uuid.NewV7(),
+		Input:        []byte(`{}`),
+		RequestID:    "req-wf-uraw",
 	})
 	if err != nil {
 		t.Fatalf("start wf-uraw: %v", err)
 	}
 	claim1, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-		NamespaceID: nsID, Queue: "upd-raw", Identity: "raw-1", Timeout: 10 * time.Second,
+		NamespaceID: nsID,
+		Queue:       "upd-raw",
+		Identity:    "raw-1",
+		Timeout:     10 * time.Second,
 	})
 	if err != nil {
 		t.Fatalf("poll upd-raw: %v", err)
@@ -275,17 +287,26 @@ func TestConformance_W06_updates(t *testing.T) {
 	rawResult := make(chan UpdateResult, 1)
 	go func() {
 		resp, uerr := engine.UpdateWorkflow(ctx, &execution.UpdateRequest{
-			NamespaceID: nsID, WorkflowID: "wf-uraw", Name: "add",
-			Input: []byte(`"ok:raw"`), RequestID: "upd-raw-1",
+			NamespaceID: nsID,
+			WorkflowID:  "wf-uraw",
+			Name:        "add",
+			Input:       []byte(`"ok:raw"`),
+			RequestID:   "upd-raw-1",
 		})
-		rawResult <- UpdateResult{Response: resp, Err: uerr}
+		rawResult <- UpdateResult{
+			Response: resp,
+			Err:      uerr,
+		}
 	}()
 	time.Sleep(300 * time.Millisecond)
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{Token: claim1.Token}); err != nil {
 		t.Fatalf("complete wf-uraw first task: %v", err)
 	}
 	claim2, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-		NamespaceID: nsID, Queue: "upd-raw", Identity: "raw-1", Timeout: 10 * time.Second,
+		NamespaceID: nsID,
+		Queue:       "upd-raw",
+		Identity:    "raw-1",
+		Timeout:     10 * time.Second,
 	})
 	if err != nil {
 		t.Fatalf("poll upd-raw carrier: %v", err)
@@ -298,7 +319,11 @@ func TestConformance_W06_updates(t *testing.T) {
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claim2.Token,
 		Commands: []execution.Command{
-			{Kind: "UpdateResponse", UpdateID: "upd-raw-1", Outcome: "accepted"},
+			{
+				Kind:     "UpdateResponse",
+				UpdateID: "upd-raw-1",
+				Outcome:  "accepted",
+			},
 		},
 	}); err != nil {
 		t.Fatalf("accept wf-uraw update: %v", err)
@@ -323,7 +348,10 @@ func TestConformance_W06_updates(t *testing.T) {
 		// Token consumed by the accept completion; poll the
 		// rescheduled task instead.
 		claim3, pollErr := dispatcher.Poll(ctx, dispatch.PollRequest{
-			NamespaceID: nsID, Queue: "upd-raw", Identity: "raw-1", Timeout: 10 * time.Second,
+			NamespaceID: nsID,
+			Queue:       "upd-raw",
+			Identity:    "raw-1",
+			Timeout:     10 * time.Second,
 		})
 		if pollErr != nil {
 			t.Fatalf("complete wf-uraw accept (stale) + poll: %v / %v", err, pollErr)
@@ -331,7 +359,10 @@ func TestConformance_W06_updates(t *testing.T) {
 		if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 			Token: claim3.Token,
 			Commands: []execution.Command{
-				{Kind: "CompleteWorkflow", Result: jsontext.Value(`"closed"`)},
+				{
+					Kind:   "CompleteWorkflow",
+					Result: jsontext.Value(`"closed"`),
+				},
 			},
 		}); err != nil {
 			t.Fatalf("close wf-uraw: %v", err)
@@ -350,7 +381,11 @@ func TestConformance_W06_updates(t *testing.T) {
 		t.Fatal("raw update never resolved after close")
 	}
 	rawEvents, err := engine.GetHistory(ctx, execution.HistoryRequest{
-		NamespaceID: nsID, WorkflowID: "wf-uraw", RunID: runRaw, FromEventID: 1, Limit: 200,
+		NamespaceID: nsID,
+		WorkflowID:  "wf-uraw",
+		RunID:       runRaw,
+		FromEventID: 1,
+		Limit:       200,
 	})
 	if err != nil {
 		t.Fatalf("history wf-uraw: %v", err)
@@ -365,7 +400,9 @@ func TestConformance_W06_updates(t *testing.T) {
 		t.Errorf("wf-uraw history missing UpdateAccepted: %v", rawEvents)
 	}
 	if err := engine.VerifyMutableState(ctx, execution.VerifyRequest{
-		NamespaceID: nsID, WorkflowID: "wf-uraw", RunID: runRaw,
+		NamespaceID: nsID,
+		WorkflowID:  "wf-uraw",
+		RunID:       runRaw,
 	}); err != nil {
 		t.Errorf("wf-uraw verify (I2): %v", err)
 	}
@@ -373,9 +410,14 @@ func TestConformance_W06_updates(t *testing.T) {
 	// Close-before-accept: pending update on a workflow
 	// that closes in the same task resolves not-found.
 	runPending, err := engine.StartWorkflow(ctx, &execution.StartRequest{
-		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-upending",
-		WorkflowType: "Order", TaskQueue: "upd-pending",
-		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-upending",
+		NamespaceID:  nsID,
+		Namespace:    nsName,
+		WorkflowID:   "wf-upending",
+		WorkflowType: "Order",
+		TaskQueue:    "upd-pending",
+		RunID:        uuid.NewV7(),
+		Input:        []byte(`{}`),
+		RequestID:    "req-wf-upending",
 	})
 	if err != nil {
 		t.Fatalf("start wf-upending: %v", err)
@@ -384,7 +426,10 @@ func TestConformance_W06_updates(t *testing.T) {
 		t.Fatal("start wf-upending returned zero run id")
 	}
 	claimP1, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-		NamespaceID: nsID, Queue: "upd-pending", Identity: "raw-1", Timeout: 10 * time.Second,
+		NamespaceID: nsID,
+		Queue:       "upd-pending",
+		Identity:    "raw-1",
+		Timeout:     10 * time.Second,
 	})
 	if err != nil {
 		t.Fatalf("poll upd-pending: %v", err)
@@ -392,16 +437,25 @@ func TestConformance_W06_updates(t *testing.T) {
 	pendingResult := make(chan UpdateResult, 1)
 	go func() {
 		resp, uerr := engine.UpdateWorkflow(ctx, &execution.UpdateRequest{
-			NamespaceID: nsID, WorkflowID: "wf-upending", Name: "add",
-			Input: []byte(`"ok:x"`), RequestID: "upd-pend-1",
+			NamespaceID: nsID,
+			WorkflowID:  "wf-upending",
+			Name:        "add",
+			Input:       []byte(`"ok:x"`),
+			RequestID:   "upd-pend-1",
 		})
-		pendingResult <- UpdateResult{Response: resp, Err: uerr}
+		pendingResult <- UpdateResult{
+			Response: resp,
+			Err:      uerr,
+		}
 	}()
 	time.Sleep(300 * time.Millisecond)
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claimP1.Token,
 		Commands: []execution.Command{
-			{Kind: "CompleteWorkflow", Result: jsontext.Value(`"done"`)},
+			{
+				Kind:   "CompleteWorkflow",
+				Result: jsontext.Value(`"done"`),
+			},
 		},
 	}); err != nil {
 		t.Fatalf("close wf-upending: %v", err)
@@ -420,8 +474,10 @@ func TestConformance_W06_updates(t *testing.T) {
 
 	// Validation.
 	if _, err := engine.UpdateWorkflow(ctx, &execution.UpdateRequest{
-		NamespaceID: nsID, WorkflowID: "wf-uraw", Name: "",
-		UpdateID: "x",
+		NamespaceID: nsID,
+		WorkflowID:  "wf-uraw",
+		Name:        "",
+		UpdateID:    "x",
 	}); !errors.Is(err, execution.ErrInvalidUpdate) {
 		t.Errorf("update empty name err = %v, want ErrInvalidUpdate", err)
 	}

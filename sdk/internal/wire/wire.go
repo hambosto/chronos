@@ -84,7 +84,10 @@ type Wire struct {
 // are cloned: the transport ranges them on every RPC.
 func New(opts Options) *Wire {
 	opts.Headers = maps.Clone(opts.Headers)
-	transport := &HeaderTransport{Base: http.DefaultTransport, Opts: opts}
+	transport := &HeaderTransport{
+		Base: http.DefaultTransport,
+		Opts: opts,
+	}
 	httpClient := &http.Client{Transport: transport}
 	transport2 := connecthttp.NewTransport(httpClient, "http://"+opts.Host)
 	connectClient := connect.NewClient(transport2)
@@ -106,9 +109,17 @@ func (w *Wire) Translate(err error) error {
 		return nil
 	}
 	if connectErr, ok := errors.AsType[*connect.Error](err); ok {
-		return &Error{Code: connectErr.Code().String(), Message: connectErr.Message(), Cause: err}
+		return &Error{
+			Code:    connectErr.Code().String(),
+			Message: connectErr.Message(),
+			Cause:   err,
+		}
 	}
-	return &Error{Code: "unknown", Message: err.Error(), Cause: err}
+	return &Error{
+		Code:    "unknown",
+		Message: err.Error(),
+		Cause:   err,
+	}
 }
 
 // StartRequest carries one workflow start (plain values).
@@ -132,11 +143,14 @@ type StartRequest struct {
 func (w *Wire) StartWorkflow(ctx context.Context, req *StartRequest) (string, error) {
 	workflowClient, _ := w.Clients()
 	resp, err := workflowClient.StartWorkflow(ctx, &chronos.StartWorkflowRequest{
-		Namespace:               req.Namespace,
-		WorkflowId:              req.WorkflowID,
-		TaskQueue:               req.TaskQueue,
-		WorkflowType:            req.WorkflowType,
-		Input:                   &chronos.Payload{Metadata: req.InputMetadata, Data: req.InputData},
+		Namespace:    req.Namespace,
+		WorkflowId:   req.WorkflowID,
+		TaskQueue:    req.TaskQueue,
+		WorkflowType: req.WorkflowType,
+		Input: &chronos.Payload{
+			Metadata: req.InputMetadata,
+			Data:     req.InputData,
+		},
 		RequestId:               req.RequestID,
 		Identity:                req.Identity,
 		TaskTimeoutSeconds:      req.TaskTimeoutSeconds,
@@ -155,7 +169,8 @@ func (w *Wire) StartWorkflow(ctx context.Context, req *StartRequest) (string, er
 func (w *Wire) DescribeWorkflow(ctx context.Context, namespace, workflowID string) (string, error) {
 	workflowClient, _ := w.Clients()
 	resp, err := workflowClient.DescribeWorkflow(ctx, &chronos.DescribeWorkflowRequest{
-		Namespace: namespace, WorkflowId: workflowID,
+		Namespace:  namespace,
+		WorkflowId: workflowID,
 	})
 	if err != nil {
 		return "", w.Translate(err)
@@ -175,7 +190,8 @@ type Event struct {
 func (w *Wire) GetHistory(ctx context.Context, namespace, workflowID string) ([]Event, error) {
 	workflowClient, _ := w.Clients()
 	resp, err := workflowClient.GetHistory(ctx, &chronos.GetHistoryRequest{
-		Namespace: namespace, WorkflowId: workflowID,
+		Namespace:  namespace,
+		WorkflowId: workflowID,
 	})
 	if err != nil {
 		return nil, w.Translate(err)
@@ -214,10 +230,16 @@ type SignalRequest struct {
 func (w *Wire) SignalWorkflow(ctx context.Context, req *SignalRequest) error {
 	workflowClient, _ := w.Clients()
 	_, err := workflowClient.SignalWorkflow(ctx, &chronos.SignalWorkflowRequest{
-		Namespace: req.Namespace, WorkflowId: req.WorkflowID, RunId: req.RunID,
+		Namespace:  req.Namespace,
+		WorkflowId: req.WorkflowID,
+		RunId:      req.RunID,
 		SignalName: req.Name,
-		Input:      &chronos.Payload{Metadata: req.InputMetadata, Data: req.InputData},
-		Identity:   req.Identity, RequestId: req.RequestID,
+		Input: &chronos.Payload{
+			Metadata: req.InputMetadata,
+			Data:     req.InputData,
+		},
+		Identity:                 req.Identity,
+		RequestId:                req.RequestID,
 		Headers:                  req.Headers,
 		SkipGenerateWorkflowTask: req.SkipGenerateWorkflowTask,
 	})
@@ -279,18 +301,24 @@ type UpdateResponse struct {
 func (w *Wire) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (UpdateResponse, error) {
 	workflowClient, _ := w.Clients()
 	resp, err := workflowClient.UpdateWorkflow(ctx, &chronos.UpdateWorkflowRequest{
-		Namespace: req.Namespace, WorkflowId: req.WorkflowID, RunId: req.RunID,
+		Namespace:  req.Namespace,
+		WorkflowId: req.WorkflowID,
+		RunId:      req.RunID,
 		UpdateName: req.Name,
-		Input:      &chronos.Payload{Metadata: req.InputMetadata, Data: req.InputData},
-		RequestId:  req.RequestID,
-		Identity:   req.Identity,
-		WaitStage:  req.WaitStage,
+		Input: &chronos.Payload{
+			Metadata: req.InputMetadata,
+			Data:     req.InputData,
+		},
+		RequestId: req.RequestID,
+		Identity:  req.Identity,
+		WaitStage: req.WaitStage,
 	})
 	if err != nil {
 		return UpdateResponse{}, w.Translate(err)
 	}
 	return UpdateResponse{
-		UpdateID: resp.GetUpdateId(), Stage: resp.GetStage(),
+		UpdateID:     resp.GetUpdateId(),
+		Stage:        resp.GetStage(),
 		OutcomeData:  resp.GetOutcome().GetData(),
 		FailureData:  resp.GetFailure().GetData(),
 		RejectReason: resp.GetRejectReason(),
@@ -301,13 +329,17 @@ func (w *Wire) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (UpdateRe
 func (w *Wire) PollUpdate(ctx context.Context, namespace, workflowID, runID, updateID string) (UpdateResponse, error) {
 	workflowClient, _ := w.Clients()
 	resp, err := workflowClient.PollUpdate(ctx, &chronos.PollUpdateRequest{
-		Namespace: namespace, WorkflowId: workflowID, RunId: runID, UpdateId: updateID,
+		Namespace:  namespace,
+		WorkflowId: workflowID,
+		RunId:      runID,
+		UpdateId:   updateID,
 	})
 	if err != nil {
 		return UpdateResponse{}, w.Translate(err)
 	}
 	return UpdateResponse{
-		UpdateID: updateID, Stage: resp.GetStage(),
+		UpdateID:     updateID,
+		Stage:        resp.GetStage(),
 		OutcomeData:  resp.GetOutcome().GetData(),
 		FailureData:  resp.GetFailure().GetData(),
 		RejectReason: resp.GetRejectReason(),
@@ -319,9 +351,14 @@ func (w *Wire) PollUpdate(ctx context.Context, namespace, workflowID, runID, upd
 func (w *Wire) QueryWorkflow(ctx context.Context, namespace, workflowID, runID, queryType string, inputMetadata map[string]string, inputData []byte) (answerMetadata map[string]string, answerData []byte, err error) {
 	workflowClient, _ := w.Clients()
 	resp, err := workflowClient.QueryWorkflow(ctx, &chronos.QueryWorkflowRequest{
-		Namespace: namespace, WorkflowId: workflowID, RunId: runID,
-		QueryType: queryType,
-		Input:     &chronos.Payload{Metadata: inputMetadata, Data: inputData},
+		Namespace:  namespace,
+		WorkflowId: workflowID,
+		RunId:      runID,
+		QueryType:  queryType,
+		Input: &chronos.Payload{
+			Metadata: inputMetadata,
+			Data:     inputData,
+		},
 	})
 	if err != nil {
 		return nil, nil, w.Translate(err)
@@ -334,11 +371,19 @@ func (w *Wire) QueryWorkflow(ctx context.Context, namespace, workflowID, runID, 
 func (w *Wire) SignalOrStartWorkflow(ctx context.Context, req *SignalOrStartRequest) (string, error) {
 	workflowClient, _ := w.Clients()
 	resp, err := workflowClient.SignalOrStartWorkflow(ctx, &chronos.SignalOrStartWorkflowRequest{
-		Namespace: req.Namespace, WorkflowId: req.WorkflowID,
+		Namespace:  req.Namespace,
+		WorkflowId: req.WorkflowID,
 		SignalName: req.Name,
-		Input:      &chronos.Payload{Metadata: req.InputMetadata, Data: req.InputData},
-		TaskQueue:  req.TaskQueue, WorkflowType: req.WorkflowType,
-		StartInput:               &chronos.Payload{Metadata: req.StartInputMetadata, Data: req.StartInputData},
+		Input: &chronos.Payload{
+			Metadata: req.InputMetadata,
+			Data:     req.InputData,
+		},
+		TaskQueue:    req.TaskQueue,
+		WorkflowType: req.WorkflowType,
+		StartInput: &chronos.Payload{
+			Metadata: req.StartInputMetadata,
+			Data:     req.StartInputData,
+		},
 		RequestId:                req.RequestID,
 		Identity:                 req.Identity,
 		Headers:                  req.Headers,

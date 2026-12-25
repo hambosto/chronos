@@ -70,22 +70,30 @@ func NewHarnessWithTimeout(t *testing.T, addr string, timeout time.Duration) *Ha
 	suffix := time.Now().Format("150405.000000")
 	nsName := "conf-ns-" + suffix
 	nsID, err := server.Administration().RegisterNamespace(ctx, administration.RegisterRequest{
-		Name: nsName, RetentionSeconds: 259200,
+		Name:             nsName,
+		RetentionSeconds: 259200,
 	})
 	if err != nil {
 		t.Fatalf("register namespace: %v", err)
 	}
 	_, plaintext, err := server.Authentication().Mint(ctx, authentication.MintRequest{
-		Name: "conf-" + suffix, Role: authentication.RoleAdmin,
+		Name:       "conf-" + suffix,
+		Role:       authentication.RoleAdmin,
 		Namespaces: []string{nsName},
 	})
 	if err != nil {
 		t.Fatalf("mint api key: %v", err)
 	}
 	return &Harness{
-		t: t, ctx: ctx, server: server,
-		nsName: nsName, nsID: nsID, plain: plaintext,
-		suffix: suffix, addr: addr, dsn: dsn,
+		t:      t,
+		ctx:    ctx,
+		server: server,
+		nsName: nsName,
+		nsID:   nsID,
+		plain:  plaintext,
+		suffix: suffix,
+		addr:   addr,
+		dsn:    dsn,
 	}
 }
 

@@ -63,8 +63,10 @@ func TestConformance_A05_cancel(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	cl, err := sdkclient.New(&sdkclient.Options{
-		Host: addr, Namespace: h.Namespace(), APIKey: h.Plaintext(),
-		Identity: "cancel-test",
+		Host:      addr,
+		Namespace: h.Namespace(),
+		APIKey:    h.Plaintext(),
+		Identity:  "cancel-test",
 	})
 	if err != nil {
 		t.Fatalf("client New: %v", err)
@@ -122,8 +124,11 @@ func TestConformance_A05_cancel(t *testing.T) {
 		}
 	})
 	nowaitHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "cancel-1", TaskQueue: "cancel-queue", WorkflowType: "CancelNowait",
-		Args: []any{"in"}, RequestID: "cancel-req-1",
+		ID:           "cancel-1",
+		TaskQueue:    "cancel-queue",
+		WorkflowType: "CancelNowait",
+		Args:         []any{"in"},
+		RequestID:    "cancel-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute cancel: %v", err)
@@ -192,8 +197,11 @@ func TestConformance_A05_cancel(t *testing.T) {
 		}
 	})
 	waitHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "cancelwait-1", TaskQueue: "cancelwait-queue", WorkflowType: "CancelWait",
-		Args: []any{"in"}, RequestID: "cancelwait-req-1",
+		ID:           "cancelwait-1",
+		TaskQueue:    "cancelwait-queue",
+		WorkflowType: "CancelWait",
+		Args:         []any{"in"},
+		RequestID:    "cancelwait-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute cancelwait: %v", err)
@@ -241,8 +249,11 @@ func TestConformance_A05_cancel(t *testing.T) {
 		}
 	})
 	dupHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "canceldup-1", TaskQueue: "canceldup-queue", WorkflowType: "CancelDup",
-		Args: []any{"in"}, RequestID: "canceldup-req-1",
+		ID:           "canceldup-1",
+		TaskQueue:    "canceldup-queue",
+		WorkflowType: "CancelDup",
+		Args:         []any{"in"},
+		RequestID:    "canceldup-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute canceldup: %v", err)

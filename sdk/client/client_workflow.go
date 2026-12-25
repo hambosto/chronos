@@ -48,9 +48,15 @@ func (c *Client) SignalWorkflow(ctx context.Context, workflowID, name string, in
 		return err
 	}
 	return c.TranslateError(c.wire.SignalWorkflow(callCtx, &wire.SignalRequest{
-		Namespace: c.opts.Namespace, WorkflowID: workflowID, RunID: opts.RunID,
-		Name: name, InputMetadata: payload.Metadata, InputData: payload.Data,
-		Identity: c.opts.Identity, RequestID: opts.RequestID, Headers: opts.Headers,
+		Namespace:                c.opts.Namespace,
+		WorkflowID:               workflowID,
+		RunID:                    opts.RunID,
+		Name:                     name,
+		InputMetadata:            payload.Metadata,
+		InputData:                payload.Data,
+		Identity:                 c.opts.Identity,
+		RequestID:                opts.RequestID,
+		Headers:                  opts.Headers,
 		SkipGenerateWorkflowTask: opts.SkipGenerateWorkflowTask,
 	}))
 }
@@ -97,15 +103,23 @@ func (c *Client) UpdateWorkflow(ctx context.Context, workflowID, name string, in
 		return UpdateResponse{}, err
 	}
 	resp, err := c.wire.UpdateWorkflow(callCtx, &wire.UpdateRequest{
-		Namespace: c.opts.Namespace, WorkflowID: workflowID,
-		Name: name, InputMetadata: payload.Metadata, InputData: payload.Data,
-		Identity: c.opts.Identity, RequestID: opts.RequestID,
-		WaitStage: opts.WaitStage,
+		Namespace:     c.opts.Namespace,
+		WorkflowID:    workflowID,
+		Name:          name,
+		InputMetadata: payload.Metadata,
+		InputData:     payload.Data,
+		Identity:      c.opts.Identity,
+		RequestID:     opts.RequestID,
+		WaitStage:     opts.WaitStage,
 	})
 	if err != nil {
 		return UpdateResponse{}, c.TranslateError(err)
 	}
-	out := UpdateResponse{UpdateID: resp.UpdateID, Stage: resp.Stage, RejectReason: resp.RejectReason}
+	out := UpdateResponse{
+		UpdateID:     resp.UpdateID,
+		Stage:        resp.Stage,
+		RejectReason: resp.RejectReason,
+	}
 	if len(resp.OutcomeData) > 0 && (resp.Stage == StatusCompleted) {
 		var value any
 		if derr := c.opts.PayloadConverter.FromPayload(converter.Payload{Data: resp.OutcomeData}, &value); derr == nil {
@@ -139,7 +153,11 @@ func (c *Client) PollUpdate(ctx context.Context, workflowID, updateID string) (U
 	if err != nil {
 		return UpdateResponse{}, c.TranslateError(err)
 	}
-	out := UpdateResponse{UpdateID: resp.UpdateID, Stage: resp.Stage, RejectReason: resp.RejectReason}
+	out := UpdateResponse{
+		UpdateID:     resp.UpdateID,
+		Stage:        resp.Stage,
+		RejectReason: resp.RejectReason,
+	}
 	if len(resp.FailureData) > 0 {
 		out.Failure = fmt.Errorf("%w: %s", ErrUpdateFailed, resp.FailureData)
 	}
@@ -180,7 +198,10 @@ func (c *Client) QueryWorkflow(
 	if out == nil {
 		return nil
 	}
-	return c.opts.PayloadConverter.FromPayload(converter.Payload{Metadata: metadata, Data: data}, out)
+	return c.opts.PayloadConverter.FromPayload(converter.Payload{
+		Metadata: metadata,
+		Data:     data,
+	}, out)
 }
 
 // QueryWorkflow runs one query through this handle (the
@@ -235,11 +256,18 @@ func (c *Client) SignalOrStartWorkflow(ctx context.Context, opts *SignalOrStartO
 		return nil, err
 	}
 	runID, err := c.wire.SignalOrStartWorkflow(callCtx, &wire.SignalOrStartRequest{
-		Namespace: c.opts.Namespace, WorkflowID: opts.ID, Name: opts.SignalName,
-		InputMetadata: signalInput.Metadata, InputData: signalInput.Data,
-		TaskQueue: opts.TaskQueue, WorkflowType: opts.WorkflowType,
-		StartInputMetadata: startInput.Metadata, StartInputData: startInput.Data,
-		RequestID: opts.RequestID, Identity: c.opts.Identity, Headers: opts.Headers,
+		Namespace:                c.opts.Namespace,
+		WorkflowID:               opts.ID,
+		Name:                     opts.SignalName,
+		InputMetadata:            signalInput.Metadata,
+		InputData:                signalInput.Data,
+		TaskQueue:                opts.TaskQueue,
+		WorkflowType:             opts.WorkflowType,
+		StartInputMetadata:       startInput.Metadata,
+		StartInputData:           startInput.Data,
+		RequestID:                opts.RequestID,
+		Identity:                 c.opts.Identity,
+		Headers:                  opts.Headers,
 		SkipGenerateWorkflowTask: opts.SkipGenerateWorkflowTask,
 		TaskTimeoutSeconds:       int64(opts.TaskTimeout / time.Second),
 		ExecutionTimeoutSeconds:  int64(opts.ExecutionTimeout / time.Second),
@@ -250,7 +278,11 @@ func (c *Client) SignalOrStartWorkflow(ctx context.Context, opts *SignalOrStartO
 	if err != nil {
 		return nil, c.TranslateError(err)
 	}
-	return &WorkflowHandle{client: c, id: opts.ID, runID: runID}, nil
+	return &WorkflowHandle{
+		client: c,
+		id:     opts.ID,
+		runID:  runID,
+	}, nil
 }
 
 // HistoryEvent is one SDK-visible history event.

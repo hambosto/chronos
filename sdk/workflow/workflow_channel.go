@@ -41,7 +41,10 @@ type PendingSend[T any] struct {
 // (0 = unbuffered rendezvous semantics via pending sends).
 func NewChannel[T any](capacity int) *Channel[T] {
 	capacity = max(capacity, 0)
-	return &Channel[T]{buffer: make([]T, 0, capacity), capacity: capacity}
+	return &Channel[T]{
+		buffer:   make([]T, 0, capacity),
+		capacity: capacity,
+	}
 }
 
 // Send delivers v, parking while the channel is full. Closed
@@ -70,7 +73,10 @@ func (c *Channel[T]) Send(ctx Context, value T) error {
 			}
 			return nil
 		}
-		c.pending = append(c.pending, PendingSend[T]{id: scope.scope.ID(), value: value})
+		c.pending = append(c.pending, PendingSend[T]{
+			id:    scope.scope.ID(),
+			value: value,
+		})
 		// Rendezvous: receivers parked before us must wake to
 		// take directly (cap-0) — otherwise both sides park
 		// forever. Wake the longest-waiting receiver.

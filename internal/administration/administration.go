@@ -113,13 +113,20 @@ func (s *Service) RegisterNamespace(ctx context.Context, req RegisterRequest) (u
 	}
 	newID := uuid.NewV7()
 	namespace := Namespace{
-		ID: newID, Name: req.Name, State: StateRegistered,
-		RetentionSeconds: retention, Description: req.Description,
-		IsGlobal: req.IsGlobal, ActiveCluster: req.ActiveCluster,
-		Data: req.Data,
+		ID:               newID,
+		Name:             req.Name,
+		State:            StateRegistered,
+		RetentionSeconds: retention,
+		Description:      req.Description,
+		IsGlobal:         req.IsGlobal,
+		ActiveCluster:    req.ActiveCluster,
+		Data:             req.Data,
 	}
 	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		return tx.InsertNamespace(ctx, &InsertNamespace{Namespace: namespace, CreatedAt: tx.Now()})
+		return tx.InsertNamespace(ctx, &InsertNamespace{
+			Namespace: namespace,
+			CreatedAt: tx.Now(),
+		})
 	})
 	if err != nil {
 		return uuid.UUID{}, err
@@ -161,7 +168,10 @@ func (s *Service) ListNamespaces(ctx context.Context, prefix string, limit int32
 	}
 	var out []Namespace
 	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		rows, err := tx.ListNamespaces(ctx, ListNamespacesQuery{Prefix: prefix, Limit: limit})
+		rows, err := tx.ListNamespaces(ctx, ListNamespacesQuery{
+			Prefix: prefix,
+			Limit:  limit,
+		})
 		if err != nil {
 			return err
 		}

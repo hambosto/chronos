@@ -105,8 +105,11 @@ func TestConformance_W05_queries(t *testing.T) {
 
 	// --- SDK direct dispatch on an idle running workflow.
 	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "query-1", TaskQueue: "query-queue", WorkflowType: "QueryWF",
-		Args: []any{"in"}, RequestID: "req-query-1",
+		ID:           "query-1",
+		TaskQueue:    "query-queue",
+		WorkflowType: "QueryWF",
+		Args:         []any{"in"},
+		RequestID:    "req-query-1",
 	})
 	if err != nil {
 		t.Fatalf("execute QueryWF: %v", err)
@@ -231,15 +234,23 @@ func TestConformance_W05_queries(t *testing.T) {
 
 	// --- Raw buffering + overflow behind an outstanding task.
 	runRaw, err := engine.StartWorkflow(ctx, &execution.StartRequest{
-		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-qraw",
-		WorkflowType: "Order", TaskQueue: "q-query",
-		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-qraw",
+		NamespaceID:  nsID,
+		Namespace:    nsName,
+		WorkflowID:   "wf-qraw",
+		WorkflowType: "Order",
+		TaskQueue:    "q-query",
+		RunID:        uuid.NewV7(),
+		Input:        []byte(`{}`),
+		RequestID:    "req-wf-qraw",
 	})
 	if err != nil {
 		t.Fatalf("start wf-qraw: %v", err)
 	}
 	claim1, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-		NamespaceID: nsID, Queue: "q-query", Identity: "raw-1", Timeout: 10 * time.Second,
+		NamespaceID: nsID,
+		Queue:       "q-query",
+		Identity:    "raw-1",
+		Timeout:     10 * time.Second,
 	})
 	if err != nil {
 		t.Fatalf("poll q-query: %v", err)
@@ -248,16 +259,25 @@ func TestConformance_W05_queries(t *testing.T) {
 	firstQueryID := uuid.NewV7().String()
 	go func() {
 		outcome, qerr := engine.QueryWorkflow(ctx, &execution.QueryRequest{
-			NamespaceID: nsID, WorkflowID: "wf-qraw", Type: "status",
-			Input: []byte(`null`), QueryID: firstQueryID,
+			NamespaceID: nsID,
+			WorkflowID:  "wf-qraw",
+			Type:        "status",
+			Input:       []byte(`null`),
+			QueryID:     firstQueryID,
 		})
-		firstResult <- QueryResult{Outcome: outcome, Err: qerr}
+		firstResult <- QueryResult{
+			Outcome: outcome,
+			Err:     qerr,
+		}
 	}()
 	time.Sleep(300 * time.Millisecond)
 	overflowCtx, overflowCancel := context.WithTimeout(ctx, 10*time.Second)
 	_, overflowErr := engine.QueryWorkflow(overflowCtx, &execution.QueryRequest{
-		NamespaceID: nsID, WorkflowID: "wf-qraw", Type: "status",
-		Input: []byte(`null`), QueryID: uuid.NewV7().String(),
+		NamespaceID: nsID,
+		WorkflowID:  "wf-qraw",
+		Type:        "status",
+		Input:       []byte(`null`),
+		QueryID:     uuid.NewV7().String(),
 	})
 	overflowCancel()
 	if !errors.Is(overflowErr, execution.ErrQueryBufferOverflow) {
@@ -269,7 +289,10 @@ func TestConformance_W05_queries(t *testing.T) {
 		t.Fatalf("complete wf-qraw first task: %v", err)
 	}
 	claim2, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-		NamespaceID: nsID, Queue: "q-query", Identity: "raw-1", Timeout: 10 * time.Second,
+		NamespaceID: nsID,
+		Queue:       "q-query",
+		Identity:    "raw-1",
+		Timeout:     10 * time.Second,
 	})
 	if err != nil {
 		t.Fatalf("poll q-query carrier: %v", err)
@@ -278,7 +301,9 @@ func TestConformance_W05_queries(t *testing.T) {
 		t.Errorf("carrier query = %q/%q, want %q/status", claim2.QueryID, claim2.QueryType, firstQueryID)
 	}
 	if err := engine.CompleteQueryTask(ctx, &execution.CompleteQueryRequest{
-		Token: claim2.Token, QueryID: firstQueryID, Answer: []byte(`"answered"`),
+		Token:          claim2.Token,
+		QueryID:        firstQueryID,
+		Answer:         []byte(`"answered"`),
 		AnswerMetadata: map[string]string{"encoding": "json"},
 	}); err != nil {
 		t.Fatalf("complete query: %v", err)
@@ -295,14 +320,19 @@ func TestConformance_W05_queries(t *testing.T) {
 	}
 	// Unknown query completion is rejected.
 	if err := engine.CompleteQueryTask(ctx, &execution.CompleteQueryRequest{
-		Token: claim2.Token, QueryID: firstQueryID, Answer: []byte(`"again"`),
+		Token:   claim2.Token,
+		QueryID: firstQueryID,
+		Answer:  []byte(`"again"`),
 	}); !errors.Is(err, execution.ErrQueryNotFound) {
 		t.Errorf("double complete query err = %v, want ErrQueryNotFound", err)
 	}
 	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claim2.Token,
 		Commands: []execution.Command{
-			{Kind: "CompleteWorkflow", Result: jsontext.Value(`"done"`)},
+			{
+				Kind:   "CompleteWorkflow",
+				Result: jsontext.Value(`"done"`),
+			},
 		},
 	}); err != nil {
 		t.Fatalf("complete wf-qraw terminal: %v", err)
@@ -313,26 +343,40 @@ func TestConformance_W05_queries(t *testing.T) {
 
 	// --- Closed before first task completes: reject.
 	runClosed, err := engine.StartWorkflow(ctx, &execution.StartRequest{
-		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-qclosed",
-		WorkflowType: "Order", TaskQueue: "q-query-closed",
-		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-qclosed",
+		NamespaceID:  nsID,
+		Namespace:    nsName,
+		WorkflowID:   "wf-qclosed",
+		WorkflowType: "Order",
+		TaskQueue:    "q-query-closed",
+		RunID:        uuid.NewV7(),
+		Input:        []byte(`{}`),
+		RequestID:    "req-wf-qclosed",
 	})
 	if err != nil {
 		t.Fatalf("start wf-qclosed: %v", err)
 	}
 	if _, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-		NamespaceID: nsID, Queue: "q-query-closed", Identity: "raw-1", Timeout: 10 * time.Second,
+		NamespaceID: nsID,
+		Queue:       "q-query-closed",
+		Identity:    "raw-1",
+		Timeout:     10 * time.Second,
 	}); err != nil {
 		t.Fatalf("poll q-query-closed: %v", err)
 	}
 	if err := engine.CloseExecution(ctx, execution.CloseRequest{
-		NamespaceID: nsID, WorkflowID: "wf-qclosed", RunID: runClosed, Status: "terminated",
+		NamespaceID: nsID,
+		WorkflowID:  "wf-qclosed",
+		RunID:       runClosed,
+		Status:      "terminated",
 	}); err != nil {
 		t.Fatalf("close wf-qclosed: %v", err)
 	}
 	_, closedErr := engine.QueryWorkflow(ctx, &execution.QueryRequest{
-		NamespaceID: nsID, WorkflowID: "wf-qclosed", Type: "status",
-		Input: []byte(`null`), QueryID: uuid.NewV7().String(),
+		NamespaceID: nsID,
+		WorkflowID:  "wf-qclosed",
+		Type:        "status",
+		Input:       []byte(`null`),
+		QueryID:     uuid.NewV7().String(),
 	})
 	if !errors.Is(closedErr, execution.ErrQueryRejected) || !strings.Contains(closedErr.Error(), "not_completed_cleanly") {
 		t.Errorf("closed-before-first query err = %v, want not_completed_cleanly", closedErr)
@@ -340,9 +384,14 @@ func TestConformance_W05_queries(t *testing.T) {
 
 	// --- Failed task attempt >= 3: reject immediately.
 	runFail, err := engine.StartWorkflow(ctx, &execution.StartRequest{
-		NamespaceID: nsID, Namespace: nsName, WorkflowID: "wf-qfail",
-		WorkflowType: "Order", TaskQueue: "q-query-fail",
-		RunID: uuid.NewV7(), Input: []byte(`{}`), RequestID: "req-wf-qfail",
+		NamespaceID:  nsID,
+		Namespace:    nsName,
+		WorkflowID:   "wf-qfail",
+		WorkflowType: "Order",
+		TaskQueue:    "q-query-fail",
+		RunID:        uuid.NewV7(),
+		Input:        []byte(`{}`),
+		RequestID:    "req-wf-qfail",
 	})
 	if err != nil {
 		t.Fatalf("start wf-qfail: %v", err)
@@ -352,7 +401,10 @@ func TestConformance_W05_queries(t *testing.T) {
 	}
 	for attempt := int32(1); attempt <= 3; attempt++ {
 		claim, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-			NamespaceID: nsID, Queue: "q-query-fail", Identity: "raw-1", Timeout: 10 * time.Second,
+			NamespaceID: nsID,
+			Queue:       "q-query-fail",
+			Identity:    "raw-1",
+			Timeout:     10 * time.Second,
 		})
 		if err != nil {
 			t.Fatalf("poll q-query-fail attempt %d: %v", attempt, err)
@@ -365,8 +417,11 @@ func TestConformance_W05_queries(t *testing.T) {
 		}
 	}
 	_, failErr := engine.QueryWorkflow(ctx, &execution.QueryRequest{
-		NamespaceID: nsID, WorkflowID: "wf-qfail", Type: "status",
-		Input: []byte(`null`), QueryID: uuid.NewV7().String(),
+		NamespaceID: nsID,
+		WorkflowID:  "wf-qfail",
+		Type:        "status",
+		Input:       []byte(`null`),
+		QueryID:     uuid.NewV7().String(),
 	})
 	if !errors.Is(failErr, execution.ErrQueryRejected) {
 		t.Errorf("query at failed attempt 3 err = %v, want ErrQueryRejected", failErr)
@@ -374,14 +429,18 @@ func TestConformance_W05_queries(t *testing.T) {
 
 	// --- Validation.
 	if _, err := engine.QueryWorkflow(ctx, &execution.QueryRequest{
-		NamespaceID: nsID, WorkflowID: "wf-missing", Type: "status",
-		QueryID: uuid.NewV7().String(),
+		NamespaceID: nsID,
+		WorkflowID:  "wf-missing",
+		Type:        "status",
+		QueryID:     uuid.NewV7().String(),
 	}); !errors.Is(err, execution.ErrExecutionNotFound) {
 		t.Errorf("query missing err = %v, want ErrExecutionNotFound", err)
 	}
 	if _, err := engine.QueryWorkflow(ctx, &execution.QueryRequest{
-		NamespaceID: nsID, WorkflowID: "wf-qraw", Type: "",
-		QueryID: uuid.NewV7().String(),
+		NamespaceID: nsID,
+		WorkflowID:  "wf-qraw",
+		Type:        "",
+		QueryID:     uuid.NewV7().String(),
 	}); !errors.Is(err, execution.ErrInvalidQuery) {
 		t.Errorf("query empty type err = %v, want ErrInvalidQuery", err)
 	}

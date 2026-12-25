@@ -115,7 +115,10 @@ func (c *Runner) ID() int { return c.id }
 // channel or teardown — never on a real channel/mutex.
 func (c *Runner) Park() error {
 	select {
-	case c.sched.events <- Event{Kind: EventParked, ID: c.id}:
+	case c.sched.events <- Event{
+		Kind: EventParked,
+		ID:   c.id,
+	}:
 	case <-c.done:
 		return ErrSchedulerStopped
 	}
@@ -130,7 +133,10 @@ func (c *Runner) Park() error {
 // Yield sends EventYield then blocks until resumed or torn down.
 func (c *Runner) Yield() {
 	select {
-	case c.sched.events <- Event{Kind: EventYield, ID: c.id}:
+	case c.sched.events <- Event{
+		Kind: EventYield,
+		ID:   c.id,
+	}:
 	case <-c.done:
 		return
 	}
@@ -145,7 +151,11 @@ func (c *Runner) Yield() {
 // per-resume invariant the dispatcher relies on.
 func (c *Runner) Spawn(fn Coroutine) {
 	select {
-	case c.sched.events <- Event{Kind: EventSpawn, ID: c.id, Spawn: fn}:
+	case c.sched.events <- Event{
+		Kind:  EventSpawn,
+		ID:    c.id,
+		Spawn: fn,
+	}:
 	case <-c.done:
 		return
 	}
@@ -334,13 +344,20 @@ func (s *Scheduler) Start(coroutine Coroutine) Parked {
 		defer func() {
 			if recovered := recover(); recovered != nil {
 				select {
-				case s.events <- Event{Kind: EventPanicked, ID: nextID, PanicValue: recovered}:
+				case s.events <- Event{
+					Kind:       EventPanicked,
+					ID:         nextID,
+					PanicValue: recovered,
+				}:
 				case <-s.done:
 				}
 				return
 			}
 			select {
-			case s.events <- Event{Kind: EventFinished, ID: nextID}:
+			case s.events <- Event{
+				Kind: EventFinished,
+				ID:   nextID,
+			}:
 			case <-s.done:
 			}
 		}()
@@ -353,7 +370,11 @@ func (s *Scheduler) Start(coroutine Coroutine) Parked {
 		}
 		coroutine(runner)
 	})
-	return Parked{id: nextID, resume: runner.resume, scope: runner}
+	return Parked{
+		id:     nextID,
+		resume: runner.resume,
+		scope:  runner,
+	}
 }
 
 // TakeParked removes one parked coroutine by ID (dispatcher-only).

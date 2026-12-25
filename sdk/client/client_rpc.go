@@ -38,14 +38,18 @@ func (c *Client) PollWorkflowTask(ctx context.Context, queue, identity string, t
 		history = append(history, HistoryEvent{
 			Type:    event.Type,
 			EventID: event.EventID,
-			Data:    converter.Payload{Metadata: event.Metadata, Data: event.Data},
+			Data: converter.Payload{
+				Metadata: event.Metadata,
+				Data:     event.Data,
+			},
 		})
 	}
 	updates := make([]Update, 0, len(task.Updates))
 	for _, delivery := range task.Updates {
 		updates = append(updates, Update{
-			UpdateID: delivery.UpdateID, Name: delivery.Name,
-			Input: converter.Payload{Data: delivery.Input},
+			UpdateID: delivery.UpdateID,
+			Name:     delivery.Name,
+			Input:    converter.Payload{Data: delivery.Input},
 		})
 	}
 	return Task{
@@ -242,8 +246,11 @@ func (c *Client) CompleteActivityByID(ctx context.Context, workflowID, activityI
 	}
 	defer cancel()
 	return c.TranslateError(c.wire.CompleteActivityByID(callCtx, &wire.ActivityByIDRequest{
-		Namespace: c.opts.Namespace, WorkflowID: workflowID,
-		ActivityID: activityID, RunID: runID, Result: result.Data,
+		Namespace:  c.opts.Namespace,
+		WorkflowID: workflowID,
+		ActivityID: activityID,
+		RunID:      runID,
+		Result:     result.Data,
 	}))
 }
 
@@ -256,8 +263,11 @@ func (c *Client) FailActivityByID(ctx context.Context, workflowID, activityID, r
 	}
 	defer cancel()
 	return c.TranslateError(c.wire.FailActivityByID(callCtx, &wire.ActivityByIDRequest{
-		Namespace: c.opts.Namespace, WorkflowID: workflowID,
-		ActivityID: activityID, RunID: runID, Failure: failure.Data,
+		Namespace:  c.opts.Namespace,
+		WorkflowID: workflowID,
+		ActivityID: activityID,
+		RunID:      runID,
+		Failure:    failure.Data,
 	}))
 }
 
@@ -283,8 +293,11 @@ func (c *Client) CancelActivityByID(ctx context.Context, workflowID, activityID,
 	}
 	defer cancel()
 	return c.TranslateError(c.wire.CancelActivityByID(callCtx, wire.CancelActivityByIDRequest{
-		Namespace: c.opts.Namespace, WorkflowID: workflowID,
-		ActivityID: activityID, RunID: runID, WaitForCancellation: wait,
+		Namespace:           c.opts.Namespace,
+		WorkflowID:          workflowID,
+		ActivityID:          activityID,
+		RunID:               runID,
+		WaitForCancellation: wait,
 	}))
 }
 

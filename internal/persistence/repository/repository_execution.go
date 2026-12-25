@@ -29,8 +29,11 @@ func (r Repositories) LockCurrent(ctx context.Context, in execution.CurrentKey) 
 		return execution.Current{}, err
 	}
 	return execution.Current{
-		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-		State: row.State, Status: row.Status,
+		NamespaceID: row.NamespaceID,
+		WorkflowID:  row.WorkflowID,
+		RunID:       row.RunID,
+		State:       row.State,
+		Status:      row.Status,
 	}, nil
 }
 
@@ -50,8 +53,11 @@ func (r Repositories) CurrentRun(ctx context.Context, in execution.CurrentKey) (
 		return execution.Current{}, err
 	}
 	return execution.Current{
-		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-		State: row.State, Status: row.Status,
+		NamespaceID: row.NamespaceID,
+		WorkflowID:  row.WorkflowID,
+		RunID:       row.RunID,
+		State:       row.State,
+		Status:      row.Status,
 	}, nil
 }
 
@@ -129,7 +135,10 @@ func (r Repositories) ListIndexedAttributeDefs(ctx context.Context, in execution
 	}
 	out := make([]execution.IndexedAttributeDef, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, execution.IndexedAttributeDef{Name: row.Name, Type: row.Type})
+		out = append(out, execution.IndexedAttributeDef{
+			Name: row.Name,
+			Type: row.Type,
+		})
 	}
 	return out, nil
 }
@@ -163,7 +172,9 @@ func (r Repositories) ListPollers(ctx context.Context, in *execution.PollerKey) 
 	out := make([]execution.PollerRow, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, execution.PollerRow{
-			Identity: row.Identity, LastPollAt: row.LastPollAt, LastAccessAt: row.LastAccessAt,
+			Identity:     row.Identity,
+			LastPollAt:   row.LastPollAt,
+			LastAccessAt: row.LastAccessAt,
 		})
 	}
 	return out, nil
@@ -255,8 +266,11 @@ func (r Repositories) NotifyTasks(ctx context.Context, payload string) error {
 // HistoryEvents reads dense history events from fromEventID (I1).
 func (r Repositories) HistoryEvents(ctx context.Context, in execution.HistoryQuery) ([]persistence.Event, error) {
 	rows, err := r.History.ListEvents(ctx, query.ListHistoryEventsParams{
-		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
-		FromEventID: in.FromEventID, LimitCount: in.Limit,
+		NamespaceID: in.NamespaceID,
+		WorkflowID:  in.WorkflowID,
+		RunID:       in.RunID,
+		FromEventID: in.FromEventID,
+		LimitCount:  in.Limit,
 	})
 	if err != nil {
 		return nil, err
@@ -264,10 +278,16 @@ func (r Repositories) HistoryEvents(ctx context.Context, in execution.HistoryQue
 	out := make([]persistence.Event, 0, len(rows))
 	for i := range rows {
 		out = append(out, persistence.Event{
-			NamespaceID: rows[i].NamespaceID, WorkflowID: rows[i].WorkflowID, RunID: rows[i].RunID,
-			EventID: rows[i].EventID, Type: rows[i].EventType, Timestamp: rows[i].EventTime,
-			Version: rows[i].Version, Data: rows[i].Data,
-			EventGroupMarkers: rows[i].EventGroupMarkers, Principal: rows[i].Principal,
+			NamespaceID:       rows[i].NamespaceID,
+			WorkflowID:        rows[i].WorkflowID,
+			RunID:             rows[i].RunID,
+			EventID:           rows[i].EventID,
+			Type:              rows[i].EventType,
+			Timestamp:         rows[i].EventTime,
+			Version:           rows[i].Version,
+			Data:              rows[i].Data,
+			EventGroupMarkers: rows[i].EventGroupMarkers,
+			Principal:         rows[i].Principal,
 		})
 	}
 	return out, nil
@@ -288,43 +308,87 @@ func (r Repositories) NamespaceID(ctx context.Context, name string) (uuid.UUID, 
 // ExecutionRow converts one generated execution row at the adapter boundary.
 func (r Repositories) ExecutionRow(row *query.Execution) execution.Execution {
 	return execution.Execution{
-		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-		Kind: row.Kind, WorkflowType: row.WorkflowType, TaskQueue: row.TaskQueue,
-		State: row.State, Status: row.Status, Paused: row.Paused, PauseInfo: row.PauseInfo,
-		NextEventID: row.NextEventID, DBVersion: row.DbVersion,
-		ExecutionTimeoutS: row.ExecutionTimeoutS, RunTimeoutS: row.RunTimeoutS,
-		TaskTimeoutS: row.TaskTimeoutS, StartDelayS: row.StartDelayS, RetryPolicy: row.RetryPolicy,
-		Attempt: row.Attempt, Parent: row.Parent, FirstRunID: row.FirstRunID,
-		RolledFromRunID: row.RolledFromRunID, ResetFromRunID: row.ResetFromRunID,
-		Annotations: row.Annotations, IndexedAttributes: row.IndexedAttributes,
-		UserMetadata: row.UserMetadata, ReleaseName: row.ReleaseName, Behavior: row.Behavior,
-		PinnedBuild: row.PinnedBuild, BuildOverride: row.BuildOverride,
-		ActivityID: row.ActivityID, ActivityType: row.ActivityType,
-		AffinityQueue: row.AffinityQueue, AffinityWorker: row.AffinityWorker,
-		SessionBinding: row.SessionBinding, SpeculativeTask: row.SpeculativeWorkflowTask,
-		PriorityKey: row.PriorityKey, VirtualTime: row.VirtualTime, MutableState: row.MutableState,
-		HistoryLength: row.HistoryLength, HistoryBytes: row.HistoryBytes, Version: row.Version,
-		StartTime: row.StartTime, CloseTime: row.CloseTime,
-		StartedByPrincipal: row.StartedByPrincipal, LastWorkerPrincipal: row.LastWorkerPrincipal,
-		ClosedByPrincipal: row.ClosedByPrincipal,
+		NamespaceID:         row.NamespaceID,
+		WorkflowID:          row.WorkflowID,
+		RunID:               row.RunID,
+		Kind:                row.Kind,
+		WorkflowType:        row.WorkflowType,
+		TaskQueue:           row.TaskQueue,
+		State:               row.State,
+		Status:              row.Status,
+		Paused:              row.Paused,
+		PauseInfo:           row.PauseInfo,
+		NextEventID:         row.NextEventID,
+		DBVersion:           row.DbVersion,
+		ExecutionTimeoutS:   row.ExecutionTimeoutS,
+		RunTimeoutS:         row.RunTimeoutS,
+		TaskTimeoutS:        row.TaskTimeoutS,
+		StartDelayS:         row.StartDelayS,
+		RetryPolicy:         row.RetryPolicy,
+		Attempt:             row.Attempt,
+		Parent:              row.Parent,
+		FirstRunID:          row.FirstRunID,
+		RolledFromRunID:     row.RolledFromRunID,
+		ResetFromRunID:      row.ResetFromRunID,
+		Annotations:         row.Annotations,
+		IndexedAttributes:   row.IndexedAttributes,
+		UserMetadata:        row.UserMetadata,
+		ReleaseName:         row.ReleaseName,
+		Behavior:            row.Behavior,
+		PinnedBuild:         row.PinnedBuild,
+		BuildOverride:       row.BuildOverride,
+		ActivityID:          row.ActivityID,
+		ActivityType:        row.ActivityType,
+		AffinityQueue:       row.AffinityQueue,
+		AffinityWorker:      row.AffinityWorker,
+		SessionBinding:      row.SessionBinding,
+		SpeculativeTask:     row.SpeculativeWorkflowTask,
+		PriorityKey:         row.PriorityKey,
+		VirtualTime:         row.VirtualTime,
+		MutableState:        row.MutableState,
+		HistoryLength:       row.HistoryLength,
+		HistoryBytes:        row.HistoryBytes,
+		Version:             row.Version,
+		StartTime:           row.StartTime,
+		CloseTime:           row.CloseTime,
+		StartedByPrincipal:  row.StartedByPrincipal,
+		LastWorkerPrincipal: row.LastWorkerPrincipal,
+		ClosedByPrincipal:   row.ClosedByPrincipal,
 	}
 }
 
 // CatalogRow converts one generated catalog row at the adapter boundary.
 func (r Repositories) CatalogRow(row *query.Catalog) execution.Catalog {
 	return execution.Catalog{
-		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-		Kind: row.Kind, WorkflowType: row.WorkflowType, ActivityID: row.ActivityID,
-		ActivityType: row.ActivityType, Status: row.Status, TaskQueue: row.TaskQueue,
-		Paused: row.Paused, ExecutionTime: row.ExecutionTime, StartTime: row.StartTime,
-		CloseTime: row.CloseTime, HistoryLength: row.HistoryLength,
-		HistorySizeBytes: row.HistorySizeBytes, StateTransitionCount: row.StateTransitionCount,
-		ParentWorkflowID: row.ParentWorkflowID, ParentRunID: row.ParentRunID,
-		RootWorkflowID: row.RootWorkflowID, RootRunID: row.RootRunID,
-		Annotations: row.Annotations, IndexedAttributes: row.IndexedAttributes,
-		Principal: row.Principal, ReleaseName: row.ReleaseName, Build: row.Build,
-		UsedBuilds: row.UsedBuilds, VersioningBehavior: row.VersioningBehavior,
-		BatchNamespace: row.BatchNamespace, BatchUser: row.BatchUser,
+		NamespaceID:          row.NamespaceID,
+		WorkflowID:           row.WorkflowID,
+		RunID:                row.RunID,
+		Kind:                 row.Kind,
+		WorkflowType:         row.WorkflowType,
+		ActivityID:           row.ActivityID,
+		ActivityType:         row.ActivityType,
+		Status:               row.Status,
+		TaskQueue:            row.TaskQueue,
+		Paused:               row.Paused,
+		ExecutionTime:        row.ExecutionTime,
+		StartTime:            row.StartTime,
+		CloseTime:            row.CloseTime,
+		HistoryLength:        row.HistoryLength,
+		HistorySizeBytes:     row.HistorySizeBytes,
+		StateTransitionCount: row.StateTransitionCount,
+		ParentWorkflowID:     row.ParentWorkflowID,
+		ParentRunID:          row.ParentRunID,
+		RootWorkflowID:       row.RootWorkflowID,
+		RootRunID:            row.RootRunID,
+		Annotations:          row.Annotations,
+		IndexedAttributes:    row.IndexedAttributes,
+		Principal:            row.Principal,
+		ReleaseName:          row.ReleaseName,
+		Build:                row.Build,
+		UsedBuilds:           row.UsedBuilds,
+		VersioningBehavior:   row.VersioningBehavior,
+		BatchNamespace:       row.BatchNamespace,
+		BatchUser:            row.BatchUser,
 		ExternalPayloadCount: row.ExternalPayloadCount,
 		ExternalPayloadSize:  row.ExternalPayloadSizeBytes,
 	}

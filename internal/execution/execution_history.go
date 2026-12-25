@@ -47,7 +47,8 @@ func (s *Service) GetHistory(ctx context.Context, req HistoryRequest) ([]persist
 	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		if req.RunID == (uuid.UUID{}) {
 			current, cerr := txn.CurrentRun(ctx, CurrentKey{
-				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID,
+				NamespaceID: req.NamespaceID,
+				WorkflowID:  req.WorkflowID,
 			})
 			if cerr != nil {
 				return fmt.Errorf("execution: current run: %w", cerr)
@@ -77,7 +78,8 @@ func (s *Service) DescribeWorkflow(ctx context.Context, req DescribeRequest) (De
 	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		if req.RunID == (uuid.UUID{}) {
 			current, cerr := txn.CurrentRun(ctx, CurrentKey{
-				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID,
+				NamespaceID: req.NamespaceID,
+				WorkflowID:  req.WorkflowID,
 			})
 			if cerr != nil {
 				if errors.Is(cerr, persistence.ErrNoRows) {
@@ -95,8 +97,10 @@ func (s *Service) DescribeWorkflow(ctx context.Context, req DescribeRequest) (De
 			return fmt.Errorf("execution: describe: %w", err)
 		}
 		out = Description{
-			HistoryLength: row.HistoryLength, NextEventID: row.NextEventID,
-			State: row.State, Status: row.Status,
+			HistoryLength: row.HistoryLength,
+			NextEventID:   row.NextEventID,
+			State:         row.State,
+			Status:        row.Status,
 		}
 		return nil
 	})

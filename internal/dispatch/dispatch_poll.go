@@ -53,15 +53,18 @@ func (s *Service) Poll(ctx context.Context, req PollRequest) (execution.ClaimedT
 	// short and outside any claim transaction.
 	if s.stats != nil && req.Identity != "" {
 		if err := s.stats.RecordPoller(ctx, &execution.PollerKey{
-			NamespaceID: req.NamespaceID, Queue: req.Queue, Kind: "workflow",
-			Identity: req.Identity,
+			NamespaceID: req.NamespaceID,
+			Queue:       req.Queue,
+			Kind:        "workflow",
+			Identity:    req.Identity,
 		}); err != nil {
 			return execution.ClaimedTask{}, err
 		}
 	}
 	for {
 		claimed, err := s.claimer.ClaimWorkflowTask(ctx, execution.ClaimRequest{
-			NamespaceID: req.NamespaceID, Queue: req.Queue,
+			NamespaceID: req.NamespaceID,
+			Queue:       req.Queue,
 		})
 		if err == nil {
 			return claimed, nil

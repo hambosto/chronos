@@ -88,23 +88,41 @@ func NewJSONConverter() JSONConverter { return JSONConverter{} }
 func (c JSONConverter) ToPayload(value any) (Payload, error) {
 	switch value := value.(type) {
 	case nil:
-		return Payload{Metadata: map[string]string{EncodingKey: EncodingJSON}, Data: []byte("null")}, nil
+		return Payload{
+			Metadata: map[string]string{EncodingKey: EncodingJSON},
+			Data:     []byte("null"),
+		}, nil
 	case []byte:
 		if value == nil {
-			return Payload{Metadata: map[string]string{EncodingKey: EncodingJSON}, Data: []byte("null")}, nil
+			return Payload{
+				Metadata: map[string]string{EncodingKey: EncodingJSON},
+				Data:     []byte("null"),
+			}, nil
 		}
 		// Clone: in-flight payloads must not alias caller buffers.
-		return Payload{Metadata: map[string]string{EncodingKey: EncodingJSON}, Data: slices.Clone(value)}, nil
+		return Payload{
+			Metadata: map[string]string{EncodingKey: EncodingJSON},
+			Data:     slices.Clone(value),
+		}, nil
 	case jsontext.Value:
-		return Payload{Metadata: map[string]string{EncodingKey: EncodingJSON}, Data: slices.Clone(value)}, nil
+		return Payload{
+			Metadata: map[string]string{EncodingKey: EncodingJSON},
+			Data:     slices.Clone(value),
+		}, nil
 	case Payload:
-		return Payload{Metadata: maps.Clone(value.Metadata), Data: slices.Clone(value.Data)}, nil
+		return Payload{
+			Metadata: maps.Clone(value.Metadata),
+			Data:     slices.Clone(value.Data),
+		}, nil
 	}
 	data, err := json.Marshal(value, json.Deterministic(true), json.WithMarshalers(c.DurationMarshaler()))
 	if err != nil {
 		return Payload{}, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
 	}
-	return Payload{Metadata: map[string]string{EncodingKey: EncodingJSON}, Data: data}, nil
+	return Payload{
+		Metadata: map[string]string{EncodingKey: EncodingJSON},
+		Data:     data,
+	}, nil
 }
 
 // FromPayload decodes p into out. A nil out or a Payload-typed out
@@ -131,7 +149,10 @@ func (c JSONConverter) FromPayload(payload Payload, out any) error {
 // attributes: message plus the error's type name when available.
 func (c JSONConverter) ToFailure(value any) (Payload, error) {
 	if value == nil {
-		return Payload{Metadata: map[string]string{EncodingKey: EncodingJSON}, Data: []byte("null")}, nil
+		return Payload{
+			Metadata: map[string]string{EncodingKey: EncodingJSON},
+			Data:     []byte("null"),
+		}, nil
 	}
 	if err, ok := value.(error); ok {
 		attrs := map[string]any{"message": err.Error()}
@@ -148,13 +169,19 @@ func (c JSONConverter) ToFailure(value any) (Payload, error) {
 		if marshalErr != nil {
 			return Payload{}, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, marshalErr)
 		}
-		return Payload{Metadata: map[string]string{EncodingKey: EncodingJSON}, Data: data}, nil
+		return Payload{
+			Metadata: map[string]string{EncodingKey: EncodingJSON},
+			Data:     data,
+		}, nil
 	}
 	data, err := json.Marshal(map[string]any{"value": value}, json.Deterministic(true), json.WithMarshalers(c.DurationMarshaler()))
 	if err != nil {
 		return Payload{}, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
 	}
-	return Payload{Metadata: map[string]string{EncodingKey: EncodingJSON}, Data: data}, nil
+	return Payload{
+		Metadata: map[string]string{EncodingKey: EncodingJSON},
+		Data:     data,
+	}, nil
 }
 
 // FailureError is a decoded recorded failure (section 9):

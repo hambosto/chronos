@@ -150,8 +150,13 @@ func (s *Service) AppendActivityTerminal(
 			return fmt.Errorf("execution: started data: %w", err)
 		}
 		events = append(events, persistence.Event{
-			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-			EventID: nextID, Type: EventActivityStarted, Timestamp: now, Data: startedData,
+			NamespaceID: row.NamespaceID,
+			WorkflowID:  row.WorkflowID,
+			RunID:       row.RunID,
+			EventID:     nextID,
+			Type:        EventActivityStarted,
+			Timestamp:   now,
+			Data:        startedData,
 		})
 		act.StartedEventID = nextID
 		nextID++
@@ -161,18 +166,27 @@ func (s *Service) AppendActivityTerminal(
 		return err
 	}
 	events = append(events, persistence.Event{
-		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-		EventID: nextID, Type: terminalType, Timestamp: now, Data: terminalData,
+		NamespaceID: row.NamespaceID,
+		WorkflowID:  row.WorkflowID,
+		RunID:       row.RunID,
+		EventID:     nextID,
+		Type:        terminalType,
+		Timestamp:   now,
+		Data:        terminalData,
 	})
 	nextID++
 	delete(mutable.Activities, key)
 	if err := txn.DeleteActivityQueueTaskByScheduled(ctx, Key{
-		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+		NamespaceID: row.NamespaceID,
+		WorkflowID:  row.WorkflowID,
+		RunID:       row.RunID,
 	}, act.ScheduledEventID); err != nil {
 		return fmt.Errorf("execution: delete activity queue row: %w", err)
 	}
 	if err := txn.DeleteActivityTimers(ctx, Key{
-		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+		NamespaceID: row.NamespaceID,
+		WorkflowID:  row.WorkflowID,
+		RunID:       row.RunID,
 	}, act.ScheduledEventID); err != nil {
 		return fmt.Errorf("execution: delete activity timers: %w", err)
 	}
@@ -181,7 +195,8 @@ func (s *Service) AppendActivityTerminal(
 	if mutable.WorkflowTask != nil {
 		for i := range events {
 			mutable.BufferedEvents = append(mutable.BufferedEvents, BufferedEvent{
-				Type: events[i].Type, Data: events[i].Data,
+				Type: events[i].Type,
+				Data: events[i].Data,
 			})
 		}
 		mutable.WorkflowTask.DBVersion = row.DBVersion
@@ -190,7 +205,10 @@ func (s *Service) AppendActivityTerminal(
 			return err
 		}
 		row.MutableState = encoded
-		return txn.UpdateExecution(ctx, &Write{Row: row, ExpectedDBVersion: previousVersion})
+		return txn.UpdateExecution(ctx, &Write{
+			Row:               row,
+			ExpectedDBVersion: previousVersion,
+		})
 	}
 	if err := txn.AppendEvents(ctx, events); err != nil {
 		return err
@@ -202,9 +220,13 @@ func (s *Service) AppendActivityTerminal(
 	}
 	workflowScheduledID := nextID
 	if err := txn.AppendEvents(ctx, []persistence.Event{{
-		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-		EventID: workflowScheduledID, Type: EventWorkflowTaskScheduled,
-		Timestamp: now, Data: []byte("{}"),
+		NamespaceID: row.NamespaceID,
+		WorkflowID:  row.WorkflowID,
+		RunID:       row.RunID,
+		EventID:     workflowScheduledID,
+		Type:        EventWorkflowTaskScheduled,
+		Timestamp:   now,
+		Data:        []byte("{}"),
 	}}); err != nil {
 		return err
 	}
@@ -213,16 +235,26 @@ func (s *Service) AppendActivityTerminal(
 	row.HistoryBytes += 2
 	nextID++
 	if err := txn.InsertQueueTask(ctx, &QueueTask{
-		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-		WorkflowID: row.WorkflowID, RunID: row.RunID,
-		ScheduledEventID: workflowScheduledID, Attempt: 1,
-		Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+		NamespaceID:      row.NamespaceID,
+		Queue:            row.TaskQueue,
+		Kind:             KindWorkflow,
+		WorkflowID:       row.WorkflowID,
+		RunID:            row.RunID,
+		ScheduledEventID: workflowScheduledID,
+		Attempt:          1,
+		Priority:         DefaultTaskPriority,
+		FairnessWeight:   1,
+		Vtime:            0,
+		VisibleAt:        now,
 	}); err != nil {
 		return err
 	}
 	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
-		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-		Event: QueueEventAdd, At: now,
+		NamespaceID: row.NamespaceID,
+		Queue:       row.TaskQueue,
+		Kind:        KindWorkflow,
+		Event:       QueueEventAdd,
+		At:          now,
 	}); err != nil {
 		return err
 	}
@@ -232,11 +264,15 @@ func (s *Service) AppendActivityTerminal(
 	}
 	row.NextEventID = nextID
 	row.MutableState = encoded
-	if err := txn.UpdateExecution(ctx, &Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
+	if err := txn.UpdateExecution(ctx, &Write{
+		Row:               row,
+		ExpectedDBVersion: previousVersion,
+	}); err != nil {
 		return err
 	}
 	if err := s.SyncCatalog(ctx, txn, CatalogKey{
-		NamespaceID: row.NamespaceID, RunID: row.RunID,
+		NamespaceID: row.NamespaceID,
+		RunID:       row.RunID,
 	}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 		return err
 	}

@@ -137,10 +137,13 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 			return fmt.Errorf("execution: completed data: %w", err)
 		}
 		batch := []persistence.Event{{
-			NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
-			RunID: decoded.RunID, EventID: row.NextEventID, Type: EventWorkflowTaskCompleted,
-			Timestamp: now,
-			Data:      completedData,
+			NamespaceID: decoded.NamespaceID,
+			WorkflowID:  decoded.WorkflowID,
+			RunID:       decoded.RunID,
+			EventID:     row.NextEventID,
+			Type:        EventWorkflowTaskCompleted,
+			Timestamp:   now,
+			Data:        completedData,
 		}}
 		nextID := row.NextEventID + 1
 		historyLen := row.HistoryLength + 1
@@ -167,9 +170,13 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 				}
 			}
 			batch = append(batch, persistence.Event{
-				NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
-				RunID: decoded.RunID, EventID: nextID, Type: eventType,
-				Timestamp: now, Data: data,
+				NamespaceID: decoded.NamespaceID,
+				WorkflowID:  decoded.WorkflowID,
+				RunID:       decoded.RunID,
+				EventID:     nextID,
+				Type:        eventType,
+				Timestamp:   now,
+				Data:        data,
 			})
 			nextID++
 			historyLen++
@@ -223,12 +230,14 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 		}
 		row.MutableState = encoded
 		if err := txn.UpdateExecution(ctx, &Write{
-			Row: &row, ExpectedDBVersion: previousVersion,
+			Row:               &row,
+			ExpectedDBVersion: previousVersion,
 		}); err != nil {
 			return err
 		}
 		if err := s.SyncCatalog(ctx, txn, CatalogKey{
-			NamespaceID: decoded.NamespaceID, RunID: decoded.RunID,
+			NamespaceID: decoded.NamespaceID,
+			RunID:       decoded.RunID,
 		}, historyLen, historyBytes, closeStatus, closeTimePtr); err != nil {
 			return err
 		}

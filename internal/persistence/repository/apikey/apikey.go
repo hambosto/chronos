@@ -76,7 +76,10 @@ func (r Repository) RevokeByName(ctx context.Context, name string, now time.Time
 	if err != nil {
 		return err
 	}
-	n, err := r.q.RevokeAPIKey(ctx, query.RevokeAPIKeyParams{RevokedAt: &now, ID: row.ID})
+	n, err := r.q.RevokeAPIKey(ctx, query.RevokeAPIKeyParams{
+		RevokedAt: &now,
+		ID:        row.ID,
+	})
 	if err != nil {
 		return fmt.Errorf("apikey: revoke: %w", err)
 	}

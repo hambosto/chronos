@@ -76,8 +76,11 @@ func TestConformance_W12_versions(t *testing.T) {
 		})
 	})
 	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "gate-1", TaskQueue: "version-queue", WorkflowType: "GateWF",
-		Args: []any{"in"}, RequestID: "req-gate-1",
+		ID:           "gate-1",
+		TaskQueue:    "version-queue",
+		WorkflowType: "GateWF",
+		Args:         []any{"in"},
+		RequestID:    "req-gate-1",
 	})
 	if err != nil {
 		t.Fatalf("execute GateWF: %v", err)
@@ -146,8 +149,11 @@ func TestConformance_W12_versions(t *testing.T) {
 		})
 	})
 	absentHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "gate-absent-1", TaskQueue: "version-queue-absent", WorkflowType: "AbsentGateWF",
-		Args: []any{"in"}, RequestID: "req-gate-absent-1",
+		ID:           "gate-absent-1",
+		TaskQueue:    "version-queue-absent",
+		WorkflowType: "AbsentGateWF",
+		Args:         []any{"in"},
+		RequestID:    "req-gate-absent-1",
 	})
 	if err != nil {
 		t.Fatalf("execute AbsentGateWF (old code): %v", err)
@@ -181,7 +187,9 @@ func TestConformance_W12_versions(t *testing.T) {
 	dispatcher := h.Server().Dispatcher()
 	for i := 0; i < 50; i++ {
 		desc, derr := dispatcher.DescribeTaskQueue(ctx, dispatchpkg.DescribeRequest{
-			NamespaceID: h.NamespaceID(), Queue: "version-queue-absent", Kind: "workflow",
+			NamespaceID: h.NamespaceID(),
+			Queue:       "version-queue-absent",
+			Kind:        "workflow",
 		})
 		found := derr == nil && slices.ContainsFunc(desc.Pollers, func(p execution.PollerInfo) bool {
 			return p.Identity == "version-worker-new"
@@ -229,8 +237,11 @@ func TestConformance_W12_versions(t *testing.T) {
 		})
 	})
 	lowHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "gate-low-1", TaskQueue: "version-queue-low", WorkflowType: "LowGateWF",
-		Args: []any{"in"}, RequestID: "req-gate-low-1",
+		ID:           "gate-low-1",
+		TaskQueue:    "version-queue-low",
+		WorkflowType: "LowGateWF",
+		Args:         []any{"in"},
+		RequestID:    "req-gate-low-1",
 	})
 	if err != nil {
 		t.Fatalf("execute LowGateWF: %v", err)

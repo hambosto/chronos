@@ -68,8 +68,10 @@ func TestConformance_M37_chaos(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	cl, err := sdkclient.New(&sdkclient.Options{
-		Host: addr, Namespace: h.Namespace(), APIKey: h.Plaintext(),
-		Identity: "chaos-test",
+		Host:      addr,
+		Namespace: h.Namespace(),
+		APIKey:    h.Plaintext(),
+		Identity:  "chaos-test",
 	})
 	if err != nil {
 		t.Fatalf("client New: %v", err)
@@ -91,7 +93,8 @@ func TestConformance_M37_chaos(t *testing.T) {
 				StartToCloseTimeout:    time.Second,
 				ScheduleToCloseTimeout: 120 * time.Second,
 				RetryPolicy: &workflow.RetryPolicy{
-					InitialInterval: 100 * time.Millisecond, MaximumAttempts: 20,
+					InitialInterval: 100 * time.Millisecond,
+					MaximumAttempts: 20,
 				},
 			})
 			result, err := workflow.ExecuteActivity(ctx2, "ChaosAct", input).Get(wctx)
@@ -127,8 +130,11 @@ func TestConformance_M37_chaos(t *testing.T) {
 			}
 		})
 		handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-			ID: id, TaskQueue: "chaos-queue", WorkflowType: "ChaosCharge",
-			Args: []any{id}, RequestID: fmt.Sprintf("chaos-req-%d", i),
+			ID:           id,
+			TaskQueue:    "chaos-queue",
+			WorkflowType: "ChaosCharge",
+			Args:         []any{id},
+			RequestID:    fmt.Sprintf("chaos-req-%d", i),
 		})
 		if err != nil {
 			t.Fatalf("execute %s: %v", id, err)

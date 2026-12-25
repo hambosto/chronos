@@ -159,15 +159,19 @@ func TestServerHandlerWithPool(t *testing.T) {
 	// The verifier is live (M1.4): mint a real key for the header.
 	now := time.Now() // unique-suffix timestamp only; stamps come from DB (DECISIONS section 62)
 	_, plain, err := server.Authentication().Mint(ctx, authentication.MintRequest{
-		Name: "bootstrap-" + now.Format("150405.000000000"),
-		Role: authentication.RoleAdmin, Namespaces: []string{authentication.SystemNamespace},
+		Name:       "bootstrap-" + now.Format("150405.000000000"),
+		Role:       authentication.RoleAdmin,
+		Namespaces: []string{authentication.SystemNamespace},
 	})
 	if err != nil {
 		t.Fatalf("mint key: %v", err)
 	}
 	testServer := httptest.NewServer(server.Handler())
 	defer testServer.Close()
-	for _, path := range []string{"/health", "/ready"} {
+	for _, path := range []string{
+		"/health",
+		"/ready",
+	} {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, testServer.URL+path, http.NoBody)
 		if err != nil {
 			t.Fatal(err)

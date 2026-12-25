@@ -117,7 +117,12 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 	default:
 		return UpdateResponse{}, ErrInvalidUpdate
 	}
-	for _, text := range []string{req.Name, req.UpdateID, req.WorkflowID, req.RequestID} {
+	for _, text := range []string{
+		req.Name,
+		req.UpdateID,
+		req.WorkflowID,
+		req.RequestID,
+	} {
 		if verdict := limits.CheckIdentifier(len(text)); verdict.Level == settings.LevelError {
 			return UpdateResponse{}, fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 		}
@@ -133,7 +138,9 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 	alreadyAccepted := &UpdateResponse{}
 	err = s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, err := s.SignalTarget(ctx, txn, &SignalRequest{
-			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
+			NamespaceID: req.NamespaceID,
+			WorkflowID:  req.WorkflowID,
+			RunID:       req.RunID,
 		})
 		if err != nil {
 			return err
@@ -146,31 +153,42 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 			return p.UpdateID == req.UpdateID
 		}) {
 			if req.WaitStage == UpdateStageAccepted {
-				*alreadyAccepted = UpdateResponse{UpdateID: req.UpdateID, Stage: UpdateStageAdmitted}
+				*alreadyAccepted = UpdateResponse{
+					UpdateID: req.UpdateID,
+					Stage:    UpdateStageAdmitted,
+				}
 			}
 			return nil
 		}
 		if mutable.CompletedUpdates[req.UpdateID] {
-			*alreadyAccepted = UpdateResponse{UpdateID: req.UpdateID, Stage: UpdateStageCompleted}
+			*alreadyAccepted = UpdateResponse{
+				UpdateID: req.UpdateID,
+				Stage:    UpdateStageCompleted,
+			}
 			return nil
 		}
 		if _, ok := mutable.AcceptedUpdates[req.UpdateID]; ok {
 			if row.State != StateRunning {
 				*alreadyAccepted = UpdateResponse{
-					UpdateID: req.UpdateID, Stage: UpdateStageCompleted,
+					UpdateID:    req.UpdateID,
+					Stage:       UpdateStageCompleted,
 					FailureData: []byte(`{"type":"AcceptedUpdateCompletedWorkflow","message":"workflow closed after update acceptance"}`),
 				}
 				return nil
 			}
 			if req.WaitStage == UpdateStageAccepted {
-				*alreadyAccepted = UpdateResponse{UpdateID: req.UpdateID, Stage: UpdateStageAccepted}
+				*alreadyAccepted = UpdateResponse{
+					UpdateID: req.UpdateID,
+					Stage:    UpdateStageAccepted,
+				}
 			}
 			return nil
 		}
 		if row.State != StateRunning {
 			if row.Status == StatusCompleted {
 				*alreadyAccepted = UpdateResponse{
-					UpdateID: req.UpdateID, Stage: UpdateStageRejected,
+					UpdateID:     req.UpdateID,
+					Stage:        UpdateStageRejected,
 					RejectReason: fmt.Sprintf("execution: %s", ErrUpdateNotFound),
 				}
 				return fmt.Errorf("execution: workflow closed before update acceptance: %w", ErrUpdateNotFound)
@@ -179,8 +197,11 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 		}
 		now := txn.Now()
 		mutable.PendingUpdates = append(mutable.PendingUpdates, PendingUpdate{
-			UpdateID: req.UpdateID, Name: req.Name, Input: req.Input,
-			Identity: req.Identity, Headers: req.Headers,
+			UpdateID: req.UpdateID,
+			Name:     req.Name,
+			Input:    req.Input,
+			Identity: req.Identity,
+			Headers:  req.Headers,
 		})
 		pendingScheduled := mutable.PendingScheduledID()
 		started := mutable.WorkflowTask != nil
@@ -189,17 +210,28 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 			scheduledEvent = true
 			mutable.AppendEventRef(row.NextEventID, EventWorkflowTaskScheduled)
 			if err := txn.AppendEvents(ctx, []persistence.Event{{
-				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-				EventID: row.NextEventID, Type: EventWorkflowTaskScheduled,
-				Timestamp: now, Data: []byte(`{}`),
+				NamespaceID: row.NamespaceID,
+				WorkflowID:  row.WorkflowID,
+				RunID:       row.RunID,
+				EventID:     row.NextEventID,
+				Type:        EventWorkflowTaskScheduled,
+				Timestamp:   now,
+				Data:        []byte(`{}`),
 			}}); err != nil {
 				return err
 			}
 			if err := txn.InsertQueueTask(ctx, &QueueTask{
-				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-				WorkflowID: row.WorkflowID, RunID: row.RunID,
-				ScheduledEventID: row.NextEventID, Attempt: 1,
-				Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+				NamespaceID:      row.NamespaceID,
+				Queue:            row.TaskQueue,
+				Kind:             KindWorkflow,
+				WorkflowID:       row.WorkflowID,
+				RunID:            row.RunID,
+				ScheduledEventID: row.NextEventID,
+				Attempt:          1,
+				Priority:         DefaultTaskPriority,
+				FairnessWeight:   1,
+				Vtime:            0,
+				VisibleAt:        now,
 			}); err != nil {
 				return err
 			}
@@ -212,7 +244,8 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 		}
 		if scheduledEvent {
 			if err := s.SyncCatalog(ctx, txn, CatalogKey{
-				NamespaceID: row.NamespaceID, RunID: row.RunID,
+				NamespaceID: row.NamespaceID,
+				RunID:       row.RunID,
 			}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 				return err
 			}
@@ -230,8 +263,10 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 		select {
 		case outcome := <-waiter:
 			resp := UpdateResponse{
-				UpdateID: req.UpdateID, Stage: outcome.Stage,
-				OutcomeData: outcome.OutcomeData, FailureData: outcome.FailureData,
+				UpdateID:     req.UpdateID,
+				Stage:        outcome.Stage,
+				OutcomeData:  outcome.OutcomeData,
+				FailureData:  outcome.FailureData,
 				RejectReason: outcome.RejectReason,
 			}
 			if outcome.Stage == UpdateStageAccepted && req.WaitStage == UpdateStageCompleted {
@@ -282,7 +317,9 @@ func (s *Service) PollUpdate(ctx context.Context, req *UpdateRequest) (UpdateRes
 	resp := UpdateResponse{UpdateID: req.UpdateID}
 	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, err := s.SignalTarget(ctx, txn, &SignalRequest{
-			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
+			NamespaceID: req.NamespaceID,
+			WorkflowID:  req.WorkflowID,
+			RunID:       req.RunID,
 		})
 		if err != nil {
 			return err
@@ -306,7 +343,9 @@ func (s *Service) PollUpdate(ctx context.Context, req *UpdateRequest) (UpdateRes
 			return nil
 		}
 		history, err := s.LoadHistory(ctx, txn, Key{
-			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+			NamespaceID: row.NamespaceID,
+			WorkflowID:  row.WorkflowID,
+			RunID:       row.RunID,
 		})
 		if err != nil {
 			return err

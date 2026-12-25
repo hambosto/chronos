@@ -43,7 +43,11 @@ type PollerRow struct {
 // RecordPoller upserts one poller's liveness stamps.
 func (r Repository) RecordPoller(ctx context.Context, namespaceID uuid.UUID, queue, kind, identity string, now time.Time) error {
 	if err := r.q.RecordPoller(ctx, query.RecordPollerParams{
-		NamespaceID: namespaceID, Queue: queue, Kind: kind, Identity: identity, Now: now,
+		NamespaceID: namespaceID,
+		Queue:       queue,
+		Kind:        kind,
+		Identity:    identity,
+		Now:         now,
 	}); err != nil {
 		return fmt.Errorf("queue: record poller: %w", err)
 	}
@@ -53,7 +57,10 @@ func (r Repository) RecordPoller(ctx context.Context, namespaceID uuid.UUID, que
 // ListPollers returns pollers live at now (5-minute expiry).
 func (r Repository) ListPollers(ctx context.Context, namespaceID uuid.UUID, queue, kind string, now time.Time) ([]PollerRow, error) {
 	rows, err := r.q.ListPollers(ctx, query.ListPollersParams{
-		NamespaceID: namespaceID, Queue: queue, Kind: kind, Now: now,
+		NamespaceID: namespaceID,
+		Queue:       queue,
+		Kind:        kind,
+		Now:         now,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("queue: list pollers: %w", err)
@@ -61,7 +68,9 @@ func (r Repository) ListPollers(ctx context.Context, namespaceID uuid.UUID, queu
 	out := make([]PollerRow, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, PollerRow{
-			Identity: row.Identity, LastPollAt: row.LastPollAt, LastAccessAt: row.LastAccessAt,
+			Identity:     row.Identity,
+			LastPollAt:   row.LastPollAt,
+			LastAccessAt: row.LastAccessAt,
 		})
 	}
 	return out, nil
@@ -70,7 +79,9 @@ func (r Repository) ListPollers(ctx context.Context, namespaceID uuid.UUID, queu
 // BacklogStats returns the pending count and oldest visible_at.
 func (r Repository) BacklogStats(ctx context.Context, namespaceID uuid.UUID, queue, kind string, now time.Time) (int64, time.Time, error) {
 	count, err := r.q.BacklogStats(ctx, query.BacklogStatsParams{
-		NamespaceID: namespaceID, Queue: queue, Kind: kind,
+		NamespaceID: namespaceID,
+		Queue:       queue,
+		Kind:        kind,
 	})
 	if err != nil {
 		return 0, time.Time{}, fmt.Errorf("queue: backlog stats: %w", err)
@@ -78,7 +89,9 @@ func (r Repository) BacklogStats(ctx context.Context, namespaceID uuid.UUID, que
 	// Epoch-ns bigint per section 18.7's computed-timestamp rule;
 	// sqlc types the COALESCE expression as any, translated here.
 	raw, err := r.q.OldestVisibleAtNs(ctx, query.OldestVisibleAtNsParams{
-		NamespaceID: namespaceID, Queue: queue, Kind: kind,
+		NamespaceID: namespaceID,
+		Queue:       queue,
+		Kind:        kind,
 	})
 	if err != nil {
 		return 0, time.Time{}, fmt.Errorf("queue: oldest visible: %w", err)
@@ -103,7 +116,11 @@ func (r Repository) BacklogStats(ctx context.Context, namespaceID uuid.UUID, que
 // RecordEvent appends one add/dispatch/delete queue event.
 func (r Repository) RecordEvent(ctx context.Context, namespaceID uuid.UUID, queue, kind, event string, now time.Time) error {
 	if err := r.q.RecordQueueEvent(ctx, query.RecordQueueEventParams{
-		NamespaceID: namespaceID, Queue: queue, Kind: kind, Event: event, Now: now,
+		NamespaceID: namespaceID,
+		Queue:       queue,
+		Kind:        kind,
+		Event:       event,
+		Now:         now,
 	}); err != nil {
 		return fmt.Errorf("queue: record event: %w", err)
 	}
@@ -113,7 +130,10 @@ func (r Repository) RecordEvent(ctx context.Context, namespaceID uuid.UUID, queu
 // RateCounts returns the 30-second window event counts by kind.
 func (r Repository) RateCounts(ctx context.Context, namespaceID uuid.UUID, queue, kind string, now time.Time) (map[string]int64, error) {
 	rows, err := r.q.QueueRateWindow(ctx, query.QueueRateWindowParams{
-		NamespaceID: namespaceID, Queue: queue, Kind: kind, Now: now,
+		NamespaceID: namespaceID,
+		Queue:       queue,
+		Kind:        kind,
+		Now:         now,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("queue: rate window: %w", err)
@@ -128,7 +148,9 @@ func (r Repository) RateCounts(ctx context.Context, namespaceID uuid.UUID, queue
 // DeleteByScheduled deletes one scheduled workflow queue row.
 func (r Repository) DeleteByScheduled(ctx context.Context, in execution.Key, scheduledEventID int64) error {
 	if _, err := r.q.DeleteQueueTaskByScheduled(ctx, query.DeleteQueueTaskByScheduledParams{
-		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
+		NamespaceID:      in.NamespaceID,
+		WorkflowID:       in.WorkflowID,
+		RunID:            in.RunID,
 		ScheduledEventID: scheduledEventID,
 	}); err != nil {
 		return fmt.Errorf("queue: delete scheduled task: %w", err)
@@ -140,7 +162,9 @@ func (r Repository) DeleteByScheduled(ctx context.Context, in execution.Key, sch
 // (terminal outcome or retry requeue replaces the lease row).
 func (r Repository) DeleteActivityByScheduled(ctx context.Context, in execution.Key, scheduledEventID int64) error {
 	if _, err := r.q.DeleteActivityQueueTaskByScheduled(ctx, query.DeleteActivityQueueTaskByScheduledParams{
-		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
+		NamespaceID:      in.NamespaceID,
+		WorkflowID:       in.WorkflowID,
+		RunID:            in.RunID,
 		ScheduledEventID: scheduledEventID,
 	}); err != nil {
 		return fmt.Errorf("queue: delete scheduled activity task: %w", err)

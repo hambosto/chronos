@@ -50,7 +50,11 @@ func NewExecutionContext(ctx context.Context, info Info, now time.Time) Executio
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	return ExecutionContext{ctx: ctx, info: info, now: now}
+	return ExecutionContext{
+		ctx:  ctx,
+		info: info,
+		now:  now,
+	}
 }
 
 // Done returns the cancellation channel.

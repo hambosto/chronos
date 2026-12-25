@@ -67,8 +67,10 @@ func TestConformance_A01_retry(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	cl, err := sdkclient.New(&sdkclient.Options{
-		Host: addr, Namespace: h.Namespace(), APIKey: h.Plaintext(),
-		Identity: "retry-test",
+		Host:      addr,
+		Namespace: h.Namespace(),
+		APIKey:    h.Plaintext(),
+		Identity:  "retry-test",
 	})
 	if err != nil {
 		t.Fatalf("client New: %v", err)
@@ -91,8 +93,10 @@ func TestConformance_A01_retry(t *testing.T) {
 		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout: 30 * time.Second,
 			RetryPolicy: &workflow.RetryPolicy{
-				InitialInterval: 100 * time.Millisecond, BackoffCoefficient: 2,
-				MaximumInterval: 250 * time.Millisecond, MaximumAttempts: 4,
+				InitialInterval:    100 * time.Millisecond,
+				BackoffCoefficient: 2,
+				MaximumInterval:    250 * time.Millisecond,
+				MaximumAttempts:    4,
 			},
 		})
 		result, err := workflow.ExecuteActivity(ctx2, "FlakyAct", input).Get(wctx)
@@ -116,7 +120,8 @@ func TestConformance_A01_retry(t *testing.T) {
 		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout: 30 * time.Second,
 			RetryPolicy: &workflow.RetryPolicy{
-				InitialInterval: 50 * time.Millisecond, MaximumAttempts: 3,
+				InitialInterval: 50 * time.Millisecond,
+				MaximumAttempts: 3,
 			},
 		})
 		_, err := workflow.ExecuteActivity(ctx2, "AlwaysFail", input).Get(wctx)
@@ -154,7 +159,8 @@ func TestConformance_A01_retry(t *testing.T) {
 		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout: 30 * time.Second,
 			RetryPolicy: &workflow.RetryPolicy{
-				InitialInterval: 50 * time.Millisecond, MaximumAttempts: 5,
+				InitialInterval: 50 * time.Millisecond,
+				MaximumAttempts: 5,
 			},
 		})
 		result, err := workflow.ExecuteActivity(ctx2, "DelayAct", input).Get(wctx)
@@ -202,8 +208,11 @@ func TestConformance_A01_retry(t *testing.T) {
 
 	// Retry then succeed: silent retries, exact backoff gaps.
 	flakyHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "flaky-1", TaskQueue: "retry-queue", WorkflowType: "RetryCharge",
-		Args: []any{"in"}, RequestID: "flaky-req-1",
+		ID:           "flaky-1",
+		TaskQueue:    "retry-queue",
+		WorkflowType: "RetryCharge",
+		Args:         []any{"in"},
+		RequestID:    "flaky-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute flaky: %v", err)
@@ -228,7 +237,11 @@ func TestConformance_A01_retry(t *testing.T) {
 		prev = at
 	}
 	// Backoff: 100ms, 200ms, 250ms cap (lower bounds with slack).
-	minGaps := []time.Duration{90 * time.Millisecond, 180 * time.Millisecond, 220 * time.Millisecond}
+	minGaps := []time.Duration{
+		90 * time.Millisecond,
+		180 * time.Millisecond,
+		220 * time.Millisecond,
+	}
 	for i, minGap := range minGaps {
 		if gaps[i] < minGap {
 			t.Errorf("retry gap %d = %v, want >= %v", i, gaps[i], minGap)
@@ -268,8 +281,11 @@ func TestConformance_A01_retry(t *testing.T) {
 
 	// Exhaustion: terminal failure with recorded retry state.
 	exhaustHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "exhaust-1", TaskQueue: "retry-queue", WorkflowType: "ExhaustCharge",
-		Args: []any{"in"}, RequestID: "exhaust-req-1",
+		ID:           "exhaust-1",
+		TaskQueue:    "retry-queue",
+		WorkflowType: "ExhaustCharge",
+		Args:         []any{"in"},
+		RequestID:    "exhaust-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute exhaust: %v", err)
@@ -286,8 +302,11 @@ func TestConformance_A01_retry(t *testing.T) {
 
 	// Non-retryable type: one attempt, terminal immediately.
 	fatalHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "fatal-1", TaskQueue: "retry-queue", WorkflowType: "FatalCharge",
-		Args: []any{"in"}, RequestID: "fatal-req-1",
+		ID:           "fatal-1",
+		TaskQueue:    "retry-queue",
+		WorkflowType: "FatalCharge",
+		Args:         []any{"in"},
+		RequestID:    "fatal-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute fatal: %v", err)
@@ -304,8 +323,11 @@ func TestConformance_A01_retry(t *testing.T) {
 
 	// Next-retry-delay override beats computed backoff (50ms).
 	delayHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "delay-1", TaskQueue: "retry-queue", WorkflowType: "DelayCharge",
-		Args: []any{"in"}, RequestID: "delay-req-1",
+		ID:           "delay-1",
+		TaskQueue:    "retry-queue",
+		WorkflowType: "DelayCharge",
+		Args:         []any{"in"},
+		RequestID:    "delay-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute delay: %v", err)
@@ -327,8 +349,11 @@ func TestConformance_A01_retry(t *testing.T) {
 
 	// No policy: first failure is terminal.
 	plainHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "plain-1", TaskQueue: "retry-queue", WorkflowType: "PlainCharge",
-		Args: []any{"in"}, RequestID: "plain-req-1",
+		ID:           "plain-1",
+		TaskQueue:    "retry-queue",
+		WorkflowType: "PlainCharge",
+		Args:         []any{"in"},
+		RequestID:    "plain-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute plain: %v", err)
@@ -348,9 +373,18 @@ func TestConformance_A01_retry(t *testing.T) {
 		id        string
 		wantState string
 	}{
-		{"exhaust-1", "maximum_attempts_reached"},
-		{"fatal-1", "non_retryable_failure"},
-		{"plain-1", "retry_policy_not_set"},
+		{
+			"exhaust-1",
+			"maximum_attempts_reached",
+		},
+		{
+			"fatal-1",
+			"non_retryable_failure",
+		},
+		{
+			"plain-1",
+			"retry_policy_not_set",
+		},
 	} {
 		history, err := cl.GetHistory(ctx, tc.id)
 		if err != nil {
@@ -377,8 +411,11 @@ func TestConformance_A01_retry(t *testing.T) {
 
 	// Invalid policies rejected at schedule time (raw RPC).
 	if _, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "raw-1", TaskQueue: "raw-retry-queue", WorkflowType: "RetryCharge",
-		Args: []any{"in"}, RequestID: "raw-req-1",
+		ID:           "raw-1",
+		TaskQueue:    "raw-retry-queue",
+		WorkflowType: "RetryCharge",
+		Args:         []any{"in"},
+		RequestID:    "raw-req-1",
 	}); err != nil {
 		t.Fatalf("execute raw: %v", err)
 	}
@@ -389,9 +426,13 @@ func TestConformance_A01_retry(t *testing.T) {
 		t.Fatalf("poll raw task: %v token=%d", err, len(wt.Token))
 	}
 	badNegative := []byte(`{"activity_id":"b1","activity_type":"FlakyAct","task_queue":"raw-retry-queue","input":"in","start_to_close_timeout_ns":30000000000,"retry_policy":{"initial_interval_ns":-5,"backoff_coefficient":2,"maximum_interval_ns":100000000000,"maximum_attempts":3},"priority":3}`)
-	badCmd := sdkclient.Command{Kind: "ScheduleActivity", Result: converter.Payload{
-		Metadata: map[string]string{"encoding": "json"}, Data: badNegative,
-	}}
+	badCmd := sdkclient.Command{
+		Kind: "ScheduleActivity",
+		Result: converter.Payload{
+			Metadata: map[string]string{"encoding": "json"},
+			Data:     badNegative,
+		},
+	}
 	if err := cl.CompleteWorkflowTask(ctx, wt.Token, []sdkclient.Command{badCmd}); err == nil {
 		t.Error("negative initial interval accepted, want rejection")
 	}

@@ -53,11 +53,17 @@ func (s *Service) DescribeTaskQueue(ctx context.Context, req DescribeQueueReques
 	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		now := txn.Now()
 		key := QueueStatsKey{
-			NamespaceID: req.NamespaceID, Queue: req.Queue, Kind: req.Kind, At: now,
+			NamespaceID: req.NamespaceID,
+			Queue:       req.Queue,
+			Kind:        req.Kind,
+			At:          now,
 		}
 		pollers, err := txn.ListPollers(ctx, &PollerKey{
-			NamespaceID: req.NamespaceID, Queue: req.Queue, Kind: req.Kind,
-			Identity: "", At: now,
+			NamespaceID: req.NamespaceID,
+			Queue:       req.Queue,
+			Kind:        req.Kind,
+			Identity:    "",
+			At:          now,
 		})
 		if err != nil {
 			return fmt.Errorf("execution: list pollers: %w", err)

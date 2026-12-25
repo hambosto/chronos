@@ -59,10 +59,16 @@ type InsertParams struct {
 func (r Repository) Insert(ctx context.Context, params *InsertParams) error {
 	activeCluster := params.ActiveCluster
 	err := r.q.InsertNamespace(ctx, query.InsertNamespaceParams{
-		ID: params.ID, Name: params.Name, RetentionSeconds: params.RetentionSeconds,
-		Description: &params.Description, IsGlobal: params.IsGlobal,
-		ActiveCluster: &activeCluster, Archival: nil, Data: params.Data,
-		State: StateRegistered, CreatedAt: params.CreatedAt,
+		ID:               params.ID,
+		Name:             params.Name,
+		RetentionSeconds: params.RetentionSeconds,
+		Description:      &params.Description,
+		IsGlobal:         params.IsGlobal,
+		ActiveCluster:    &activeCluster,
+		Archival:         nil,
+		Data:             params.Data,
+		State:            StateRegistered,
+		CreatedAt:        params.CreatedAt,
 	})
 	if err != nil {
 		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
@@ -89,7 +95,9 @@ func (r Repository) GetByName(ctx context.Context, name string) (query.Namespace
 // List returns namespaces in name order. An empty prefix lists all.
 func (r Repository) List(ctx context.Context, prefix string, offset, limit int32) ([]query.Namespace, error) {
 	rows, err := r.q.ListNamespaces(ctx, query.ListNamespacesParams{
-		NamePrefix: &prefix, LimitCount: limit, OffsetCount: offset,
+		NamePrefix:  &prefix,
+		LimitCount:  limit,
+		OffsetCount: offset,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("namespace: list: %w", err)

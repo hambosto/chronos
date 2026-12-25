@@ -69,8 +69,11 @@ func WithActivityOptions(ctx Context, opts *ActivityOptions) Context {
 		return ctx
 	}
 	return &SchedulerScope{
-		scope: scope.scope, now: scope.now, info: scope.info,
-		sched: scope.sched, activityOptions: opts,
+		scope:           scope.scope,
+		now:             scope.now,
+		info:            scope.info,
+		sched:           scope.sched,
+		activityOptions: opts,
 	}
 }
 
@@ -202,7 +205,8 @@ func RequestCancelActivity(ctx Context, activityID string, wait bool) error {
 		return fmt.Errorf("workflow: encode cancel attrs: %w", err)
 	}
 	scope.sched.commands = append(scope.sched.commands, Command{
-		Kind: RequestCancelActivityKind, Attrs: attrs,
+		Kind:  RequestCancelActivityKind,
+		Attrs: attrs,
 	})
 	return nil
 }
@@ -280,7 +284,10 @@ func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) *Future[T]
 			settable.ResolveFirst(nil, NewApplicationError("cancel attrs encode failed", "PayloadsTooLarge", true))
 			return future
 		}
-		sched.commands = append(sched.commands, Command{Kind: RequestCancelActivityKind, Attrs: attrs})
+		sched.commands = append(sched.commands, Command{
+			Kind:  RequestCancelActivityKind,
+			Attrs: attrs,
+		})
 	}
 	// Recorded-outcome feeding: consume the next recorded
 	// schedule positionally (section 7.3).
@@ -392,18 +399,25 @@ func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) *Future[T]
 		HeartbeatTimeoutNs       int64             `json:"heartbeat_timeout_ns"`
 		Priority                 int16             `json:"priority"`
 	}{
-		ActivityID: activityID, ActivityType: typeName, TaskQueue: queue,
-		Input: input, Headers: opts.Headers,
+		ActivityID:               activityID,
+		ActivityType:             typeName,
+		TaskQueue:                queue,
+		Input:                    input,
+		Headers:                  opts.Headers,
 		ScheduleToStartTimeoutNs: int64(opts.ScheduleToStartTimeout),
 		StartToCloseTimeoutNs:    int64(opts.StartToCloseTimeout),
 		ScheduleToCloseTimeoutNs: int64(opts.ScheduleToCloseTimeout),
 		HeartbeatTimeoutNs:       int64(opts.HeartbeatTimeout),
-		RetryPolicy:              retryPolicy, Priority: DefaultTaskPriority,
+		RetryPolicy:              retryPolicy,
+		Priority:                 DefaultTaskPriority,
 	}, json.Deterministic(true))
 	if err != nil {
 		settable.ResolveFirst(nil, NewApplicationError("activity attrs encode failed", "PayloadsTooLarge", true))
 		return future
 	}
-	sched.commands = append(sched.commands, Command{Kind: "ScheduleActivity", Attrs: attrs})
+	sched.commands = append(sched.commands, Command{
+		Kind:  "ScheduleActivity",
+		Attrs: attrs,
+	})
 	return future
 }

@@ -68,7 +68,9 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		for {
 			claimed, err := txn.ClaimWorkflowTask(ctx, persistence.ClaimRequest{
-				NamespaceID: req.NamespaceID, Queue: req.Queue, Limit: 1,
+				NamespaceID: req.NamespaceID,
+				Queue:       req.Queue,
+				Limit:       1,
 			})
 			if err != nil {
 				if errors.Is(err, persistence.ErrNoRows) {
@@ -109,8 +111,11 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 					return fmt.Errorf("execution: delete query task: %w", err)
 				}
 				if err := txn.RecordQueueEvent(ctx, &QueueEvent{
-					NamespaceID: claimed.NamespaceID, Queue: req.Queue, Kind: KindWorkflow,
-					Event: QueueEventDispatch, At: now,
+					NamespaceID: claimed.NamespaceID,
+					Queue:       req.Queue,
+					Kind:        KindWorkflow,
+					Event:       QueueEventDispatch,
+					At:          now,
 				}); err != nil {
 					return err
 				}
@@ -119,23 +124,29 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 					return err
 				}
 				token, err := WorkflowTaskToken{
-					NamespaceID: claimed.NamespaceID, WorkflowID: claimed.WorkflowID,
-					RunID: claimed.RunID, ScheduledEventID: claimed.ScheduledEventID,
-					Attempt: attempt,
+					NamespaceID:      claimed.NamespaceID,
+					WorkflowID:       claimed.WorkflowID,
+					RunID:            claimed.RunID,
+					ScheduledEventID: claimed.ScheduledEventID,
+					Attempt:          attempt,
 				}.Encode()
 				if err != nil {
 					return err
 				}
 				out = ClaimedTask{
-					Token: token, NamespaceID: claimed.NamespaceID,
-					WorkflowID: claimed.WorkflowID, RunID: claimed.RunID,
-					ScheduledEventID: claimed.ScheduledEventID, StartedEventID: 0,
-					Attempt: attempt, TaskTimeoutSeconds: row.TaskTimeoutS,
-					History:    history,
-					QueryID:    mutable.BufferedQuery.QueryID,
-					QueryType:  mutable.BufferedQuery.Type,
-					QueryInput: mutable.BufferedQuery.Input,
-					QueryOnly:  true,
+					Token:              token,
+					NamespaceID:        claimed.NamespaceID,
+					WorkflowID:         claimed.WorkflowID,
+					RunID:              claimed.RunID,
+					ScheduledEventID:   claimed.ScheduledEventID,
+					StartedEventID:     0,
+					Attempt:            attempt,
+					TaskTimeoutSeconds: row.TaskTimeoutS,
+					History:            history,
+					QueryID:            mutable.BufferedQuery.QueryID,
+					QueryType:          mutable.BufferedQuery.Type,
+					QueryInput:         mutable.BufferedQuery.Input,
+					QueryOnly:          true,
 				}
 				return nil
 			}
@@ -143,8 +154,11 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 			stale := row.State != StateRunning || row.Paused || inFlight
 			if !stale {
 				scheduled, err := txn.HistoryEvents(ctx, HistoryQuery{
-					NamespaceID: claimed.NamespaceID, WorkflowID: claimed.WorkflowID,
-					RunID: claimed.RunID, FromEventID: claimed.ScheduledEventID, Limit: 1,
+					NamespaceID: claimed.NamespaceID,
+					WorkflowID:  claimed.WorkflowID,
+					RunID:       claimed.RunID,
+					FromEventID: claimed.ScheduledEventID,
+					Limit:       1,
 				})
 				if err != nil {
 					return fmt.Errorf("execution: scheduled event: %w", err)
@@ -171,9 +185,13 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 				return fmt.Errorf("execution: started data: %w", err)
 			}
 			if err := txn.AppendEvents(ctx, []persistence.Event{{
-				NamespaceID: claimed.NamespaceID, WorkflowID: claimed.WorkflowID,
-				RunID: claimed.RunID, EventID: startedID, Type: EventWorkflowTaskStarted,
-				Timestamp: now, Data: startedData,
+				NamespaceID: claimed.NamespaceID,
+				WorkflowID:  claimed.WorkflowID,
+				RunID:       claimed.RunID,
+				EventID:     startedID,
+				Type:        EventWorkflowTaskStarted,
+				Timestamp:   now,
+				Data:        startedData,
 			}}); err != nil {
 				return err
 			}
@@ -181,8 +199,11 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 				return fmt.Errorf("execution: delete claimed task: %w", err)
 			}
 			if err := txn.RecordQueueEvent(ctx, &QueueEvent{
-				NamespaceID: claimed.NamespaceID, Queue: req.Queue, Kind: KindWorkflow,
-				Event: QueueEventDispatch, At: now,
+				NamespaceID: claimed.NamespaceID,
+				Queue:       req.Queue,
+				Kind:        KindWorkflow,
+				Event:       QueueEventDispatch,
+				At:          now,
 			}); err != nil {
 				return err
 			}
@@ -198,7 +219,10 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 				Attempt:          attempt,
 				DBVersion:        row.DBVersion,
 				TimeoutSeconds: func() float64 {
-					ct := ClaimedTask{Attempt: attempt, TaskTimeoutSeconds: row.TaskTimeoutS}
+					ct := ClaimedTask{
+						Attempt:            attempt,
+						TaskTimeoutSeconds: row.TaskTimeoutS,
+					}
 					return ct.StartedTimeout().Seconds()
 				}(),
 			}
@@ -208,12 +232,14 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 			}
 			row.MutableState = encoded
 			if err := txn.UpdateExecution(ctx, &Write{
-				Row: &row, ExpectedDBVersion: previousVersion,
+				Row:               &row,
+				ExpectedDBVersion: previousVersion,
 			}); err != nil {
 				return err
 			}
 			if err := s.SyncCatalog(ctx, txn, CatalogKey{
-				NamespaceID: claimed.NamespaceID, RunID: claimed.RunID,
+				NamespaceID: claimed.NamespaceID,
+				RunID:       claimed.RunID,
 			}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 				return err
 			}
@@ -251,7 +277,9 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 			}
 			for _, pending := range mutable.PendingUpdates {
 				out.Updates = append(out.Updates, UpdateDelivery{
-					UpdateID: pending.UpdateID, Name: pending.Name, Input: pending.Input,
+					UpdateID: pending.UpdateID,
+					Name:     pending.Name,
+					Input:    pending.Input,
 				})
 			}
 			return nil

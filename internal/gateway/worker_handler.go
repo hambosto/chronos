@@ -87,8 +87,10 @@ func (h WorkerHandler) PollWorkflowTasks(ctx context.Context, req *chronos.PollW
 	}
 	timeout := time.Duration(req.GetTimeoutSeconds()) * time.Second
 	claimed, err := h.Worker.PollWorkflowTask(ctx, dispatch.PollRequest{
-		NamespaceID: namespace.ID, Queue: req.GetQueue(),
-		Identity: req.GetWorkerIdentity(), Timeout: timeout,
+		NamespaceID: namespace.ID,
+		Queue:       req.GetQueue(),
+		Identity:    req.GetWorkerIdentity(),
+		Timeout:     timeout,
 	})
 	if err != nil {
 		if errors.Is(err, dispatch.ErrPollTimeout) {
@@ -126,8 +128,9 @@ func (h WorkerHandler) PollWorkflowTasks(ctx context.Context, req *chronos.PollW
 	}
 	for _, delivery := range claimed.Updates {
 		resp.Updates = append(resp.Updates, &chronos.UpdateDelivery{
-			UpdateId: delivery.UpdateID, Name: delivery.Name,
-			Input: &chronos.Payload{Data: delivery.Input},
+			UpdateId: delivery.UpdateID,
+			Name:     delivery.Name,
+			Input:    &chronos.Payload{Data: delivery.Input},
 		})
 	}
 	return resp, nil
@@ -140,7 +143,8 @@ func (h WorkerHandler) CompleteQueryTask(ctx context.Context, req *chronos.Compl
 		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
 	}
 	if err := h.Worker.CompleteQueryTask(ctx, &execution.CompleteQueryRequest{
-		Token: req.GetTaskToken(), QueryID: req.GetQueryId(),
+		Token:          req.GetTaskToken(),
+		QueryID:        req.GetQueryId(),
 		Answer:         req.GetAnswer().GetData(),
 		AnswerMetadata: req.GetAnswer().GetMetadata(),
 		Failure:        req.GetFailure().GetData(),
@@ -183,7 +187,8 @@ func (h WorkerHandler) FailWorkflowTask(ctx context.Context, req *chronos.FailWo
 		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
 	}
 	if err := h.Worker.FailWorkflowTask(ctx, execution.FailRequest{
-		Token: req.GetTaskToken(), Cause: req.GetCause(),
+		Token: req.GetTaskToken(),
+		Cause: req.GetCause(),
 	}); err != nil {
 		return nil, WorkerError(err)
 	}
@@ -217,7 +222,9 @@ func (h WorkerHandler) DescribeTaskQueue(ctx context.Context, req *chronos.Descr
 	kind := req.GetKind()
 	kind = cmp.Or(kind, "workflow")
 	desc, err := h.Worker.DescribeTaskQueue(ctx, dispatch.DescribeRequest{
-		NamespaceID: namespace.ID, Queue: req.GetQueue(), Kind: kind,
+		NamespaceID: namespace.ID,
+		Queue:       req.GetQueue(),
+		Kind:        kind,
 	})
 	if err != nil {
 		return nil, WorkerError(err)

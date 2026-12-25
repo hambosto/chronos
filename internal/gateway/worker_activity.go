@@ -25,8 +25,10 @@ func (h WorkerHandler) PollActivityTasks(ctx context.Context, req *chronos.PollA
 	}
 	timeout := time.Duration(req.GetTimeoutSeconds()) * time.Second
 	claimed, err := h.Worker.PollActivityTask(ctx, dispatch.PollRequest{
-		NamespaceID: namespace.ID, Queue: req.GetQueue(),
-		Identity: req.GetWorkerIdentity(), Timeout: timeout,
+		NamespaceID: namespace.ID,
+		Queue:       req.GetQueue(),
+		Identity:    req.GetWorkerIdentity(),
+		Timeout:     timeout,
 	})
 	if err != nil {
 		if errors.Is(err, dispatch.ErrPollTimeout) {
@@ -58,7 +60,8 @@ func (h WorkerHandler) CompleteActivity(ctx context.Context, req *chronos.Comple
 		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
 	}
 	if err := h.Worker.CompleteActivity(ctx, execution.ActivityCompleteRequest{
-		Token: req.GetTaskToken(), Result: req.GetResult().GetData(),
+		Token:  req.GetTaskToken(),
+		Result: req.GetResult().GetData(),
 	}); err != nil {
 		return nil, WorkerError(err)
 	}
@@ -71,7 +74,8 @@ func (h WorkerHandler) FailActivity(ctx context.Context, req *chronos.FailActivi
 		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
 	}
 	if err := h.Worker.FailActivity(ctx, execution.ActivityFailRequest{
-		Token: req.GetTaskToken(), Failure: req.GetFailure().GetData(),
+		Token:       req.GetTaskToken(),
+		Failure:     req.GetFailure().GetData(),
 		FailureType: req.GetFailureType(),
 	}); err != nil {
 		return nil, WorkerError(err)
@@ -86,7 +90,8 @@ func (h WorkerHandler) RecordHeartbeat(ctx context.Context, req *chronos.RecordH
 		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
 	}
 	response, err := h.Worker.RecordHeartbeat(ctx, execution.HeartbeatRequest{
-		Token: req.GetTaskToken(), Details: req.GetDetails().GetData(),
+		Token:   req.GetTaskToken(),
+		Details: req.GetDetails().GetData(),
 	})
 	if err != nil {
 		return nil, WorkerError(err)
@@ -108,8 +113,10 @@ func (h WorkerHandler) RecordHeartbeatById(ctx context.Context, req *chronos.Rec
 		return nil, AdminError(err)
 	}
 	response, err := h.Worker.RecordHeartbeatByID(ctx, execution.HeartbeatByIDRequest{
-		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(),
-		ActivityID: req.GetActivityId(), Details: req.GetDetails().GetData(),
+		NamespaceID: ns.ID,
+		WorkflowID:  req.GetWorkflowId(),
+		ActivityID:  req.GetActivityId(),
+		Details:     req.GetDetails().GetData(),
 	})
 	if err != nil {
 		return nil, WorkerError(err)
@@ -139,9 +146,11 @@ func (h WorkerHandler) CompleteActivityById(ctx context.Context, req *chronos.Co
 		runID = parsed
 	}
 	if err := h.Worker.CompleteActivityByID(ctx, &execution.ActivityCompleteByIDRequest{
-		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(),
-		ActivityID: req.GetActivityId(), RunID: runID,
-		Result: req.GetResult().GetData(),
+		NamespaceID: namespace.ID,
+		WorkflowID:  req.GetWorkflowId(),
+		ActivityID:  req.GetActivityId(),
+		RunID:       runID,
+		Result:      req.GetResult().GetData(),
 	}); err != nil {
 		return nil, WorkerError(err)
 	}
@@ -167,9 +176,12 @@ func (h WorkerHandler) FailActivityById(ctx context.Context, req *chronos.FailAc
 		runID = parsed
 	}
 	if err := h.Worker.FailActivityByID(ctx, &execution.ActivityFailByIDRequest{
-		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(),
-		ActivityID: req.GetActivityId(), RunID: runID,
-		Failure: req.GetFailure().GetData(), FailureType: req.GetFailureType(),
+		NamespaceID: namespace.ID,
+		WorkflowID:  req.GetWorkflowId(),
+		ActivityID:  req.GetActivityId(),
+		RunID:       runID,
+		Failure:     req.GetFailure().GetData(),
+		FailureType: req.GetFailureType(),
 	}); err != nil {
 		return nil, WorkerError(err)
 	}
@@ -183,7 +195,8 @@ func (h WorkerHandler) CancelActivity(ctx context.Context, req *chronos.CancelAc
 		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
 	}
 	if err := h.Worker.CancelActivity(ctx, execution.CancelActivityRequest{
-		Token: req.GetTaskToken(), WaitForCancellation: req.GetWaitForCancellation(),
+		Token:               req.GetTaskToken(),
+		WaitForCancellation: req.GetWaitForCancellation(),
 	}); err != nil {
 		return nil, WorkerError(err)
 	}
@@ -209,8 +222,10 @@ func (h WorkerHandler) CancelActivityById(ctx context.Context, req *chronos.Canc
 		runID = parsed
 	}
 	if err := h.Worker.CancelActivityByID(ctx, execution.CancelActivityByIDRequest{
-		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(),
-		ActivityID: req.GetActivityId(), RunID: runID,
+		NamespaceID:         namespace.ID,
+		WorkflowID:          req.GetWorkflowId(),
+		ActivityID:          req.GetActivityId(),
+		RunID:               runID,
 		WaitForCancellation: req.GetWaitForCancellation(),
 	}); err != nil {
 		return nil, WorkerError(err)

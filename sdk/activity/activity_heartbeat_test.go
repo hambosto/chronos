@@ -18,7 +18,8 @@ func TestRecordHeartbeatThrottle(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		calls := 0
 		ctx := activity.NewContext(t.Context(), &activity.AttemptInfo{
-			ActivityID: "a1", HeartbeatTimeout: time.Second,
+			ActivityID:       "a1",
+			HeartbeatTimeout: time.Second,
 			HeartbeatDetails: []byte(`"progress-50"`),
 		}, func(_ []byte) (bool, bool, error) {
 			calls++

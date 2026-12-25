@@ -96,7 +96,10 @@ func (s *MutableState) Encode() ([]byte, error) {
 
 // AppendEventRef folds one appended event into the index.
 func (s *MutableState) AppendEventRef(id int64, eventType string) {
-	s.Events = append(s.Events, MutableEventRef{ID: id, Type: eventType})
+	s.Events = append(s.Events, MutableEventRef{
+		ID:   id,
+		Type: eventType,
+	})
 }
 
 // LoadHistory pages the full dense history for one execution
@@ -107,8 +110,11 @@ func (s *Service) LoadHistory(ctx context.Context, tx Tx, key Key) ([]persistenc
 	from := int64(1)
 	for {
 		page, err := tx.HistoryEvents(ctx, HistoryQuery{
-			NamespaceID: key.NamespaceID, WorkflowID: key.WorkflowID, RunID: key.RunID,
-			FromEventID: from, Limit: HistoryPageSize,
+			NamespaceID: key.NamespaceID,
+			WorkflowID:  key.WorkflowID,
+			RunID:       key.RunID,
+			FromEventID: from,
+			Limit:       HistoryPageSize,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("execution: load history: %w", err)

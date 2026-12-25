@@ -69,8 +69,10 @@ func TestConformance_A02_timeouts(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	cl, err := sdkclient.New(&sdkclient.Options{
-		Host: addr, Namespace: h.Namespace(), APIKey: h.Plaintext(),
-		Identity: "timeout-test",
+		Host:      addr,
+		Namespace: h.Namespace(),
+		APIKey:    h.Plaintext(),
+		Identity:  "timeout-test",
 	})
 	if err != nil {
 		t.Fatalf("client New: %v", err)
@@ -105,8 +107,11 @@ func TestConformance_A02_timeouts(t *testing.T) {
 		}
 	})
 	stsHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "sts-1", TaskQueue: "sts-queue", WorkflowType: "STSTimeout",
-		Args: []any{"in"}, RequestID: "sts-req-1",
+		ID:           "sts-1",
+		TaskQueue:    "sts-queue",
+		WorkflowType: "STSTimeout",
+		Args:         []any{"in"},
+		RequestID:    "sts-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute sts: %v", err)
@@ -165,7 +170,8 @@ func TestConformance_A02_timeouts(t *testing.T) {
 		ctx2 := workflow.WithActivityOptions(wctx, &workflow.ActivityOptions{
 			StartToCloseTimeout: 500 * time.Millisecond,
 			RetryPolicy: &workflow.RetryPolicy{
-				InitialInterval: 100 * time.Millisecond, MaximumAttempts: 3,
+				InitialInterval: 100 * time.Millisecond,
+				MaximumAttempts: 3,
 			},
 		})
 		result, err := workflow.ExecuteActivity(ctx2, "BlockCoop", input).Get(wctx)
@@ -208,7 +214,8 @@ func TestConformance_A02_timeouts(t *testing.T) {
 			ScheduleToCloseTimeout: 30 * time.Second,
 			HeartbeatTimeout:       400 * time.Millisecond,
 			RetryPolicy: &workflow.RetryPolicy{
-				InitialInterval: 100 * time.Millisecond, MaximumAttempts: 2,
+				InitialInterval: 100 * time.Millisecond,
+				MaximumAttempts: 2,
 			},
 		})
 		result, err := workflow.ExecuteActivity(ctx2, "HBBlock", input).Get(wctx)
@@ -234,7 +241,8 @@ func TestConformance_A02_timeouts(t *testing.T) {
 			ScheduleToCloseTimeout: 30 * time.Second,
 			HeartbeatTimeout:       400 * time.Millisecond,
 			RetryPolicy: &workflow.RetryPolicy{
-				InitialInterval: 100 * time.Millisecond, MaximumAttempts: 1,
+				InitialInterval: 100 * time.Millisecond,
+				MaximumAttempts: 1,
 			},
 		})
 		_, err := workflow.ExecuteActivity(ctx2, "HBBlock2", input).Get(wctx)
@@ -268,8 +276,11 @@ func TestConformance_A02_timeouts(t *testing.T) {
 
 	// --- Start-to-close timeout retries, then succeeds.
 	stcHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "stc-1", TaskQueue: "timeout-queue", WorkflowType: "STCRetry",
-		Args: []any{"in"}, RequestID: "stc-req-1",
+		ID:           "stc-1",
+		TaskQueue:    "timeout-queue",
+		WorkflowType: "STCRetry",
+		Args:         []any{"in"},
+		RequestID:    "stc-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute stc: %v", err)
@@ -289,8 +300,11 @@ func TestConformance_A02_timeouts(t *testing.T) {
 
 	// --- Schedule-to-close expiry is terminal overall.
 	sctoHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "scto-1", TaskQueue: "timeout-queue", WorkflowType: "SCTOTimeout",
-		Args: []any{"in"}, RequestID: "scto-req-1",
+		ID:           "scto-1",
+		TaskQueue:    "timeout-queue",
+		WorkflowType: "SCTOTimeout",
+		Args:         []any{"in"},
+		RequestID:    "scto-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute scto: %v", err)
@@ -340,8 +354,11 @@ func TestConformance_A02_timeouts(t *testing.T) {
 
 	// --- Heartbeat timeout retries without any heartbeat.
 	hbHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "hb-1", TaskQueue: "timeout-queue", WorkflowType: "HBRetry",
-		Args: []any{"in"}, RequestID: "hb-req-1",
+		ID:           "hb-1",
+		TaskQueue:    "timeout-queue",
+		WorkflowType: "HBRetry",
+		Args:         []any{"in"},
+		RequestID:    "hb-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute hb: %v", err)
@@ -361,8 +378,11 @@ func TestConformance_A02_timeouts(t *testing.T) {
 
 	// --- Heartbeat timeout with one attempt: terminal.
 	hbExHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "hbex-1", TaskQueue: "timeout-queue", WorkflowType: "HBExhaust",
-		Args: []any{"in"}, RequestID: "hbex-req-1",
+		ID:           "hbex-1",
+		TaskQueue:    "timeout-queue",
+		WorkflowType: "HBExhaust",
+		Args:         []any{"in"},
+		RequestID:    "hbex-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute hbex: %v", err)
@@ -410,8 +430,11 @@ func TestConformance_A02_timeouts(t *testing.T) {
 
 	// --- Validation and start-to-close defaulting (raw RPC).
 	if _, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "rawto-1", TaskQueue: "raw-timeout-queue", WorkflowType: "STCRetry",
-		Args: []any{"in"}, RequestID: "rawto-req-1",
+		ID:           "rawto-1",
+		TaskQueue:    "raw-timeout-queue",
+		WorkflowType: "STCRetry",
+		Args:         []any{"in"},
+		RequestID:    "rawto-req-1",
 	}); err != nil {
 		t.Fatalf("execute rawto: %v", err)
 	}
@@ -422,9 +445,13 @@ func TestConformance_A02_timeouts(t *testing.T) {
 		t.Fatalf("poll rawto task: %v token=%d", err, len(wt.Token))
 	}
 	noTimeout := []byte(`{"activity_id":"t1","activity_type":"BlockCoop","task_queue":"raw-timeout-queue","input":"in","priority":3}`)
-	noTimeoutCmd := sdkclient.Command{Kind: "ScheduleActivity", Result: converter.Payload{
-		Metadata: map[string]string{"encoding": "json"}, Data: noTimeout,
-	}}
+	noTimeoutCmd := sdkclient.Command{
+		Kind: "ScheduleActivity",
+		Result: converter.Payload{
+			Metadata: map[string]string{"encoding": "json"},
+			Data:     noTimeout,
+		},
+	}
 	if err := cl.CompleteWorkflowTask(ctx, wt.Token, []sdkclient.Command{noTimeoutCmd}); err == nil {
 		t.Error("schedule with neither start-to-close nor schedule-to-close accepted, want rejection")
 	}
@@ -486,8 +513,10 @@ func TestConformance_A02_timer_restart(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	cl, err := sdkclient.New(&sdkclient.Options{
-		Host: addr, Namespace: h.Namespace(), APIKey: h.Plaintext(),
-		Identity: "restart-test",
+		Host:      addr,
+		Namespace: h.Namespace(),
+		APIKey:    h.Plaintext(),
+		Identity:  "restart-test",
 	})
 	if err != nil {
 		t.Fatalf("client New: %v", err)
@@ -510,8 +539,11 @@ func TestConformance_A02_timer_restart(t *testing.T) {
 	w1Done := make(chan error, 1)
 	go func() { w1Done <- w1.Run(ctx) }()
 	if _, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "restart-1", TaskQueue: "restart-queue", WorkflowType: "RestartCharge",
-		Args: []any{"in"}, RequestID: "restart-req-1",
+		ID:           "restart-1",
+		TaskQueue:    "restart-queue",
+		WorkflowType: "RestartCharge",
+		Args:         []any{"in"},
+		RequestID:    "restart-req-1",
 	}); err != nil {
 		t.Fatalf("execute restart: %v", err)
 	}

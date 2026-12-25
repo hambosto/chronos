@@ -104,7 +104,7 @@ func New(chronosClient *client.Client, taskQueue string, opts Options) (*Worker,
 		logger = zap.NewNop()
 	}
 	worker := &Worker{
-		client:            chronosClient,
+		client:     chronosClient,
 		taskQueue:  taskQueue,
 		opts:       opts,
 		logger:     logger,

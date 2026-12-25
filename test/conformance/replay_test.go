@@ -62,7 +62,10 @@ func TestConformance_W03_T05_replay(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	cl, err := sdkclient.New(&sdkclient.Options{
-		Host: addr, Namespace: nsName, APIKey: plaintext, Identity: "replay-test",
+		Host:      addr,
+		Namespace: nsName,
+		APIKey:    plaintext,
+		Identity:  "replay-test",
 	})
 	if err != nil {
 		t.Fatalf("client New: %v", err)
@@ -89,8 +92,11 @@ func TestConformance_W03_T05_replay(t *testing.T) {
 		}
 	}()
 	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "hello-replay", TaskQueue: "replay-queue", WorkflowType: "Hello",
-		Args: []any{"world"}, RequestID: "hello-replay-req",
+		ID:           "hello-replay",
+		TaskQueue:    "replay-queue",
+		WorkflowType: "Hello",
+		Args:         []any{"world"},
+		RequestID:    "hello-replay-req",
 	})
 	if err != nil {
 		t.Fatalf("execute: %v", err)
@@ -119,7 +125,8 @@ func TestConformance_W03_T05_replay(t *testing.T) {
 	events := doc["events"].([]map[string]any)
 	for _, event := range history {
 		eventDoc := map[string]any{
-			"event_id": event.EventID, "type": event.Type,
+			"event_id":   event.EventID,
+			"type":       event.Type,
 			"event_time": time.Unix(0, 0).UTC().Format(time.RFC3339),
 		}
 		var data any

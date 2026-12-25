@@ -48,8 +48,11 @@ func Go(ctx Context, task func(Context)) {
 	parent := scope
 	scope.scope.Spawn(func(inner coroutine.Scope) {
 		task(&SchedulerScope{
-			scope: inner, now: parent.now, info: parent.info,
-			sched: parent.sched, activityOptions: parent.activityOptions,
+			scope:           inner,
+			now:             parent.now,
+			info:            parent.info,
+			sched:           parent.sched,
+			activityOptions: parent.activityOptions,
 		})
 	})
 }
@@ -122,13 +125,18 @@ type Scheduler struct {
 // NewScheduler constructs a scheduler for one task execution.
 func NewScheduler(info ExecutionInfo, now time.Time) *Scheduler {
 	return &Scheduler{
-		sched: coroutine.New(), info: info, now: now,
-		recorded: []RecordedActivity{}, recordedTimers: []RecordedTimer{},
-		recordedSignals: []RecordedSignal{}, signalChannels: map[string]*SignalChannel{},
+		sched:           coroutine.New(),
+		info:            info,
+		now:             now,
+		recorded:        []RecordedActivity{},
+		recordedTimers:  []RecordedTimer{},
+		recordedSignals: []RecordedSignal{},
+		signalChannels:  map[string]*SignalChannel{},
 		recordedMarkers: []RecordedMarker{},
 		queryHandlers:   map[string]QueryHandlerFunc{},
 		updateHandlers:  map[string]UpdateHandlerEntry{},
-		commands:        []Command{}, pendingCancels: map[string]bool{},
+		commands:        []Command{},
+		pendingCancels:  map[string]bool{},
 	}
 }
 
@@ -244,7 +252,12 @@ func (s *Scheduler) Spawn(fn func(Context)) {
 	info := s.info
 	now := s.now
 	s.sched.Spawn(func(inner coroutine.Scope) {
-		fn(&SchedulerScope{scope: inner, now: now, info: info, sched: s})
+		fn(&SchedulerScope{
+			scope: inner,
+			now:   now,
+			info:  info,
+			sched: s,
+		})
 	})
 }
 

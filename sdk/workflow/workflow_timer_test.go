@@ -28,17 +28,32 @@ func TestTimerRecordedFeeding(t *testing.T) {
 	}
 
 	var left int
-	_, left, getErr = RunTimerCase(t, []workflow.RecordedTimer{{StartedEventID: 5, TimerID: "1", StartToFireNs: int64(2 * time.Second), Fired: true}}, time.Second)
+	_, left, getErr = RunTimerCase(t, []workflow.RecordedTimer{{
+		StartedEventID: 5,
+		TimerID:        "1",
+		StartToFireNs:  int64(2 * time.Second),
+		Fired:          true,
+	}}, time.Second)
 	if getErr != nil || left != 0 {
 		t.Errorf("recorded fired: err=%v left=%d, want nil/0", getErr, left)
 	}
 
-	_, _, getErr = RunTimerCase(t, []workflow.RecordedTimer{{StartedEventID: 5, TimerID: "1", StartToFireNs: int64(time.Second), Canceled: true}}, time.Second)
+	_, _, getErr = RunTimerCase(t, []workflow.RecordedTimer{{
+		StartedEventID: 5,
+		TimerID:        "1",
+		StartToFireNs:  int64(time.Second),
+		Canceled:       true,
+	}}, time.Second)
 	if !errors.Is(getErr, workflow.ErrCanceled) {
 		t.Errorf("recorded canceled err = %v, want ErrCanceled", getErr)
 	}
 
-	_, _, getErr = RunTimerCase(t, []workflow.RecordedTimer{{StartedEventID: 5, TimerID: "1", StartToFireNs: int64(time.Second), Fired: true}}, 0)
+	_, _, getErr = RunTimerCase(t, []workflow.RecordedTimer{{
+		StartedEventID: 5,
+		TimerID:        "1",
+		StartToFireNs:  int64(time.Second),
+		Fired:          true,
+	}}, 0)
 	if !errors.Is(getErr, workflow.ErrNonDeterminism) {
 		t.Errorf("zero-crossing err = %v, want ErrNonDeterminism", getErr)
 	}

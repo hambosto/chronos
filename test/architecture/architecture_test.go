@@ -62,13 +62,43 @@ func TestArchitectureBoundaries(t *testing.T) {
 
 	expected := map[string]bool{CmdChronosPath: true}
 	for _, name := range []string{
-		"bootstrap", "configuration", "observability", "authentication",
-		"authorization", "attribution", "execution", "dispatch", "scheduling",
-		"deadline", "delivery", "catalog", "settings", "registry", "control",
-		"release", "bridge", "session", "completion", "rules", "virtual",
-		"jobs", "concurrency", "approval", "declarative", "archiving", "quota",
-		"alerting", "offload", "provisioning", "restore", "stream",
-		"administration", "diagnostics", "persistence", "gateway", "command",
+		"bootstrap",
+		"configuration",
+		"observability",
+		"authentication",
+		"authorization",
+		"attribution",
+		"execution",
+		"dispatch",
+		"scheduling",
+		"deadline",
+		"delivery",
+		"catalog",
+		"settings",
+		"registry",
+		"control",
+		"release",
+		"bridge",
+		"session",
+		"completion",
+		"rules",
+		"virtual",
+		"jobs",
+		"concurrency",
+		"approval",
+		"declarative",
+		"archiving",
+		"quota",
+		"alerting",
+		"offload",
+		"provisioning",
+		"restore",
+		"stream",
+		"administration",
+		"diagnostics",
+		"persistence",
+		"gateway",
+		"command",
 		"wire",
 	} {
 		expected["internal/"+name] = true
@@ -89,8 +119,12 @@ func TestArchitectureBoundaries(t *testing.T) {
 	expected[RepoQueuePath] = true
 	expected["test/testdb"] = true
 	banned := map[string]bool{
-		"utils": true, "common": true, "helpers": true,
-		"types": true, "interfaces": true, "models": true,
+		"utils":      true,
+		"common":     true,
+		"helpers":    true,
+		"types":      true,
+		"interfaces": true,
+		"models":     true,
 	}
 	// Internal imports allowed per package (prefix match). Packages not
 	// listed may import no internal package; owning tasks extend this.
@@ -169,25 +203,42 @@ func TestArchitectureBoundaries(t *testing.T) {
 	// External module prefixes allowed per package (prefix match).
 	externalAllowed := map[string][]string{
 		BootstrapPath: {
-			"golang.org/x/sync", PrometheusPath, ZapPath,
-			ConnectPath, "github.com/gin-gonic/gin",
+			"golang.org/x/sync",
+			PrometheusPath,
+			ZapPath,
+			ConnectPath,
+			"github.com/gin-gonic/gin",
 			SafecastPath,
 		},
 		"internal/configuration": {"github.com/spf13/viper"},
 		GatewayPath: {
-			ConnectPath, "connectrpc.com/grpchealth", ZapPath,
-			APIPath, ProtobufPath,
+			ConnectPath,
+			"connectrpc.com/grpchealth",
+			ZapPath,
+			APIPath,
+			ProtobufPath,
 		},
-		AdministrationPath:                {SafecastPath, UUIDPath},
-		AuthenticationPath:                {},
-		"internal/observability":          {PrometheusPath, ZapPath},
-		"internal/persistence":            {MigratePath, PgxPath},
+		AdministrationPath: {
+			SafecastPath,
+			UUIDPath,
+		},
+		AuthenticationPath: {},
+		"internal/observability": {
+			PrometheusPath,
+			ZapPath,
+		},
+		"internal/persistence": {
+			MigratePath,
+			PgxPath,
+		},
 		"internal/persistence/migrations": {},
 		PoolPath: {
-			MigratePath, PgxPath,
+			MigratePath,
+			PgxPath,
 		},
 		"internal/persistence/query": {
-			PgxPath, ProtobufPath,
+			PgxPath,
+			ProtobufPath,
 		},
 		RepositoryPath: {
 			PgxPath,
@@ -214,7 +265,8 @@ func TestArchitectureBoundaries(t *testing.T) {
 			PgxPath,
 		},
 		RepoQueuePath: {
-			SafecastPath, PgxPath,
+			SafecastPath,
+			PgxPath,
 		},
 		"test/testdb": {
 			"github.com/testcontainers/testcontainers-go",
@@ -222,7 +274,11 @@ func TestArchitectureBoundaries(t *testing.T) {
 	}
 
 	packages := map[string][]string{}
-	for _, tree := range []string{CmdTree, InternalTree, TestTree} {
+	for _, tree := range []string{
+		CmdTree,
+		InternalTree,
+		TestTree,
+	} {
 		err := filepath.WalkDir(filepath.Join(root, tree), func(path string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -418,7 +474,13 @@ func TestArchitectureBoundaries(t *testing.T) {
 	// doc.go ban (DECISIONS section 67, section 17.2): the package
 	// comment lives in the package's primary file; no hand-written
 	// doc.go anywhere in the product, SDK, test or sketch trees.
-	for _, tree := range []string{"cmd", "internal", "test", "sdk", filepath.Join("docs", "design", "sketches")} {
+	for _, tree := range []string{
+		"cmd",
+		"internal",
+		"test",
+		"sdk",
+		filepath.Join("docs", "design", "sketches"),
+	} {
 		err := filepath.WalkDir(filepath.Join(root, tree), func(path string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return err

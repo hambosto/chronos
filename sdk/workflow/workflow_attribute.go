@@ -17,7 +17,10 @@ func UpsertAnnotations(ctx Context, annotations map[string]string) error {
 	if err != nil {
 		return err
 	}
-	scope.sched.commands = append(scope.sched.commands, Command{Kind: "ModifyAnnotations", Attrs: encoded})
+	scope.sched.commands = append(scope.sched.commands, Command{
+		Kind:  "ModifyAnnotations",
+		Attrs: encoded,
+	})
 	return nil
 }
 
@@ -34,6 +37,9 @@ func UpsertIndexedAttributes(ctx Context, attributes map[string]any) error {
 	if err != nil {
 		return err
 	}
-	scope.sched.commands = append(scope.sched.commands, Command{Kind: "UpsertIndexedAttributes", Attrs: encoded})
+	scope.sched.commands = append(scope.sched.commands, Command{
+		Kind:  "UpsertIndexedAttributes",
+		Attrs: encoded,
+	})
 	return nil
 }

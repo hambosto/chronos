@@ -52,5 +52,8 @@ type Bundle struct {
 
 // New constructs a Bundle over a pool. pool must be non-nil.
 func New(pool *pgxpool.Pool) *Bundle {
-	return &Bundle{pool: pool, queries: query.New(pool)}
+	return &Bundle{
+		pool:    pool,
+		queries: query.New(pool),
+	}
 }

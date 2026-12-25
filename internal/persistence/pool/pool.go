@@ -77,7 +77,11 @@ func Open(ctx context.Context, opts Options) (*Pool, error) {
 	if wakeupErr != nil {
 		wakeup = nil
 	}
-	return &Pool{pgx: pool, dsn: opts.DSN, wakeup: wakeup}, nil
+	return &Pool{
+		pgx:    pool,
+		dsn:    opts.DSN,
+		wakeup: wakeup,
+	}, nil
 }
 
 // Wakeup returns the LISTEN/NOTIFY broadcast surface (section 18.7),

@@ -62,8 +62,12 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 	}
 	ctx := t.Context()
 	dbPool, err := pool.Open(ctx, pool.Options{
-		DSN: dsn, MaxConns: 20, MinConns: 2, MaxConnLifetime: time.Hour,
-		MaxConnIdleTime: 30 * time.Minute, PingTimeout: 5 * time.Second,
+		DSN:             dsn,
+		MaxConns:        20,
+		MinConns:        2,
+		MaxConnLifetime: time.Hour,
+		MaxConnIdleTime: 30 * time.Minute,
+		PingTimeout:     5 * time.Second,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -79,25 +83,45 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 	bundle := repository.New(dbPool.PGX())
 	nsID := uuid.NewV7()
 	runID := uuid.NewV7()
-	key := execution.Key{NamespaceID: nsID, WorkflowID: "wf", RunID: runID}
+	key := execution.Key{
+		NamespaceID: nsID,
+		WorkflowID:  "wf",
+		RunID:       runID,
+	}
 	err = bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return errWrongTx
 		}
 		if err := repos.Namespaces.Insert(ctx, &namespace.InsertParams{
-			ID: nsID, Name: "ns-" + nsID.String(), RetentionSeconds: 259200,
-			CreatedAt: repos.Now(),
+			ID:               nsID,
+			Name:             "ns-" + nsID.String(),
+			RetentionSeconds: 259200,
+			CreatedAt:        repos.Now(),
 		}); err != nil {
 			return err
 		}
 		return repos.Executions.InsertRow(ctx, &execution.Execution{
-			NamespaceID: nsID, WorkflowID: "wf", RunID: runID, Kind: "workflow",
-			WorkflowType: "T", TaskQueue: "q", State: StateRunning, Status: StateRunning,
-			Paused: false, NextEventID: 1, DBVersion: 0, TaskTimeoutS: 10,
-			Attempt: 1, FirstRunID: runID, PriorityKey: 3,
-			MutableState: []byte("{}"), HistoryLength: 0, HistoryBytes: 0,
-			Version: 0, StartTime: repos.Now(),
+			NamespaceID:   nsID,
+			WorkflowID:    "wf",
+			RunID:         runID,
+			Kind:          "workflow",
+			WorkflowType:  "T",
+			TaskQueue:     "q",
+			State:         StateRunning,
+			Status:        StateRunning,
+			Paused:        false,
+			NextEventID:   1,
+			DBVersion:     0,
+			TaskTimeoutS:  10,
+			Attempt:       1,
+			FirstRunID:    runID,
+			PriorityKey:   3,
+			MutableState:  []byte("{}"),
+			HistoryLength: 0,
+			HistoryBytes:  0,
+			Version:       0,
+			StartTime:     repos.Now(),
 		})
 	})
 	if err != nil {
@@ -120,7 +144,8 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 					}
 					row.DBVersion++
 					return repos.UpdateExecution(ctx, &execution.Write{
-						Row: &row, ExpectedDBVersion: row.DBVersion - 1,
+						Row:               &row,
+						ExpectedDBVersion: row.DBVersion - 1,
 					})
 				})
 				if err == nil {

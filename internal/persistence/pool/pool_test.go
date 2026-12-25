@@ -37,8 +37,12 @@ func TestMain(m *testing.M) {
 func TestOpenBadDSN(t *testing.T) {
 	t.Parallel()
 	_, err := pool.Open(t.Context(), pool.Options{
-		DSN: "://not-a-dsn", MaxConns: 20, MinConns: 2, MaxConnLifetime: time.Hour,
-		MaxConnIdleTime: 30 * time.Minute, PingTimeout: 5 * time.Second,
+		DSN:             "://not-a-dsn",
+		MaxConns:        20,
+		MinConns:        2,
+		MaxConnLifetime: time.Hour,
+		MaxConnIdleTime: 30 * time.Minute,
+		PingTimeout:     5 * time.Second,
 	})
 	if err == nil {
 		t.Fatal("expected parse error")
@@ -53,9 +57,12 @@ func TestOpenUnreachable(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	_, err := pool.Open(ctx, pool.Options{
-		DSN:      "postgres://chronos@127.0.0.1:1/chronos?sslmode=disable",
-		MaxConns: 20, MinConns: 2, MaxConnLifetime: time.Hour,
-		MaxConnIdleTime: 30 * time.Minute, PingTimeout: 2 * time.Second,
+		DSN:             "postgres://chronos@127.0.0.1:1/chronos?sslmode=disable",
+		MaxConns:        20,
+		MinConns:        2,
+		MaxConnLifetime: time.Hour,
+		MaxConnIdleTime: 30 * time.Minute,
+		PingTimeout:     2 * time.Second,
 	})
 	if err == nil {
 		t.Fatal("expected ping failure")

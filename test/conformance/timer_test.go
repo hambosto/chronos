@@ -45,8 +45,10 @@ func (h *Harness) StopTimerServer(cancel context.CancelFunc, runErr chan error) 
 func (h *Harness) TimerClient(addr, identity string) *sdkclient.Client {
 	h.t.Helper()
 	cl, err := sdkclient.New(&sdkclient.Options{
-		Host: addr, Namespace: h.Namespace(), APIKey: h.Plaintext(),
-		Identity: identity,
+		Host:      addr,
+		Namespace: h.Namespace(),
+		APIKey:    h.Plaintext(),
+		Identity:  identity,
 	})
 	if err != nil {
 		h.t.Fatalf("client New: %v", err)
@@ -140,8 +142,11 @@ func TestConformance_W07_timers(t *testing.T) {
 	})
 
 	sleepHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "sleep-1", TaskQueue: "timer-queue", WorkflowType: "Sleep300",
-		Args: []any{"in"}, RequestID: "sleep-req-1",
+		ID:           "sleep-1",
+		TaskQueue:    "timer-queue",
+		WorkflowType: "Sleep300",
+		Args:         []any{"in"},
+		RequestID:    "sleep-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute sleep: %v", err)
@@ -162,8 +167,11 @@ func TestConformance_W07_timers(t *testing.T) {
 	h.AssertTimerHistory(history, "sleep-1", 1, 0, int64(300*time.Millisecond))
 
 	cancelHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "cancel-1", TaskQueue: "timer-queue", WorkflowType: "CancelTimerWF",
-		Args: []any{"in"}, RequestID: "cancel-req-1",
+		ID:           "cancel-1",
+		TaskQueue:    "timer-queue",
+		WorkflowType: "CancelTimerWF",
+		Args:         []any{"in"},
+		RequestID:    "cancel-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute cancel: %v", err)
@@ -318,8 +326,11 @@ func TestConformance_W07_restart(t *testing.T) {
 		})
 	})
 	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "sleep-restart-1", TaskQueue: "timer-restart-queue", WorkflowType: "Sleep1500",
-		Args: []any{"in"}, RequestID: "sleep-restart-req-1",
+		ID:           "sleep-restart-1",
+		TaskQueue:    "timer-restart-queue",
+		WorkflowType: "Sleep1500",
+		Args:         []any{"in"},
+		RequestID:    "sleep-restart-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute restart sleep: %v", err)
@@ -456,8 +467,11 @@ func TestConformance_W07_latency(t *testing.T) {
 	for i := range Workflows {
 		id := fmt.Sprintf("stagger-%d", i)
 		if _, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-			ID: id, TaskQueue: "timer-latency-queue", WorkflowType: "StaggeredTimers",
-			Args: []any{"in"}, RequestID: id + "-req",
+			ID:           id,
+			TaskQueue:    "timer-latency-queue",
+			WorkflowType: "StaggeredTimers",
+			Args:         []any{"in"},
+			RequestID:    id + "-req",
 		}); err != nil {
 			t.Fatalf("execute %s: %v", id, err)
 		}
@@ -480,9 +494,13 @@ func TestConformance_W07_latency(t *testing.T) {
 			if mErr != nil {
 				t.Fatal(mErr)
 			}
-			commands = append(commands, sdkclient.Command{Kind: "StartTimer", Result: converter.Payload{
-				Metadata: map[string]string{"encoding": "json"}, Data: attrs,
-			}})
+			commands = append(commands, sdkclient.Command{
+				Kind: "StartTimer",
+				Result: converter.Payload{
+					Metadata: map[string]string{"encoding": "json"},
+					Data:     attrs,
+				},
+			})
 		}
 		if err := cl.CompleteWorkflowTask(ctx, task.Token, commands); err != nil {
 			t.Fatalf("arm %s timers: %v", task.WorkflowID, err)

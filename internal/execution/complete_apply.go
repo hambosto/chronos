@@ -43,38 +43,56 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 				WorkflowTaskCompletedEventID int64             `json:"workflow_task_completed_event_id"`
 				Priority                     int16             `json:"priority"`
 			}{
-				ActivityID: attrs.ActivityID, ActivityType: attrs.ActivityType,
-				TaskQueue: attrs.TaskQueue, Header: attrs.Headers, Input: attrs.Input,
+				ActivityID:                   attrs.ActivityID,
+				ActivityType:                 attrs.ActivityType,
+				TaskQueue:                    attrs.TaskQueue,
+				Header:                       attrs.Headers,
+				Input:                        attrs.Input,
 				ScheduleToStartTimeoutNs:     attrs.ScheduleToStartNs,
 				StartToCloseTimeoutNs:        attrs.StartToCloseNs,
 				ScheduleToCloseTimeoutNs:     attrs.ScheduleToCloseNs,
 				HeartbeatTimeoutNs:           attrs.HeartbeatTimeoutNs,
 				RetryPolicy:                  attrs.RetryPolicy,
-				WorkflowTaskCompletedEventID: completedEventID, Priority: attrs.Priority,
+				WorkflowTaskCompletedEventID: completedEventID,
+				Priority:                     attrs.Priority,
 			}, json.Deterministic(true))
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: scheduled data: %w", err)
 			}
 			scheduledID := nextID
 			batch = append(batch, persistence.Event{
-				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID,
-				RunID: row.RunID, EventID: nextID, Type: EventActivityScheduled,
-				Timestamp: now, Data: data,
+				NamespaceID: row.NamespaceID,
+				WorkflowID:  row.WorkflowID,
+				RunID:       row.RunID,
+				EventID:     nextID,
+				Type:        EventActivityScheduled,
+				Timestamp:   now,
+				Data:        data,
 			})
 			nextID++
 			historyLen++
 			historyBytes += int64(len(data))
 			if err := txn.InsertQueueTask(ctx, &QueueTask{
-				NamespaceID: row.NamespaceID, Queue: attrs.TaskQueue, Kind: KindActivity,
-				WorkflowID: row.WorkflowID, RunID: row.RunID,
-				ScheduledEventID: scheduledID, Attempt: 1,
-				Priority: MaxTaskPriority - attrs.Priority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+				NamespaceID:      row.NamespaceID,
+				Queue:            attrs.TaskQueue,
+				Kind:             KindActivity,
+				WorkflowID:       row.WorkflowID,
+				RunID:            row.RunID,
+				ScheduledEventID: scheduledID,
+				Attempt:          1,
+				Priority:         MaxTaskPriority - attrs.Priority,
+				FairnessWeight:   1,
+				Vtime:            0,
+				VisibleAt:        now,
 			}); err != nil {
 				return nil, 0, 0, 0, nil, err
 			}
 			if err := txn.RecordQueueEvent(ctx, &QueueEvent{
-				NamespaceID: row.NamespaceID, Queue: attrs.TaskQueue, Kind: KindActivity,
-				Event: QueueEventAdd, At: now,
+				NamespaceID: row.NamespaceID,
+				Queue:       attrs.TaskQueue,
+				Kind:        KindActivity,
+				Event:       QueueEventAdd,
+				At:          now,
 			}); err != nil {
 				return nil, 0, 0, 0, nil, err
 			}
@@ -83,33 +101,49 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 			}
 			attemptOne := int32(1)
 			scheduledState := &ActivityState{
-				ID: attrs.ActivityID, Type: attrs.ActivityType, TaskQueue: attrs.TaskQueue,
-				Input: attrs.Input, Headers: attrs.Headers,
-				ScheduledEventID: scheduledID, WorkflowTaskCompletedID: completedEventID,
-				Attempt: attemptOne, Status: ActivityStatusScheduled, Priority: attrs.Priority,
-				ScheduleToStartNs: attrs.ScheduleToStartNs, StartToCloseNs: attrs.StartToCloseNs,
-				ScheduleToCloseNs: attrs.ScheduleToCloseNs, HeartbeatTimeoutNs: attrs.HeartbeatTimeoutNs,
-				RetryPolicy: attrs.RetryPolicy,
+				ID:                      attrs.ActivityID,
+				Type:                    attrs.ActivityType,
+				TaskQueue:               attrs.TaskQueue,
+				Input:                   attrs.Input,
+				Headers:                 attrs.Headers,
+				ScheduledEventID:        scheduledID,
+				WorkflowTaskCompletedID: completedEventID,
+				Attempt:                 attemptOne,
+				Status:                  ActivityStatusScheduled,
+				Priority:                attrs.Priority,
+				ScheduleToStartNs:       attrs.ScheduleToStartNs,
+				StartToCloseNs:          attrs.StartToCloseNs,
+				ScheduleToCloseNs:       attrs.ScheduleToCloseNs,
+				HeartbeatTimeoutNs:      attrs.HeartbeatTimeoutNs,
+				RetryPolicy:             attrs.RetryPolicy,
 			}
 			mutable.Activities[attrs.ActivityID] = scheduledState
 			if attrs.ScheduleToStartNs > 0 {
 				if err := txn.InsertTimer(ctx, &Timer{
-					NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-					Kind:    TimerActivityScheduleToStart,
-					FireAt:  now.Add(time.Duration(attrs.ScheduleToStartNs)),
-					EventID: &scheduledID, Attempt: &attemptOne, Version: 0,
-					Payload: scheduledState.TimerPayload(),
+					NamespaceID: row.NamespaceID,
+					WorkflowID:  row.WorkflowID,
+					RunID:       row.RunID,
+					Kind:        TimerActivityScheduleToStart,
+					FireAt:      now.Add(time.Duration(attrs.ScheduleToStartNs)),
+					EventID:     &scheduledID,
+					Attempt:     &attemptOne,
+					Version:     0,
+					Payload:     scheduledState.TimerPayload(),
 				}); err != nil {
 					return nil, 0, 0, 0, nil, err
 				}
 			}
 			if attrs.ScheduleToCloseNs > 0 {
 				if err := txn.InsertTimer(ctx, &Timer{
-					NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-					Kind:    TimerActivityScheduleToClose,
-					FireAt:  now.Add(time.Duration(attrs.ScheduleToCloseNs)),
-					EventID: &scheduledID, Attempt: &attemptOne, Version: 0,
-					Payload: scheduledState.TimerPayload(),
+					NamespaceID: row.NamespaceID,
+					WorkflowID:  row.WorkflowID,
+					RunID:       row.RunID,
+					Kind:        TimerActivityScheduleToClose,
+					FireAt:      now.Add(time.Duration(attrs.ScheduleToCloseNs)),
+					EventID:     &scheduledID,
+					Attempt:     &attemptOne,
+					Version:     0,
+					Payload:     scheduledState.TimerPayload(),
 				}); err != nil {
 					return nil, 0, 0, 0, nil, err
 				}
@@ -131,9 +165,13 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 				}
 				if !target.CancelRequested {
 					batch = append(batch, persistence.Event{
-						NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID,
-						RunID: row.RunID, EventID: nextID, Type: EventActivityCancelRequested,
-						Timestamp: now, Data: data,
+						NamespaceID: row.NamespaceID,
+						WorkflowID:  row.WorkflowID,
+						RunID:       row.RunID,
+						EventID:     nextID,
+						Type:        EventActivityCancelRequested,
+						Timestamp:   now,
+						Data:        data,
 					})
 					target.CancelRequested = true
 					target.LatestCancelRequestedID = nextID
@@ -158,9 +196,13 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 			}
 			startedID := nextID
 			batch = append(batch, persistence.Event{
-				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID,
-				RunID: row.RunID, EventID: nextID, Type: EventTimerStarted,
-				Timestamp: now, Data: data,
+				NamespaceID: row.NamespaceID,
+				WorkflowID:  row.WorkflowID,
+				RunID:       row.RunID,
+				EventID:     nextID,
+				Type:        EventTimerStarted,
+				Timestamp:   now,
+				Data:        data,
 			})
 			nextID++
 			historyLen++
@@ -169,15 +211,20 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 				mutable.Timers = map[string]*TimerState{}
 			}
 			startedState := &TimerState{
-				ID: attrs.TimerID, ScheduledEventID: startedID,
-				WorkflowTaskCompletedID: completedEventID, StartToFireNs: attrs.StartToFireNs,
+				ID:                      attrs.TimerID,
+				ScheduledEventID:        startedID,
+				WorkflowTaskCompletedID: completedEventID,
+				StartToFireNs:           attrs.StartToFireNs,
 			}
 			mutable.Timers[attrs.TimerID] = startedState
 			if err := txn.InsertTimer(ctx, &Timer{
-				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-				Kind:    TimerUser,
-				FireAt:  now.Add(time.Duration(attrs.StartToFireNs)),
-				EventID: &startedID, Payload: startedState.TimerPayload(),
+				NamespaceID: row.NamespaceID,
+				WorkflowID:  row.WorkflowID,
+				RunID:       row.RunID,
+				Kind:        TimerUser,
+				FireAt:      now.Add(time.Duration(attrs.StartToFireNs)),
+				EventID:     &startedID,
+				Payload:     startedState.TimerPayload(),
 			}); err != nil {
 				return nil, 0, 0, 0, nil, err
 			}
@@ -194,15 +241,21 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: timer canceled data: %w", err)
 			}
 			batch = append(batch, persistence.Event{
-				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID,
-				RunID: row.RunID, EventID: nextID, Type: EventTimerCanceled,
-				Timestamp: now, Data: data,
+				NamespaceID: row.NamespaceID,
+				WorkflowID:  row.WorkflowID,
+				RunID:       row.RunID,
+				EventID:     nextID,
+				Type:        EventTimerCanceled,
+				Timestamp:   now,
+				Data:        data,
 			})
 			nextID++
 			historyLen++
 			historyBytes += int64(len(data))
 			if err := txn.DeleteTimerByScheduledKind(ctx, Key{
-				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+				NamespaceID: row.NamespaceID,
+				WorkflowID:  row.WorkflowID,
+				RunID:       row.RunID,
 			}, target.ScheduledEventID, TimerUser); err != nil {
 				return nil, 0, 0, 0, nil, err
 			}
@@ -213,9 +266,13 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: completed data: %w", err)
 			}
 			batch = append(batch, persistence.Event{
-				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID,
-				RunID: row.RunID, EventID: nextID, Type: EventWorkflowExecutionCompleted,
-				Timestamp: now, Data: data,
+				NamespaceID: row.NamespaceID,
+				WorkflowID:  row.WorkflowID,
+				RunID:       row.RunID,
+				EventID:     nextID,
+				Type:        EventWorkflowExecutionCompleted,
+				Timestamp:   now,
+				Data:        data,
 			})
 			nextID++
 			historyLen++
@@ -226,18 +283,26 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: failed data: %w", err)
 			}
 			batch = append(batch, persistence.Event{
-				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID,
-				RunID: row.RunID, EventID: nextID, Type: EventWorkflowExecutionFailed,
-				Timestamp: now, Data: data,
+				NamespaceID: row.NamespaceID,
+				WorkflowID:  row.WorkflowID,
+				RunID:       row.RunID,
+				EventID:     nextID,
+				Type:        EventWorkflowExecutionFailed,
+				Timestamp:   now,
+				Data:        data,
 			})
 			nextID++
 			historyLen++
 			historyBytes += int64(len(data))
 		case CommandCancelWorkflow:
 			batch = append(batch, persistence.Event{
-				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID,
-				RunID: row.RunID, EventID: nextID, Type: EventWorkflowExecutionCanceled,
-				Timestamp: now, Data: []byte(`{}`),
+				NamespaceID: row.NamespaceID,
+				WorkflowID:  row.WorkflowID,
+				RunID:       row.RunID,
+				EventID:     nextID,
+				Type:        EventWorkflowExecutionCanceled,
+				Timestamp:   now,
+				Data:        []byte(`{}`),
 			})
 			nextID++
 			historyLen++
@@ -261,9 +326,13 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: annotations data: %w", err)
 			}
 			batch = append(batch, persistence.Event{
-				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID,
-				RunID: row.RunID, EventID: nextID, Type: EventAnnotationsModified,
-				Timestamp: now, Data: data,
+				NamespaceID: row.NamespaceID,
+				WorkflowID:  row.WorkflowID,
+				RunID:       row.RunID,
+				EventID:     nextID,
+				Type:        EventAnnotationsModified,
+				Timestamp:   now,
+				Data:        data,
 			})
 			nextID++
 			historyLen++
@@ -285,9 +354,13 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: indexed attributes data: %w", err)
 			}
 			batch = append(batch, persistence.Event{
-				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID,
-				RunID: row.RunID, EventID: nextID, Type: EventIndexedAttributesUpserted,
-				Timestamp: now, Data: data,
+				NamespaceID: row.NamespaceID,
+				WorkflowID:  row.WorkflowID,
+				RunID:       row.RunID,
+				EventID:     nextID,
+				Type:        EventIndexedAttributesUpserted,
+				Timestamp:   now,
+				Data:        data,
 			})
 			nextID++
 			historyLen++
@@ -301,17 +374,23 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 				Failure                      jsontext.Value    `json:"failure"`
 				WorkflowTaskCompletedEventID int64             `json:"workflow_task_completed_event_id"`
 			}{
-				MarkerName: attrs.Name, Details: attrs.Details,
-				Header: attrs.Headers, Failure: attrs.Failure,
+				MarkerName:                   attrs.Name,
+				Details:                      attrs.Details,
+				Header:                       attrs.Headers,
+				Failure:                      attrs.Failure,
 				WorkflowTaskCompletedEventID: completedEventID,
 			}, json.Deterministic(true))
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: marker data: %w", err)
 			}
 			batch = append(batch, persistence.Event{
-				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID,
-				RunID: row.RunID, EventID: nextID, Type: EventMarkerRecorded,
-				Timestamp: now, Data: data,
+				NamespaceID: row.NamespaceID,
+				WorkflowID:  row.WorkflowID,
+				RunID:       row.RunID,
+				EventID:     nextID,
+				Type:        EventMarkerRecorded,
+				Timestamp:   now,
+				Data:        data,
 			})
 			nextID++
 			historyLen++
@@ -352,9 +431,13 @@ func (s *Service) ApplyUpdateResponses(row *Execution, mutable *MutableState, va
 					return nil, 0, 0, 0, fmt.Errorf("execution: update accepted data: %w", marshalErr)
 				}
 				batch = append(batch, persistence.Event{
-					NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID,
-					RunID: row.RunID, EventID: nextID, Type: EventUpdateAccepted,
-					Timestamp: now, Data: data,
+					NamespaceID: row.NamespaceID,
+					WorkflowID:  row.WorkflowID,
+					RunID:       row.RunID,
+					EventID:     nextID,
+					Type:        EventUpdateAccepted,
+					Timestamp:   now,
+					Data:        data,
 				})
 				if mutable.AcceptedUpdates == nil {
 					mutable.AcceptedUpdates = map[string]int64{}
@@ -370,7 +453,8 @@ func (s *Service) ApplyUpdateResponses(row *Execution, mutable *MutableState, va
 			case UpdateStageRejected:
 				*wakeIDs = append(*wakeIDs, updateID)
 				*wakeOutcomes = append(*wakeOutcomes, UpdateOutcome{
-					Stage: UpdateStageRejected, FailureData: []byte(response.Failure),
+					Stage:        UpdateStageRejected,
+					FailureData:  []byte(response.Failure),
 					RejectReason: string(response.Failure),
 				})
 			case StatusCompleted:
@@ -391,16 +475,21 @@ func (s *Service) ApplyUpdateResponses(row *Execution, mutable *MutableState, va
 					return nil, 0, 0, 0, fmt.Errorf("execution: update completed data: %w", marshalErr)
 				}
 				batch = append(batch, persistence.Event{
-					NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID,
-					RunID: row.RunID, EventID: nextID, Type: EventUpdateCompleted,
-					Timestamp: now, Data: data,
+					NamespaceID: row.NamespaceID,
+					WorkflowID:  row.WorkflowID,
+					RunID:       row.RunID,
+					EventID:     nextID,
+					Type:        EventUpdateCompleted,
+					Timestamp:   now,
+					Data:        data,
 				})
 				nextID++
 				historyLen++
 				historyBytes += int64(len(data))
 				*wakeIDs = append(*wakeIDs, updateID)
 				*wakeOutcomes = append(*wakeOutcomes, UpdateOutcome{
-					Stage: UpdateStageCompleted, OutcomeData: []byte(response.Result),
+					Stage:       UpdateStageCompleted,
+					OutcomeData: []byte(response.Result),
 					FailureData: []byte(response.Failure),
 				})
 			}

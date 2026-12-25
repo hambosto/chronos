@@ -35,9 +35,13 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn Tx, row *Execut
 		return fmt.Errorf("execution: unhandled data: %w", err)
 	}
 	batch := []persistence.Event{{
-		NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
-		RunID: decoded.RunID, EventID: row.NextEventID, Type: EventWorkflowTaskFailed,
-		Timestamp: now, Data: failedData,
+		NamespaceID: decoded.NamespaceID,
+		WorkflowID:  decoded.WorkflowID,
+		RunID:       decoded.RunID,
+		EventID:     row.NextEventID,
+		Type:        EventWorkflowTaskFailed,
+		Timestamp:   now,
+		Data:        failedData,
 	}}
 	nextID := row.NextEventID + 1
 	historyLen := row.HistoryLength + 1
@@ -59,34 +63,52 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn Tx, row *Execut
 			}
 		}
 		batch = append(batch, persistence.Event{
-			NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
-			RunID: decoded.RunID, EventID: nextID, Type: entry.Type,
-			Timestamp: now, Data: data,
+			NamespaceID: decoded.NamespaceID,
+			WorkflowID:  decoded.WorkflowID,
+			RunID:       decoded.RunID,
+			EventID:     nextID,
+			Type:        entry.Type,
+			Timestamp:   now,
+			Data:        data,
 		})
 		nextID++
 		historyLen++
 		historyBytes += int64(len(data))
 	}
 	batch = append(batch, persistence.Event{
-		NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
-		RunID: decoded.RunID, EventID: nextID, Type: EventWorkflowTaskScheduled,
-		Timestamp: now, Data: []byte(`{}`),
+		NamespaceID: decoded.NamespaceID,
+		WorkflowID:  decoded.WorkflowID,
+		RunID:       decoded.RunID,
+		EventID:     nextID,
+		Type:        EventWorkflowTaskScheduled,
+		Timestamp:   now,
+		Data:        []byte(`{}`),
 	})
 	scheduledID := nextID
 	nextID++
 	historyLen++
 	historyBytes += 2
 	if err := txn.InsertQueueTask(ctx, &QueueTask{
-		NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-		WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
-		ScheduledEventID: scheduledID, Attempt: state.Attempt + 1,
-		Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+		NamespaceID:      decoded.NamespaceID,
+		Queue:            row.TaskQueue,
+		Kind:             KindWorkflow,
+		WorkflowID:       decoded.WorkflowID,
+		RunID:            decoded.RunID,
+		ScheduledEventID: scheduledID,
+		Attempt:          state.Attempt + 1,
+		Priority:         DefaultTaskPriority,
+		FairnessWeight:   1,
+		Vtime:            0,
+		VisibleAt:        now,
 	}); err != nil {
 		return err
 	}
 	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
-		NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-		Event: QueueEventAdd, At: now,
+		NamespaceID: decoded.NamespaceID,
+		Queue:       row.TaskQueue,
+		Kind:        KindWorkflow,
+		Event:       QueueEventAdd,
+		At:          now,
 	}); err != nil {
 		return err
 	}
@@ -112,12 +134,14 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn Tx, row *Execut
 	}
 	row.MutableState = encoded
 	if err := txn.UpdateExecution(ctx, &Write{
-		Row: row, ExpectedDBVersion: previousVersion,
+		Row:               row,
+		ExpectedDBVersion: previousVersion,
 	}); err != nil {
 		return err
 	}
 	if err := s.SyncCatalog(ctx, txn, CatalogKey{
-		NamespaceID: decoded.NamespaceID, RunID: decoded.RunID,
+		NamespaceID: decoded.NamespaceID,
+		RunID:       decoded.RunID,
 	}, historyLen, historyBytes, "", nil); err != nil {
 		return err
 	}
@@ -162,25 +186,39 @@ func (s *Service) ScheduleNextTask(ctx context.Context, txn Tx, row *Execution, 
 		attempt = 1
 	}
 	batch = append(batch, persistence.Event{
-		NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
-		RunID: decoded.RunID, EventID: nextID, Type: EventWorkflowTaskScheduled,
-		Timestamp: now, Data: []byte(`{}`),
+		NamespaceID: decoded.NamespaceID,
+		WorkflowID:  decoded.WorkflowID,
+		RunID:       decoded.RunID,
+		EventID:     nextID,
+		Type:        EventWorkflowTaskScheduled,
+		Timestamp:   now,
+		Data:        []byte(`{}`),
 	})
 	scheduledID := nextID
 	nextID++
 	historyLen++
 	historyBytes += 2
 	if err := txn.InsertQueueTask(ctx, &QueueTask{
-		NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-		WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
-		ScheduledEventID: scheduledID, Attempt: attempt,
-		Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+		NamespaceID:      decoded.NamespaceID,
+		Queue:            row.TaskQueue,
+		Kind:             KindWorkflow,
+		WorkflowID:       decoded.WorkflowID,
+		RunID:            decoded.RunID,
+		ScheduledEventID: scheduledID,
+		Attempt:          attempt,
+		Priority:         DefaultTaskPriority,
+		FairnessWeight:   1,
+		Vtime:            0,
+		VisibleAt:        now,
 	}); err != nil {
 		return nil, 0, 0, 0, err
 	}
 	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
-		NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-		Event: QueueEventAdd, At: now,
+		NamespaceID: decoded.NamespaceID,
+		Queue:       row.TaskQueue,
+		Kind:        KindWorkflow,
+		Event:       QueueEventAdd,
+		At:          now,
 	}); err != nil {
 		return nil, 0, 0, 0, err
 	}
@@ -198,22 +236,27 @@ func (s *Service) ScheduleNextTask(ctx context.Context, txn Tx, row *Execution, 
 // (DECISIONS section 74).
 func (s *Service) ResolveAfterComplete(ctx context.Context, txn Tx, _ *Execution, mutable *MutableState, decoded WorkflowTaskToken, closeStatus string, wakeIDs *[]string, wakeOutcomes *[]UpdateOutcome) error {
 	key := Key{
-		NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
-		RunID: decoded.RunID,
+		NamespaceID: decoded.NamespaceID,
+		WorkflowID:  decoded.WorkflowID,
+		RunID:       decoded.RunID,
 	}
 	if err := txn.DeleteQueueTasksForRun(ctx, key); err != nil {
 		return err
 	}
 	current, err := txn.LockCurrent(ctx, CurrentKey{
-		NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
+		NamespaceID: decoded.NamespaceID,
+		WorkflowID:  decoded.WorkflowID,
 	})
 	if err != nil && !errors.Is(err, persistence.ErrNoRows) {
 		return fmt.Errorf("execution: lock current: %w", err)
 	}
 	if err == nil && current.RunID == decoded.RunID {
 		if err := txn.UpsertCurrent(ctx, &Current{
-			NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
-			RunID: decoded.RunID, State: StateClosed, Status: closeStatus,
+			NamespaceID: decoded.NamespaceID,
+			WorkflowID:  decoded.WorkflowID,
+			RunID:       decoded.RunID,
+			State:       StateClosed,
+			Status:      closeStatus,
 		}); err != nil {
 			return err
 		}

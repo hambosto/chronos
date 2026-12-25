@@ -105,7 +105,8 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task *client.ActivityT
 			return fmt.Errorf("worker: encode unregistered failure: %w", ferr)
 		}
 		if cerr := w.client.FailActivity(ctx, task.Token, converter.Payload{
-			Metadata: map[string]string{converter.EncodingKey: converter.EncodingJSON}, Data: failure,
+			Metadata: map[string]string{converter.EncodingKey: converter.EncodingJSON},
+			Data:     failure,
 		}); cerr != nil {
 			return fmt.Errorf("worker: fail unregistered activity: %w", cerr)
 		}
@@ -118,14 +119,19 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task *client.ActivityT
 		}
 	}
 	actCtx := activity.NewContext(ctx, &activity.AttemptInfo{
-		ActivityID: task.ActivityID, ActivityType: task.ActivityType,
-		Attempt: task.Attempt, WorkflowID: task.WorkflowID, RunID: task.RunID,
-		ScheduledEventID: task.ScheduledEventID, StartedEventID: task.StartedEventID,
+		ActivityID:       task.ActivityID,
+		ActivityType:     task.ActivityType,
+		Attempt:          task.Attempt,
+		WorkflowID:       task.WorkflowID,
+		RunID:            task.RunID,
+		ScheduledEventID: task.ScheduledEventID,
+		StartedEventID:   task.StartedEventID,
 		HeartbeatTimeout: task.HeartbeatTimeout,
 		HeartbeatDetails: task.HeartbeatDetails.Data,
 	}, func(details []byte) (bool, bool, error) {
 		return w.client.RecordHeartbeat(ctx, task.Token, converter.Payload{
-			Metadata: map[string]string{converter.EncodingKey: converter.EncodingJSON}, Data: details,
+			Metadata: map[string]string{converter.EncodingKey: converter.EncodingJSON},
+			Data:     details,
 		})
 	}, w.logger)
 	defer func() {
@@ -143,7 +149,8 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task *client.ActivityT
 				return
 			}
 			if cerr := w.client.FailActivity(ctx, task.Token, converter.Payload{
-				Metadata: map[string]string{converter.EncodingKey: converter.EncodingJSON}, Data: failure,
+				Metadata: map[string]string{converter.EncodingKey: converter.EncodingJSON},
+				Data:     failure,
 			}); cerr != nil {
 				err = fmt.Errorf("worker: fail panicked activity: %w", cerr)
 				return
@@ -165,7 +172,8 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task *client.ActivityT
 				return fmt.Errorf("worker: encode canceled failure: %w", ferr)
 			}
 			if cerr := w.client.FailActivity(ctx, task.Token, converter.Payload{
-				Metadata: map[string]string{converter.EncodingKey: converter.EncodingJSON}, Data: failure,
+				Metadata: map[string]string{converter.EncodingKey: converter.EncodingJSON},
+				Data:     failure,
 			}); cerr != nil {
 				return fmt.Errorf("worker: fail canceled activity: %w", cerr)
 			}

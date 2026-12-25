@@ -66,8 +66,10 @@ func TestConformance_A04_async(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	cl, err := sdkclient.New(&sdkclient.Options{
-		Host: addr, Namespace: h.Namespace(), APIKey: h.Plaintext(),
-		Identity: "async-test",
+		Host:      addr,
+		Namespace: h.Namespace(),
+		APIKey:    h.Plaintext(),
+		Identity:  "async-test",
 	})
 	if err != nil {
 		t.Fatalf("client New: %v", err)
@@ -111,8 +113,11 @@ func TestConformance_A04_async(t *testing.T) {
 		}
 	})
 	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "async-1", TaskQueue: "async-queue", WorkflowType: "AsyncCharge",
-		Args: []any{"in"}, RequestID: "async-req-1",
+		ID:           "async-1",
+		TaskQueue:    "async-queue",
+		WorkflowType: "AsyncCharge",
+		Args:         []any{"in"},
+		RequestID:    "async-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute async: %v", err)
@@ -197,8 +202,11 @@ func TestConformance_A04_async(t *testing.T) {
 		}
 	})
 	tokenHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "asynctok-1", TaskQueue: "asynctok-queue", WorkflowType: "AsyncToken",
-		Args: []any{"in"}, RequestID: "asynctok-req-1",
+		ID:           "asynctok-1",
+		TaskQueue:    "asynctok-queue",
+		WorkflowType: "AsyncToken",
+		Args:         []any{"in"},
+		RequestID:    "asynctok-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute token: %v", err)
@@ -265,8 +273,11 @@ func TestConformance_A04_async(t *testing.T) {
 		}
 	})
 	failHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID: "asyncfail-1", TaskQueue: "asyncfail-queue", WorkflowType: "AsyncCharge",
-		Args: []any{"in"}, RequestID: "asyncfail-req-1",
+		ID:           "asyncfail-1",
+		TaskQueue:    "asyncfail-queue",
+		WorkflowType: "AsyncCharge",
+		Args:         []any{"in"},
+		RequestID:    "asyncfail-req-1",
 	})
 	if err != nil {
 		t.Fatalf("execute asyncfail: %v", err)

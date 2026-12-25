@@ -35,14 +35,18 @@ func (h AdminHandler) CreateApiKey(ctx context.Context, req *chronos.CreateApiKe
 		return nil, err
 	}
 	key, plaintext, err := h.Auth.Mint(ctx, authentication.MintRequest{
-		Name: req.GetName(), Role: req.GetRole(), Namespaces: req.GetNamespaces(),
+		Name:       req.GetName(),
+		Role:       req.GetRole(),
+		Namespaces: req.GetNamespaces(),
 		TTLSeconds: req.GetTtlSeconds(),
 	})
 	if err != nil {
 		return nil, AuthError(err)
 	}
 	return &chronos.CreateApiKeyResponse{
-		Id: key.ID.String(), Key: plaintext, Prefix: key.Prefix,
+		Id:     key.ID.String(),
+		Key:    plaintext,
+		Prefix: key.Prefix,
 	}, nil
 }
 
@@ -62,8 +66,12 @@ func (h AdminHandler) ListApiKeys(ctx context.Context, _ *chronos.ListApiKeysReq
 	out := make([]*chronos.ApiKeyInfo, 0, len(keys))
 	for _, key := range keys {
 		out = append(out, &chronos.ApiKeyInfo{
-			Id: key.ID.String(), Name: key.Name, Prefix: key.Prefix,
-			Role: key.Role, Namespaces: key.Namespaces, Revoked: key.Revoked,
+			Id:         key.ID.String(),
+			Name:       key.Name,
+			Prefix:     key.Prefix,
+			Role:       key.Role,
+			Namespaces: key.Namespaces,
+			Revoked:    key.Revoked,
 		})
 	}
 	return &chronos.ListApiKeysResponse{Keys: out}, nil

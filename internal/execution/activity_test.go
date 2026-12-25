@@ -19,32 +19,52 @@ func TestRetryPolicyNextInterval(t *testing.T) {
 		expected time.Duration
 	}{
 		{
-			name:     "first retry at initial interval",
-			policy:   execution.RetryPolicyState{InitialIntervalNs: int64(time.Second), BackoffCoefficient: 2, MaximumIntervalNs: int64(100 * time.Second)},
+			name: "first retry at initial interval",
+			policy: execution.RetryPolicyState{
+				InitialIntervalNs:  int64(time.Second),
+				BackoffCoefficient: 2,
+				MaximumIntervalNs:  int64(100 * time.Second),
+			},
 			attempt:  1,
 			expected: time.Second,
 		},
 		{
-			name:     "second retry doubles",
-			policy:   execution.RetryPolicyState{InitialIntervalNs: int64(time.Second), BackoffCoefficient: 2, MaximumIntervalNs: int64(100 * time.Second)},
+			name: "second retry doubles",
+			policy: execution.RetryPolicyState{
+				InitialIntervalNs:  int64(time.Second),
+				BackoffCoefficient: 2,
+				MaximumIntervalNs:  int64(100 * time.Second),
+			},
 			attempt:  2,
 			expected: 2 * time.Second,
 		},
 		{
-			name:     "third retry doubles again",
-			policy:   execution.RetryPolicyState{InitialIntervalNs: int64(time.Second), BackoffCoefficient: 2, MaximumIntervalNs: int64(100 * time.Second)},
+			name: "third retry doubles again",
+			policy: execution.RetryPolicyState{
+				InitialIntervalNs:  int64(time.Second),
+				BackoffCoefficient: 2,
+				MaximumIntervalNs:  int64(100 * time.Second),
+			},
 			attempt:  5,
 			expected: 16 * time.Second,
 		},
 		{
-			name:     "capped at maximum interval",
-			policy:   execution.RetryPolicyState{InitialIntervalNs: int64(100 * time.Millisecond), BackoffCoefficient: 2, MaximumIntervalNs: int64(250 * time.Millisecond)},
+			name: "capped at maximum interval",
+			policy: execution.RetryPolicyState{
+				InitialIntervalNs:  int64(100 * time.Millisecond),
+				BackoffCoefficient: 2,
+				MaximumIntervalNs:  int64(250 * time.Millisecond),
+			},
 			attempt:  3,
 			expected: 250 * time.Millisecond,
 		},
 		{
-			name:     "fractional coefficient truncates to duration",
-			policy:   execution.RetryPolicyState{InitialIntervalNs: int64(time.Second), BackoffCoefficient: 1.5, MaximumIntervalNs: int64(time.Hour)},
+			name: "fractional coefficient truncates to duration",
+			policy: execution.RetryPolicyState{
+				InitialIntervalNs:  int64(time.Second),
+				BackoffCoefficient: 1.5,
+				MaximumIntervalNs:  int64(time.Hour),
+			},
 			attempt:  3,
 			expected: 2250 * time.Millisecond,
 		},
@@ -60,8 +80,9 @@ func TestRetryPolicyNextInterval(t *testing.T) {
 	// Saturation property: huge attempt counts saturate at the
 	// maximum (float compare before conversion, no overflow).
 	policy := execution.RetryPolicyState{
-		InitialIntervalNs: int64(time.Second), BackoffCoefficient: 2,
-		MaximumIntervalNs: int64(100 * time.Second),
+		InitialIntervalNs:  int64(time.Second),
+		BackoffCoefficient: 2,
+		MaximumIntervalNs:  int64(100 * time.Second),
 	}
 	previous := time.Duration(0)
 	for attempt := int32(1); attempt <= 1000; attempt++ {
@@ -84,8 +105,10 @@ func TestRetryPolicyNextInterval(t *testing.T) {
 func TestActivityAttributesNormalizeDefaults(t *testing.T) {
 	t.Parallel()
 	attrs := execution.ActivityAttributes{
-		ActivityID: "a", ActivityType: "T", TaskQueue: "q",
-		RetryPolicy: &execution.RetryPolicyState{},
+		ActivityID:   "a",
+		ActivityType: "T",
+		TaskQueue:    "q",
+		RetryPolicy:  &execution.RetryPolicyState{},
 	}
 	attrs.Normalize()
 	if attrs.RetryPolicy.InitialIntervalNs != int64(time.Second) {

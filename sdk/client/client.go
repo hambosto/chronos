@@ -133,7 +133,11 @@ func (c *Client) TranslateError(err error) error {
 			if wireErr.Message == "stale workflow task token" {
 				return fmt.Errorf("client: %w: %s", ErrStaleTaskToken, wireErr.Message)
 			}
-			return &ServerError{Code: wireErr.Code, Detail: wireErr.Message, Cause: err}
+			return &ServerError{
+				Code:   wireErr.Code,
+				Detail: wireErr.Message,
+				Cause:  err,
+			}
 		case "not_found":
 			if wireErr.Message == "namespace not found" {
 				return fmt.Errorf("client: %w: %s", ErrNamespaceNotFound, wireErr.Message)
@@ -142,16 +146,28 @@ func (c *Client) TranslateError(err error) error {
 		case "resource_exhausted":
 			return fmt.Errorf("client: %w: %s", ErrResourceExhausted, wireErr.Message)
 		default:
-			return &ServerError{Code: wireErr.Code, Detail: wireErr.Message, Cause: err}
+			return &ServerError{
+				Code:   wireErr.Code,
+				Detail: wireErr.Message,
+				Cause:  err,
+			}
 		}
 	}
 	// Context errors keep their identity under ServerError.Unwrap
 	// (section 9.7: context.Canceled/DeadlineExceeded stay
 	// detectable through the wrapper).
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return &ServerError{Code: StatusCanceled, Detail: err.Error(), Cause: err}
+		return &ServerError{
+			Code:   StatusCanceled,
+			Detail: err.Error(),
+			Cause:  err,
+		}
 	}
-	return &ServerError{Code: "unknown", Detail: err.Error(), Cause: err}
+	return &ServerError{
+		Code:   "unknown",
+		Detail: err.Error(),
+		Cause:  err,
+	}
 }
 
 // WorkflowOptions carries one workflow start (section 9).
@@ -213,14 +229,20 @@ func (h *WorkflowHandle) Get(ctx context.Context, out any) error {
 					}
 					if err := json.Unmarshal(raw.Data, &envelope); err == nil && envelope.Result != nil {
 						return h.client.opts.PayloadConverter.FromPayload(
-							converter.Payload{Metadata: raw.Metadata, Data: envelope.Result}, out)
+							converter.Payload{
+								Metadata: raw.Metadata,
+								Data:     envelope.Result,
+							}, out)
 					}
 					return h.client.opts.PayloadConverter.FromPayload(raw, out)
 				}
 			}
 			return nil
 		case "failed":
-			return &ApplicationError{Type: "WorkflowFailed", Message: "workflow execution failed"}
+			return &ApplicationError{
+				Type:    "WorkflowFailed",
+				Message: "workflow execution failed",
+			}
 		case StatusCanceled, "terminated", "timed_out":
 			return &CanceledError{Details: desc.Status}
 		}
@@ -276,13 +298,20 @@ func (c *Client) ExecuteWorkflow(ctx context.Context, opts *WorkflowOptions) (*W
 	if err != nil {
 		return nil, c.TranslateError(err)
 	}
-	return &WorkflowHandle{client: c, id: opts.ID, runID: runID}, nil
+	return &WorkflowHandle{
+		client: c,
+		id:     opts.ID,
+		runID:  runID,
+	}, nil
 }
 
 // Workflow returns a handle for an existing execution by ID (no
 // network I/O; the run ID resolves on first use).
 func (c *Client) Workflow(_ context.Context, workflowID string) *WorkflowHandle {
-	return &WorkflowHandle{client: c, id: workflowID}
+	return &WorkflowHandle{
+		client: c,
+		id:     workflowID,
+	}
 }
 
 // DescribeWorkflow returns the SDK description of one execution.
@@ -300,7 +329,8 @@ func (c *Client) DescribeWorkflow(ctx context.Context, workflowID string) (Workf
 		return WorkflowExecutionDescription{}, c.TranslateError(err)
 	}
 	return WorkflowExecutionDescription{
-		ID: workflowID, Status: status,
+		ID:          workflowID,
+		Status:      status,
 		RawResponse: []byte(status),
 	}, nil
 }
@@ -321,7 +351,10 @@ func (c *Client) GetHistory(ctx context.Context, workflowID string) ([]HistoryEv
 		events = append(events, HistoryEvent{
 			Type:    event.Type,
 			EventID: event.EventID,
-			Data:    converter.Payload{Metadata: event.Metadata, Data: event.Data},
+			Data: converter.Payload{
+				Metadata: event.Metadata,
+				Data:     event.Data,
+			},
 		})
 	}
 	return events, nil

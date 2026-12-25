@@ -25,8 +25,13 @@ func TestConformance_I1I2I7_history(t *testing.T) {
 	runID := uuid.NewV7()
 
 	if _, err := engine.StartWorkflow(ctx, &execution.StartRequest{
-		NamespaceID: nsID, Namespace: nsName, WorkflowID: "hist-wf",
-		WorkflowType: "T", TaskQueue: "q", RunID: runID, Input: []byte("{}"),
+		NamespaceID:  nsID,
+		Namespace:    nsName,
+		WorkflowID:   "hist-wf",
+		WorkflowType: "T",
+		TaskQueue:    "q",
+		RunID:        runID,
+		Input:        []byte("{}"),
 	}); err != nil {
 		t.Fatalf("start: %v", err)
 	}
@@ -34,14 +39,24 @@ func TestConformance_I1I2I7_history(t *testing.T) {
 	for i := int64(3); i <= 5; i++ {
 		payload, _ := json.Marshal(map[string]any{"n": i}, json.Deterministic(true))
 		if err := engine.AppendEvents(ctx, execution.AppendRequest{
-			NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID,
-			Events: []execution.AppendEvent{{EventID: i, Type: "WorkflowTaskStarted", Data: payload}},
+			NamespaceID: nsID,
+			WorkflowID:  "hist-wf",
+			RunID:       runID,
+			Events: []execution.AppendEvent{{
+				EventID: i,
+				Type:    "WorkflowTaskStarted",
+				Data:    payload,
+			}},
 		}); err != nil {
 			t.Fatalf("append %d: %v", i, err)
 		}
 	}
 	hist, err := engine.GetHistory(ctx, execution.HistoryRequest{
-		NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID, FromEventID: 1, Limit: 100,
+		NamespaceID: nsID,
+		WorkflowID:  "hist-wf",
+		RunID:       runID,
+		FromEventID: 1,
+		Limit:       100,
 	})
 	if err != nil {
 		t.Fatalf("history: %v", err)
@@ -58,8 +73,14 @@ func TestConformance_I1I2I7_history(t *testing.T) {
 	{
 		payload, _ := json.Marshal(map[string]any{"n": 99}, json.Deterministic(true))
 		err := engine.AppendEvents(ctx, execution.AppendRequest{
-			NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID,
-			Events: []execution.AppendEvent{{EventID: 99, Type: "WorkflowTaskStarted", Data: payload}},
+			NamespaceID: nsID,
+			WorkflowID:  "hist-wf",
+			RunID:       runID,
+			Events: []execution.AppendEvent{{
+				EventID: 99,
+				Type:    "WorkflowTaskStarted",
+				Data:    payload,
+			}},
 		})
 		if !errors.Is(err, execution.ErrHistoryGap) {
 			t.Errorf("gap append err = %v, want ErrHistoryGap", err)
@@ -67,13 +88,17 @@ func TestConformance_I1I2I7_history(t *testing.T) {
 	}
 	// Rebuild equals persisted mutable state (I2).
 	if err := engine.VerifyMutableState(ctx, execution.VerifyRequest{
-		NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID,
+		NamespaceID: nsID,
+		WorkflowID:  "hist-wf",
+		RunID:       runID,
 	}); err != nil {
 		t.Errorf("verify: %v", err)
 	}
 	// Describe returns dense history length.
 	desc, err := engine.DescribeWorkflow(ctx, execution.DescribeRequest{
-		NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID,
+		NamespaceID: nsID,
+		WorkflowID:  "hist-wf",
+		RunID:       runID,
 	})
 	if err != nil {
 		t.Fatalf("describe: %v", err)
@@ -84,33 +109,54 @@ func TestConformance_I1I2I7_history(t *testing.T) {
 	// Property phase (I1/I2): seeded-random batches keep history
 	// dense, rebuild-equal, and gap appends always rejected.
 	rng := rand.New(rand.NewPCG(42, 0))
-	eventTypes := []string{"WorkflowTaskStarted", "ActivityScheduled", "TimerStarted", "SignalReceived"}
+	eventTypes := []string{
+		"WorkflowTaskStarted",
+		"ActivityScheduled",
+		"TimerStarted",
+		"SignalReceived",
+	}
 	nextID := int64(6)
 	for batch := 0; batch < 25; batch++ {
 		size := 1 + rng.IntN(3)
 		events := make([]execution.AppendEvent, 0, size)
 		for i := 0; i < size; i++ {
-			payload, _ := json.Marshal(map[string]any{"batch": batch, "seq": i}, json.Deterministic(true))
+			payload, _ := json.Marshal(map[string]any{
+				"batch": batch,
+				"seq":   i,
+			}, json.Deterministic(true))
 			events = append(events, execution.AppendEvent{
-				EventID: nextID, Type: eventTypes[rng.IntN(len(eventTypes))], Data: payload,
+				EventID: nextID,
+				Type:    eventTypes[rng.IntN(len(eventTypes))],
+				Data:    payload,
 			})
 			nextID++
 		}
 		if err := engine.AppendEvents(ctx, execution.AppendRequest{
-			NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID, Events: events,
+			NamespaceID: nsID,
+			WorkflowID:  "hist-wf",
+			RunID:       runID,
+			Events:      events,
 		}); err != nil {
 			t.Fatalf("property batch %d append: %v", batch, err)
 		}
 		if err := engine.VerifyMutableState(ctx, execution.VerifyRequest{
-			NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID,
+			NamespaceID: nsID,
+			WorkflowID:  "hist-wf",
+			RunID:       runID,
 		}); err != nil {
 			t.Fatalf("property batch %d verify: %v", batch, err)
 		}
 		if rng.IntN(2) == 0 {
 			payload, _ := json.Marshal(map[string]any{"gap": batch}, json.Deterministic(true))
 			err := engine.AppendEvents(ctx, execution.AppendRequest{
-				NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID,
-				Events: []execution.AppendEvent{{EventID: nextID + 5, Type: "WorkflowTaskStarted", Data: payload}},
+				NamespaceID: nsID,
+				WorkflowID:  "hist-wf",
+				RunID:       runID,
+				Events: []execution.AppendEvent{{
+					EventID: nextID + 5,
+					Type:    "WorkflowTaskStarted",
+					Data:    payload,
+				}},
 			})
 			if !errors.Is(err, execution.ErrHistoryGap) {
 				t.Fatalf("property batch %d: gap err = %v, want ErrHistoryGap", batch, err)
@@ -118,7 +164,11 @@ func TestConformance_I1I2I7_history(t *testing.T) {
 		}
 	}
 	full, err := engine.GetHistory(ctx, execution.HistoryRequest{
-		NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID, FromEventID: 1, Limit: 1000,
+		NamespaceID: nsID,
+		WorkflowID:  "hist-wf",
+		RunID:       runID,
+		FromEventID: 1,
+		Limit:       1000,
 	})
 	if err != nil {
 		t.Fatalf("property history: %v", err)
@@ -134,22 +184,33 @@ func TestConformance_I1I2I7_history(t *testing.T) {
 	// Close then append must fail with the closed sentinel (I7), and
 	// describe reads back closed/completed with the terminal event.
 	if err := engine.CloseExecution(ctx, execution.CloseRequest{
-		NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID, Status: "completed",
+		NamespaceID: nsID,
+		WorkflowID:  "hist-wf",
+		RunID:       runID,
+		Status:      "completed",
 	}); err != nil {
 		t.Fatalf("close: %v", err)
 	}
 	{
 		payload, _ := json.Marshal(map[string]any{"n": nextID}, json.Deterministic(true))
 		err := engine.AppendEvents(ctx, execution.AppendRequest{
-			NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID,
-			Events: []execution.AppendEvent{{EventID: nextID, Type: "WorkflowTaskStarted", Data: payload}},
+			NamespaceID: nsID,
+			WorkflowID:  "hist-wf",
+			RunID:       runID,
+			Events: []execution.AppendEvent{{
+				EventID: nextID,
+				Type:    "WorkflowTaskStarted",
+				Data:    payload,
+			}},
 		})
 		if !errors.Is(err, execution.ErrExecutionClosed) {
 			t.Errorf("append after close err = %v, want ErrExecutionClosed", err)
 		}
 	}
 	closedDesc, err := engine.DescribeWorkflow(ctx, execution.DescribeRequest{
-		NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID,
+		NamespaceID: nsID,
+		WorkflowID:  "hist-wf",
+		RunID:       runID,
 	})
 	if err != nil {
 		t.Fatalf("describe closed: %v", err)
@@ -162,7 +223,9 @@ func TestConformance_I1I2I7_history(t *testing.T) {
 	}
 	// Verify still passes on the closed run (fold includes terminal).
 	if err := engine.VerifyMutableState(ctx, execution.VerifyRequest{
-		NamespaceID: nsID, WorkflowID: "hist-wf", RunID: runID,
+		NamespaceID: nsID,
+		WorkflowID:  "hist-wf",
+		RunID:       runID,
 	}); err != nil {
 		t.Errorf("verify closed: %v", err)
 	}

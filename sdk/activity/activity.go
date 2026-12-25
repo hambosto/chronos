@@ -78,8 +78,12 @@ func NewContext(ctx context.Context, info *AttemptInfo, heartbeat HeartbeatFunc,
 	}
 	derived, cancel := context.WithCancelCause(ctx)
 	return &Context{
-		Context: derived, info: *info, heartbeat: heartbeat, logger: logger,
-		resumeDetails: info.HeartbeatDetails, cancel: cancel,
+		Context:       derived,
+		info:          *info,
+		heartbeat:     heartbeat,
+		logger:        logger,
+		resumeDetails: info.HeartbeatDetails,
+		cancel:        cancel,
 	}
 }
 

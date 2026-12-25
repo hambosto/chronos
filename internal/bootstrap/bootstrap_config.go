@@ -87,7 +87,8 @@ func NewServer(ctx context.Context, cfg *configuration.Config) (*Server, error) 
 		return nil, fmt.Errorf("bootstrap: metrics: %w", err)
 	}
 	dbPool, err := pool.Open(ctx, pool.Options{
-		DSN: cfg.Persistence.DSN, MaxConns: cfg.Persistence.MaxConns,
+		DSN:             cfg.Persistence.DSN,
+		MaxConns:        cfg.Persistence.MaxConns,
 		MinConns:        cfg.Persistence.MinConns,
 		MaxConnLifetime: cfg.Persistence.MaxConnLifetime,
 		MaxConnIdleTime: cfg.Persistence.MaxConnIdleTime,
@@ -145,9 +146,19 @@ func NewServer(ctx context.Context, cfg *configuration.Config) (*Server, error) 
 			gateway.RecoveryInterceptor(logger),
 			gateway.LoggingInterceptor(logger),
 		},
-		Verifier:         VerifierAdapter{Svc: authService},
-		WorkflowHandler:  gateway.WorkflowHandler{Engine: engineService, Admin: adminService, Logger: logger},
-		WorkerHandler:    gateway.WorkerHandler{Worker: WorkerAdapter{Dispatcher: dispatcherService, Engine: engineService}, Admin: adminService},
+		Verifier: VerifierAdapter{Svc: authService},
+		WorkflowHandler: gateway.WorkflowHandler{
+			Engine: engineService,
+			Admin:  adminService,
+			Logger: logger,
+		},
+		WorkerHandler: gateway.WorkerHandler{
+			Worker: WorkerAdapter{
+				Dispatcher: dispatcherService,
+				Engine:     engineService,
+			},
+			Admin: adminService,
+		},
 		NamespaceHandler: gateway.NamespaceHandler{Admin: adminService},
 		AdminHandler:     gateway.AdminHandler{Auth: authService},
 		Ready:            srv.Ready,

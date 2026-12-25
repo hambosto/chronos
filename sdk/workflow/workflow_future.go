@@ -40,8 +40,10 @@ const (
 // category maps to Normal (section 18a.2).
 func NewApplicationError(message, errType string, nonRetryable bool) *ApplicationError {
 	return &ApplicationError{
-		message: message, errType: errType, nonRetryable: nonRetryable,
-		category: ApplicationErrorNormal,
+		message:      message,
+		errType:      errType,
+		nonRetryable: nonRetryable,
+		category:     ApplicationErrorNormal,
 	}
 }
 
@@ -269,8 +271,11 @@ func GoFuture[T any](ctx Context, task func(Context) (T, error)) *Future[T] {
 	parent := scope
 	scope.scope.Spawn(func(inner coroutine.Scope) {
 		result, err := task(&SchedulerScope{
-			scope: inner, now: parent.now, info: parent.info,
-			sched: parent.sched, activityOptions: parent.activityOptions,
+			scope:           inner,
+			now:             parent.now,
+			info:            parent.info,
+			sched:           parent.sched,
+			activityOptions: parent.activityOptions,
 		})
 		settable.ResolveFirst(result, err)
 	})

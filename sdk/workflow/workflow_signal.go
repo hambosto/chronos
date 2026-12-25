@@ -30,7 +30,10 @@ type SignalChannel struct {
 func NewSignalChannel(ctx Context, name string) *SignalChannel {
 	scope, ok := ctx.(*SchedulerScope)
 	if !ok || scope.sched == nil {
-		return &SignalChannel{channel: NewChannel[[]byte](0), name: name}
+		return &SignalChannel{
+			channel: NewChannel[[]byte](0),
+			name:    name,
+		}
 	}
 	sched := scope.sched
 	if existing, found := sched.signalChannels[name]; found {
@@ -47,7 +50,10 @@ func NewSignalChannel(ctx Context, name string) *SignalChannel {
 		channel.buffer = append(channel.buffer, signal.Input)
 	}
 	channel.SetWake(sched.Wake)
-	signal := &SignalChannel{channel: channel, name: name}
+	signal := &SignalChannel{
+		channel: channel,
+		name:    name,
+	}
 	sched.signalChannels[name] = signal
 	return signal
 }

@@ -49,7 +49,9 @@ func TestConformance_N02_apikeys(t *testing.T) {
 	suffix := now.Format("150405.000000")
 
 	readerKey, readerPlain, err := auth.Mint(ctx, authentication.MintRequest{
-		Name: "reader-" + suffix, Role: authentication.RoleReader, Namespaces: []string{"team-a"},
+		Name:       "reader-" + suffix,
+		Role:       authentication.RoleReader,
+		Namespaces: []string{"team-a"},
 	})
 	if err != nil {
 		t.Fatalf("mint reader: %v", err)
@@ -70,21 +72,72 @@ func TestConformance_N02_apikeys(t *testing.T) {
 		keyRole, wantRole string
 		allowed           bool
 	}{
-		{authentication.RoleReader, authentication.RoleReader, true},
-		{authentication.RoleReader, authentication.RoleWriter, false},
-		{authentication.RoleWriter, authentication.RoleReader, true},
-		{authentication.RoleWriter, authentication.RoleWriter, true},
-		{authentication.RoleWriter, authentication.RoleOperator, false},
-		{authentication.RoleOperator, authentication.RoleWriter, true},
-		{authentication.RoleOperator, authentication.RoleAdmin, false},
-		{authentication.RoleAdmin, authentication.RoleOperator, true},
-		{authentication.RoleAdmin, authentication.RoleAdmin, true},
-		{authentication.RoleWorker, authentication.RoleWorker, true},
-		{authentication.RoleWorker, authentication.RoleReader, false},
-		{authentication.RoleReader, authentication.RoleWorker, false},
+		{
+			authentication.RoleReader,
+			authentication.RoleReader,
+			true,
+		},
+		{
+			authentication.RoleReader,
+			authentication.RoleWriter,
+			false,
+		},
+		{
+			authentication.RoleWriter,
+			authentication.RoleReader,
+			true,
+		},
+		{
+			authentication.RoleWriter,
+			authentication.RoleWriter,
+			true,
+		},
+		{
+			authentication.RoleWriter,
+			authentication.RoleOperator,
+			false,
+		},
+		{
+			authentication.RoleOperator,
+			authentication.RoleWriter,
+			true,
+		},
+		{
+			authentication.RoleOperator,
+			authentication.RoleAdmin,
+			false,
+		},
+		{
+			authentication.RoleAdmin,
+			authentication.RoleOperator,
+			true,
+		},
+		{
+			authentication.RoleAdmin,
+			authentication.RoleAdmin,
+			true,
+		},
+		{
+			authentication.RoleWorker,
+			authentication.RoleWorker,
+			true,
+		},
+		{
+			authentication.RoleWorker,
+			authentication.RoleReader,
+			false,
+		},
+		{
+			authentication.RoleReader,
+			authentication.RoleWorker,
+			false,
+		},
 	}
 	for _, tc := range matrix {
-		key := authentication.Key{Role: tc.keyRole, Namespaces: []string{"team-a"}}
+		key := authentication.Key{
+			Role:       tc.keyRole,
+			Namespaces: []string{"team-a"},
+		}
 		if got := key.Allows("team-a", tc.wantRole); got != tc.allowed {
 			t.Errorf("%s allows %s = %v, want %v", tc.keyRole, tc.wantRole, got, tc.allowed)
 		}
@@ -100,7 +153,8 @@ func TestConformance_N02_apikeys(t *testing.T) {
 	}
 	// System key allows every namespace and reports the system role.
 	_, sysPlain, err := auth.Mint(ctx, authentication.MintRequest{
-		Name: "sys-" + suffix, Role: authentication.RoleAdmin,
+		Name:       "sys-" + suffix,
+		Role:       authentication.RoleAdmin,
 		Namespaces: []string{authentication.SystemNamespace},
 	})
 	if err != nil {
@@ -118,8 +172,10 @@ func TestConformance_N02_apikeys(t *testing.T) {
 	}
 	// Expired keys are rejected: negative TTL mints already-expired.
 	_, expiredPlain, err := auth.Mint(ctx, authentication.MintRequest{
-		Name: "expired-" + suffix, Role: authentication.RoleReader,
-		Namespaces: []string{"team-a"}, TTLSeconds: -3600,
+		Name:       "expired-" + suffix,
+		Role:       authentication.RoleReader,
+		Namespaces: []string{"team-a"},
+		TTLSeconds: -3600,
 	})
 	if err != nil {
 		t.Fatalf("mint expired: %v", err)
@@ -139,12 +195,17 @@ func TestConformance_N02_apikeys(t *testing.T) {
 		t.Errorf("bogus err = %v, want ErrInvalidKey", err)
 	}
 	// Invalid role is rejected at mint.
-	if _, _, err := auth.Mint(ctx, authentication.MintRequest{Name: "bad-" + suffix, Role: "superuser"}); !errors.Is(err, authentication.ErrInvalidRole) {
+	if _, _, err := auth.Mint(ctx, authentication.MintRequest{
+		Name: "bad-" + suffix,
+		Role: "superuser",
+	}); !errors.Is(err, authentication.ErrInvalidRole) {
 		t.Errorf("invalid role err = %v, want ErrInvalidRole", err)
 	}
 	// Short caller-supplied plaintext is rejected at mint.
 	if _, _, err := auth.MintWithPlaintext(ctx, authentication.MintPlaintextRequest{
-		Name: "short-" + suffix, Role: authentication.RoleAdmin, Plaintext: "short",
+		Name:      "short-" + suffix,
+		Role:      authentication.RoleAdmin,
+		Plaintext: "short",
 	}); !errors.Is(err, authentication.ErrInvalidKey) {
 		t.Errorf("short plaintext err = %v, want ErrInvalidKey", err)
 	}

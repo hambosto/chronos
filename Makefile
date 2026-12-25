@@ -1,7 +1,7 @@
 # Chronos build targets (PRD sections 19/21). Recipes are single commands
 # so they run identically under GNU make on Windows (cmd) and POSIX shells.
 
-.PHONY: dev generate test conformance timerlatency torture bench lint lint-fix fmt deadcode tools
+.PHONY: dev generate test conformance timerlatency torture bench lint lint-fix fmt explode deadcode tools
 
 dev:
 	docker compose up
@@ -40,6 +40,9 @@ fmt:
 	golangci-lint fmt ./...
 	cd api && golangci-lint fmt ./...
 	cd sdk && golangci-lint fmt ./...
+
+explode:
+	go run scripts/explode.go
 
 deadcode:
 	deadcode -test ./...

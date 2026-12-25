@@ -15,7 +15,9 @@ import (
 // LockExecution locks one execution row for update-effective state changes.
 func (r Repository) LockExecution(ctx context.Context, in execution.Key) (query.Execution, error) {
 	row, err := r.q.LockExecution(ctx, query.LockExecutionParams{
-		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
+		NamespaceID: in.NamespaceID,
+		WorkflowID:  in.WorkflowID,
+		RunID:       in.RunID,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

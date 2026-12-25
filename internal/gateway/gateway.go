@@ -92,11 +92,13 @@ func (k VerifiedKey) HasSystemRole() bool {
 // operator ranks between writer and admin.
 func (k VerifiedKey) Allows(namespace, permission string) bool {
 	rank := map[string]int{
-		"reader": RankRead, ReadPermission: RankRead,
-		"writer": RankWrite, "write": RankWrite,
-		"worker":   RankWorker,
-		"operator": RankOperator,
-		"admin":    RankAdmin,
+		"reader":       RankRead,
+		ReadPermission: RankRead,
+		"writer":       RankWrite,
+		"write":        RankWrite,
+		"worker":       RankWorker,
+		"operator":     RankOperator,
+		"admin":        RankAdmin,
 	}
 	got, isRanked := rank[k.Role]
 	want, wantRanked := rank[permission]

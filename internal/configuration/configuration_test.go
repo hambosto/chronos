@@ -110,13 +110,41 @@ func TestLoadInvalidValues(t *testing.T) {
 		overrides map[string]any
 		name      string
 	}{
-		{name: "unknown role", overrides: map[string]any{ServicesKey: []string{BogusRole}}, want: configuration.ErrInvalidServices},
-		{name: "empty services", overrides: map[string]any{"server.services": []string{}}, want: configuration.ErrInvalidServices},
-		{name: "pool sizes", overrides: map[string]any{"persistence.min_conns": int32(99)}, want: configuration.ErrPoolSizesInvalid},
-		{name: "zero grace", overrides: map[string]any{"server.shutdown_grace": time.Duration(0)}, want: configuration.ErrShutdownGraceRequired},
-		{name: "poll too fast", overrides: map[string]any{"dynamic.poll_interval": time.Second}, want: configuration.ErrDynamicPollTooFast},
-		{name: "page size", overrides: map[string]any{"history.max_page_size": 5000}, want: configuration.ErrHistoryPageSizeInvalid},
-		{name: "bad logging level", overrides: map[string]any{"logging.level": BogusRole}, want: configuration.ErrInvalidLoggingLevel},
+		{
+			name:      "unknown role",
+			overrides: map[string]any{ServicesKey: []string{BogusRole}},
+			want:      configuration.ErrInvalidServices,
+		},
+		{
+			name:      "empty services",
+			overrides: map[string]any{"server.services": []string{}},
+			want:      configuration.ErrInvalidServices,
+		},
+		{
+			name:      "pool sizes",
+			overrides: map[string]any{"persistence.min_conns": int32(99)},
+			want:      configuration.ErrPoolSizesInvalid,
+		},
+		{
+			name:      "zero grace",
+			overrides: map[string]any{"server.shutdown_grace": time.Duration(0)},
+			want:      configuration.ErrShutdownGraceRequired,
+		},
+		{
+			name:      "poll too fast",
+			overrides: map[string]any{"dynamic.poll_interval": time.Second},
+			want:      configuration.ErrDynamicPollTooFast,
+		},
+		{
+			name:      "page size",
+			overrides: map[string]any{"history.max_page_size": 5000},
+			want:      configuration.ErrHistoryPageSizeInvalid,
+		},
+		{
+			name:      "bad logging level",
+			overrides: map[string]any{"logging.level": BogusRole},
+			want:      configuration.ErrInvalidLoggingLevel,
+		},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -176,15 +204,51 @@ func TestValidate(t *testing.T) {
 		mut  func(*configuration.Config)
 		name string
 	}{
-		{name: "missing addr", mut: func(c *configuration.Config) { c.Server.Addr = "" }, want: configuration.ErrServerAddrRequired},
-		{name: "missing dsn", mut: func(c *configuration.Config) { c.Persistence.DSN = "" }, want: configuration.ErrDSNRequired},
-		{name: "unpaired tls", mut: func(c *configuration.Config) { c.TLS.Gateway.CertFile = "cert.pem" }, want: configuration.ErrTLSFilesUnpaired},
-		{name: "client auth without ca", mut: func(c *configuration.Config) { c.TLS.Internode.RequireClientAuth = true }, want: configuration.ErrTLSClientAuthInvalid},
-		{name: "bad archival provider", mut: func(c *configuration.Config) { c.Archival.Provider = BogusRole }, want: configuration.ErrArchivalInvalid},
-		{name: "archival without uri", mut: func(c *configuration.Config) { c.Archival.Provider = "filestore" }, want: configuration.ErrArchivalInvalid},
-		{name: "empty header name", mut: func(c *configuration.Config) { c.Auth.HeaderName = "" }, want: configuration.ErrHeaderNameRequired},
-		{name: "bad cluster increment", mut: func(c *configuration.Config) { c.Cluster.FailoverVersionIncrement = 0 }, want: configuration.ErrClusterInvalid},
-		{name: "bad prometheus framework", mut: func(c *configuration.Config) { c.Metrics.Prometheus.Framework = BogusRole }, want: configuration.ErrInvalidMetrics},
+		{
+			name: "missing addr",
+			mut:  func(c *configuration.Config) { c.Server.Addr = "" },
+			want: configuration.ErrServerAddrRequired,
+		},
+		{
+			name: "missing dsn",
+			mut:  func(c *configuration.Config) { c.Persistence.DSN = "" },
+			want: configuration.ErrDSNRequired,
+		},
+		{
+			name: "unpaired tls",
+			mut:  func(c *configuration.Config) { c.TLS.Gateway.CertFile = "cert.pem" },
+			want: configuration.ErrTLSFilesUnpaired,
+		},
+		{
+			name: "client auth without ca",
+			mut:  func(c *configuration.Config) { c.TLS.Internode.RequireClientAuth = true },
+			want: configuration.ErrTLSClientAuthInvalid,
+		},
+		{
+			name: "bad archival provider",
+			mut:  func(c *configuration.Config) { c.Archival.Provider = BogusRole },
+			want: configuration.ErrArchivalInvalid,
+		},
+		{
+			name: "archival without uri",
+			mut:  func(c *configuration.Config) { c.Archival.Provider = "filestore" },
+			want: configuration.ErrArchivalInvalid,
+		},
+		{
+			name: "empty header name",
+			mut:  func(c *configuration.Config) { c.Auth.HeaderName = "" },
+			want: configuration.ErrHeaderNameRequired,
+		},
+		{
+			name: "bad cluster increment",
+			mut:  func(c *configuration.Config) { c.Cluster.FailoverVersionIncrement = 0 },
+			want: configuration.ErrClusterInvalid,
+		},
+		{
+			name: "bad prometheus framework",
+			mut:  func(c *configuration.Config) { c.Metrics.Prometheus.Framework = BogusRole },
+			want: configuration.ErrInvalidMetrics,
+		},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

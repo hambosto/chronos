@@ -15,7 +15,8 @@ import (
 // LockCurrent locks the current execution row, if one exists.
 func (r Repository) LockCurrent(ctx context.Context, in execution.CurrentKey) (query.CurrentExecution, error) {
 	row, err := r.q.LockCurrentExecution(ctx, query.LockCurrentExecutionParams{
-		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID,
+		NamespaceID: in.NamespaceID,
+		WorkflowID:  in.WorkflowID,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -29,7 +30,8 @@ func (r Repository) LockCurrent(ctx context.Context, in execution.CurrentKey) (q
 // Current resolves the current pointer without locking.
 func (r Repository) Current(ctx context.Context, in execution.CurrentKey) (query.CurrentExecution, error) {
 	row, err := r.q.GetCurrentExecution(ctx, query.GetCurrentExecutionParams{
-		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID,
+		NamespaceID: in.NamespaceID,
+		WorkflowID:  in.WorkflowID,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -46,8 +48,11 @@ func (r Repository) Current(ctx context.Context, in execution.CurrentKey) (query
 // workflow ID even when no current row exists yet.
 func (r Repository) ClaimCurrent(ctx context.Context, in *execution.Current) error {
 	if err := r.q.ClaimCurrentExecution(ctx, query.ClaimCurrentExecutionParams{
-		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID,
-		RunID: in.RunID, State: in.State, Status: in.Status,
+		NamespaceID: in.NamespaceID,
+		WorkflowID:  in.WorkflowID,
+		RunID:       in.RunID,
+		State:       in.State,
+		Status:      in.Status,
 	}); err != nil {
 		return fmt.Errorf("execution: claim current: %w", err)
 	}
@@ -57,7 +62,8 @@ func (r Repository) ClaimCurrent(ctx context.Context, in *execution.Current) err
 // LockClosedExecutions locks retained closed executions for one workflow ID.
 func (r Repository) LockClosedExecutions(ctx context.Context, in execution.WorkflowKey) ([]query.Execution, error) {
 	rows, err := r.q.LockClosedExecutions(ctx, query.LockClosedExecutionsParams{
-		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID,
+		NamespaceID: in.NamespaceID,
+		WorkflowID:  in.WorkflowID,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("execution: lock closed: %w", err)
@@ -68,7 +74,9 @@ func (r Repository) LockClosedExecutions(ctx context.Context, in execution.Workf
 // GetByRequestID returns the execution started by a transport request_id.
 func (r Repository) GetByRequestID(ctx context.Context, in execution.RequestIDKey) (query.Execution, error) {
 	row, err := r.q.GetExecutionByRequestID(ctx, query.GetExecutionByRequestIDParams{
-		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RequestID: []byte(in.RequestID),
+		NamespaceID: in.NamespaceID,
+		WorkflowID:  in.WorkflowID,
+		RequestID:   []byte(in.RequestID),
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -82,23 +90,49 @@ func (r Repository) GetByRequestID(ctx context.Context, in execution.RequestIDKe
 // InsertRow inserts one execution row from the core domain value.
 func (r Repository) InsertRow(ctx context.Context, row *execution.Execution) error {
 	if err := r.q.InsertExecution(ctx, query.InsertExecutionParams{
-		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-		Kind: row.Kind, WorkflowType: row.WorkflowType, TaskQueue: row.TaskQueue,
-		State: row.State, Status: row.Status, Paused: row.Paused, PauseInfo: row.PauseInfo,
-		NextEventID: row.NextEventID, DbVersion: row.DBVersion,
-		ExecutionTimeoutS: row.ExecutionTimeoutS, RunTimeoutS: row.RunTimeoutS,
-		TaskTimeoutS: row.TaskTimeoutS, StartDelayS: row.StartDelayS, RetryPolicy: row.RetryPolicy,
-		Attempt: row.Attempt, Parent: row.Parent, FirstRunID: row.FirstRunID,
-		RolledFromRunID: row.RolledFromRunID, ResetFromRunID: row.ResetFromRunID,
-		Annotations: row.Annotations, IndexedAttributes: row.IndexedAttributes,
-		UserMetadata: row.UserMetadata, ReleaseName: row.ReleaseName, Behavior: row.Behavior,
-		PinnedBuild: row.PinnedBuild, BuildOverride: row.BuildOverride,
-		ActivityID: row.ActivityID, ActivityType: row.ActivityType,
-		AffinityQueue: row.AffinityQueue, AffinityWorker: row.AffinityWorker,
-		SessionBinding: row.SessionBinding, SpeculativeWorkflowTask: row.SpeculativeTask,
-		PriorityKey: row.PriorityKey, VirtualTime: row.VirtualTime, MutableState: row.MutableState,
-		HistoryLength: row.HistoryLength, HistoryBytes: row.HistoryBytes, Version: row.Version,
-		StartTime: row.StartTime, CloseTime: row.CloseTime,
+		NamespaceID:             row.NamespaceID,
+		WorkflowID:              row.WorkflowID,
+		RunID:                   row.RunID,
+		Kind:                    row.Kind,
+		WorkflowType:            row.WorkflowType,
+		TaskQueue:               row.TaskQueue,
+		State:                   row.State,
+		Status:                  row.Status,
+		Paused:                  row.Paused,
+		PauseInfo:               row.PauseInfo,
+		NextEventID:             row.NextEventID,
+		DbVersion:               row.DBVersion,
+		ExecutionTimeoutS:       row.ExecutionTimeoutS,
+		RunTimeoutS:             row.RunTimeoutS,
+		TaskTimeoutS:            row.TaskTimeoutS,
+		StartDelayS:             row.StartDelayS,
+		RetryPolicy:             row.RetryPolicy,
+		Attempt:                 row.Attempt,
+		Parent:                  row.Parent,
+		FirstRunID:              row.FirstRunID,
+		RolledFromRunID:         row.RolledFromRunID,
+		ResetFromRunID:          row.ResetFromRunID,
+		Annotations:             row.Annotations,
+		IndexedAttributes:       row.IndexedAttributes,
+		UserMetadata:            row.UserMetadata,
+		ReleaseName:             row.ReleaseName,
+		Behavior:                row.Behavior,
+		PinnedBuild:             row.PinnedBuild,
+		BuildOverride:           row.BuildOverride,
+		ActivityID:              row.ActivityID,
+		ActivityType:            row.ActivityType,
+		AffinityQueue:           row.AffinityQueue,
+		AffinityWorker:          row.AffinityWorker,
+		SessionBinding:          row.SessionBinding,
+		SpeculativeWorkflowTask: row.SpeculativeTask,
+		PriorityKey:             row.PriorityKey,
+		VirtualTime:             row.VirtualTime,
+		MutableState:            row.MutableState,
+		HistoryLength:           row.HistoryLength,
+		HistoryBytes:            row.HistoryBytes,
+		Version:                 row.Version,
+		StartTime:               row.StartTime,
+		CloseTime:               row.CloseTime,
 	}); err != nil {
 		return fmt.Errorf("execution: insert: %w", err)
 	}
@@ -109,8 +143,11 @@ func (r Repository) InsertRow(ctx context.Context, row *execution.Execution) err
 // via the generated ON CONFLICT upsert).
 func (r Repository) UpsertCurrent(ctx context.Context, in *execution.Current) error {
 	if err := r.q.InsertCurrentExecution(ctx, query.InsertCurrentExecutionParams{
-		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID,
-		RunID: in.RunID, State: in.State, Status: in.Status,
+		NamespaceID: in.NamespaceID,
+		WorkflowID:  in.WorkflowID,
+		RunID:       in.RunID,
+		State:       in.State,
+		Status:      in.Status,
 	}); err != nil {
 		return fmt.Errorf("execution: upsert current: %w", err)
 	}
@@ -120,7 +157,9 @@ func (r Repository) UpsertCurrent(ctx context.Context, in *execution.Current) er
 // Snapshot reads one execution row by key without locking.
 func (r Repository) Snapshot(ctx context.Context, in execution.Key) (query.Execution, error) {
 	row, err := r.q.GetExecution(ctx, query.GetExecutionParams{
-		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
+		NamespaceID: in.NamespaceID,
+		WorkflowID:  in.WorkflowID,
+		RunID:       in.RunID,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

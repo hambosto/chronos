@@ -32,7 +32,9 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, req *BufferReques
 	}
 	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, err := txn.LockExecution(ctx, Key{
-			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
+			NamespaceID: req.NamespaceID,
+			WorkflowID:  req.WorkflowID,
+			RunID:       req.RunID,
 		})
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
@@ -54,7 +56,8 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, req *BufferReques
 			return fmt.Errorf("execution: buffer data: %w", err)
 		}
 		mutable.BufferedEvents = append(mutable.BufferedEvents, BufferedEvent{
-			Type: req.EventType, Data: compacted,
+			Type: req.EventType,
+			Data: compacted,
 		})
 		// The in-flight record's db_version must track the CAS
 		// version or the outstanding token goes stale on the
@@ -70,7 +73,8 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, req *BufferReques
 		}
 		row.MutableState = encoded
 		return txn.UpdateExecution(ctx, &Write{
-			Row: &row, ExpectedDBVersion: previousVersion,
+			Row:               &row,
+			ExpectedDBVersion: previousVersion,
 		})
 	})
 }

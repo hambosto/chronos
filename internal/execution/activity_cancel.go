@@ -67,7 +67,8 @@ func (s *Service) RequestCancelActivityState(
 		// flushes the buffer; the flag folds now so replay
 		// and heartbeats see the request.
 		mutable.BufferedEvents = append(mutable.BufferedEvents, BufferedEvent{
-			Type: EventActivityCancelRequested, Data: data,
+			Type: EventActivityCancelRequested,
+			Data: data,
 		})
 		mutable.WorkflowTask.DBVersion = row.DBVersion
 		encoded, err := mutable.Encode()
@@ -75,7 +76,10 @@ func (s *Service) RequestCancelActivityState(
 			return false, err
 		}
 		row.MutableState = encoded
-		if err := txn.UpdateExecution(ctx, &Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
+		if err := txn.UpdateExecution(ctx, &Write{
+			Row:               row,
+			ExpectedDBVersion: previousVersion,
+		}); err != nil {
 			return false, err
 		}
 		return true, nil
@@ -89,30 +93,48 @@ func (s *Service) RequestCancelActivityState(
 	scheduledID := requestedID + 1
 	batch := []persistence.Event{
 		{
-			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-			EventID: requestedID, Type: EventActivityCancelRequested,
-			Timestamp: now, Data: data,
+			NamespaceID: row.NamespaceID,
+			WorkflowID:  row.WorkflowID,
+			RunID:       row.RunID,
+			EventID:     requestedID,
+			Type:        EventActivityCancelRequested,
+			Timestamp:   now,
+			Data:        data,
 		},
 		{
-			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-			EventID: scheduledID, Type: EventWorkflowTaskScheduled,
-			Timestamp: now, Data: []byte("{}"),
+			NamespaceID: row.NamespaceID,
+			WorkflowID:  row.WorkflowID,
+			RunID:       row.RunID,
+			EventID:     scheduledID,
+			Type:        EventWorkflowTaskScheduled,
+			Timestamp:   now,
+			Data:        []byte("{}"),
 		},
 	}
 	if err := txn.AppendEvents(ctx, batch); err != nil {
 		return false, err
 	}
 	if err := txn.InsertQueueTask(ctx, &QueueTask{
-		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-		WorkflowID: row.WorkflowID, RunID: row.RunID,
-		ScheduledEventID: scheduledID, Attempt: 1,
-		Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+		NamespaceID:      row.NamespaceID,
+		Queue:            row.TaskQueue,
+		Kind:             KindWorkflow,
+		WorkflowID:       row.WorkflowID,
+		RunID:            row.RunID,
+		ScheduledEventID: scheduledID,
+		Attempt:          1,
+		Priority:         DefaultTaskPriority,
+		FairnessWeight:   1,
+		Vtime:            0,
+		VisibleAt:        now,
 	}); err != nil {
 		return false, err
 	}
 	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
-		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-		Event: QueueEventAdd, At: now,
+		NamespaceID: row.NamespaceID,
+		Queue:       row.TaskQueue,
+		Kind:        KindWorkflow,
+		Event:       QueueEventAdd,
+		At:          now,
 	}); err != nil {
 		return false, err
 	}
@@ -125,11 +147,15 @@ func (s *Service) RequestCancelActivityState(
 		return false, err
 	}
 	row.MutableState = encoded
-	if err := txn.UpdateExecution(ctx, &Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
+	if err := txn.UpdateExecution(ctx, &Write{
+		Row:               row,
+		ExpectedDBVersion: previousVersion,
+	}); err != nil {
 		return false, err
 	}
 	if err := s.SyncCatalog(ctx, txn, CatalogKey{
-		NamespaceID: row.NamespaceID, RunID: row.RunID,
+		NamespaceID: row.NamespaceID,
+		RunID:       row.RunID,
 	}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 		return false, err
 	}

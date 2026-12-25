@@ -24,7 +24,10 @@ func TestTimerValidation(t *testing.T) {
 	t.Parallel()
 	svc := execution.New(nil)
 	open := execution.MutableState{Timers: map[string]*execution.TimerState{
-		"1": {ID: "1", ScheduledEventID: 7},
+		"1": {
+			ID:               "1",
+			ScheduledEventID: 7,
+		},
 	}}
 	cases := []struct {
 		name    string
@@ -45,7 +48,10 @@ func TestTimerValidation(t *testing.T) {
 		{
 			name: "start negative duration",
 			run: func() error {
-				return svc.ValidateStartTimer(execution.TimerAttributes{TimerID: "2", StartToFireNs: -1}, &open, map[string]bool{})
+				return svc.ValidateStartTimer(execution.TimerAttributes{
+					TimerID:       "2",
+					StartToFireNs: -1,
+				}, &open, map[string]bool{})
 			},
 			wantErr: BadStartTimerCause,
 		},

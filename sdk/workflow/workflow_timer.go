@@ -46,7 +46,10 @@ func (t *Timer) Cancel() {
 	if err != nil {
 		return
 	}
-	t.sched.commands = append(t.sched.commands, Command{Kind: "CancelTimer", Attrs: attrs})
+	t.sched.commands = append(t.sched.commands, Command{
+		Kind:  "CancelTimer",
+		Attrs: attrs,
+	})
 }
 
 // RecordedTimer is one TimerStarted already present in the
@@ -78,7 +81,11 @@ func NewTimer(ctx Context, duration time.Duration) *Timer {
 	seq := sched.timerSeq
 	sched.timerSeq++
 	timerID := strconv.Itoa(seq + 1)
-	timer := &Timer{future: future, id: timerID, sched: sched}
+	timer := &Timer{
+		future: future,
+		id:     timerID,
+		sched:  sched,
+	}
 	// Recorded-outcome feeding: consume the next recorded
 	// start positionally (section 7.3).
 	if sched.timerIndex < len(sched.recordedTimers) {
@@ -118,7 +125,10 @@ func NewTimer(ctx Context, duration time.Duration) *Timer {
 		settable.ResolveFirst(nil, NewApplicationError("timer attrs encode failed", "PayloadsTooLarge", true))
 		return timer
 	}
-	sched.commands = append(sched.commands, Command{Kind: "StartTimer", Attrs: attrs})
+	sched.commands = append(sched.commands, Command{
+		Kind:  "StartTimer",
+		Attrs: attrs,
+	})
 	return timer
 }
 

@@ -19,7 +19,11 @@ func (s *Service) ValidateScheduleActivity(attrs *ActivityAttributes, mutable *M
 		return fmt.Errorf("execution: %w: BadScheduleActivityAttributes: activity_id, activity_type and task_queue are required", ErrInvalidCommand)
 	}
 	limits := settings.Defaults()
-	for _, id := range []string{attrs.ActivityID, attrs.ActivityType, attrs.TaskQueue} {
+	for _, id := range []string{
+		attrs.ActivityID,
+		attrs.ActivityType,
+		attrs.TaskQueue,
+	} {
 		if verdict := limits.CheckIdentifier(len(id)); verdict.Level == settings.LevelError {
 			return fmt.Errorf("execution: %w: BadScheduleActivityAttributes: %s", ErrInvalidCommand, verdict.Cause)
 		}
