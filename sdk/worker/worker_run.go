@@ -67,7 +67,7 @@ func (w *Worker) Run(ctx context.Context) error {
 		select {
 		case <-runCtx.Done():
 			if ctx.Err() != nil {
-				return ctx.Err()
+				return fmt.Errorf("worker: run: %w", ctx.Err())
 			}
 			return nil
 		case <-w.stop:
@@ -88,7 +88,7 @@ func (w *Worker) Run(ctx context.Context) error {
 				continue
 			}
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-				return err
+				return fmt.Errorf("run: %w", err)
 			}
 			return fmt.Errorf("worker: poll: %w", err)
 		}

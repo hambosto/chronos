@@ -58,32 +58,44 @@ func Recorded[T any](ctx Context, name string, produce func() (T, error)) (T, er
 		return value, nil
 	}
 	value, err := produce()
+	if merr := sched.RecordProducedMarker(key, value, err, "recorded"); merr != nil {
+		return zero, merr
+	}
+	return value, err
+}
+
+// RecordProducedMarker marshals one produced outcome (value or
+// failure) into a marker command and appends it to the scheduler
+// (section 7.3): the shared record tail of Recorded and
+// RecordedRefreshable. Label ("recorded"/"recorded refreshable")
+// names the effect in wrapped marshal errors.
+func (s *Scheduler) RecordProducedMarker(key string, value any, produceErr error, label string) error {
 	attrs := map[string]any{MarkerNameKey: key}
-	if err != nil {
-		failureBytes, merr := json.Marshal(map[string]any{MessageKey: err.Error()}, json.Deterministic(true))
+	if produceErr != nil {
+		failureBytes, merr := json.Marshal(map[string]any{MessageKey: produceErr.Error()}, json.Deterministic(true))
 		if merr != nil {
-			return zero, merr
+			return fmt.Errorf("%s: %w", label, merr)
 		}
 		attrs["failure"] = jsontext.Value(failureBytes)
 		attrs["details"] = jsontext.Value(NullJSON)
 	} else {
 		details, merr := json.Marshal(value, json.Deterministic(true))
 		if merr != nil {
-			return zero, merr
+			return fmt.Errorf("%s: %w", label, merr)
 		}
 		attrs["details"] = jsontext.Value(details)
 		attrs["failure"] = jsontext.Value(NullJSON)
 	}
 	encoded, merr := json.Marshal(attrs, json.Deterministic(true))
 	if merr != nil {
-		return zero, merr
+		return fmt.Errorf("%s: %w", label, merr)
 	}
-	sched.commands = append(sched.commands, Command{
+	s.commands = append(s.commands, Command{
 		Kind:  RecordMarkerKind,
 		Attrs: encoded,
 	})
-	sched.markerSeq++
-	return value, err
+	s.markerSeq++
+	return nil
 }
 
 // RecordedRefreshable runs fn and records its result,
@@ -130,7 +142,7 @@ func RecordedRefreshable[T any](ctx Context, name string, produce func() (T, err
 					}
 					encoded, merr := json.Marshal(attrs, json.Deterministic(true))
 					if merr != nil {
-						return zero, merr
+						return zero, fmt.Errorf("recorded refreshable: %w", merr)
 					}
 					sched.commands = append(sched.commands, Command{
 						Kind:  RecordMarkerKind,
@@ -146,30 +158,8 @@ func RecordedRefreshable[T any](ctx Context, name string, produce func() (T, err
 		}
 	}
 	value, err := produce()
-	attrs := map[string]any{MarkerNameKey: key}
-	if err != nil {
-		failureBytes, merr := json.Marshal(map[string]any{MessageKey: err.Error()}, json.Deterministic(true))
-		if merr != nil {
-			return zero, merr
-		}
-		attrs["failure"] = jsontext.Value(failureBytes)
-		attrs["details"] = jsontext.Value(NullJSON)
-	} else {
-		details, merr := json.Marshal(value, json.Deterministic(true))
-		if merr != nil {
-			return zero, merr
-		}
-		attrs["details"] = jsontext.Value(details)
-		attrs["failure"] = jsontext.Value(NullJSON)
-	}
-	encoded, merr := json.Marshal(attrs, json.Deterministic(true))
-	if merr != nil {
+	if merr := sched.RecordProducedMarker(key, value, err, "recorded refreshable"); merr != nil {
 		return zero, merr
 	}
-	sched.commands = append(sched.commands, Command{
-		Kind:  RecordMarkerKind,
-		Attrs: encoded,
-	})
-	sched.markerSeq++
 	return value, err
 }

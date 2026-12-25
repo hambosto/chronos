@@ -101,7 +101,7 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn Tx, row *Execut
 		Vtime:            0,
 		VisibleAt:        now,
 	}); err != nil {
-		return err
+		return fmt.Errorf("apply unhandled closing: %w", err)
 	}
 	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 		NamespaceID: decoded.NamespaceID,
@@ -110,10 +110,10 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn Tx, row *Execut
 		Event:       QueueEventAdd,
 		At:          now,
 	}); err != nil {
-		return err
+		return fmt.Errorf("apply unhandled closing: %w", err)
 	}
 	if err := txn.AppendEvents(ctx, batch); err != nil {
-		return err
+		return fmt.Errorf("apply unhandled closing: %w", err)
 	}
 	previousVersion := row.DBVersion
 	row.DBVersion++
@@ -137,7 +137,7 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn Tx, row *Execut
 		Row:               row,
 		ExpectedDBVersion: previousVersion,
 	}); err != nil {
-		return err
+		return fmt.Errorf("apply unhandled closing: %w", err)
 	}
 	if err := s.SyncCatalog(ctx, txn, CatalogKey{
 		NamespaceID: decoded.NamespaceID,
@@ -145,7 +145,10 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn Tx, row *Execut
 	}, historyLen, historyBytes, "", nil); err != nil {
 		return err
 	}
-	return txn.NotifyTasks(ctx, row.TaskQueue)
+	if err := txn.NotifyTasks(ctx, row.TaskQueue); err != nil {
+		return fmt.Errorf("execution: notify tasks: %w", err)
+	}
+	return nil
 }
 
 // ScheduleNextTask appends the next WorkflowTaskScheduled and
@@ -211,7 +214,7 @@ func (s *Service) ScheduleNextTask(ctx context.Context, txn Tx, row *Execution, 
 		Vtime:            0,
 		VisibleAt:        now,
 	}); err != nil {
-		return nil, 0, 0, 0, err
+		return nil, 0, 0, 0, fmt.Errorf("schedule next task: %w", err)
 	}
 	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 		NamespaceID: decoded.NamespaceID,
@@ -220,7 +223,7 @@ func (s *Service) ScheduleNextTask(ctx context.Context, txn Tx, row *Execution, 
 		Event:       QueueEventAdd,
 		At:          now,
 	}); err != nil {
-		return nil, 0, 0, 0, err
+		return nil, 0, 0, 0, fmt.Errorf("schedule next task: %w", err)
 	}
 	return batch, nextID, historyLen, historyBytes, nil
 }
@@ -241,7 +244,7 @@ func (s *Service) ResolveAfterComplete(ctx context.Context, txn Tx, _ *Execution
 		RunID:       decoded.RunID,
 	}
 	if err := txn.DeleteQueueTasksForRun(ctx, key); err != nil {
-		return err
+		return fmt.Errorf("resolve after complete: %w", err)
 	}
 	current, err := txn.LockCurrent(ctx, CurrentKey{
 		NamespaceID: decoded.NamespaceID,
@@ -258,7 +261,7 @@ func (s *Service) ResolveAfterComplete(ctx context.Context, txn Tx, _ *Execution
 			State:       StateClosed,
 			Status:      closeStatus,
 		}); err != nil {
-			return err
+			return fmt.Errorf("resolve after complete: %w", err)
 		}
 	}
 	for updateID := range mutable.AcceptedUpdates {

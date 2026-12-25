@@ -46,13 +46,13 @@ func (r Repository) Current(ctx context.Context, in execution.CurrentKey) (query
 // (ON CONFLICT DO NOTHING): the insert waits on a concurrent winner's
 // transaction, so the following LockCurrent serializes starts per
 // workflow ID even when no current row exists yet.
-func (r Repository) ClaimCurrent(ctx context.Context, in *execution.Current) error {
+func (r Repository) ClaimCurrent(ctx context.Context, current *execution.Current) error {
 	if err := r.q.ClaimCurrentExecution(ctx, query.ClaimCurrentExecutionParams{
-		NamespaceID: in.NamespaceID,
-		WorkflowID:  in.WorkflowID,
-		RunID:       in.RunID,
-		State:       in.State,
-		Status:      in.Status,
+		NamespaceID: current.NamespaceID,
+		WorkflowID:  current.WorkflowID,
+		RunID:       current.RunID,
+		State:       current.State,
+		Status:      current.Status,
 	}); err != nil {
 		return fmt.Errorf("execution: claim current: %w", err)
 	}
@@ -141,13 +141,13 @@ func (r Repository) InsertRow(ctx context.Context, row *execution.Execution) err
 
 // UpsertCurrent points current_executions at runID (insert or replace
 // via the generated ON CONFLICT upsert).
-func (r Repository) UpsertCurrent(ctx context.Context, in *execution.Current) error {
+func (r Repository) UpsertCurrent(ctx context.Context, current *execution.Current) error {
 	if err := r.q.InsertCurrentExecution(ctx, query.InsertCurrentExecutionParams{
-		NamespaceID: in.NamespaceID,
-		WorkflowID:  in.WorkflowID,
-		RunID:       in.RunID,
-		State:       in.State,
-		Status:      in.Status,
+		NamespaceID: current.NamespaceID,
+		WorkflowID:  current.WorkflowID,
+		RunID:       current.RunID,
+		State:       current.State,
+		Status:      current.Status,
 	}); err != nil {
 		return fmt.Errorf("execution: upsert current: %w", err)
 	}

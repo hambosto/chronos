@@ -33,5 +33,8 @@ func (s *Service) SyncCatalog(ctx context.Context, txn Tx, key CatalogKey, histo
 		catalog.Status = closeStatus
 		catalog.CloseTime = closeTime
 	}
-	return txn.UpdateCatalog(ctx, &catalog)
+	if err := txn.UpdateCatalog(ctx, &catalog); err != nil {
+		return fmt.Errorf("execution: update catalog: %w", err)
+	}
+	return nil
 }

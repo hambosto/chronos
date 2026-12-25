@@ -38,7 +38,7 @@ func (s *Service) CompleteActivity(ctx context.Context, req ActivityCompleteRequ
 	if err != nil {
 		return err
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, act, mutable, key, err := s.LockedActivity(ctx, txn, decoded)
 		if err != nil {
 			return err
@@ -48,7 +48,10 @@ func (s *Service) CompleteActivity(ctx context.Context, req ActivityCompleteRequ
 			result = []byte("null")
 		}
 		return s.AppendActivityTerminal(ctx, txn, &row, &mutable, act, key, EventActivityCompleted, jsontext.Value(result), "", "")
-	})
+	}); err != nil {
+		return fmt.Errorf("complete activity: %w", err)
+	}
+	return nil
 }
 
 // FailActivity resolves one activity failure through the
@@ -62,7 +65,7 @@ func (s *Service) FailActivity(ctx context.Context, req ActivityFailRequest) err
 	if err != nil {
 		return err
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, act, mutable, key, err := s.LockedActivity(ctx, txn, decoded)
 		if err != nil {
 			return err
@@ -83,7 +86,10 @@ func (s *Service) FailActivity(ctx context.Context, req ActivityFailRequest) err
 		}
 		_, resolveErr := s.ResolveActivityFailure(ctx, txn, &row, &mutable, act, key, jsontext.Value(failure), failureType, "")
 		return resolveErr
-	})
+	}); err != nil {
+		return fmt.Errorf("fail activity: %w", err)
+	}
+	return nil
 }
 
 // LockedActivity locks the execution for one activity token and
@@ -205,13 +211,16 @@ func (s *Service) AppendActivityTerminal(
 			return err
 		}
 		row.MutableState = encoded
-		return txn.UpdateExecution(ctx, &Write{
+		if err := txn.UpdateExecution(ctx, &Write{
 			Row:               row,
 			ExpectedDBVersion: previousVersion,
-		})
+		}); err != nil {
+			return fmt.Errorf("append activity terminal: %w", err)
+		}
+		return nil
 	}
 	if err := txn.AppendEvents(ctx, events); err != nil {
-		return err
+		return fmt.Errorf("append activity terminal: %w", err)
 	}
 	for i := range events {
 		mutable.AppendEventRef(events[i].EventID, events[i].Type)
@@ -228,7 +237,7 @@ func (s *Service) AppendActivityTerminal(
 		Timestamp:   now,
 		Data:        []byte("{}"),
 	}}); err != nil {
-		return err
+		return fmt.Errorf("append activity terminal: %w", err)
 	}
 	mutable.AppendEventRef(workflowScheduledID, EventWorkflowTaskScheduled)
 	row.HistoryLength++
@@ -247,7 +256,7 @@ func (s *Service) AppendActivityTerminal(
 		Vtime:            0,
 		VisibleAt:        now,
 	}); err != nil {
-		return err
+		return fmt.Errorf("append activity terminal: %w", err)
 	}
 	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 		NamespaceID: row.NamespaceID,
@@ -256,7 +265,7 @@ func (s *Service) AppendActivityTerminal(
 		Event:       QueueEventAdd,
 		At:          now,
 	}); err != nil {
-		return err
+		return fmt.Errorf("append activity terminal: %w", err)
 	}
 	encoded, err := mutable.Encode()
 	if err != nil {
@@ -268,7 +277,7 @@ func (s *Service) AppendActivityTerminal(
 		Row:               row,
 		ExpectedDBVersion: previousVersion,
 	}); err != nil {
-		return err
+		return fmt.Errorf("append activity terminal: %w", err)
 	}
 	if err := s.SyncCatalog(ctx, txn, CatalogKey{
 		NamespaceID: row.NamespaceID,
@@ -276,5 +285,8 @@ func (s *Service) AppendActivityTerminal(
 	}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 		return err
 	}
-	return txn.NotifyTasks(ctx, row.TaskQueue)
+	if err := txn.NotifyTasks(ctx, row.TaskQueue); err != nil {
+		return fmt.Errorf("execution: notify tasks: %w", err)
+	}
+	return nil
 }

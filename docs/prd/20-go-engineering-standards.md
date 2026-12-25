@@ -95,7 +95,7 @@ The enforced configuration is normative text in this chapter: the implementation
 | `revive` | Exported naming/comments, receivers, unused parameters, initialisms | `confidence: 0` (full default ruleset, every finding reported) |
 | `gocritic` | Diagnostic/style/performance bug patterns beyond staticcheck; `hugeParam` is the pointer rule: every ≥80-byte param/receiver is a pointer (DECISIONS §84) | `enabled-tags: [diagnostic, experimental, opinionated, performance, style]` |
 | `gosec` | Security audit (crypto, SQL, perms, weak rand, conversions) | `confidence: low`, `severity: low`, no exclusions — G101/G401/G115 all report; G115 is never suppressed (fix via `safecast.Convert[T]`, §18.2) |
-| `wrapcheck` | Errors crossing package/interface boundaries are wrapped with context + `%w` | default |
+| `wrapcheck` | Errors crossing package/interface boundaries are wrapped with context + `%w` (single format literal, DECISIONS §86) | `extra-ignore-sigs` extends defaults: `.NewError(`, `.Errorf(`, `.ListenAndServe(` |
 | `err113` | Errors are package-level sentinels, wrapped with `%w` at call sites | default |
 | `exhaustruct_v5` | Composite literals set every field explicitly on enforced types (explicit mode, DECISIONS §85) | `explicit-mode: true`; `enforce-patterns` = own-package `*Request` DTOs + `configuration.Options`/`ServerConfig`; `optional-patterns` for carrier fields (`persistence.Event`, `settings.Verdict`); field-level `//exhaustruct:optional` directives mark genuinely-defaultable fields — stdlib/third-party/proto structs are out of scope, never dummy-filled |
 | `goconst` | Repeated literals become named constants | `min-len: 3`, `min-occurrences: 2` |
@@ -129,6 +129,11 @@ linters:
   settings:
     govet: { enable-all: true, disable: [shadow] }
     gomoddirectives: { replace-local: true }
+    wrapcheck: # extra-ignore-sigs EXTENDS built-in defaults; never replace them (§86)
+      extra-ignore-sigs:
+        - '.NewError(' # connect.NewError constructs the transport error at the gateway boundary
+        - '.Errorf(' # connect.Errorf constructs the transport error at the gateway boundary
+        - '.ListenAndServe(' # http.Server.ListenAndServe returns its sentinel directly (checked by callers)
     tagliatelle:
       case:
         rules: { json: snake, yaml: snake }

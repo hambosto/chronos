@@ -246,7 +246,7 @@ func (s *Service) Store(ctx context.Context, req *MintPlaintextRequest) (Key, er
 		})
 	})
 	if err != nil {
-		return Key{}, err
+		return Key{}, fmt.Errorf("authentication: store key: %w", err)
 	}
 	return Key{
 		ID:         newID,
@@ -279,7 +279,7 @@ func (s *Service) Verify(ctx context.Context, plaintext string) (Key, error) {
 	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, err := txn.KeyByHash(ctx, hash)
 		if err != nil {
-			return err
+			return fmt.Errorf("authentication: key by hash: %w", err)
 		}
 		if row.RevokedAt != nil {
 			return ErrKeyRevoked
@@ -302,7 +302,7 @@ func (s *Service) Verify(ctx context.Context, plaintext string) (Key, error) {
 		return nil
 	})
 	if err != nil {
-		return Key{}, err
+		return Key{}, fmt.Errorf("authentication: verify key: %w", err)
 	}
 	return out, nil
 }
@@ -312,9 +312,13 @@ func (s *Service) Revoke(ctx context.Context, name string) error {
 	if ctx == nil {
 		return ErrNilContext
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
 		return tx.RevokeKey(ctx, name, tx.Now())
 	})
+	if err != nil {
+		return fmt.Errorf("authentication: revoke key: %w", err)
+	}
+	return nil
 }
 
 // List returns key metadata (never hashes or plaintexts).
@@ -326,24 +330,24 @@ func (s *Service) List(ctx context.Context) ([]Key, error) {
 	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
 		rows, err := tx.Keys(ctx, ListKeysLimit)
 		if err != nil {
-			return err
+			return fmt.Errorf("authentication: list keys: %w", err)
 		}
 		out = make([]Key, 0, len(rows))
-		for i := range rows {
+		for idx := range rows {
 			out = append(out, Key{
-				ID:         rows[i].ID,
-				Name:       rows[i].Name,
-				Role:       rows[i].Role,
-				Namespaces: rows[i].Namespaces,
-				Prefix:     rows[i].Prefix,
-				ExpiresAt:  rows[i].ExpiresAt,
-				Revoked:    rows[i].RevokedAt != nil,
+				ID:         rows[idx].ID,
+				Name:       rows[idx].Name,
+				Role:       rows[idx].Role,
+				Namespaces: rows[idx].Namespaces,
+				Prefix:     rows[idx].Prefix,
+				ExpiresAt:  rows[idx].ExpiresAt,
+				Revoked:    rows[idx].RevokedAt != nil,
 			})
 		}
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("authentication: list keys: %w", err)
 	}
 	return out, nil
 }

@@ -55,7 +55,7 @@ func (s *Service) RecordHeartbeat(ctx context.Context, req HeartbeatRequest) (He
 		return err
 	})
 	if err != nil {
-		return HeartbeatResponse{}, err
+		return HeartbeatResponse{}, fmt.Errorf("record heartbeat: %w", err)
 	}
 	return response, nil
 }
@@ -105,7 +105,7 @@ func (s *Service) RecordHeartbeatByID(ctx context.Context, req HeartbeatByIDRequ
 		return err
 	})
 	if err != nil {
-		return HeartbeatResponse{}, err
+		return HeartbeatResponse{}, fmt.Errorf("record heartbeat by id: %w", err)
 	}
 	return response, nil
 }
@@ -146,7 +146,7 @@ func (s *Service) ApplyHeartbeat(
 			Version:     act.HeartbeatCount,
 			Payload:     act.TimerPayload(),
 		}); err != nil {
-			return HeartbeatResponse{}, err
+			return HeartbeatResponse{}, fmt.Errorf("apply heartbeat: %w", err)
 		}
 	}
 	encoded, err := mutable.Encode()
@@ -160,7 +160,7 @@ func (s *Service) ApplyHeartbeat(
 		Row:               row,
 		ExpectedDBVersion: previousVersion,
 	}); err != nil {
-		return HeartbeatResponse{}, err
+		return HeartbeatResponse{}, fmt.Errorf("apply heartbeat: %w", err)
 	}
 	return HeartbeatResponse{
 		CancelRequested: act.CancelRequested,

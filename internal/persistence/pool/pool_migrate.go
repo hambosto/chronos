@@ -30,21 +30,21 @@ func (p *Pool) Migrate(ctx context.Context) (version uint, dirty bool, err error
 	source, err := iofs.New(migrations.FS, ".")
 	if err != nil {
 		if closeErr := sqldb.Close(); closeErr != nil {
-			return 0, false, closeErr
+			return 0, false, fmt.Errorf("migrate: %w", closeErr)
 		}
 		return 0, false, fmt.Errorf("%w: embed source: %w", ErrMigrationFailed, err)
 	}
 	driver, err := pgx.WithInstance(sqldb, &pgx.Config{})
 	if err != nil {
 		if closeErr := sqldb.Close(); closeErr != nil {
-			return 0, false, closeErr
+			return 0, false, fmt.Errorf("migrate: %w", closeErr)
 		}
 		return 0, false, fmt.Errorf("%w: driver: %w", ErrMigrationFailed, err)
 	}
 	migrator, err := migrate.NewWithInstance("iofs", source, "pgx/v5", driver)
 	if err != nil {
 		if closeErr := sqldb.Close(); closeErr != nil {
-			return 0, false, closeErr
+			return 0, false, fmt.Errorf("migrate: %w", closeErr)
 		}
 		return 0, false, fmt.Errorf("%w: new runner: %w", ErrMigrationFailed, err)
 	}

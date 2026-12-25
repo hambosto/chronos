@@ -42,7 +42,7 @@ func (s *Service) CompleteActivityByID(ctx context.Context, req *ActivityComplet
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, act, mutable, actKey, err := s.LockedActivityByID(ctx, txn, req.NamespaceID, req.WorkflowID, req.ActivityID, req.RunID)
 		if err != nil {
 			return err
@@ -52,7 +52,10 @@ func (s *Service) CompleteActivityByID(ctx context.Context, req *ActivityComplet
 			result = []byte("null")
 		}
 		return s.AppendActivityTerminal(ctx, txn, &row, &mutable, act, actKey, EventActivityCompleted, jsontext.Value(result), "", "")
-	})
+	}); err != nil {
+		return fmt.Errorf("complete activity by id: %w", err)
+	}
+	return nil
 }
 
 // FailActivityByID fails one open activity addressed by
@@ -61,7 +64,7 @@ func (s *Service) FailActivityByID(ctx context.Context, req *ActivityFailByIDReq
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, act, mutable, actKey, err := s.LockedActivityByID(ctx, txn, req.NamespaceID, req.WorkflowID, req.ActivityID, req.RunID)
 		if err != nil {
 			return err
@@ -82,7 +85,10 @@ func (s *Service) FailActivityByID(ctx context.Context, req *ActivityFailByIDReq
 		}
 		_, resolveErr := s.ResolveActivityFailure(ctx, txn, &row, &mutable, act, actKey, jsontext.Value(failure), failureType, "")
 		return resolveErr
-	})
+	}); err != nil {
+		return fmt.Errorf("fail activity by id: %w", err)
+	}
+	return nil
 }
 
 // LockedActivityByID locks the execution for one by-ID

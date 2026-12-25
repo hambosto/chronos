@@ -44,7 +44,7 @@ func (r Repositories) InsertNamespace(ctx context.Context, req *administration.I
 		if errors.Is(err, namespace.ErrNameTaken) {
 			return administration.ErrNamespaceExists
 		}
-		return err
+		return fmt.Errorf("insert namespace: %w", err)
 	}
 	return nil
 }
@@ -68,7 +68,7 @@ func (r Repositories) NamespaceByName(ctx context.Context, name string) (adminis
 func (r Repositories) ListNamespaces(ctx context.Context, in administration.ListNamespacesQuery) ([]administration.Namespace, error) {
 	rows, err := r.Namespaces.List(ctx, in.Prefix, in.Offset, in.Limit)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list namespaces: %w", err)
 	}
 	out := make([]administration.Namespace, 0, len(rows))
 	for i := range rows {
@@ -100,7 +100,7 @@ func (r Repositories) UpdateNamespace(ctx context.Context, req *administration.N
 		if errors.Is(err, persistence.ErrNoRows) {
 			return administration.ErrNamespaceNotFound
 		}
-		return err
+		return fmt.Errorf("update namespace: %w", err)
 	}
 	return nil
 }

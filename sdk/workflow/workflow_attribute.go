@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"encoding/json/v2"
+	"fmt"
 )
 
 // UpsertAnnotations merges annotations into the workflow's
@@ -15,7 +16,7 @@ func UpsertAnnotations(ctx Context, annotations map[string]string) error {
 	}
 	encoded, err := json.Marshal(map[string]any{"annotations": annotations}, json.Deterministic(true))
 	if err != nil {
-		return err
+		return fmt.Errorf("upsert annotations: %w", err)
 	}
 	scope.sched.commands = append(scope.sched.commands, Command{
 		Kind:  "ModifyAnnotations",
@@ -35,7 +36,7 @@ func UpsertIndexedAttributes(ctx Context, attributes map[string]any) error {
 	}
 	encoded, err := json.Marshal(map[string]any{"indexed_attributes": attributes}, json.Deterministic(true))
 	if err != nil {
-		return err
+		return fmt.Errorf("upsert indexed attributes: %w", err)
 	}
 	scope.sched.commands = append(scope.sched.commands, Command{
 		Kind:  "UpsertIndexedAttributes",

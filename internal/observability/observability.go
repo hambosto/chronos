@@ -6,6 +6,7 @@ package observability
 
 import (
 	"errors"
+	"fmt"
 	"runtime/debug"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -42,7 +43,11 @@ func NewLogger(level, outputFile string) (*zap.Logger, error) {
 		cfg.OutputPaths = []string{outputFile}
 		cfg.ErrorOutputPaths = []string{outputFile}
 	}
-	return cfg.Build()
+	logger, err := cfg.Build()
+	if err != nil {
+		return nil, fmt.Errorf("observability: build logger: %w", err)
+	}
+	return logger, nil
 }
 
 // NewRegistry builds the one custom Prometheus registry (never the
@@ -61,7 +66,7 @@ func RegisterBuildInfo(reg *prometheus.Registry) error {
 	}, []string{"revision"})
 	if err := reg.Register(buildInfo); err != nil {
 		if _, ok := errors.AsType[prometheus.AlreadyRegisteredError](err); !ok {
-			return err
+			return fmt.Errorf("register build info: %w", err)
 		}
 		// Already registered on this registry: the label is already set.
 		return nil

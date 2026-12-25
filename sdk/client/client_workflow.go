@@ -45,7 +45,7 @@ func (c *Client) SignalWorkflow(ctx context.Context, workflowID, name string, in
 	}
 	payload, err := c.opts.PayloadConverter.ToPayload(input)
 	if err != nil {
-		return err
+		return fmt.Errorf("signal workflow: %w", err)
 	}
 	return c.TranslateError(c.wire.SignalWorkflow(callCtx, &wire.SignalRequest{
 		Namespace:                c.opts.Namespace,
@@ -100,7 +100,7 @@ func (c *Client) UpdateWorkflow(ctx context.Context, workflowID, name string, in
 	}
 	payload, err := c.opts.PayloadConverter.ToPayload(input)
 	if err != nil {
-		return UpdateResponse{}, err
+		return UpdateResponse{}, fmt.Errorf("update workflow: %w", err)
 	}
 	resp, err := c.wire.UpdateWorkflow(callCtx, &wire.UpdateRequest{
 		Namespace:     c.opts.Namespace,
@@ -189,7 +189,7 @@ func (c *Client) QueryWorkflow(
 	}
 	payload, err := c.opts.PayloadConverter.ToPayload(input)
 	if err != nil {
-		return err
+		return fmt.Errorf("query workflow: %w", err)
 	}
 	metadata, data, err := c.wire.QueryWorkflow(callCtx, c.opts.Namespace, workflowID, "", queryType, payload.Metadata, payload.Data)
 	if err != nil {
@@ -198,10 +198,13 @@ func (c *Client) QueryWorkflow(
 	if out == nil {
 		return nil
 	}
-	return c.opts.PayloadConverter.FromPayload(converter.Payload{
+	if err := c.opts.PayloadConverter.FromPayload(converter.Payload{
 		Metadata: metadata,
 		Data:     data,
-	}, out)
+	}, out); err != nil {
+		return fmt.Errorf("query workflow: %w", err)
+	}
+	return nil
 }
 
 // QueryWorkflow runs one query through this handle (the
@@ -249,11 +252,11 @@ func (c *Client) SignalOrStartWorkflow(ctx context.Context, opts *SignalOrStartO
 		startInput, err = c.opts.PayloadConverter.ToPayload(opts.Args)
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("signal or start workflow: %w", err)
 	}
 	signalInput, err := c.opts.PayloadConverter.ToPayload(opts.SignalInput)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("signal or start workflow: %w", err)
 	}
 	runID, err := c.wire.SignalOrStartWorkflow(callCtx, &wire.SignalOrStartRequest{
 		Namespace:                c.opts.Namespace,

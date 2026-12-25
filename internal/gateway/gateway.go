@@ -58,7 +58,7 @@ type HealthHandler struct {
 // CodeNotFound (mirrors the grpchealth contract).
 func (h HealthHandler) Check(_ context.Context, req *chronos.CheckRequest) (*chronos.CheckResponse, error) {
 	if req.GetService() != "" && req.GetService() != chronosconnect.HealthServiceName {
-		return nil, connect.NewError(connect.CodeNotFound, "unknown service")
+		return nil, fmt.Errorf("check: %w", connect.NewError(connect.CodeNotFound, "unknown service"))
 	}
 	if h.Ready != nil && !h.Ready() {
 		return &chronos.CheckResponse{Status: ServingNotReady}, nil

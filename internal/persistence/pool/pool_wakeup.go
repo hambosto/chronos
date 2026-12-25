@@ -116,7 +116,7 @@ func (w *Wakeup) Wait(ctx context.Context) error {
 	case <-signal:
 		return nil
 	case <-ctx.Done():
-		return ctx.Err()
+		return fmt.Errorf("pool: wakeup wait: %w", ctx.Err())
 	}
 }
 

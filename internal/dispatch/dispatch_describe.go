@@ -2,6 +2,7 @@ package dispatch
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/hambosto/chronos/internal/execution"
 	"github.com/hambosto/chronos/internal/persistence"
@@ -19,5 +20,9 @@ func (s *Service) DescribeTaskQueue(ctx context.Context, in DescribeRequest) (ex
 	if ctx == nil {
 		return execution.QueueDescription{}, persistence.ErrNilContext
 	}
-	return s.stats.DescribeTaskQueue(ctx, in)
+	desc, err := s.stats.DescribeTaskQueue(ctx, in)
+	if err != nil {
+		return execution.QueueDescription{}, fmt.Errorf("dispatch: describe task queue: %w", err)
+	}
+	return desc, nil
 }

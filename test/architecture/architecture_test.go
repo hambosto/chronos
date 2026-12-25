@@ -1,6 +1,7 @@
 package architecture_test
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -288,7 +289,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 			}
 			rel, relErr := filepath.Rel(root, path)
 			if relErr != nil {
-				return relErr
+				return fmt.Errorf("test architecture boundaries: %w", relErr)
 			}
 			rel = filepath.ToSlash(rel)
 			if rel == "." {
@@ -296,7 +297,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 			}
 			entries, readErr := os.ReadDir(path)
 			if readErr != nil {
-				return readErr
+				return fmt.Errorf("test architecture boundaries: %w", readErr)
 			}
 			var files []string
 			for _, entry := range entries {
@@ -380,35 +381,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 					t.Errorf("%s: unexported method %q (section 18.2: inline or make it exported public API)", fileName, decl.Name.Name)
 				}
 			}
-			ast.Inspect(parsedFile, func(node ast.Node) bool {
-				assign, ok := node.(*ast.AssignStmt)
-				if !ok {
-					return true
-				}
-				for _, expr := range assign.Rhs {
-					if _, isFunc := expr.(*ast.FuncLit); isFunc {
-						t.Errorf("%s: assigned helper closure (section 18.2: inline, owning-type method, or documented public API)", fileName)
-					}
-				}
-				// Blank-assignment scan (section 22, DECISIONS):
-				// a statement `_ = x` discarding a plain value
-				// to silence the compiler is banned — delete or
-				// wire the value instead. Sanctioned shapes
-				// (never flagged): discarding a call result
-				// (`_ = p.Close()`, `_ = tx.Rollback(...)`, which
-				// carries a //nolint:errcheck justification) and
-				// the map-presence / multi-return idiom
-				// (`_, ok := m[k]`, `_, err := fileName()`) where the
-				// blank is one LHS of several.
-				if len(assign.Lhs) == 1 {
-					if ident, isIdent := assign.Lhs[0].(*ast.Ident); isIdent && ident.Name == "_" {
-						if _, isCall := assign.Rhs[0].(*ast.CallExpr); !isCall {
-							t.Errorf("%s: blank assignment `_ = ...` discards a value (section 22: delete or wire the value, never silence the compiler)", fileName)
-						}
-					}
-				}
-				return true
-			})
+			CheckAssignmentClosures(t, parsedFile, fileName)
 			if strings.HasSuffix(fileName, "_test.go") {
 				continue
 			}
@@ -527,25 +500,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 				t.Errorf("%s: unexported method %q (section 18.2: inline or make it exported public API)", path, decl.Name.Name)
 			}
 		}
-		ast.Inspect(parsedFile, func(node ast.Node) bool {
-			assign, ok := node.(*ast.AssignStmt)
-			if !ok {
-				return true
-			}
-			for _, expr := range assign.Rhs {
-				if _, isFunc := expr.(*ast.FuncLit); isFunc {
-					t.Errorf("%s: assigned helper closure (section 18.2: inline, owning-type method, or documented public API)", path)
-				}
-			}
-			if len(assign.Lhs) == 1 {
-				if ident, isIdent := assign.Lhs[0].(*ast.Ident); isIdent && ident.Name == "_" {
-					if _, isCall := assign.Rhs[0].(*ast.CallExpr); !isCall {
-						t.Errorf("%s: blank assignment `_ = ...` discards a value (section 22: delete or wire the value, never silence the compiler)", path)
-					}
-				}
-			}
-			return true
-		})
+		CheckAssignmentClosures(t, parsedFile, path)
 		rel, relErr := filepath.Rel(root, path)
 		if relErr != nil {
 			t.Fatalf("rel %s: %v", path, relErr)
@@ -578,4 +533,36 @@ func TestArchitectureBoundaries(t *testing.T) {
 	if !strings.Contains(string(gitignore), "go.work") {
 		t.Error(".gitignore must contain go.work (local-dev only, never committed)")
 	}
+}
+
+// CheckAssignmentClosures scans one parsed file for assigned helper
+// closures (section 18.2: inline, owning-type method, or documented
+// public API) and blank assignments discarding a plain value
+// (section 22, DECISIONS: delete or wire the value, never silence
+// the compiler). Sanctioned blank shapes (never flagged):
+// discarding a call result (`_ = p.Close()`, `_ = tx.Rollback(...)`,
+// which carries a //nolint:errcheck justification) and the
+// map-presence / multi-return idiom (`_, ok := m[k]`,
+// `_, err := fileName()`) where the blank is one LHS of several.
+func CheckAssignmentClosures(t *testing.T, parsedFile *ast.File, fileName string) {
+	t.Helper()
+	ast.Inspect(parsedFile, func(node ast.Node) bool {
+		assign, ok := node.(*ast.AssignStmt)
+		if !ok {
+			return true
+		}
+		for _, expr := range assign.Rhs {
+			if _, isFunc := expr.(*ast.FuncLit); isFunc {
+				t.Errorf("%s: assigned helper closure (section 18.2: inline, owning-type method, or documented public API)", fileName)
+			}
+		}
+		if len(assign.Lhs) == 1 {
+			if ident, isIdent := assign.Lhs[0].(*ast.Ident); isIdent && ident.Name == "_" {
+				if _, isCall := assign.Rhs[0].(*ast.CallExpr); !isCall {
+					t.Errorf("%s: blank assignment `_ = ...` discards a value (section 22: delete or wire the value, never silence the compiler)", fileName)
+				}
+			}
+		}
+		return true
+	})
 }

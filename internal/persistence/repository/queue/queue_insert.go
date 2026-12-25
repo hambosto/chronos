@@ -45,17 +45,17 @@ func (r Repository) DeleteForRun(ctx context.Context, in execution.Key) error {
 }
 
 // InsertTimerRow inserts one timer task from the core domain value.
-func (r Repository) InsertTimerRow(ctx context.Context, in *execution.Timer) error {
+func (r Repository) InsertTimerRow(ctx context.Context, timer *execution.Timer) error {
 	if err := r.q.InsertTimerTask(ctx, query.InsertTimerTaskParams{
-		NamespaceID: in.NamespaceID,
-		WorkflowID:  in.WorkflowID,
-		RunID:       in.RunID,
-		Kind:        in.Kind,
-		FireAt:      in.FireAt,
-		EventID:     in.EventID,
-		Attempt:     in.Attempt,
-		Version:     in.Version,
-		Payload:     in.Payload,
+		NamespaceID: timer.NamespaceID,
+		WorkflowID:  timer.WorkflowID,
+		RunID:       timer.RunID,
+		Kind:        timer.Kind,
+		FireAt:      timer.FireAt,
+		EventID:     timer.EventID,
+		Attempt:     timer.Attempt,
+		Version:     timer.Version,
+		Payload:     timer.Payload,
 	}); err != nil {
 		return fmt.Errorf("queue: insert timer: %w", err)
 	}

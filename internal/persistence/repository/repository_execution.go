@@ -19,14 +19,17 @@ import (
 
 // ClaimCurrent inserts the current pointer for our run if absent.
 func (r Repositories) ClaimCurrent(ctx context.Context, in *execution.Current) error {
-	return r.Executions.ClaimCurrent(ctx, in)
+	if err := r.Executions.ClaimCurrent(ctx, in); err != nil {
+		return fmt.Errorf("repository: claim current: %w", err)
+	}
+	return nil
 }
 
 // LockCurrent locks the current-execution row for one workflow ID.
 func (r Repositories) LockCurrent(ctx context.Context, in execution.CurrentKey) (execution.Current, error) {
 	row, err := r.Executions.LockCurrent(ctx, in)
 	if err != nil {
-		return execution.Current{}, err
+		return execution.Current{}, fmt.Errorf("repository: lock current: %w", err)
 	}
 	return execution.Current{
 		NamespaceID: row.NamespaceID,
@@ -41,7 +44,7 @@ func (r Repositories) LockCurrent(ctx context.Context, in execution.CurrentKey) 
 func (r Repositories) LockExecution(ctx context.Context, in execution.Key) (execution.Execution, error) {
 	row, err := r.Executions.LockExecution(ctx, in)
 	if err != nil {
-		return execution.Execution{}, err
+		return execution.Execution{}, fmt.Errorf("repository: lock execution: %w", err)
 	}
 	return r.ExecutionRow(&row), nil
 }
@@ -50,7 +53,7 @@ func (r Repositories) LockExecution(ctx context.Context, in execution.Key) (exec
 func (r Repositories) CurrentRun(ctx context.Context, in execution.CurrentKey) (execution.Current, error) {
 	row, err := r.Executions.Current(ctx, in)
 	if err != nil {
-		return execution.Current{}, err
+		return execution.Current{}, fmt.Errorf("repository: current run: %w", err)
 	}
 	return execution.Current{
 		NamespaceID: row.NamespaceID,
@@ -65,7 +68,7 @@ func (r Repositories) CurrentRun(ctx context.Context, in execution.CurrentKey) (
 func (r Repositories) ExecutionSnapshot(ctx context.Context, in execution.Key) (execution.Execution, error) {
 	row, err := r.Executions.Snapshot(ctx, in)
 	if err != nil {
-		return execution.Execution{}, err
+		return execution.Execution{}, fmt.Errorf("repository: execution snapshot: %w", err)
 	}
 	return r.ExecutionRow(&row), nil
 }
@@ -74,7 +77,7 @@ func (r Repositories) ExecutionSnapshot(ctx context.Context, in execution.Key) (
 func (r Repositories) LockClosedExecutions(ctx context.Context, in execution.WorkflowKey) ([]execution.Execution, error) {
 	rows, err := r.Executions.LockClosedExecutions(ctx, in)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("repository: lock closed executions: %w", err)
 	}
 	out := make([]execution.Execution, 0, len(rows))
 	for i := range rows {
@@ -87,43 +90,58 @@ func (r Repositories) LockClosedExecutions(ctx context.Context, in execution.Wor
 func (r Repositories) ExecutionByRequestID(ctx context.Context, in execution.RequestIDKey) (execution.Execution, error) {
 	row, err := r.Executions.GetByRequestID(ctx, in)
 	if err != nil {
-		return execution.Execution{}, err
+		return execution.Execution{}, fmt.Errorf("repository: execution by request id: %w", err)
 	}
 	return r.ExecutionRow(&row), nil
 }
 
 // InsertExecution inserts one execution row inside the transaction.
 func (r Repositories) InsertExecution(ctx context.Context, in *execution.Execution) error {
-	return r.Executions.InsertRow(ctx, in)
+	if err := r.Executions.InsertRow(ctx, in); err != nil {
+		return fmt.Errorf("repository: insert execution: %w", err)
+	}
+	return nil
 }
 
 // UpdateExecution applies one CAS execution-state update.
 func (r Repositories) UpdateExecution(ctx context.Context, in *execution.Write) error {
-	return r.Executions.UpdateState(ctx, in)
+	if err := r.Executions.UpdateState(ctx, in); err != nil {
+		return fmt.Errorf("repository: update execution: %w", err)
+	}
+	return nil
 }
 
 // UpsertCurrent points current_executions at the given run.
 func (r Repositories) UpsertCurrent(ctx context.Context, in *execution.Current) error {
-	return r.Executions.UpsertCurrent(ctx, in)
+	if err := r.Executions.UpsertCurrent(ctx, in); err != nil {
+		return fmt.Errorf("repository: upsert current: %w", err)
+	}
+	return nil
 }
 
 // LockCatalog locks one catalog row.
 func (r Repositories) LockCatalog(ctx context.Context, in execution.CatalogKey) (execution.Catalog, error) {
 	row, err := r.Catalog.Lock(ctx, in)
 	if err != nil {
-		return execution.Catalog{}, err
+		return execution.Catalog{}, fmt.Errorf("repository: lock catalog: %w", err)
 	}
 	return r.CatalogRow(&row), nil
 }
 
 // InsertCatalog inserts one catalog row inside the transaction.
 func (r Repositories) InsertCatalog(ctx context.Context, in *execution.Catalog) error {
-	return r.Catalog.InsertRow(ctx, in)
+	if err := r.Catalog.InsertRow(ctx, in); err != nil {
+		return fmt.Errorf("repository: insert catalog: %w", err)
+	}
+	return nil
 }
 
 // UpdateCatalog updates one catalog row inside the transaction.
 func (r Repositories) UpdateCatalog(ctx context.Context, in *execution.Catalog) error {
-	return r.Catalog.UpdateRow(ctx, in)
+	if err := r.Catalog.UpdateRow(ctx, in); err != nil {
+		return fmt.Errorf("repository: update catalog: %w", err)
+	}
+	return nil
 }
 
 // ListIndexedAttributeDefs returns one namespace's registered
@@ -131,7 +149,7 @@ func (r Repositories) UpdateCatalog(ctx context.Context, in *execution.Catalog) 
 func (r Repositories) ListIndexedAttributeDefs(ctx context.Context, in execution.CatalogKey) ([]execution.IndexedAttributeDef, error) {
 	rows, err := r.Catalog.ListDefs(ctx, in)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("repository: list attribute defs: %w", err)
 	}
 	out := make([]execution.IndexedAttributeDef, 0, len(rows))
 	for _, row := range rows {
@@ -145,29 +163,41 @@ func (r Repositories) ListIndexedAttributeDefs(ctx context.Context, in execution
 
 // DeleteQueueTask deletes one claimed/stale queue row by id.
 func (r Repositories) DeleteQueueTask(ctx context.Context, id int64) error {
-	return r.TaskQueues.Delete(ctx, id)
+	if err := r.TaskQueues.Delete(ctx, id); err != nil {
+		return fmt.Errorf("repository: delete queue task: %w", err)
+	}
+	return nil
 }
 
 // InsertQueueTask inserts one queue task inside the transaction.
 func (r Repositories) InsertQueueTask(ctx context.Context, in *execution.QueueTask) error {
-	return r.TaskQueues.InsertRow(ctx, in)
+	if err := r.TaskQueues.InsertRow(ctx, in); err != nil {
+		return fmt.Errorf("repository: insert row: %w", err)
+	}
+	return nil
 }
 
 // RecordPoller upserts one poller liveness row inside the transaction.
 func (r Repositories) RecordPoller(ctx context.Context, in *execution.PollerKey) error {
-	return r.TaskQueues.RecordPoller(ctx, in.NamespaceID, in.Queue, in.Kind, in.Identity, in.At)
+	if err := r.TaskQueues.RecordPoller(ctx, in.NamespaceID, in.Queue, in.Kind, in.Identity, in.At); err != nil {
+		return fmt.Errorf("repository: record poller: %w", err)
+	}
+	return nil
 }
 
 // RecordQueueEvent appends one queue-stats event inside the transaction.
 func (r Repositories) RecordQueueEvent(ctx context.Context, in *execution.QueueEvent) error {
-	return r.TaskQueues.RecordEvent(ctx, in.NamespaceID, in.Queue, in.Kind, in.Event, in.At)
+	if err := r.TaskQueues.RecordEvent(ctx, in.NamespaceID, in.Queue, in.Kind, in.Event, in.At); err != nil {
+		return fmt.Errorf("repository: record queue event: %w", err)
+	}
+	return nil
 }
 
 // ListPollers returns live poller rows inside the transaction.
 func (r Repositories) ListPollers(ctx context.Context, in *execution.PollerKey) ([]execution.PollerRow, error) {
 	rows, err := r.TaskQueues.ListPollers(ctx, in.NamespaceID, in.Queue, in.Kind, in.At)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("repository: list pollers: %w", err)
 	}
 	out := make([]execution.PollerRow, 0, len(rows))
 	for _, row := range rows {
@@ -182,112 +212,161 @@ func (r Repositories) ListPollers(ctx context.Context, in *execution.PollerKey) 
 
 // BacklogStats returns pending count and oldest visible_at.
 func (r Repositories) BacklogStats(ctx context.Context, in execution.QueueStatsKey) (int64, time.Time, error) {
-	return r.TaskQueues.BacklogStats(ctx, in.NamespaceID, in.Queue, in.Kind, in.At)
+	v1, v2, err := r.TaskQueues.BacklogStats(ctx, in.NamespaceID, in.Queue, in.Kind, in.At)
+	if err != nil {
+		return 0, time.Time{}, fmt.Errorf("repository: backlog stats: %w", err)
+	}
+	return v1, v2, nil
 }
 
 // RateCounts returns 30-second window counts.
 func (r Repositories) RateCounts(ctx context.Context, in execution.QueueStatsKey) (map[string]int64, error) {
-	return r.TaskQueues.RateCounts(ctx, in.NamespaceID, in.Queue, in.Kind, in.At)
+	v, err := r.TaskQueues.RateCounts(ctx, in.NamespaceID, in.Queue, in.Kind, in.At)
+	if err != nil {
+		return nil, fmt.Errorf("repository: rate counts: %w", err)
+	}
+	return v, nil
 }
 
 // DeleteQueueTaskByScheduled deletes one scheduled workflow queue row.
 func (r Repositories) DeleteQueueTaskByScheduled(ctx context.Context, in execution.Key, scheduledEventID int64) error {
-	return r.TaskQueues.DeleteByScheduled(ctx, in, scheduledEventID)
+	if err := r.TaskQueues.DeleteByScheduled(ctx, in, scheduledEventID); err != nil {
+		return fmt.Errorf("repository: delete queue task by scheduled: %w", err)
+	}
+	return nil
 }
 
 // LeaseActivityTask renews one claimed activity row's lease inside
 // the transaction (execution slice surface).
 func (r Repositories) LeaseActivityTask(ctx context.Context, id int64, attempt int32, visibleAt time.Time) error {
-	return r.TaskQueues.Lease(ctx, id, attempt, visibleAt)
+	if err := r.TaskQueues.Lease(ctx, id, attempt, visibleAt); err != nil {
+		return fmt.Errorf("repository: lease queue task: %w", err)
+	}
+	return nil
 }
 
 // DeleteActivityQueueTaskByScheduled deletes one activity queue row
 // by scheduled event inside the transaction (execution surface).
 func (r Repositories) DeleteActivityQueueTaskByScheduled(ctx context.Context, in execution.Key, scheduledEventID int64) error {
-	return r.TaskQueues.DeleteActivityByScheduled(ctx, in, scheduledEventID)
+	if err := r.TaskQueues.DeleteActivityByScheduled(ctx, in, scheduledEventID); err != nil {
+		return fmt.Errorf("repository: delete activity task by scheduled: %w", err)
+	}
+	return nil
 }
 
 // DeleteQueueTasksForRun deletes pending queue tasks for one run.
 func (r Repositories) DeleteQueueTasksForRun(ctx context.Context, in execution.Key) error {
-	return r.TaskQueues.DeleteForRun(ctx, in)
+	if err := r.TaskQueues.DeleteForRun(ctx, in); err != nil {
+		return fmt.Errorf("repository: delete queue tasks for run: %w", err)
+	}
+	return nil
 }
 
 // InsertTimer inserts one timer task inside the transaction.
 func (r Repositories) InsertTimer(ctx context.Context, in *execution.Timer) error {
-	return r.TaskQueues.InsertTimerRow(ctx, in)
+	if err := r.TaskQueues.InsertTimerRow(ctx, in); err != nil {
+		return fmt.Errorf("repository: insert timer: %w", err)
+	}
+	return nil
 }
 
 // DeleteTimersForRun deletes timer tasks for one run.
 func (r Repositories) DeleteTimersForRun(ctx context.Context, in execution.Key) error {
-	return r.TaskQueues.DeleteTimersForRun(ctx, in)
+	if err := r.TaskQueues.DeleteTimersForRun(ctx, in); err != nil {
+		return fmt.Errorf("repository: delete timers for run: %w", err)
+	}
+	return nil
 }
 
 // ClaimDueTimer claims one due timer inside the transaction
 // (execution slice surface).
 func (r Repositories) ClaimDueTimer(ctx context.Context, now time.Time) (execution.TimerRow, error) {
-	return r.TaskQueues.ClaimDue(ctx, now)
+	v, err := r.TaskQueues.ClaimDue(ctx, now)
+	if err != nil {
+		return execution.TimerRow{}, fmt.Errorf("repository: claim due timer: %w", err)
+	}
+	return v, nil
 }
 
 // NextTimerWait returns the DB-computed wait until the
 // nearest pending claimed-kind timer inside the transaction.
 func (r Repositories) NextTimerWait(ctx context.Context) (time.Duration, error) {
-	return r.TaskQueues.NextWait(ctx)
+	v, err := r.TaskQueues.NextWait(ctx)
+	if err != nil {
+		return time.Duration(0), fmt.Errorf("repository: next timer wait: %w", err)
+	}
+	return v, nil
 }
 
 // DeleteTimerByScheduledKind deletes pending timers of one
 // kind for one scheduled event inside the transaction.
 func (r Repositories) DeleteTimerByScheduledKind(ctx context.Context, in execution.Key, scheduledEventID int64, kind string) error {
-	return r.TaskQueues.DeleteTimerForScheduledKind(ctx, in.NamespaceID, in.WorkflowID, in.RunID, scheduledEventID, kind)
+	if err := r.TaskQueues.DeleteTimerForScheduledKind(ctx, in.NamespaceID, in.WorkflowID, in.RunID, scheduledEventID, kind); err != nil {
+		return fmt.Errorf("repository: delete timer by scheduled kind: %w", err)
+	}
+	return nil
 }
 
 // DeleteTimerTask deletes one timer row by id inside the
 // transaction (execution slice surface).
 func (r Repositories) DeleteTimerTask(ctx context.Context, id int64) error {
-	return r.TaskQueues.DeleteTimerRow(ctx, id)
+	if err := r.TaskQueues.DeleteTimerRow(ctx, id); err != nil {
+		return fmt.Errorf("repository: delete timer row: %w", err)
+	}
+	return nil
 }
 
 // DeleteActivityTimers deletes all pending activity timers for
 // one scheduled activity inside the transaction.
 func (r Repositories) DeleteActivityTimers(ctx context.Context, in execution.Key, scheduledEventID int64) error {
-	return r.TaskQueues.DeleteTimersForActivity(ctx, in.NamespaceID, in.WorkflowID, in.RunID, scheduledEventID)
+	if err := r.TaskQueues.DeleteTimersForActivity(ctx, in.NamespaceID, in.WorkflowID, in.RunID, scheduledEventID); err != nil {
+		return fmt.Errorf("repository: delete activity timers: %w", err)
+	}
+	return nil
 }
 
 // DeleteActivityTimerByKind deletes pending timers of one kind
 // for one scheduled activity inside the transaction.
 func (r Repositories) DeleteActivityTimerByKind(ctx context.Context, in execution.Key, scheduledEventID int64, kind string) error {
-	return r.TaskQueues.DeleteTimerForActivityKind(ctx, in.NamespaceID, in.WorkflowID, in.RunID, scheduledEventID, kind)
+	if err := r.TaskQueues.DeleteTimerForActivityKind(ctx, in.NamespaceID, in.WorkflowID, in.RunID, scheduledEventID, kind); err != nil {
+		return fmt.Errorf("repository: delete activity timer by kind: %w", err)
+	}
+	return nil
 }
 
 // NotifyTasks issues the in-transaction chronos_tasks wakeup.
 func (r Repositories) NotifyTasks(ctx context.Context, payload string) error {
-	return r.TaskQueues.Notify(ctx, payload)
+	if err := r.TaskQueues.Notify(ctx, payload); err != nil {
+		return fmt.Errorf("repository: notify tasks: %w", err)
+	}
+	return nil
 }
 
 // HistoryEvents reads dense history events from fromEventID (I1).
-func (r Repositories) HistoryEvents(ctx context.Context, in execution.HistoryQuery) ([]persistence.Event, error) {
+func (r Repositories) HistoryEvents(ctx context.Context, historyQuery execution.HistoryQuery) ([]persistence.Event, error) {
 	rows, err := r.History.ListEvents(ctx, query.ListHistoryEventsParams{
-		NamespaceID: in.NamespaceID,
-		WorkflowID:  in.WorkflowID,
-		RunID:       in.RunID,
-		FromEventID: in.FromEventID,
-		LimitCount:  in.Limit,
+		NamespaceID: historyQuery.NamespaceID,
+		WorkflowID:  historyQuery.WorkflowID,
+		RunID:       historyQuery.RunID,
+		FromEventID: historyQuery.FromEventID,
+		LimitCount:  historyQuery.Limit,
 	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("repository: read: %w", err)
 	}
 	out := make([]persistence.Event, 0, len(rows))
-	for i := range rows {
+	for idx := range rows {
 		out = append(out, persistence.Event{
-			NamespaceID:       rows[i].NamespaceID,
-			WorkflowID:        rows[i].WorkflowID,
-			RunID:             rows[i].RunID,
-			EventID:           rows[i].EventID,
-			Type:              rows[i].EventType,
-			Timestamp:         rows[i].EventTime,
-			Version:           rows[i].Version,
-			Data:              rows[i].Data,
-			EventGroupMarkers: rows[i].EventGroupMarkers,
-			Principal:         rows[i].Principal,
+			NamespaceID:       rows[idx].NamespaceID,
+			WorkflowID:        rows[idx].WorkflowID,
+			RunID:             rows[idx].RunID,
+			EventID:           rows[idx].EventID,
+			Type:              rows[idx].EventType,
+			Timestamp:         rows[idx].EventTime,
+			Version:           rows[idx].Version,
+			Data:              rows[idx].Data,
+			EventGroupMarkers: rows[idx].EventGroupMarkers,
+			Principal:         rows[idx].Principal,
 		})
 	}
 	return out, nil

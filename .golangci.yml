@@ -65,6 +65,13 @@ linters:
           yaml: snake
     importas:
       no-extra-aliases: true # aliases must be allowlisted under alias: (none yet)
+    wrapcheck:
+      # extra-ignore-sigs extends the built-in defaults (fmt.Errorf, errors.New, ...)
+      # instead of replacing them (wrapcheck README best practice).
+      extra-ignore-sigs:
+        - '.NewError(' # connect.NewError constructs the transport error at the gateway boundary
+        - '.Errorf(' # connect.Errorf constructs the transport error at the gateway boundary
+        - '.ListenAndServe(' # http.Server.ListenAndServe returns its sentinel directly (checked by callers)
     exhaustruct_v5:
       explicit-mode: true # opt-in: only enforced types below are checked (DECISIONS §84)
       enforce-patterns:

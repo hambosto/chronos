@@ -201,7 +201,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 			return err
 		}
 		if err := txn.AppendEvents(ctx, batch); err != nil {
-			return err
+			return fmt.Errorf("complete workflow task: %w", err)
 		}
 		previousVersion := row.DBVersion
 		row.DBVersion++
@@ -233,7 +233,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 			Row:               &row,
 			ExpectedDBVersion: previousVersion,
 		}); err != nil {
-			return err
+			return fmt.Errorf("complete workflow task: %w", err)
 		}
 		if err := s.SyncCatalog(ctx, txn, CatalogKey{
 			NamespaceID: decoded.NamespaceID,
@@ -255,17 +255,17 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 			return s.ResolveAfterComplete(ctx, txn, &row, &mutable, decoded, closeStatus, &wakeIDs, &wakeOutcomes)
 		}
 		if err := txn.NotifyTasks(ctx, row.TaskQueue); err != nil {
-			return err
+			return fmt.Errorf("complete workflow task: %w", err)
 		}
 		for queue := range notifyQueues {
 			if err := txn.NotifyTasks(ctx, queue); err != nil {
-				return err
+				return fmt.Errorf("complete workflow task: %w", err)
 			}
 		}
 		return nil
 	})
 	if err != nil {
-		return err
+		return fmt.Errorf("complete workflow task: %w", err)
 	}
 	for index, updateID := range wakeIDs {
 		s.WakeUpdate(updateID, &wakeOutcomes[index])

@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 	"uuid"
 
@@ -57,7 +58,7 @@ func (h WorkerHandler) PollActivityTasks(ctx context.Context, req *chronos.PollA
 // (I6; stale tokens are FailedPrecondition).
 func (h WorkerHandler) CompleteActivity(ctx context.Context, req *chronos.CompleteActivityRequest) (*chronos.CompleteActivityResponse, error) {
 	if _, ok := VerifiedKeyFromContext(ctx); !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+		return nil, fmt.Errorf("complete activity: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
 	}
 	if err := h.Worker.CompleteActivity(ctx, execution.ActivityCompleteRequest{
 		Token:  req.GetTaskToken(),
@@ -71,7 +72,7 @@ func (h WorkerHandler) CompleteActivity(ctx context.Context, req *chronos.Comple
 // FailActivity applies one activity failure by token.
 func (h WorkerHandler) FailActivity(ctx context.Context, req *chronos.FailActivityRequest) (*chronos.FailActivityResponse, error) {
 	if _, ok := VerifiedKeyFromContext(ctx); !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+		return nil, fmt.Errorf("fail activity: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
 	}
 	if err := h.Worker.FailActivity(ctx, execution.ActivityFailRequest{
 		Token:       req.GetTaskToken(),
@@ -87,7 +88,7 @@ func (h WorkerHandler) FailActivity(ctx context.Context, req *chronos.FailActivi
 // running attempt and returns the cancel/paused flags.
 func (h WorkerHandler) RecordHeartbeat(ctx context.Context, req *chronos.RecordHeartbeatRequest) (*chronos.RecordHeartbeatResponse, error) {
 	if _, ok := VerifiedKeyFromContext(ctx); !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+		return nil, fmt.Errorf("record heartbeat: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
 	}
 	response, err := h.Worker.RecordHeartbeat(ctx, execution.HeartbeatRequest{
 		Token:   req.GetTaskToken(),
@@ -141,7 +142,7 @@ func (h WorkerHandler) CompleteActivityById(ctx context.Context, req *chronos.Co
 	if req.GetRunId() != "" {
 		parsed, parseErr := uuid.Parse(req.GetRunId())
 		if parseErr != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+			return nil, fmt.Errorf("complete activity by id: %w", connect.NewError(connect.CodeInvalidArgument, "invalid run_id"))
 		}
 		runID = parsed
 	}
@@ -171,7 +172,7 @@ func (h WorkerHandler) FailActivityById(ctx context.Context, req *chronos.FailAc
 	if req.GetRunId() != "" {
 		parsed, parseErr := uuid.Parse(req.GetRunId())
 		if parseErr != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+			return nil, fmt.Errorf("fail activity by id: %w", connect.NewError(connect.CodeInvalidArgument, "invalid run_id"))
 		}
 		runID = parsed
 	}
@@ -192,7 +193,7 @@ func (h WorkerHandler) FailActivityById(ctx context.Context, req *chronos.FailAc
 // activity (at most once per activity, section 7.4).
 func (h WorkerHandler) CancelActivity(ctx context.Context, req *chronos.CancelActivityRequest) (*chronos.CancelActivityResponse, error) {
 	if _, ok := VerifiedKeyFromContext(ctx); !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+		return nil, fmt.Errorf("cancel activity: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
 	}
 	if err := h.Worker.CancelActivity(ctx, execution.CancelActivityRequest{
 		Token:               req.GetTaskToken(),
@@ -217,7 +218,7 @@ func (h WorkerHandler) CancelActivityById(ctx context.Context, req *chronos.Canc
 	if req.GetRunId() != "" {
 		parsed, parseErr := uuid.Parse(req.GetRunId())
 		if parseErr != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+			return nil, fmt.Errorf("cancel activity by id: %w", connect.NewError(connect.CodeInvalidArgument, "invalid run_id"))
 		}
 		runID = parsed
 	}

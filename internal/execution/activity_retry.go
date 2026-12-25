@@ -99,7 +99,7 @@ func (s *Service) ResolveActivityFailure(
 		Vtime:            0,
 		VisibleAt:        now.Add(delay),
 	}); err != nil {
-		return false, err
+		return false, fmt.Errorf("resolve activity failure: %w", err)
 	}
 	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 		NamespaceID: row.NamespaceID,
@@ -108,7 +108,7 @@ func (s *Service) ResolveActivityFailure(
 		Event:       QueueEventAdd,
 		At:          now,
 	}); err != nil {
-		return false, err
+		return false, fmt.Errorf("resolve activity failure: %w", err)
 	}
 	encoded, err := mutable.Encode()
 	if err != nil {
@@ -121,10 +121,10 @@ func (s *Service) ResolveActivityFailure(
 		Row:               row,
 		ExpectedDBVersion: previousVersion,
 	}); err != nil {
-		return false, err
+		return false, fmt.Errorf("resolve activity failure: %w", err)
 	}
 	if err := txn.NotifyTasks(ctx, act.TaskQueue); err != nil {
-		return false, err
+		return false, fmt.Errorf("resolve activity failure: %w", err)
 	}
 	return false, nil
 }

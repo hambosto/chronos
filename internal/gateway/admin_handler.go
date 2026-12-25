@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"connectrpc.com/connect/v2"
 
@@ -29,7 +30,7 @@ type AdminHandler struct {
 func (h AdminHandler) CreateApiKey(ctx context.Context, req *chronos.CreateApiKeyRequest) (*chronos.CreateApiKeyResponse, error) { //nolint:revive,staticcheck // implements the generated handler; wire RPC names stay unchanged (DECISIONS G-015)
 	identity, ok := VerifiedKeyFromContext(ctx)
 	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+		return nil, fmt.Errorf("create api key: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
 	}
 	if err := identity.RequireSystem("admin"); err != nil {
 		return nil, err
@@ -54,7 +55,7 @@ func (h AdminHandler) CreateApiKey(ctx context.Context, req *chronos.CreateApiKe
 func (h AdminHandler) ListApiKeys(ctx context.Context, _ *chronos.ListApiKeysRequest) (*chronos.ListApiKeysResponse, error) { //nolint:revive,staticcheck // implements the generated handler; wire RPC names stay unchanged (DECISIONS G-015)
 	identity, ok := VerifiedKeyFromContext(ctx)
 	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+		return nil, fmt.Errorf("list api keys: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
 	}
 	if err := identity.RequireSystem("admin"); err != nil {
 		return nil, err
@@ -81,7 +82,7 @@ func (h AdminHandler) ListApiKeys(ctx context.Context, _ *chronos.ListApiKeysReq
 func (h AdminHandler) RevokeApiKey(ctx context.Context, req *chronos.RevokeApiKeyRequest) (*chronos.RevokeApiKeyResponse, error) { //nolint:revive,staticcheck // implements the generated handler; wire RPC names stay unchanged (DECISIONS G-015)
 	identity, ok := VerifiedKeyFromContext(ctx)
 	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+		return nil, fmt.Errorf("revoke api key: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
 	}
 	if err := identity.RequireSystem("admin"); err != nil {
 		return nil, err
@@ -94,72 +95,72 @@ func (h AdminHandler) RevokeApiKey(ctx context.Context, req *chronos.RevokeApiKe
 
 // AddIndexedAttributes is not implemented yet (V02).
 func (h AdminHandler) AddIndexedAttributes(_ context.Context, _ *chronos.AddIndexedAttributesRequest) (*chronos.AddIndexedAttributesResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("add indexed attributes: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // RemoveIndexedAttributes is not implemented yet (V02).
 func (h AdminHandler) RemoveIndexedAttributes(_ context.Context, _ *chronos.RemoveIndexedAttributesRequest) (*chronos.RemoveIndexedAttributesResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("remove indexed attributes: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // ListIndexedAttributes is not implemented yet (V02).
 func (h AdminHandler) ListIndexedAttributes(_ context.Context, _ *chronos.ListIndexedAttributesRequest) (*chronos.ListIndexedAttributesResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("list indexed attributes: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // GetClusterInfo is not implemented yet (cluster info lands later).
 func (h AdminHandler) GetClusterInfo(_ context.Context, _ *chronos.GetClusterInfoRequest) (*chronos.GetClusterInfoResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("get cluster info: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // ListClusters is not implemented yet.
 func (h AdminHandler) ListClusters(_ context.Context, _ *chronos.ListClustersRequest) (*chronos.ListClustersResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("list clusters: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // AddOrUpdateRemoteCluster is not implemented yet.
 func (h AdminHandler) AddOrUpdateRemoteCluster(_ context.Context, _ *chronos.AddOrUpdateRemoteClusterRequest) (*chronos.AddOrUpdateRemoteClusterResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("add or update remote cluster: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // RemoveRemoteCluster is not implemented yet.
 func (h AdminHandler) RemoveRemoteCluster(_ context.Context, _ *chronos.RemoveRemoteClusterRequest) (*chronos.RemoveRemoteClusterResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("remove remote cluster: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // GetReplicationMessages is not implemented yet.
 func (h AdminHandler) GetReplicationMessages(_ context.Context, _ *chronos.GetReplicationMessagesRequest) (*chronos.GetReplicationMessagesResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("get replication messages: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // ListOverrides is not implemented yet (D01).
 func (h AdminHandler) ListOverrides(_ context.Context, _ *chronos.ListOverridesRequest) (*chronos.ListOverridesResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("list overrides: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // GetOverride is not implemented yet (D01).
 func (h AdminHandler) GetOverride(_ context.Context, _ *chronos.GetOverrideRequest) (*chronos.GetOverrideResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("get override: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // SetOverride is not implemented yet (D01).
 func (h AdminHandler) SetOverride(_ context.Context, _ *chronos.SetOverrideRequest) (*chronos.SetOverrideResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("set override: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // DeleteOverride is not implemented yet (D01).
 func (h AdminHandler) DeleteOverride(_ context.Context, _ *chronos.DeleteOverrideRequest) (*chronos.DeleteOverrideResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("delete override: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // GetQuota is not implemented yet.
 func (h AdminHandler) GetQuota(_ context.Context, _ *chronos.GetQuotaRequest) (*chronos.GetQuotaResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("get quota: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // SetQuota is not implemented yet.
 func (h AdminHandler) SetQuota(_ context.Context, _ *chronos.SetQuotaRequest) (*chronos.SetQuotaResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("set quota: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // AuthError translates authentication sentinels to wire codes.

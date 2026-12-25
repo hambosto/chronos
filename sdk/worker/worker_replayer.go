@@ -152,7 +152,7 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 		returned = !sched.BoundaryReached()
 	})
 	if err := sched.RunToBoundary(ctx); err != nil {
-		return err
+		return fmt.Errorf("replay workflow history: %w", err)
 	}
 	if sched.BoundaryReached() {
 		runErr = nil

@@ -11,6 +11,7 @@ package coroutine
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"sync"
@@ -282,7 +283,7 @@ func (s *Scheduler) Dispatch(ctx context.Context, boundary bool) error {
 			case <-ctx.Done():
 				s.Teardown(ready)
 				s.wg.Wait()
-				return ctx.Err()
+				return fmt.Errorf("coroutine: scheduler: %w", ctx.Err())
 			}
 			continue
 		}
@@ -295,7 +296,7 @@ func (s *Scheduler) Dispatch(ctx context.Context, boundary bool) error {
 		case <-ctx.Done():
 			s.Teardown(append([]Parked{current}, ready...))
 			s.wg.Wait()
-			return ctx.Err()
+			return fmt.Errorf("coroutine: scheduler: %w", ctx.Err())
 		}
 		select {
 		case event := <-s.events:
@@ -318,7 +319,7 @@ func (s *Scheduler) Dispatch(ctx context.Context, boundary bool) error {
 		case <-ctx.Done():
 			s.Teardown(append([]Parked{current}, ready...))
 			s.wg.Wait()
-			return ctx.Err()
+			return fmt.Errorf("coroutine: scheduler: %w", ctx.Err())
 		}
 		if panicErr != nil {
 			running = false

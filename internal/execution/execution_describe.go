@@ -108,7 +108,7 @@ func (s *Service) DescribeTaskQueue(ctx context.Context, req DescribeQueueReques
 		return nil
 	})
 	if err != nil {
-		return QueueDescription{}, err
+		return QueueDescription{}, fmt.Errorf("describe task queue: %w", err)
 	}
 	return out, nil
 }
@@ -121,8 +121,11 @@ func (s *Service) RecordPoller(ctx context.Context, req *PollerKey) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
 		req.At = tx.Now()
 		return tx.RecordPoller(ctx, req)
-	})
+	}); err != nil {
+		return fmt.Errorf("record poller: %w", err)
+	}
+	return nil
 }

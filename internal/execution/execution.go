@@ -124,14 +124,14 @@ func (s *Service) NormalizeStart(req *StartRequest) (StartRequest, error) {
 	if verdict := limits.CheckPayload(int64(len(req.Input))); verdict.Level == settings.LevelError {
 		return StartRequest{}, fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 	}
-	for _, id := range []string{
+	for _, identifier := range []string{
 		req.WorkflowID,
 		req.WorkflowType,
 		req.TaskQueue,
 		req.Identity,
 		req.RequestID,
 	} {
-		if verdict := limits.CheckIdentifier(len(id)); verdict.Level == settings.LevelError {
+		if verdict := limits.CheckIdentifier(len(identifier)); verdict.Level == settings.LevelError {
 			return StartRequest{}, fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 		}
 	}
@@ -183,7 +183,7 @@ func (s *Service) StartWorkflow(ctx context.Context, req *StartRequest) (uuid.UU
 		return nil
 	})
 	if err != nil {
-		return uuid.UUID{}, err
+		return uuid.UUID{}, fmt.Errorf("start workflow: %w", err)
 	}
 	return result, nil
 }
@@ -432,7 +432,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 			Version:           0,
 			StartTime:         now,
 		}); err != nil {
-			return err
+			return fmt.Errorf("start in tx: %w", err)
 		}
 		if err := txn.UpsertCurrent(ctx, &Current{
 			NamespaceID: req.NamespaceID,
@@ -441,7 +441,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 			State:       StateRunning,
 			Status:      StatusRunning,
 		}); err != nil {
-			return err
+			return fmt.Errorf("start in tx: %w", err)
 		}
 		if err := txn.AppendEvents(ctx, []persistence.Event{
 			{
@@ -463,7 +463,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 				Data:        []byte("{}"),
 			},
 		}); err != nil {
-			return err
+			return fmt.Errorf("start in tx: %w", err)
 		}
 		if err := txn.InsertQueueTask(ctx, &QueueTask{
 			NamespaceID:      req.NamespaceID,
@@ -478,7 +478,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 			Vtime:            0,
 			VisibleAt:        now,
 		}); err != nil {
-			return err
+			return fmt.Errorf("start in tx: %w", err)
 		}
 		if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 			NamespaceID: req.NamespaceID,
@@ -487,7 +487,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 			Event:       QueueEventAdd,
 			At:          now,
 		}); err != nil {
-			return err
+			return fmt.Errorf("start in tx: %w", err)
 		}
 		if execTimeout > 0 {
 			if err := txn.InsertTimer(ctx, &Timer{
@@ -498,7 +498,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 				FireAt:      now.Add(time.Duration(execTimeout) * time.Second),
 				Version:     0,
 			}); err != nil {
-				return err
+				return fmt.Errorf("start in tx: %w", err)
 			}
 		}
 		if runTimeout > 0 {
@@ -510,7 +510,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 				FireAt:      now.Add(time.Duration(runTimeout) * time.Second),
 				Version:     0,
 			}); err != nil {
-				return err
+				return fmt.Errorf("start in tx: %w", err)
 			}
 		}
 		historyLength := int64(ScheduledHistoryLength)
@@ -532,7 +532,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 			HistorySizeBytes:     &historySize,
 			StateTransitionCount: &transitions,
 		}); err != nil {
-			return err
+			return fmt.Errorf("start in tx: %w", err)
 		}
 		result = req.RunID
 		return txn.NotifyTasks(ctx, req.TaskQueue)

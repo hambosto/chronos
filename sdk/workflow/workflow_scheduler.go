@@ -3,6 +3,7 @@ package workflow
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -27,7 +28,12 @@ type SchedulerScope struct {
 func (s *SchedulerScope) Done() <-chan struct{} { return s.scope.Done() }
 
 // Err returns the teardown cause.
-func (s *SchedulerScope) Err() error { return s.scope.Err() }
+func (s *SchedulerScope) Err() error {
+	if err := s.scope.Err(); err != nil {
+		return fmt.Errorf("workflow: scheduler scope err: %w", err)
+	}
+	return nil
+}
 
 // Deadline returns no deadline (timer deadlines are scheduler
 // events, M4.1).
@@ -268,7 +274,10 @@ func (s *Scheduler) Run(ctx context.Context) error {
 	if ctx == nil {
 		return ErrNoScheduler
 	}
-	return s.sched.Run(ctx)
+	if err := s.sched.Run(ctx); err != nil {
+		return fmt.Errorf("workflow: scheduler run: %w", err)
+	}
+	return nil
 }
 
 // RunToBoundary executes until all coroutines finish, ctx ends,
@@ -280,7 +289,10 @@ func (s *Scheduler) RunToBoundary(ctx context.Context) error {
 	if ctx == nil {
 		return ErrNoScheduler
 	}
-	return s.sched.RunToBoundary(ctx)
+	if err := s.sched.RunToBoundary(ctx); err != nil {
+		return fmt.Errorf("workflow: scheduler run to boundary: %w", err)
+	}
+	return nil
 }
 
 // BoundaryReached reports whether the last run stopped at a

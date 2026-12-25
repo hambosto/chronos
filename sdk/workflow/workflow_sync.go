@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 )
@@ -51,7 +52,7 @@ func (m *Mutex) Lock(ctx Context) error {
 				m.waiters = slices.Delete(m.waiters, i, i+1)
 			}
 			m.mu.Unlock()
-			return err
+			return fmt.Errorf("lock: %w", err)
 		}
 	}
 }
@@ -133,7 +134,7 @@ func (w *WaitGroup) Wait(ctx Context) error {
 				w.waiters = slices.Delete(w.waiters, i, i+1)
 			}
 			w.mu.Unlock()
-			return err
+			return fmt.Errorf("wait: %w", err)
 		}
 	}
 }

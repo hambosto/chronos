@@ -2,6 +2,7 @@ package bootstrap_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -15,7 +16,7 @@ type BlockingService struct{}
 func (BlockingService) Name() string { return "blocker" }
 func (BlockingService) Run(ctx context.Context) error {
 	<-ctx.Done()
-	return ctx.Err()
+	return fmt.Errorf("blocker: %w", ctx.Err())
 }
 
 // TestGraceTimerArmsAtShutdown proves the grace bound starts at

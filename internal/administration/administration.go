@@ -129,7 +129,7 @@ func (s *Service) RegisterNamespace(ctx context.Context, req RegisterRequest) (u
 		})
 	})
 	if err != nil {
-		return uuid.UUID{}, err
+		return uuid.UUID{}, fmt.Errorf("administration: register namespace: %w", err)
 	}
 	return newID, nil
 }
@@ -144,7 +144,7 @@ func (s *Service) DescribeNamespace(ctx context.Context, name string) (Namespace
 	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
 		row, err := tx.NamespaceByName(ctx, name)
 		if err != nil {
-			return err
+			return fmt.Errorf("administration: namespace by name: %w", err)
 		}
 		if row.State == StateDeleted {
 			return ErrNamespaceNotFound
@@ -153,7 +153,7 @@ func (s *Service) DescribeNamespace(ctx context.Context, name string) (Namespace
 		return nil
 	})
 	if err != nil {
-		return Namespace{}, err
+		return Namespace{}, fmt.Errorf("administration: describe namespace: %w", err)
 	}
 	return out, nil
 }
@@ -173,13 +173,13 @@ func (s *Service) ListNamespaces(ctx context.Context, prefix string, limit int32
 			Limit:  limit,
 		})
 		if err != nil {
-			return err
+			return fmt.Errorf("administration: list namespaces: %w", err)
 		}
 		out = rows
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("administration: list namespaces: %w", err)
 	}
 	return out, nil
 }
@@ -190,10 +190,10 @@ func (s *Service) UpdateNamespace(ctx context.Context, name, description string)
 	if ctx == nil {
 		return ErrNilContext
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, err := txn.NamespaceByName(ctx, name)
 		if err != nil {
-			return err
+			return fmt.Errorf("administration: namespace by name: %w", err)
 		}
 		if row.State == StateDeleted {
 			return ErrNamespaceNotFound
@@ -201,6 +201,10 @@ func (s *Service) UpdateNamespace(ctx context.Context, name, description string)
 		row.Description = description
 		return txn.UpdateNamespace(ctx, &row)
 	})
+	if err != nil {
+		return fmt.Errorf("administration: update namespace: %w", err)
+	}
+	return nil
 }
 
 // DeprecateNamespace marks a namespace deprecated; deleted namespaces
@@ -209,10 +213,10 @@ func (s *Service) DeprecateNamespace(ctx context.Context, name string) error {
 	if ctx == nil {
 		return ErrNilContext
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, err := txn.NamespaceByName(ctx, name)
 		if err != nil {
-			return err
+			return fmt.Errorf("administration: namespace by name: %w", err)
 		}
 		if row.State == StateDeleted {
 			return ErrNamespaceNotFound
@@ -220,6 +224,10 @@ func (s *Service) DeprecateNamespace(ctx context.Context, name string) error {
 		row.State = "deprecated"
 		return txn.UpdateNamespace(ctx, &row)
 	})
+	if err != nil {
+		return fmt.Errorf("administration: deprecate namespace: %w", err)
+	}
+	return nil
 }
 
 // DeleteNamespace marks a namespace deleted (async purge is a
@@ -227,15 +235,15 @@ func (s *Service) DeprecateNamespace(ctx context.Context, name string) error {
 // Re-deleting a deleting namespace is idempotent success.
 func (s *Service) DeleteNamespace(ctx context.Context, name string, confirm bool) error {
 	if ctx == nil {
-		return ErrNilContext
+		return fmt.Errorf("delete namespace: %w", ErrNilContext)
 	}
 	if !confirm {
 		return ErrDeleteNotConfirmed
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, err := txn.NamespaceByName(ctx, name)
 		if err != nil {
-			return err
+			return fmt.Errorf("administration: namespace by name: %w", err)
 		}
 		if row.State == StateDeleted {
 			return nil
@@ -243,4 +251,8 @@ func (s *Service) DeleteNamespace(ctx context.Context, name string, confirm bool
 		row.State = StateDeleted
 		return txn.UpdateNamespace(ctx, &row)
 	})
+	if err != nil {
+		return fmt.Errorf("administration: delete namespace: %w", err)
+	}
+	return nil
 }

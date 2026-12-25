@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -130,7 +131,7 @@ func (f *Future[T]) Get(ctx Context) (T, error) {
 				f.waiters = slices.Delete(f.waiters, i, i+1)
 			}
 			f.mu.Unlock()
-			return zero, err
+			return zero, fmt.Errorf("get: %w", err)
 		}
 	}
 }
@@ -250,7 +251,7 @@ func (s *Selector) Select(ctx Context) (int, error) {
 			}
 		}
 		if err := scope.scope.Park(); err != nil {
-			return -1, err
+			return -1, fmt.Errorf("select: %w", err)
 		}
 	}
 }

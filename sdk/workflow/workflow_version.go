@@ -67,7 +67,7 @@ func VersionGate(ctx Context, changeID string, minSupported, maxSupported int64)
 	}
 	encoded, err := json.Marshal(attrs, json.Deterministic(true))
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("version gate: %w", err)
 	}
 	sched.commands = append(sched.commands, Command{
 		Kind:  RecordMarkerKind,
@@ -113,7 +113,7 @@ func ChangeGate(ctx Context, changeID string) (bool, error) {
 	}
 	encoded, err := json.Marshal(attrs, json.Deterministic(true))
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("change gate: %w", err)
 	}
 	sched.commands = append(sched.commands, Command{
 		Kind:  RecordMarkerKind,

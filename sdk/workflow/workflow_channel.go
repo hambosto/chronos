@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 )
@@ -101,7 +102,7 @@ func (c *Channel[T]) Send(ctx Context, value T) error {
 				c.pending = slices.Delete(c.pending, i, i+1)
 			}
 			c.mu.Unlock()
-			return err
+			return fmt.Errorf("send: %w", err)
 		}
 		// Woken: a receiver took a slot (or rendezvous-paired).
 		// Our value moved into the buffer during that take if
@@ -189,7 +190,7 @@ func (c *Channel[T]) Receive(ctx Context) (value T, ok bool, err error) {
 			}
 			c.mu.Unlock()
 			var zero T
-			return zero, false, err
+			return zero, false, fmt.Errorf("receive: %w", err)
 		}
 	}
 }

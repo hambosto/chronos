@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"encoding/json/v2"
+	"fmt"
 )
 
 // RecordedSignal is one Signaled event already present in
@@ -76,7 +77,10 @@ func (c *SignalChannel) Decode(ctx Context, out any) error {
 	if len(value) == 0 {
 		value = []byte(NullJSON)
 	}
-	return json.Unmarshal(value, out)
+	if err := json.Unmarshal(value, out); err != nil {
+		return fmt.Errorf("workflow: decode signal: %w", err)
+	}
+	return nil
 }
 
 // Name returns the signal name this channel receives.

@@ -156,7 +156,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 					Timestamp:   now,
 					Data:        startedData,
 				}}); err != nil {
-					return err
+					return fmt.Errorf("claim activity task once: %w", err)
 				}
 				act.StartedEventID = startedID
 				row.NextEventID++
@@ -187,7 +187,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 					Version:     0,
 					Payload:     act.TimerPayload(),
 				}); err != nil {
-					return err
+					return fmt.Errorf("claim activity task once: %w", err)
 				}
 			}
 			if act.HeartbeatTimeoutNs > 0 {
@@ -202,7 +202,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 					Version:     act.HeartbeatCount,
 					Payload:     act.TimerPayload(),
 				}); err != nil {
-					return err
+					return fmt.Errorf("claim activity task once: %w", err)
 				}
 			}
 			if err := txn.RecordQueueEvent(ctx, &QueueEvent{
@@ -212,7 +212,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 				Event:       QueueEventDispatch,
 				At:          now,
 			}); err != nil {
-				return err
+				return fmt.Errorf("claim activity task once: %w", err)
 			}
 			previousVersion := row.DBVersion
 			row.DBVersion++
@@ -225,7 +225,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 				Row:               &row,
 				ExpectedDBVersion: previousVersion,
 			}); err != nil {
-				return err
+				return fmt.Errorf("claim activity task once: %w", err)
 			}
 			if err := s.SyncCatalog(ctx, txn, CatalogKey{
 				NamespaceID: claimed.NamespaceID,
@@ -267,7 +267,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 		}
 	})
 	if err != nil {
-		return ClaimedActivity{}, false, err
+		return ClaimedActivity{}, false, fmt.Errorf("claim activity task once: %w", err)
 	}
 	return out, dispatched, nil
 }

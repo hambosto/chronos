@@ -187,7 +187,7 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task *client.ActivityT
 		}
 		failure, ferr := failureConv.ToFailure(runErr)
 		if ferr != nil {
-			return ferr
+			return fmt.Errorf("execute activity task: %w", ferr)
 		}
 		if cerr := w.client.FailActivity(ctx, task.Token, failure); cerr != nil {
 			return fmt.Errorf("worker: fail activity: %w", cerr)

@@ -48,7 +48,7 @@ func (JSONConverter) DurationUnmarshaler() *json.Unmarshalers {
 	return json.UnmarshalFunc[*time.Duration](func(data []byte, duration *time.Duration) error {
 		ns, err := strconv.ParseInt(string(bytes.TrimSpace(data)), DecimalBase, 64)
 		if err != nil {
-			return err
+			return fmt.Errorf("duration unmarshaler: %w", err)
 		}
 		*duration = time.Duration(ns)
 		return nil

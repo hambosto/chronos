@@ -43,7 +43,7 @@ func (s *Service) FailWorkflowTask(ctx context.Context, req FailRequest) error {
 	if err != nil {
 		return err
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, err := txn.LockExecution(ctx, Key{
 			NamespaceID: decoded.NamespaceID,
 			WorkflowID:  decoded.WorkflowID,
@@ -67,7 +67,10 @@ func (s *Service) FailWorkflowTask(ctx context.Context, req FailRequest) error {
 			return ErrWorkflowTaskAttemptDropped
 		}
 		return s.RescheduleWorkflowTask(ctx, txn, &row, state, "WorkflowTaskFailed", req.Cause)
-	})
+	}); err != nil {
+		return fmt.Errorf("fail workflow task: %w", err)
+	}
+	return nil
 }
 
 // TimeoutWorkflowTask records WorkflowTaskTimedOut and reschedules
@@ -80,7 +83,7 @@ func (s *Service) TimeoutWorkflowTask(ctx context.Context, in TimeoutRequest) er
 	if err != nil {
 		return err
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, err := txn.LockExecution(ctx, Key{
 			NamespaceID: decoded.NamespaceID,
 			WorkflowID:  decoded.WorkflowID,
@@ -101,7 +104,10 @@ func (s *Service) TimeoutWorkflowTask(ctx context.Context, in TimeoutRequest) er
 			return ErrStaleToken
 		}
 		return s.RescheduleWorkflowTask(ctx, txn, &row, state, "WorkflowTaskTimedOut", "")
-	})
+	}); err != nil {
+		return fmt.Errorf("timeout workflow task: %w", err)
+	}
+	return nil
 }
 
 // LockedWorkflowTask decodes the in-flight record from a locked
@@ -176,7 +182,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row *Execu
 		},
 	}
 	if err := txn.AppendEvents(ctx, batch); err != nil {
-		return err
+		return fmt.Errorf("reschedule workflow task: %w", err)
 	}
 	if err := txn.InsertQueueTask(ctx, &QueueTask{
 		NamespaceID:      row.NamespaceID,
@@ -191,7 +197,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row *Execu
 		Vtime:            0,
 		VisibleAt:        now,
 	}); err != nil {
-		return err
+		return fmt.Errorf("reschedule workflow task: %w", err)
 	}
 	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 		NamespaceID: row.NamespaceID,
@@ -200,7 +206,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row *Execu
 		Event:       QueueEventAdd,
 		At:          now,
 	}); err != nil {
-		return err
+		return fmt.Errorf("reschedule workflow task: %w", err)
 	}
 	previousVersion := row.DBVersion
 	row.DBVersion++
@@ -224,7 +230,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row *Execu
 		Row:               row,
 		ExpectedDBVersion: previousVersion,
 	}); err != nil {
-		return err
+		return fmt.Errorf("reschedule workflow task: %w", err)
 	}
 	if err := s.SyncCatalog(ctx, txn, CatalogKey{
 		NamespaceID: row.NamespaceID,
@@ -232,5 +238,8 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row *Execu
 	}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 		return err
 	}
-	return txn.NotifyTasks(ctx, row.TaskQueue)
+	if err := txn.NotifyTasks(ctx, row.TaskQueue); err != nil {
+		return fmt.Errorf("execution: notify tasks: %w", err)
+	}
+	return nil
 }

@@ -85,7 +85,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 				Vtime:            0,
 				VisibleAt:        now,
 			}); err != nil {
-				return nil, 0, 0, 0, nil, err
+				return nil, 0, 0, 0, nil, fmt.Errorf("apply commands: %w", err)
 			}
 			if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 				NamespaceID: row.NamespaceID,
@@ -94,7 +94,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 				Event:       QueueEventAdd,
 				At:          now,
 			}); err != nil {
-				return nil, 0, 0, 0, nil, err
+				return nil, 0, 0, 0, nil, fmt.Errorf("apply commands: %w", err)
 			}
 			if mutable.Activities == nil {
 				mutable.Activities = map[string]*ActivityState{}
@@ -130,7 +130,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 					Version:     0,
 					Payload:     scheduledState.TimerPayload(),
 				}); err != nil {
-					return nil, 0, 0, 0, nil, err
+					return nil, 0, 0, 0, nil, fmt.Errorf("apply commands: %w", err)
 				}
 			}
 			if attrs.ScheduleToCloseNs > 0 {
@@ -145,7 +145,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 					Version:     0,
 					Payload:     scheduledState.TimerPayload(),
 				}); err != nil {
-					return nil, 0, 0, 0, nil, err
+					return nil, 0, 0, 0, nil, fmt.Errorf("apply commands: %w", err)
 				}
 			}
 			notifyQueues[attrs.TaskQueue] = true
@@ -226,7 +226,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 				EventID:     &startedID,
 				Payload:     startedState.TimerPayload(),
 			}); err != nil {
-				return nil, 0, 0, 0, nil, err
+				return nil, 0, 0, 0, nil, fmt.Errorf("apply commands: %w", err)
 			}
 		case CommandCancelTimer:
 			attrs := validated.TimerCancels[index]
@@ -257,7 +257,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,
 			}, target.ScheduledEventID, TimerUser); err != nil {
-				return nil, 0, 0, 0, nil, err
+				return nil, 0, 0, 0, nil, fmt.Errorf("apply commands: %w", err)
 			}
 			delete(mutable.Timers, attrs.TimerID)
 		case CommandCompleteWorkflow:

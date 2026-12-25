@@ -30,7 +30,7 @@ func (s *Service) PollActivityTasks(ctx context.Context, req PollRequest) (execu
 			Kind:        "activity",
 			Identity:    req.Identity,
 		}); err != nil {
-			return execution.ClaimedActivity{}, err
+			return execution.ClaimedActivity{}, fmt.Errorf("dispatch: record activity poller: %w", err)
 		}
 	}
 	for {

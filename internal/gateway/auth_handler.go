@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"fmt"
 
 	"connectrpc.com/connect/v2"
 
@@ -27,4 +28,20 @@ func RequireKey(ctx context.Context, namespace, permission string) (VerifiedKey,
 		return VerifiedKey{}, err
 	}
 	return key, nil
+}
+
+// RequireSystemKey extracts the verified identity and authorizes it
+// for a cluster-scoped system role, returning Unauthenticated when
+// absent. Shared gate for cluster-scoped handlers (one spelling of
+// the system auth gate, never copy-pasted); operation labels the
+// unauthenticated error per RPC.
+func RequireSystemKey(ctx context.Context, role, operation string) error {
+	key, ok := VerifiedKeyFromContext(ctx)
+	if !ok {
+		return fmt.Errorf("%s: %w", operation, connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
+	}
+	if err := key.RequireSystem(role); err != nil {
+		return err
+	}
+	return nil
 }

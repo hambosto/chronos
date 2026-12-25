@@ -220,22 +220,29 @@ func (h *WorkflowHandle) Get(ctx context.Context, out any) error {
 				return err
 			}
 			for _, event := range history {
-				if event.Type == "WorkflowExecutionCompleted" {
-					// The completion event stores {"result": <payload>};
-					// unwrap (raw, no re-marshal) before decoding.
-					raw := event.Data
-					var envelope struct {
-						Result jsontext.Value `json:"result"`
-					}
-					if err := json.Unmarshal(raw.Data, &envelope); err == nil && envelope.Result != nil {
-						return h.client.opts.PayloadConverter.FromPayload(
-							converter.Payload{
-								Metadata: raw.Metadata,
-								Data:     envelope.Result,
-							}, out)
-					}
-					return h.client.opts.PayloadConverter.FromPayload(raw, out)
+				if event.Type != "WorkflowExecutionCompleted" {
+					continue
 				}
+				// The completion event stores {"result": <payload>};
+				// unwrap (raw, no re-marshal) before decoding.
+				raw := event.Data
+				var envelope struct {
+					Result jsontext.Value `json:"result"`
+				}
+				if err := json.Unmarshal(raw.Data, &envelope); err == nil && envelope.Result != nil {
+					if err := h.client.opts.PayloadConverter.FromPayload(
+						converter.Payload{
+							Metadata: raw.Metadata,
+							Data:     envelope.Result,
+						}, out); err != nil {
+						return fmt.Errorf("client: decode result: %w", err)
+					}
+					return nil
+				}
+				if err := h.client.opts.PayloadConverter.FromPayload(raw, out); err != nil {
+					return fmt.Errorf("client: decode result: %w", err)
+				}
+				return nil
 			}
 			return nil
 		case "failed":
@@ -248,7 +255,7 @@ func (h *WorkflowHandle) Get(ctx context.Context, out any) error {
 		}
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return fmt.Errorf("client: get: %w", ctx.Err())
 		case <-ticker.C:
 		}
 	}
@@ -278,7 +285,7 @@ func (c *Client) ExecuteWorkflow(ctx context.Context, opts *WorkflowOptions) (*W
 		input, err = c.opts.PayloadConverter.ToPayload(opts.Args)
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("execute workflow: %w", err)
 	}
 	runID, err := c.wire.StartWorkflow(callCtx, &wire.StartRequest{
 		Namespace:               c.opts.Namespace,

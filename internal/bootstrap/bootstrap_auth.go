@@ -28,7 +28,7 @@ type VerifierAdapter struct {
 func (a VerifierAdapter) Verify(ctx context.Context, plaintext string) (gateway.VerifiedKey, error) {
 	key, err := a.Svc.Verify(ctx, plaintext)
 	if err != nil {
-		return gateway.VerifiedKey{}, err
+		return gateway.VerifiedKey{}, fmt.Errorf("bootstrap: verify key: %w", err)
 	}
 	return gateway.VerifiedKey{
 		Name:       key.Name,
@@ -46,13 +46,17 @@ type AuthenticationTransactor struct {
 // Transact runs fn inside one bundle transaction, handing it the
 // authentication Tx surface the bundle implements.
 func (a AuthenticationTransactor) Transact(ctx context.Context, apply func(context.Context, authentication.Tx) error) error {
-	return a.Bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
+	err := a.Bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("bootstrap: %w", ErrWrongTx)
 		}
 		return apply(ctx, repos)
 	})
+	if err != nil {
+		return fmt.Errorf("bootstrap: authentication transact: %w", err)
+	}
+	return nil
 }
 
 // SeedBootstrapAdminKey mints the system admin key on first start when
@@ -95,5 +99,5 @@ func SeedBootstrapAdminKey(ctx context.Context, svc *authentication.Service) err
 	if listErr == nil && len(keys) > 0 {
 		return nil
 	}
-	return err
+	return fmt.Errorf("bootstrap: seed admin key: %w", err)
 }

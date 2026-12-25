@@ -137,7 +137,7 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 		return s.ApplyActivityTimer(ctx, txn, &row, &mutable, act, actKey, &timer)
 	})
 	if err != nil {
-		return false, 0, err
+		return false, 0, fmt.Errorf("process due timer: %w", err)
 	}
 	return processed, wait, nil
 }

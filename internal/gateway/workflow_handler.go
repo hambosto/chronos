@@ -107,7 +107,7 @@ func (h WorkflowHandler) SignalWorkflow(ctx context.Context, req *chronos.Signal
 	if req.GetRunId() != "" {
 		parsed, parseErr := uuid.Parse(req.GetRunId())
 		if parseErr != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+			return nil, fmt.Errorf("signal workflow: %w", connect.NewError(connect.CodeInvalidArgument, "invalid run_id"))
 		}
 		runID = parsed
 	}
@@ -196,7 +196,7 @@ func (h WorkflowHandler) QueryWorkflow(ctx context.Context, req *chronos.QueryWo
 	if req.GetRunId() != "" {
 		parsed, parseErr := uuid.Parse(req.GetRunId())
 		if parseErr != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+			return nil, fmt.Errorf("query workflow: %w", connect.NewError(connect.CodeInvalidArgument, "invalid run_id"))
 		}
 		runID = parsed
 	}
@@ -235,7 +235,7 @@ func (h WorkflowHandler) UpdateWorkflow(ctx context.Context, req *chronos.Update
 	if req.GetRunId() != "" {
 		parsed, parseErr := uuid.Parse(req.GetRunId())
 		if parseErr != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+			return nil, fmt.Errorf("update workflow: %w", connect.NewError(connect.CodeInvalidArgument, "invalid run_id"))
 		}
 		runID = parsed
 	}
@@ -276,7 +276,7 @@ func (h WorkflowHandler) PollUpdate(ctx context.Context, req *chronos.PollUpdate
 	if req.GetRunId() != "" {
 		parsed, parseErr := uuid.Parse(req.GetRunId())
 		if parseErr != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+			return nil, fmt.Errorf("poll update: %w", connect.NewError(connect.CodeInvalidArgument, "invalid run_id"))
 		}
 		runID = parsed
 	}
@@ -311,7 +311,7 @@ func (h WorkflowHandler) DescribeWorkflow(ctx context.Context, req *chronos.Desc
 	if req.GetRunId() != "" {
 		parsed, parseErr := uuid.Parse(req.GetRunId())
 		if parseErr != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+			return nil, fmt.Errorf("describe workflow: %w", connect.NewError(connect.CodeInvalidArgument, "invalid run_id"))
 		}
 		runID = parsed
 	}
@@ -339,7 +339,7 @@ func (h WorkflowHandler) GetHistory(ctx context.Context, req *chronos.GetHistory
 	if req.GetRunId() != "" {
 		parsed, parseErr := uuid.Parse(req.GetRunId())
 		if parseErr != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid run_id")
+			return nil, fmt.Errorf("get history: %w", connect.NewError(connect.CodeInvalidArgument, "invalid run_id"))
 		}
 		runID = parsed
 	}

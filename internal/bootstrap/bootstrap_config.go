@@ -197,7 +197,10 @@ func (s *Server) Grace() time.Duration {
 // embedders that build a Server without running it. Idempotent at
 // the pool level.
 func (s *Server) Close() error {
-	return s.pool.Close()
+	if err := s.pool.Close(); err != nil {
+		return fmt.Errorf("bootstrap: close pool: %w", err)
+	}
+	return nil
 }
 
 // Name returns the service name used in Run diagnostics.

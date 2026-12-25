@@ -118,7 +118,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 					Event:       QueueEventDispatch,
 					At:          now,
 				}); err != nil {
-					return err
+					return fmt.Errorf("claim workflow task: %w", err)
 				}
 				history, err := s.LoadHistory(ctx, txn, key)
 				if err != nil {
@@ -194,7 +194,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 				Timestamp:   now,
 				Data:        startedData,
 			}}); err != nil {
-				return err
+				return fmt.Errorf("claim workflow task: %w", err)
 			}
 			if err := txn.DeleteQueueTask(ctx, claimed.ID); err != nil {
 				return fmt.Errorf("execution: delete claimed task: %w", err)
@@ -206,7 +206,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 				Event:       QueueEventDispatch,
 				At:          now,
 			}); err != nil {
-				return err
+				return fmt.Errorf("claim workflow task: %w", err)
 			}
 			previousVersion := row.DBVersion
 			row.NextEventID++
@@ -236,7 +236,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 				Row:               &row,
 				ExpectedDBVersion: previousVersion,
 			}); err != nil {
-				return err
+				return fmt.Errorf("claim workflow task: %w", err)
 			}
 			if err := s.SyncCatalog(ctx, txn, CatalogKey{
 				NamespaceID: claimed.NamespaceID,
@@ -287,7 +287,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 		}
 	})
 	if err != nil {
-		return ClaimedTask{}, err
+		return ClaimedTask{}, fmt.Errorf("claim workflow task: %w", err)
 	}
 	return out, nil
 }
@@ -307,7 +307,7 @@ func (s *Service) ValidateWorkflowTaskToken(ctx context.Context, token []byte) e
 	if err != nil {
 		return err
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
 		row, err := tx.LockExecution(ctx, Key{
 			NamespaceID: decoded.NamespaceID,
 			WorkflowID:  decoded.WorkflowID,
@@ -333,5 +333,8 @@ func (s *Service) ValidateWorkflowTaskToken(ctx context.Context, token []byte) e
 			return ErrStaleToken
 		}
 		return nil
-	})
+	}); err != nil {
+		return fmt.Errorf("validate workflow task token: %w", err)
+	}
+	return nil
 }

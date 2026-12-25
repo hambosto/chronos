@@ -49,7 +49,7 @@ func (s *Service) AppendEvents(ctx context.Context, req AppendRequest) error {
 	if verdict := limits.CheckTransaction(batchBytes); verdict.Level == settings.LevelError {
 		return fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, err := txn.LockExecution(ctx, Key{
 			NamespaceID: req.NamespaceID,
 			WorkflowID:  req.WorkflowID,
@@ -95,7 +95,7 @@ func (s *Service) AppendEvents(ctx context.Context, req AppendRequest) error {
 			return fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 		}
 		if err := txn.AppendEvents(ctx, batch); err != nil {
-			return err
+			return fmt.Errorf("execution: append events: %w", err)
 		}
 		// Fold the appended events into persisted mutable state in the
 		// same transaction (never append events without state).
@@ -119,13 +119,17 @@ func (s *Service) AppendEvents(ctx context.Context, req AppendRequest) error {
 			Row:               &row,
 			ExpectedDBVersion: row.DBVersion - 1,
 		}); err != nil {
-			return err
+			return fmt.Errorf("execution: update execution: %w", err)
 		}
 		return s.SyncCatalog(ctx, txn, CatalogKey{
 			NamespaceID: req.NamespaceID,
 			RunID:       req.RunID,
 		}, historyLen, historyBytes, "", nil)
 	})
+	if err != nil {
+		return fmt.Errorf("execution: append events: %w", err)
+	}
+	return nil
 }
 
 // VerifyRequest identifies one execution for VerifyMutableState.
@@ -144,7 +148,7 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, err := txn.LockExecution(ctx, Key(req))
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
@@ -330,4 +334,8 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 		}
 		return nil
 	})
+	if err != nil {
+		return fmt.Errorf("execution: verify mutable state: %w", err)
+	}
+	return nil
 }

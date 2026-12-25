@@ -302,7 +302,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task *client.Task) error {
 		}
 		failure, ferr := failureConv.ToFailure(runErr)
 		if ferr != nil {
-			return ferr
+			return fmt.Errorf("execute task: %w", ferr)
 		}
 		commands = append(commands, client.Command{
 			Kind:    "FailWorkflow",
@@ -333,7 +333,11 @@ func (w *Worker) UpdateFailurePayload(err error) (converter.Payload, error) {
 	if !ok {
 		return converter.Payload{}, ErrConverterLacksFailureSupport
 	}
-	return failureConv.ToFailure(err)
+	payload, failureErr := failureConv.ToFailure(err)
+	if failureErr != nil {
+		return converter.Payload{}, fmt.Errorf("worker: encode failure: %w", failureErr)
+	}
+	return payload, nil
 }
 
 // RunQueryHandler invokes one query handler, converting a

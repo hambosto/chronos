@@ -140,7 +140,7 @@ func (h WorkerHandler) PollWorkflowTasks(ctx context.Context, req *chronos.PollW
 // (section 7.6); no history event is written.
 func (h WorkerHandler) CompleteQueryTask(ctx context.Context, req *chronos.CompleteQueryTaskRequest) (*chronos.CompleteQueryTaskResponse, error) {
 	if _, ok := VerifiedKeyFromContext(ctx); !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+		return nil, fmt.Errorf("complete query task: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
 	}
 	if err := h.Worker.CompleteQueryTask(ctx, &execution.CompleteQueryRequest{
 		Token:          req.GetTaskToken(),
@@ -159,7 +159,7 @@ func (h WorkerHandler) CompleteQueryTask(ctx context.Context, req *chronos.Compl
 // commands. A stale token is FailedPrecondition (I6).
 func (h WorkerHandler) CompleteWorkflowTask(ctx context.Context, req *chronos.CompleteWorkflowTaskRequest) (*chronos.CompleteWorkflowTaskResponse, error) {
 	if _, ok := VerifiedKeyFromContext(ctx); !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+		return nil, fmt.Errorf("complete workflow task: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
 	}
 	commands := make([]execution.Command, 0, len(req.GetCommands()))
 	for _, command := range req.GetCommands() {
@@ -184,7 +184,7 @@ func (h WorkerHandler) CompleteWorkflowTask(ctx context.Context, req *chronos.Co
 // FailWorkflowTask records a workflow-task failure (section 7.2.6).
 func (h WorkerHandler) FailWorkflowTask(ctx context.Context, req *chronos.FailWorkflowTaskRequest) (*chronos.FailWorkflowTaskResponse, error) {
 	if _, ok := VerifiedKeyFromContext(ctx); !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+		return nil, fmt.Errorf("fail workflow task: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
 	}
 	if err := h.Worker.FailWorkflowTask(ctx, execution.FailRequest{
 		Token: req.GetTaskToken(),
@@ -199,7 +199,7 @@ func (h WorkerHandler) FailWorkflowTask(ctx context.Context, req *chronos.FailWo
 // 7.2.6).
 func (h WorkerHandler) TimeoutWorkflowTask(ctx context.Context, req *chronos.TimeoutWorkflowTaskRequest) (*chronos.TimeoutWorkflowTaskResponse, error) {
 	if _, ok := VerifiedKeyFromContext(ctx); !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
+		return nil, fmt.Errorf("timeout workflow task: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
 	}
 	if err := h.Worker.TimeoutWorkflowTask(ctx, execution.TimeoutRequest{
 		Token: req.GetTaskToken(),

@@ -3,6 +3,7 @@ package dispatch
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 	"uuid"
 
@@ -58,7 +59,7 @@ func (s *Service) Poll(ctx context.Context, req PollRequest) (execution.ClaimedT
 			Kind:        "workflow",
 			Identity:    req.Identity,
 		}); err != nil {
-			return execution.ClaimedTask{}, err
+			return execution.ClaimedTask{}, fmt.Errorf("dispatch: record workflow poller: %w", err)
 		}
 	}
 	for {
@@ -70,7 +71,7 @@ func (s *Service) Poll(ctx context.Context, req PollRequest) (execution.ClaimedT
 			return claimed, nil
 		}
 		if !errors.Is(err, execution.ErrTaskNotAvailable) {
-			return execution.ClaimedTask{}, err
+			return execution.ClaimedTask{}, fmt.Errorf("dispatch: claim workflow task: %w", err)
 		}
 		if ctx.Err() != nil {
 			return execution.ClaimedTask{}, ErrPollTimeout

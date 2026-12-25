@@ -11,6 +11,7 @@ package wire
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"strconv"
@@ -67,7 +68,11 @@ func (t *HeaderTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	for key, value := range t.Opts.Headers {
 		cloned.Header.Set(key, value)
 	}
-	return t.Base.RoundTrip(cloned)
+	resp, err := t.Base.RoundTrip(cloned)
+	if err != nil {
+		return nil, fmt.Errorf("wire: round trip: %w", err)
+	}
+	return resp, nil
 }
 
 // Wire owns the generated clients. Construction is eager but

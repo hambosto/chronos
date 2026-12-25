@@ -48,10 +48,13 @@ func (s *Service) ApplyTimerFired(
 			return err
 		}
 		row.MutableState = encoded
-		return txn.UpdateExecution(ctx, &Write{
+		if err := txn.UpdateExecution(ctx, &Write{
 			Row:               row,
 			ExpectedDBVersion: previousVersion,
-		})
+		}); err != nil {
+			return fmt.Errorf("apply timer fired: %w", err)
+		}
+		return nil
 	}
 	firedID := row.NextEventID
 	workflowScheduledID := firedID + 1
@@ -75,7 +78,7 @@ func (s *Service) ApplyTimerFired(
 			Data:        []byte("{}"),
 		},
 	}); err != nil {
-		return err
+		return fmt.Errorf("apply timer fired: %w", err)
 	}
 	mutable.AppendEventRef(firedID, EventTimerFired)
 	mutable.AppendEventRef(workflowScheduledID, EventWorkflowTaskScheduled)
@@ -95,7 +98,7 @@ func (s *Service) ApplyTimerFired(
 		Vtime:            0,
 		VisibleAt:        now,
 	}); err != nil {
-		return err
+		return fmt.Errorf("apply timer fired: %w", err)
 	}
 	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 		NamespaceID: row.NamespaceID,
@@ -104,7 +107,7 @@ func (s *Service) ApplyTimerFired(
 		Event:       QueueEventAdd,
 		At:          now,
 	}); err != nil {
-		return err
+		return fmt.Errorf("apply timer fired: %w", err)
 	}
 	encoded, err := mutable.Encode()
 	if err != nil {
@@ -116,7 +119,7 @@ func (s *Service) ApplyTimerFired(
 		Row:               row,
 		ExpectedDBVersion: previousVersion,
 	}); err != nil {
-		return err
+		return fmt.Errorf("apply timer fired: %w", err)
 	}
 	if err := s.SyncCatalog(ctx, txn, CatalogKey{
 		NamespaceID: row.NamespaceID,
@@ -124,5 +127,8 @@ func (s *Service) ApplyTimerFired(
 	}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 		return err
 	}
-	return txn.NotifyTasks(ctx, row.TaskQueue)
+	if err := txn.NotifyTasks(ctx, row.TaskQueue); err != nil {
+		return fmt.Errorf("execution: notify tasks: %w", err)
+	}
+	return nil
 }

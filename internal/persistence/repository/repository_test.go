@@ -99,7 +99,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 			RetentionSeconds: 259200,
 			CreatedAt:        repos.Now(),
 		}); err != nil {
-			return err
+			return fmt.Errorf("test transact concurrent no lost updates: %w", err)
 		}
 		return repos.Executions.InsertRow(ctx, &execution.Execution{
 			NamespaceID:   nsID,
@@ -140,7 +140,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 					}
 					row, err := repos.LockExecution(ctx, key)
 					if err != nil {
-						return err
+						return fmt.Errorf("test transact concurrent no lost updates: %w", err)
 					}
 					row.DBVersion++
 					return repos.UpdateExecution(ctx, &execution.Write{
@@ -172,7 +172,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 		}
 		row, err := repos.ExecutionSnapshot(ctx, key)
 		if err != nil {
-			return err
+			return fmt.Errorf("test transact concurrent no lost updates: %w", err)
 		}
 		finalVersion = row.DBVersion
 		return nil

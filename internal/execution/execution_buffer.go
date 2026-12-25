@@ -30,7 +30,7 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, req *BufferReques
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		row, err := txn.LockExecution(ctx, Key{
 			NamespaceID: req.NamespaceID,
 			WorkflowID:  req.WorkflowID,
@@ -76,5 +76,8 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, req *BufferReques
 			Row:               &row,
 			ExpectedDBVersion: previousVersion,
 		})
-	})
+	}); err != nil {
+		return fmt.Errorf("buffer workflow task event: %w", err)
+	}
+	return nil
 }

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/hambosto/chronos/internal/persistence"
 )
@@ -17,16 +18,27 @@ import (
 // ClaimWorkflowTask claims due workflow tasks using the transaction
 // timestamp bound by Transact.
 func (r Repositories) ClaimWorkflowTask(ctx context.Context, req persistence.ClaimRequest) (persistence.ClaimedTask, error) {
-	return r.TaskQueues.ClaimWorkflowTask(ctx, req, r.now)
+	claimed, err := r.TaskQueues.ClaimWorkflowTask(ctx, req, r.now)
+	if err != nil {
+		return persistence.ClaimedTask{}, fmt.Errorf("repository: claim workflow task: %w", err)
+	}
+	return claimed, nil
 }
 
 // ClaimActivityTask claims due activity tasks using the transaction
 // timestamp bound by Transact.
 func (r Repositories) ClaimActivityTask(ctx context.Context, req persistence.ClaimRequest) (persistence.ClaimedTask, error) {
-	return r.TaskQueues.ClaimActivityTask(ctx, req, r.now)
+	claimed, err := r.TaskQueues.ClaimActivityTask(ctx, req, r.now)
+	if err != nil {
+		return persistence.ClaimedTask{}, fmt.Errorf("repository: claim activity task: %w", err)
+	}
+	return claimed, nil
 }
 
 // AppendEvents appends history events inside the caller's transaction.
 func (r Repositories) AppendEvents(ctx context.Context, events []persistence.Event) error {
-	return r.History.AppendEvents(ctx, events)
+	if err := r.History.AppendEvents(ctx, events); err != nil {
+		return fmt.Errorf("repository: append events: %w", err)
+	}
+	return nil
 }

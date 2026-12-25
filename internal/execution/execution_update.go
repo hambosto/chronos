@@ -223,7 +223,7 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 				Timestamp:   now,
 				Data:        []byte(`{}`),
 			}}); err != nil {
-				return err
+				return fmt.Errorf("update workflow: %w", err)
 			}
 			if err := txn.InsertQueueTask(ctx, &QueueTask{
 				NamespaceID:      row.NamespaceID,
@@ -238,7 +238,7 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 				Vtime:            0,
 				VisibleAt:        now,
 			}); err != nil {
-				return err
+				return fmt.Errorf("update workflow: %w", err)
 			}
 			row.NextEventID++
 			row.HistoryLength++
@@ -259,7 +259,7 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 		return nil
 	})
 	if err != nil {
-		return UpdateResponse{}, err
+		return UpdateResponse{}, fmt.Errorf("update workflow: %w", err)
 	}
 	if alreadyAccepted.Stage != "" {
 		return *alreadyAccepted, nil
@@ -302,7 +302,7 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 			}
 			return resp, nil
 		case <-ctx.Done():
-			return UpdateResponse{}, ctx.Err()
+			return UpdateResponse{}, fmt.Errorf("update workflow: %w", ctx.Err())
 		}
 	}
 }
@@ -372,7 +372,7 @@ func (s *Service) PollUpdate(ctx context.Context, req *UpdateRequest) (UpdateRes
 		return nil
 	})
 	if err != nil {
-		return UpdateResponse{}, err
+		return UpdateResponse{}, fmt.Errorf("poll update: %w", err)
 	}
 	return resp, nil
 }

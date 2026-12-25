@@ -159,7 +159,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOu
 				Vtime:            0,
 				VisibleAt:        now,
 			}); err != nil {
-				return err
+				return fmt.Errorf("query workflow: %w", err)
 			}
 			if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 				NamespaceID: row.NamespaceID,
@@ -168,7 +168,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOu
 				Event:       QueueEventAdd,
 				At:          now,
 			}); err != nil {
-				return err
+				return fmt.Errorf("query workflow: %w", err)
 			}
 			if err := s.PersistQueryBuffer(ctx, txn, &row, &mutable); err != nil {
 				return err
@@ -208,7 +208,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOu
 				Vtime:            0,
 				VisibleAt:        now,
 			}); err != nil {
-				return err
+				return fmt.Errorf("query workflow: %w", err)
 			}
 			if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 				NamespaceID: row.NamespaceID,
@@ -217,12 +217,12 @@ func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOu
 				Event:       QueueEventAdd,
 				At:          now,
 			}); err != nil {
-				return err
+				return fmt.Errorf("query workflow: %w", err)
 			}
 		}
 		if scheduledEvent != nil {
 			if err := txn.AppendEvents(ctx, []persistence.Event{*scheduledEvent}); err != nil {
-				return err
+				return fmt.Errorf("query workflow: %w", err)
 			}
 			row.NextEventID++
 			row.HistoryLength++
@@ -243,7 +243,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOu
 		return nil
 	})
 	if err != nil {
-		return QueryOutcome{}, err
+		return QueryOutcome{}, fmt.Errorf("query workflow: %w", err)
 	}
 	if direct != nil {
 		return *direct, nil
@@ -277,9 +277,9 @@ func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOu
 			mutable.BufferedQuery = nil
 			return s.PersistQueryBuffer(ctx, txn, &row, &mutable)
 		}); cleanupErr != nil {
-			return QueryOutcome{}, ctx.Err()
+			return QueryOutcome{}, fmt.Errorf("query workflow: %w", ctx.Err())
 		}
-		return QueryOutcome{}, ctx.Err()
+		return QueryOutcome{}, fmt.Errorf("query workflow: %w", ctx.Err())
 	}
 }
 
@@ -317,7 +317,7 @@ func (s *Service) CompleteQueryTask(ctx context.Context, req *CompleteQueryReque
 		return s.PersistQueryBuffer(ctx, txn, &row, &mutable)
 	})
 	if err != nil {
-		return err
+		return fmt.Errorf("complete query task: %w", err)
 	}
 	s.WakeQuery(req.QueryID, QueryOutcome{
 		AnswerData:     req.Answer,
@@ -379,8 +379,11 @@ func (s *Service) PersistQueryBuffer(ctx context.Context, txn Tx, row *Execution
 		return err
 	}
 	row.MutableState = encoded
-	return txn.UpdateExecution(ctx, &Write{
+	if err := txn.UpdateExecution(ctx, &Write{
 		Row:               row,
 		ExpectedDBVersion: previousVersion,
-	})
+	}); err != nil {
+		return fmt.Errorf("persist query buffer: %w", err)
+	}
+	return nil
 }

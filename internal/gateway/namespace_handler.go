@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"fmt"
 	"uuid"
 
 	"connectrpc.com/connect/v2"
@@ -31,11 +32,7 @@ type NamespaceHandler struct {
 
 // RegisterNamespace creates a namespace; requires admin in scope.
 func (h NamespaceHandler) RegisterNamespace(ctx context.Context, req *chronos.RegisterNamespaceRequest) (*chronos.RegisterNamespaceResponse, error) {
-	key, ok := VerifiedKeyFromContext(ctx)
-	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
-	}
-	if err := key.RequireSystem("admin"); err != nil {
+	if err := RequireSystemKey(ctx, "admin", "register namespace"); err != nil {
 		return nil, err
 	}
 	retentionSeconds := req.GetRetentionSeconds()
@@ -61,18 +58,14 @@ func (h NamespaceHandler) RegisterNamespace(ctx context.Context, req *chronos.Re
 
 // DescribeNamespace describes one namespace.
 func (h NamespaceHandler) DescribeNamespace(ctx context.Context, req *chronos.DescribeNamespaceRequest) (*chronos.DescribeNamespaceResponse, error) {
-	key, ok := VerifiedKeyFromContext(ctx)
-	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
-	}
-	if err := key.RequireSystem("read"); err != nil {
+	if err := RequireSystemKey(ctx, "read", "describe namespace"); err != nil {
 		return nil, err
 	}
 	name := req.GetName()
 	if name == "" {
 		// id lookup lands with the describe-by-id surface; name is
 		// the M1 path.
-		return nil, connect.NewError(connect.CodeInvalidArgument, "name is required")
+		return nil, fmt.Errorf("describe namespace: %w", connect.NewError(connect.CodeInvalidArgument, "name is required"))
 	}
 	ns, err := h.Admin.DescribeNamespace(ctx, name)
 	if err != nil {
@@ -83,11 +76,7 @@ func (h NamespaceHandler) DescribeNamespace(ctx context.Context, req *chronos.De
 
 // ListNamespaces lists namespaces; cluster-scoped (system role only).
 func (h NamespaceHandler) ListNamespaces(ctx context.Context, req *chronos.ListNamespacesRequest) (*chronos.ListNamespacesResponse, error) {
-	key, ok := VerifiedKeyFromContext(ctx)
-	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
-	}
-	if err := key.RequireSystem("admin"); err != nil {
+	if err := RequireSystemKey(ctx, "admin", "list namespaces"); err != nil {
 		return nil, err
 	}
 	limit := req.GetPageSize()
@@ -107,11 +96,7 @@ func (h NamespaceHandler) ListNamespaces(ctx context.Context, req *chronos.ListN
 
 // UpdateNamespace updates a namespace description.
 func (h NamespaceHandler) UpdateNamespace(ctx context.Context, req *chronos.UpdateNamespaceRequest) (*chronos.UpdateNamespaceResponse, error) {
-	key, ok := VerifiedKeyFromContext(ctx)
-	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
-	}
-	if err := key.RequireSystem("admin"); err != nil {
+	if err := RequireSystemKey(ctx, "admin", "update namespace"); err != nil {
 		return nil, err
 	}
 	if err := h.Admin.UpdateNamespace(ctx, req.GetName(), req.GetDescription()); err != nil {
@@ -122,11 +107,7 @@ func (h NamespaceHandler) UpdateNamespace(ctx context.Context, req *chronos.Upda
 
 // DeprecateNamespace marks a namespace deprecated.
 func (h NamespaceHandler) DeprecateNamespace(ctx context.Context, req *chronos.DeprecateNamespaceRequest) (*chronos.DeprecateNamespaceResponse, error) {
-	key, ok := VerifiedKeyFromContext(ctx)
-	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
-	}
-	if err := key.RequireSystem("admin"); err != nil {
+	if err := RequireSystemKey(ctx, "admin", "deprecate namespace"); err != nil {
 		return nil, err
 	}
 	if err := h.Admin.DeprecateNamespace(ctx, req.GetName()); err != nil {
@@ -137,11 +118,7 @@ func (h NamespaceHandler) DeprecateNamespace(ctx context.Context, req *chronos.D
 
 // DeleteNamespace marks a namespace deleted; confirm is required.
 func (h NamespaceHandler) DeleteNamespace(ctx context.Context, req *chronos.DeleteNamespaceRequest) (*chronos.DeleteNamespaceResponse, error) {
-	key, ok := VerifiedKeyFromContext(ctx)
-	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "missing verified identity")
-	}
-	if err := key.RequireSystem("admin"); err != nil {
+	if err := RequireSystemKey(ctx, "admin", "delete namespace"); err != nil {
 		return nil, err
 	}
 	if err := h.Admin.DeleteNamespace(ctx, req.GetName(), req.GetConfirm()); err != nil {
@@ -152,22 +129,22 @@ func (h NamespaceHandler) DeleteNamespace(ctx context.Context, req *chronos.Dele
 
 // FailoverNamespace is not implemented yet (replication lands later).
 func (h NamespaceHandler) FailoverNamespace(_ context.Context, _ *chronos.FailoverNamespaceRequest) (*chronos.FailoverNamespaceResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("failover namespace: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // SoftDeleteNamespace is not implemented yet (N09).
 func (h NamespaceHandler) SoftDeleteNamespace(_ context.Context, _ *chronos.SoftDeleteNamespaceRequest) (*chronos.SoftDeleteNamespaceResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("soft delete namespace: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // RestoreNamespace is not implemented yet (N09).
 func (h NamespaceHandler) RestoreNamespace(_ context.Context, _ *chronos.RestoreNamespaceRequest) (*chronos.RestoreNamespaceResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("restore namespace: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // DescribeNamespaceRestore is not implemented yet (N09).
 func (h NamespaceHandler) DescribeNamespaceRestore(_ context.Context, _ *chronos.DescribeNamespaceRestoreRequest) (*chronos.DescribeNamespaceRestoreResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
+	return nil, fmt.Errorf("describe namespace restore: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
 // Info translates one administration view to the wire shape.

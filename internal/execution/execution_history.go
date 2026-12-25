@@ -63,7 +63,7 @@ func (s *Service) GetHistory(ctx context.Context, req HistoryRequest) ([]persist
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("get history: %w", err)
 	}
 	return out, nil
 }
@@ -105,7 +105,7 @@ func (s *Service) DescribeWorkflow(ctx context.Context, req DescribeRequest) (De
 		return nil
 	})
 	if err != nil {
-		return Description{}, err
+		return Description{}, fmt.Errorf("describe workflow: %w", err)
 	}
 	return out, nil
 }

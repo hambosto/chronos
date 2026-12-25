@@ -65,14 +65,17 @@ func (s *Service) SignalWorkflow(ctx context.Context, req *SignalRequest) error 
 	if err := s.ValidateSignal(req); err != nil {
 		return err
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
 		row, err := s.SignalTarget(ctx, tx, req)
 		if err != nil {
 			return err
 		}
 		_, err = s.SignalInTx(ctx, tx, &row, req)
 		return err
-	})
+	}); err != nil {
+		return fmt.Errorf("signal workflow: %w", err)
+	}
+	return nil
 }
 
 // SignalOrStartWorkflow signals the current run when one is
@@ -112,7 +115,7 @@ func (s *Service) SignalOrStartWorkflow(ctx context.Context, req *SignalOrStartR
 		return err
 	})
 	if err != nil {
-		return uuid.UUID{}, err
+		return uuid.UUID{}, fmt.Errorf("signal or start workflow: %w", err)
 	}
 	return result, nil
 }
@@ -237,7 +240,7 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 			Row:               row,
 			ExpectedDBVersion: previousVersion,
 		}); err != nil {
-			return *row, err
+			return *row, fmt.Errorf("signal in tx: %w", err)
 		}
 		return *row, nil
 	}
@@ -285,7 +288,7 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 			Vtime:            0,
 			VisibleAt:        now,
 		}); err != nil {
-			return *row, err
+			return *row, fmt.Errorf("signal in tx: %w", err)
 		}
 		if err := txn.RecordQueueEvent(ctx, &QueueEvent{
 			NamespaceID: row.NamespaceID,
@@ -294,7 +297,7 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 			Event:       QueueEventAdd,
 			At:          now,
 		}); err != nil {
-			return *row, err
+			return *row, fmt.Errorf("signal in tx: %w", err)
 		}
 		mutable.AppendEventRef(nextID, EventWorkflowTaskScheduled)
 		nextID++
@@ -303,7 +306,7 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 		scheduled = true
 	}
 	if err := txn.AppendEvents(ctx, batch); err != nil {
-		return *row, err
+		return *row, fmt.Errorf("signal in tx: %w", err)
 	}
 	previousVersion := row.DBVersion
 	row.DBVersion++
@@ -319,7 +322,7 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 		Row:               row,
 		ExpectedDBVersion: previousVersion,
 	}); err != nil {
-		return *row, err
+		return *row, fmt.Errorf("signal in tx: %w", err)
 	}
 	if err := s.SyncCatalog(ctx, txn, CatalogKey{
 		NamespaceID: row.NamespaceID,
@@ -329,7 +332,7 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 	}
 	if scheduled {
 		if err := txn.NotifyTasks(ctx, row.TaskQueue); err != nil {
-			return *row, err
+			return *row, fmt.Errorf("signal in tx: %w", err)
 		}
 	}
 	return *row, nil
