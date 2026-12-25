@@ -8,9 +8,9 @@ import (
 	"github.com/hambosto/chronos/internal/persistence/query"
 )
 
-// Catalog delegates (section 18.2): the visibility-catalog methods
-// of the execution slice's Transaction, each delegating 1:1 to the
-// catalog repository bound to this transaction.
+// Catalog delegates (section 18.2): the catalog methods of the
+// execution slice's Transaction, each delegating 1:1 to the catalog
+// repository bound to this transaction.
 
 // LockCatalog locks one catalog row.
 func (r Repositories) LockCatalog(ctx context.Context, in execution.CatalogKey) (execution.Catalog, error) {

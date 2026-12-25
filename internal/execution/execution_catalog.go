@@ -1,7 +1,7 @@
 package execution
 
-// CatalogStore surface (section 18.2): the visibility-catalog
-// port, declared with the Catalog types it carries.
+// CatalogStore surface (section 18.2): the catalog port,
+// declared with the Catalog types it carries.
 
 import (
 	"context"
@@ -9,8 +9,8 @@ import (
 	"uuid"
 )
 
-// CatalogStore is the visibility-catalog surface: lock, insert,
-// update, and attribute-definition reads.
+// CatalogStore is the catalog surface: lock, insert, update, and
+// attribute-definition reads.
 type CatalogStore interface {
 	// LockCatalog locks one catalog row for update.
 	LockCatalog(ctx context.Context, in CatalogKey) (Catalog, error)
