@@ -52,6 +52,9 @@ func TestMain(m *testing.M) {
 // the real transaction site: N goroutines each lock-modify-write
 // db_version with conflict retry through Bundle.Transact; the final
 // row must reflect every increment (M1.2 Accept).
+// StateRunning is the running execution seed state.
+const StateRunning = "running"
+
 func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
 	if dsn == "" {
@@ -90,7 +93,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 		}
 		return repos.Executions.InsertRow(ctx, execution.Execution{
 			NamespaceID: nsID, WorkflowID: "wf", RunID: runID, Kind: "workflow",
-			WorkflowType: "T", TaskQueue: "q", State: "running", Status: "running",
+			WorkflowType: "T", TaskQueue: "q", State: StateRunning, Status: StateRunning,
 			Paused: false, NextEventID: 1, DBVersion: 0, TaskTimeoutS: 10,
 			Attempt: 1, FirstRunID: runID, PriorityKey: 3,
 			MutableState: []byte("{}"), HistoryLength: 0, HistoryBytes: 0,

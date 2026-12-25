@@ -134,7 +134,7 @@ func (e *ActivityError) Error() string {
 	if e.cause != nil {
 		return e.cause.Error()
 	}
-	return "activity failed"
+	return ActivityFailedSummary
 }
 
 // Unwrap returns the recorded failure cause.
@@ -194,18 +194,27 @@ func RequestCancelActivity(ctx Context, activityID string, wait bool) error {
 		return nil
 	}
 	attrs, err := json.Marshal(map[string]any{
-		"scheduled_event_id":    0,
-		"activity_id":           activityID,
-		"wait_for_cancellation": wait,
+		ScheduledEventIDAttrKey: 0,
+		ActivityIDAttrKey:       activityID,
+		WaitForCancellationKey:  wait,
 	}, json.Deterministic(true))
 	if err != nil {
 		return fmt.Errorf("workflow: encode cancel attrs: %w", err)
 	}
 	scope.sched.commands = append(scope.sched.commands, Command{
-		Kind: "RequestCancelActivity", Attrs: attrs,
+		Kind: RequestCancelActivityKind, Attrs: attrs,
 	})
 	return nil
 }
+
+// Activity command attribute keys (Appendix D.1) and failure summary.
+const (
+	ActivityFailedSummary     = "activity failed"
+	ScheduledEventIDAttrKey   = "scheduled_event_id"
+	ActivityIDAttrKey         = "activity_id"
+	WaitForCancellationKey    = "wait_for_cancellation"
+	RequestCancelActivityKind = "RequestCancelActivity"
+)
 
 // DefaultTaskPriority is the default activity task priority.
 const DefaultTaskPriority = 3
@@ -263,15 +272,15 @@ func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) *Future[T]
 	if pending, pendingOK := sched.pendingCancels[activityID]; pendingOK {
 		delete(sched.pendingCancels, activityID)
 		attrs, err := json.Marshal(map[string]any{
-			"scheduled_event_id":    0,
-			"activity_id":           activityID,
-			"wait_for_cancellation": pending,
+			ScheduledEventIDAttrKey: 0,
+			ActivityIDAttrKey:       activityID,
+			WaitForCancellationKey:  pending,
 		}, json.Deterministic(true))
 		if err != nil {
 			settable.ResolveFirst(nil, NewApplicationError("cancel attrs encode failed", "PayloadsTooLarge", true))
 			return future
 		}
-		sched.commands = append(sched.commands, Command{Kind: "RequestCancelActivity", Attrs: attrs})
+		sched.commands = append(sched.commands, Command{Kind: RequestCancelActivityKind, Attrs: attrs})
 	}
 	// Recorded-outcome feeding: consume the next recorded
 	// schedule positionally (section 7.3).
@@ -315,7 +324,7 @@ func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) *Future[T]
 				Type    string `json:"type"`
 			}
 			if err := json.Unmarshal(rec.Failure, &attrs); err != nil {
-				attrs.Message = "activity failed"
+				attrs.Message = ActivityFailedSummary
 			}
 			failureType := rec.FailureType
 			failureType = cmp.Or(failureType, attrs.Type)

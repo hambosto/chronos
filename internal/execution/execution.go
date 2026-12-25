@@ -409,7 +409,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req StartRequest) (uuid
 		}
 		if err := txn.RecordQueueEvent(ctx, QueueEvent{
 			NamespaceID: req.NamespaceID, Queue: req.TaskQueue, Kind: KindWorkflow,
-			Event: "add", At: now,
+			Event: QueueEventAdd, At: now,
 		}); err != nil {
 			return err
 		}

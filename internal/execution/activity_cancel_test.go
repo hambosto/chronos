@@ -44,14 +44,14 @@ func TestCancelActivityValidation(t *testing.T) {
 		{
 			name: "cancel unknown scheduled and id",
 			run: func() error {
-				return svc.ValidateCancelActivity(execution.CancelAttributes{ScheduledEventID: 99, ActivityID: "nope"}, open, map[string]bool{})
+				return svc.ValidateCancelActivity(execution.CancelAttributes{ScheduledEventID: 99, ActivityID: MissingID}, open, map[string]bool{})
 			},
 			wantErr: true,
 		},
 		{
 			name: "cancel unknown activity id",
 			run: func() error {
-				return svc.ValidateCancelActivity(execution.CancelAttributes{ActivityID: "nope"}, open, map[string]bool{"a2": true})
+				return svc.ValidateCancelActivity(execution.CancelAttributes{ActivityID: MissingID}, open, map[string]bool{"a2": true})
 			},
 			wantErr: true,
 		},

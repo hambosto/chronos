@@ -73,7 +73,7 @@ func TestReplayNonDeterminism(t *testing.T) {
 	if !errors.Is(err, worker.ErrNonDeterminism) {
 		t.Fatalf("replay err = %v, want ErrNonDeterminism", err)
 	}
-	if got := err.Error(); got == "" || !strings.Contains(got, "WorkflowExecutionCompleted") {
+	if got := err.Error(); got == "" || !strings.Contains(got, worker.EventWorkflowExecutionCompleted) {
 		t.Errorf("err = %q, want named event", got)
 	}
 }

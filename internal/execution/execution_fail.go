@@ -63,7 +63,7 @@ func (s *Service) FailWorkflowTask(ctx context.Context, req FailRequest) error {
 			state.Attempt != decoded.Attempt || row.DBVersion != state.DBVersion {
 			return ErrStaleToken
 		}
-		if state.Attempt > 1 && req.Cause != "UnhandledCommand" {
+		if state.Attempt > 1 && req.Cause != UnhandledCommandCause {
 			return ErrWorkflowTaskAttemptDropped
 		}
 		return s.RescheduleWorkflowTask(ctx, txn, row, state, "WorkflowTaskFailed", req.Cause)
@@ -134,17 +134,17 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row Execut
 	// identity, and the reset-linkage fields (populated by
 	// reset, M7 — null until then).
 	attrs := map[string]any{
-		"scheduled_event_id": state.ScheduledEventID,
-		"started_event_id":   state.StartedEventID,
+		ScheduledEventIDKey: state.ScheduledEventID,
+		StartedEventIDKey:   state.StartedEventID,
 	}
 	if eventType == EventWorkflowTaskTimedOut {
 		attrs["timeout_type"] = TimeoutKindStartToClose
-		attrs["attempt"] = state.Attempt
+		attrs[AttemptKey] = state.Attempt
 	} else {
-		attrs["attempt"] = state.Attempt
+		attrs[AttemptKey] = state.Attempt
 		attrs["cause"] = cause
 		attrs["failure"] = nil
-		attrs["identity"] = mutable.Identity
+		attrs[IdentityKey] = mutable.Identity
 		attrs["base_run_id"] = nil
 		attrs["new_run_id"] = nil
 		attrs["fork_event_version"] = nil
@@ -179,7 +179,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row Execut
 	}
 	if err := txn.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-		Event: "add", At: now,
+		Event: QueueEventAdd, At: now,
 	}); err != nil {
 		return err
 	}

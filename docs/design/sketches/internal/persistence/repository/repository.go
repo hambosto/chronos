@@ -14,12 +14,12 @@
 package repository
 
 import (
+	"time"
+
 	"chronos/design/sketches/internal/persistence/query"
 	"chronos/design/sketches/internal/persistence/repository/execution"
 	"chronos/design/sketches/internal/persistence/repository/history"
 	"chronos/design/sketches/internal/persistence/repository/queue"
-	"time"
-
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

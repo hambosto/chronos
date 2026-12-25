@@ -68,7 +68,7 @@ func (c *SignalChannel) Decode(ctx Context, out any) error {
 		return err
 	}
 	if len(value) == 0 {
-		value = []byte("null")
+		value = []byte(NullJSON)
 	}
 	return json.Unmarshal(value, out)
 }

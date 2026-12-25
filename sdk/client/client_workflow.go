@@ -106,7 +106,7 @@ func (c *Client) UpdateWorkflow(ctx context.Context, workflowID, name string, in
 		return UpdateResponse{}, c.TranslateError(err)
 	}
 	out := UpdateResponse{UpdateID: resp.UpdateID, Stage: resp.Stage, RejectReason: resp.RejectReason}
-	if len(resp.OutcomeData) > 0 && (resp.Stage == "completed") {
+	if len(resp.OutcomeData) > 0 && (resp.Stage == StatusCompleted) {
 		var value any
 		if derr := c.opts.PayloadConverter.FromPayload(converter.Payload{Data: resp.OutcomeData}, &value); derr == nil {
 			out.Outcome = value

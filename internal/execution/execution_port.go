@@ -146,6 +146,45 @@ const HistoryPageSize = 1000
 // RateWindowSeconds is the queue-rate measurement window (30s).
 const RateWindowSeconds = 30
 
+// History attribute JSON keys (Appendix D.1 payload shapes).
+const (
+	ScheduledEventIDKey             = "scheduled_event_id"
+	StartedEventIDKey               = "started_event_id"
+	WorkflowTaskCompletedEventIDKey = "workflow_task_completed_event_id"
+	ResultKey                       = "result"
+	FailureKey                      = "failure"
+	RetryStateKey                   = "retry_state"
+	IdentityKey                     = "identity"
+	AttemptKey                      = "attempt"
+	LastFailureKey                  = "last_failure"
+	TimerIDKey                      = "timer_id"
+	NewRunIDKey                     = "new_run_id"
+)
+
+// Queue event kinds recorded in queue_events (section 7.15).
+const (
+	QueueEventAdd      = "add"
+	QueueEventDispatch = "dispatch"
+)
+
+// Command kinds in a completion batch (Appendix D.1).
+const (
+	CommandScheduleActivity        = "ScheduleActivity"
+	CommandRequestCancelActivity   = "RequestCancelActivity"
+	CommandStartTimer              = "StartTimer"
+	CommandCancelTimer             = "CancelTimer"
+	CommandCompleteWorkflow        = "CompleteWorkflow"
+	CommandFailWorkflow            = "FailWorkflow"
+	CommandCancelWorkflow          = "CancelWorkflow"
+	CommandModifyAnnotations       = "ModifyAnnotations"
+	CommandUpsertIndexedAttributes = "UpsertIndexedAttributes"
+	CommandRecordMarker            = "RecordMarker"
+	CommandUpdateResponse          = "UpdateResponse"
+)
+
+// UnhandledCommandCause marks a workflow-task failure cause (section 7.2.6).
+const UnhandledCommandCause = "UnhandledCommand"
+
 // Persistence is the execution slice's one-method transaction port
 // (section 18.2: consumer-declared, narrow). The composition root
 // wires it over the repository bundle; execution imports no driver,

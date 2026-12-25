@@ -141,10 +141,10 @@ func (s *Service) AppendActivityTerminal(
 	var events []persistence.Event
 	if act.HasRetryPolicy() && act.StartedEventID == 0 {
 		startedData, err := json.Marshal(map[string]any{
-			"scheduled_event_id": act.ScheduledEventID,
-			"identity":           act.Identity,
-			"attempt":            act.Attempt,
-			"last_failure":       act.LastFailure,
+			ScheduledEventIDKey: act.ScheduledEventID,
+			IdentityKey:         act.Identity,
+			AttemptKey:          act.Attempt,
+			LastFailureKey:      act.LastFailure,
 		}, json.Deterministic(true))
 		if err != nil {
 			return fmt.Errorf("execution: started data: %w", err)
@@ -222,7 +222,7 @@ func (s *Service) AppendActivityTerminal(
 	}
 	if err := txn.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-		Event: "add", At: now,
+		Event: QueueEventAdd, At: now,
 	}); err != nil {
 		return err
 	}

@@ -116,7 +116,7 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 	// Input comes from the ExecutionStarted event when present.
 	var input any
 	for _, event := range document.Events {
-		if event.Type == "ExecutionStarted" {
+		if event.Type == EventExecutionStarted {
 			var attrs map[string]any
 			if err := json.Unmarshal(event.Data, &attrs); err == nil {
 				input = attrs["input"]
@@ -209,7 +209,7 @@ func (r *WorkflowReplayer) RecordedActivitiesFromHistory(events []client.History
 				out[index].HasResult = true
 				out[index].Result = attrs.Result
 			}
-		case "ActivityFailed", "ActivityTimedOut":
+		case "ActivityFailed", EventActivityTimedOut:
 			var attrs struct {
 				RetryState       string         `json:"retry_state"`
 				Failure          jsontext.Value `json:"failure"`
@@ -221,7 +221,7 @@ func (r *WorkflowReplayer) RecordedActivitiesFromHistory(events []client.History
 			if index, ok := positions[attrs.ScheduledEventID]; ok {
 				out[index].Failure = attrs.Failure
 				out[index].RetryState = attrs.RetryState
-				out[index].TimedOut = event.Type == "ActivityTimedOut"
+				out[index].TimedOut = event.Type == EventActivityTimedOut
 				var failureAttrs struct {
 					Kind string `json:"kind"`
 				}
@@ -269,7 +269,7 @@ func (r *WorkflowReplayer) RecordedTimersFromHistory(events []client.HistoryEven
 				TimerID:        attrs.TimerID,
 				StartToFireNs:  attrs.StartToFireNs,
 			})
-		case "TimerFired", "TimerCanceled":
+		case EventTimerFired, EventTimerCanceled:
 			var attrs struct {
 				TimerID        string `json:"timer_id"`
 				StartedEventID int64  `json:"started_event_id"`
@@ -278,8 +278,8 @@ func (r *WorkflowReplayer) RecordedTimersFromHistory(events []client.HistoryEven
 				continue
 			}
 			if index, ok := positions[attrs.StartedEventID]; ok {
-				out[index].Fired = event.Type == "TimerFired"
-				out[index].Canceled = event.Type == "TimerCanceled"
+				out[index].Fired = event.Type == EventTimerFired
+				out[index].Canceled = event.Type == EventTimerCanceled
 			}
 		}
 	}
@@ -351,9 +351,9 @@ func (r *ReplayRun) NextCommandEvent() *ReplayEvent {
 		event := &r.events[r.cursor]
 		r.cursor++
 		switch event.Type {
-		case "WorkflowExecutionCompleted", "WorkflowExecutionFailed",
-			"WorkflowExecutionCanceled", "WorkflowExecutionTerminated",
-			"WorkflowExecutionTimedOut":
+		case EventWorkflowExecutionCompleted, EventWorkflowExecutionFailed,
+			EventWorkflowExecutionCanceled, EventWorkflowExecutionTerminated,
+			EventWorkflowExecutionTimedOut:
 			return event
 		}
 	}
@@ -368,7 +368,7 @@ func (r *ReplayRun) CheckComplete(result any) error {
 	if event == nil {
 		return nil // matched the task boundary; nothing more recorded
 	}
-	if event.Type != "WorkflowExecutionCompleted" {
+	if event.Type != EventWorkflowExecutionCompleted {
 		return fmt.Errorf("worker: event %d (%s): completed workflow but history has %s: %w",
 			event.EventID, event.Type, event.Type, ErrNonDeterminism)
 	}
@@ -400,8 +400,8 @@ func (r *ReplayRun) CheckTerminal(detail string) error {
 		return fmt.Errorf("worker: %s: %w", detail, ErrHistoryExhausted)
 	}
 	switch event.Type {
-	case "WorkflowExecutionFailed", "WorkflowExecutionCanceled",
-		"WorkflowExecutionTerminated", "WorkflowExecutionTimedOut":
+	case EventWorkflowExecutionFailed, EventWorkflowExecutionCanceled,
+		EventWorkflowExecutionTerminated, EventWorkflowExecutionTimedOut:
 		return nil
 	default:
 		return fmt.Errorf("worker: event %d (%s): %s but history completed: %w",

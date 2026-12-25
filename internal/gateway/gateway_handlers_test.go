@@ -54,7 +54,7 @@ func (f FakeEngine) PollUpdate(_ context.Context, req execution.UpdateRequest) (
 
 // DescribeWorkflow returns a fixed description.
 func (f FakeEngine) DescribeWorkflow(_ context.Context, _ execution.DescribeRequest) (execution.Description, error) {
-	return execution.Description{HistoryLength: 2, NextEventID: 3, State: "running", Status: "running"}, nil
+	return execution.Description{HistoryLength: 2, NextEventID: 3, State: StateRunning, Status: StateRunning}, nil
 }
 
 // GetHistory returns one fixed event.
@@ -68,7 +68,7 @@ type FakeNamespaces struct{}
 
 // DescribeNamespace returns a fixed namespace.
 func (f FakeNamespaces) DescribeNamespace(_ context.Context, name string) (administration.Namespace, error) {
-	return administration.Namespace{ID: uuid.NewV7(), Name: name, State: "registered", RetentionSeconds: 259200}, nil
+	return administration.Namespace{ID: uuid.NewV7(), Name: name, State: administration.StateRegistered, RetentionSeconds: 259200}, nil
 }
 
 // FakeAPIKeys is the hand-written test fake for the gateway admin
@@ -77,7 +77,7 @@ type FakeAPIKeys struct{}
 
 // Mint returns a fixed key and plaintext.
 func (f FakeAPIKeys) Mint(_ context.Context, in authentication.MintRequest) (authentication.Key, string, error) {
-	return authentication.Key{ID: uuid.NewV7(), Name: in.Name, Role: in.Role, Prefix: "prefix12"}, "plaintext", nil
+	return authentication.Key{ID: uuid.NewV7(), Name: in.Name, Role: in.Role, Prefix: KeyPrefix}, PlaintextKey, nil
 }
 
 // List returns no keys.
@@ -88,13 +88,26 @@ func (f FakeAPIKeys) List(_ context.Context) ([]authentication.Key, error) {
 // Revoke records nothing and succeeds.
 func (f FakeAPIKeys) Revoke(_ context.Context, _ string) error { return nil }
 
+// Fixture names shared across gateway handler tests.
+const (
+	TeamA        = "team-a"
+	TeamX        = "team-x"
+	WorkflowOne  = "wf-1"
+	PlaintextKey = "plaintext"
+	StateRunning = "running"
+	KeyPrefix    = "prefix12"
+	WriterRole   = "writer"
+	ReaderRole   = "reader"
+	AdminRole    = "admin"
+)
+
 func TestWorkflowHandlerContracts(t *testing.T) {
 	t.Parallel()
 	handler := gateway.WorkflowHandler{Engine: FakeEngine{}, Admin: FakeNamespaces{}}
 	writerCtx := context.WithValue(t.Context(), gateway.VerifiedKeyContextKey{},
-		gateway.VerifiedKey{Name: "writer", Role: "writer", Namespaces: []string{"team-a"}})
+		gateway.VerifiedKey{Name: WriterRole, Role: WriterRole, Namespaces: []string{TeamA}})
 	resp, err := handler.StartWorkflow(writerCtx, &chronos.StartWorkflowRequest{
-		Namespace: "team-a", WorkflowId: "wf-1", WorkflowType: "T", TaskQueue: "q",
+		Namespace: TeamA, WorkflowId: WorkflowOne, WorkflowType: "T", TaskQueue: "q",
 		Input: &chronos.Payload{Data: []byte("{}")},
 	})
 	if err != nil {
@@ -105,23 +118,23 @@ func TestWorkflowHandlerContracts(t *testing.T) {
 	}
 	// Reader cannot start (write required).
 	readerCtx := context.WithValue(t.Context(), gateway.VerifiedKeyContextKey{},
-		gateway.VerifiedKey{Name: "reader", Role: "reader", Namespaces: []string{"team-a"}})
+		gateway.VerifiedKey{Name: ReaderRole, Role: ReaderRole, Namespaces: []string{TeamA}})
 	if _, err := handler.StartWorkflow(readerCtx, &chronos.StartWorkflowRequest{
-		Namespace: "team-a", WorkflowId: "wf-2", WorkflowType: "T", TaskQueue: "q",
+		Namespace: TeamA, WorkflowId: "wf-2", WorkflowType: "T", TaskQueue: "q",
 	}); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("reader start code = %v, want PermissionDenied (err %v)", connect.CodeOf(err), err)
 	}
 	// Wrong namespace scope is denied.
 	otherCtx := context.WithValue(t.Context(), gateway.VerifiedKeyContextKey{},
-		gateway.VerifiedKey{Name: "writer-b", Role: "writer", Namespaces: []string{"team-b"}})
+		gateway.VerifiedKey{Name: "writer-b", Role: WriterRole, Namespaces: []string{"team-b"}})
 	if _, err := handler.StartWorkflow(otherCtx, &chronos.StartWorkflowRequest{
-		Namespace: "team-a", WorkflowId: "wf-3", WorkflowType: "T", TaskQueue: "q",
+		Namespace: TeamA, WorkflowId: "wf-3", WorkflowType: "T", TaskQueue: "q",
 	}); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("wrong-namespace start code = %v, want PermissionDenied", connect.CodeOf(err))
 	}
 	// No identity is unauthenticated.
 	if _, err := handler.StartWorkflow(t.Context(), &chronos.StartWorkflowRequest{
-		Namespace: "team-a", WorkflowId: "wf-4", WorkflowType: "T", TaskQueue: "q",
+		Namespace: TeamA, WorkflowId: "wf-4", WorkflowType: "T", TaskQueue: "q",
 	}); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Errorf("anonymous start code = %v, want Unauthenticated", connect.CodeOf(err))
 	}
@@ -131,7 +144,7 @@ func TestWorkflowHandlerContracts(t *testing.T) {
 		Admin:  FakeNamespaces{},
 	}
 	if _, err := conflictHandler.StartWorkflow(writerCtx, &chronos.StartWorkflowRequest{
-		Namespace: "team-a", WorkflowId: "wf-1", WorkflowType: "T", TaskQueue: "q",
+		Namespace: TeamA, WorkflowId: WorkflowOne, WorkflowType: "T", TaskQueue: "q",
 	}); connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Errorf("conflict start code = %v, want AlreadyExists", connect.CodeOf(err))
 	}
@@ -141,13 +154,13 @@ func TestWorkflowHandlerContracts(t *testing.T) {
 		Admin:  FakeNamespaces{},
 	}
 	if _, err := limitHandler.StartWorkflow(writerCtx, &chronos.StartWorkflowRequest{
-		Namespace: "team-a", WorkflowId: "wf-1", WorkflowType: "T", TaskQueue: "q",
+		Namespace: TeamA, WorkflowId: WorkflowOne, WorkflowType: "T", TaskQueue: "q",
 	}); connect.CodeOf(err) != connect.CodeResourceExhausted {
 		t.Errorf("limit start code = %v, want ResourceExhausted", connect.CodeOf(err))
 	}
 	// Implemented signal RPCs serve through the engine port.
 	if _, err := handler.SignalWorkflow(writerCtx, &chronos.SignalWorkflowRequest{
-		Namespace: "team-a", WorkflowId: "wf-1", SignalName: "go",
+		Namespace: TeamA, WorkflowId: WorkflowOne, SignalName: "go",
 	}); err != nil {
 		t.Errorf("signal as writer: %v", err)
 	}
@@ -157,30 +170,30 @@ func TestNamespaceAndAdminHandlerContracts(t *testing.T) {
 	t.Parallel()
 	nsHandler := gateway.NamespaceHandler{Admin: FakeNamespaceAdmin{}}
 	sysCtx := context.WithValue(t.Context(), gateway.VerifiedKeyContextKey{},
-		gateway.VerifiedKey{Name: "sys", Role: "admin", Namespaces: []string{authentication.SystemNamespace}})
+		gateway.VerifiedKey{Name: "sys", Role: AdminRole, Namespaces: []string{authentication.SystemNamespace}})
 	resp, err := nsHandler.RegisterNamespace(sysCtx, &chronos.RegisterNamespaceRequest{
-		Name: "team-x", RetentionSeconds: 3600,
+		Name: TeamX, RetentionSeconds: 3600,
 	})
 	if err != nil {
 		t.Fatalf("RegisterNamespace: %v", err)
 	}
-	if resp.GetName() != "team-x" || resp.GetId() == "" {
+	if resp.GetName() != TeamX || resp.GetId() == "" {
 		t.Errorf("register resp = %+v", resp)
 	}
 	// Non-system key cannot register namespaces (cluster-scoped).
 	plainCtx := context.WithValue(t.Context(), gateway.VerifiedKeyContextKey{},
-		gateway.VerifiedKey{Name: "w", Role: "writer", Namespaces: []string{"team-x"}})
+		gateway.VerifiedKey{Name: "w", Role: WriterRole, Namespaces: []string{TeamX}})
 	if _, err := nsHandler.RegisterNamespace(plainCtx, &chronos.RegisterNamespaceRequest{Name: "team-y"}); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("non-system register code = %v, want PermissionDenied", connect.CodeOf(err))
 	}
 	admin := gateway.AdminHandler{Auth: FakeAPIKeys{}}
 	created, err := admin.CreateApiKey(sysCtx, &chronos.CreateApiKeyRequest{
-		Name: "k1", Role: authentication.RoleReader, Namespaces: []string{"team-x"},
+		Name: "k1", Role: authentication.RoleReader, Namespaces: []string{TeamX},
 	})
 	if err != nil {
 		t.Fatalf("CreateApiKey: %v", err)
 	}
-	if created.GetKey() != "plaintext" || created.GetPrefix() != "prefix12" {
+	if created.GetKey() != PlaintextKey || created.GetPrefix() != KeyPrefix {
 		t.Errorf("created = %+v", created)
 	}
 	if _, err := admin.CreateApiKey(plainCtx, &chronos.CreateApiKeyRequest{Name: "k2"}); connect.CodeOf(err) != connect.CodePermissionDenied {
@@ -199,7 +212,7 @@ func (f FakeNamespaceAdmin) RegisterNamespace(_ context.Context, _ administratio
 
 // DescribeNamespace returns a fixed namespace.
 func (f FakeNamespaceAdmin) DescribeNamespace(_ context.Context, name string) (administration.Namespace, error) {
-	return administration.Namespace{ID: uuid.NewV7(), Name: name, State: "registered"}, nil
+	return administration.Namespace{ID: uuid.NewV7(), Name: name, State: administration.StateRegistered}, nil
 }
 
 // ListNamespaces returns an empty list.

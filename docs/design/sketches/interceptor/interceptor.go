@@ -4,8 +4,9 @@
 package interceptor
 
 import (
-	"chronos/design/sketches/workflow"
 	"context"
+
+	"chronos/design/sketches/workflow"
 )
 
 // Handler is the next step in an interceptor chain.

@@ -16,6 +16,12 @@ import (
 	"github.com/hambosto/chronos/internal/settings"
 )
 
+// Namespace lifecycle states (section 7.13).
+const (
+	StateRegistered = "registered"
+	StateDeleted    = "deleted"
+)
+
 // ErrNamespaceNotFound reports an unknown namespace name or id.
 var ErrNamespaceNotFound = errors.New("administration: namespace not found")
 
@@ -106,7 +112,7 @@ func (s *Service) RegisterNamespace(ctx context.Context, req RegisterRequest) (u
 	}
 	newID := uuid.NewV7()
 	namespace := Namespace{
-		ID: newID, Name: req.Name, State: "registered",
+		ID: newID, Name: req.Name, State: StateRegistered,
 		RetentionSeconds: retention, Description: req.Description,
 		IsGlobal: req.IsGlobal, ActiveCluster: req.ActiveCluster,
 		Data: req.Data,
@@ -132,7 +138,7 @@ func (s *Service) DescribeNamespace(ctx context.Context, name string) (Namespace
 		if err != nil {
 			return err
 		}
-		if row.State == "deleted" {
+		if row.State == StateDeleted {
 			return ErrNamespaceNotFound
 		}
 		out = row
@@ -178,7 +184,7 @@ func (s *Service) UpdateNamespace(ctx context.Context, name, description string)
 		if err != nil {
 			return err
 		}
-		if row.State == "deleted" {
+		if row.State == StateDeleted {
 			return ErrNamespaceNotFound
 		}
 		row.Description = description
@@ -197,7 +203,7 @@ func (s *Service) DeprecateNamespace(ctx context.Context, name string) error {
 		if err != nil {
 			return err
 		}
-		if row.State == "deleted" {
+		if row.State == StateDeleted {
 			return ErrNamespaceNotFound
 		}
 		row.State = "deprecated"
@@ -220,10 +226,10 @@ func (s *Service) DeleteNamespace(ctx context.Context, name string, confirm bool
 		if err != nil {
 			return err
 		}
-		if row.State == "deleted" {
+		if row.State == StateDeleted {
 			return nil
 		}
-		row.State = "deleted"
+		row.State = StateDeleted
 		return txn.UpdateNamespace(ctx, row)
 	})
 }

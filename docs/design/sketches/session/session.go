@@ -4,8 +4,9 @@
 package session
 
 import (
-	"chronos/design/sketches/workflow"
 	"errors"
+
+	"chronos/design/sketches/workflow"
 )
 
 // ErrFailed reports a failed host session.

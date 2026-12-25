@@ -17,6 +17,37 @@ import (
 
 const modulePath = "github.com/hambosto/chronos"
 
+// Expected package paths (section 17.1 tree) reused as allowlist keys.
+const (
+	CmdChronosPath     = "cmd/chronos"
+	BootstrapPath      = "internal/bootstrap"
+	GatewayPath        = "internal/gateway"
+	AdministrationPath = "internal/administration"
+	AuthenticationPath = "internal/authentication"
+	PoolPath           = "internal/persistence/pool"
+	RepositoryPath     = "internal/persistence/repository"
+	ApikeyPath         = "internal/persistence/repository/apikey"
+	CatalogPath        = "internal/persistence/repository/catalog"
+	ExecutionPath      = "internal/execution"
+	DispatchPath       = "internal/dispatch"
+	RepoExecutionPath  = "internal/persistence/repository/execution"
+	RepoHistoryPath    = "internal/persistence/repository/history"
+	RepoNamespacePath  = "internal/persistence/repository/namespace"
+	RepoQueuePath      = "internal/persistence/repository/queue"
+	PrometheusPath     = "github.com/prometheus/client_golang"
+	ConnectPath        = "connectrpc.com/connect"
+	SafecastPath       = "github.com/ccoveille/go-safecast"
+	APIPath            = "github.com/hambosto/chronos/api"
+	MigratePath        = "github.com/golang-migrate/migrate"
+	UUIDPath           = "uuid"
+	ZapPath            = "go.uber.org/zap"
+	PgxPath            = "github.com/jackc/pgx"
+	CmdTree            = "cmd"
+	InternalTree       = "internal"
+	TestTree           = "test"
+	ProtobufPath       = "google.golang.org/protobuf"
+)
+
 // TestArchitectureBoundaries enforces the section 17.2 dependency rules for
 // the packages that exist today and holds the full section 17.1 tree as
 // expected-package data: no path outside the list may exist yet, and a
@@ -29,7 +60,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 	}
 	root := filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
 
-	expected := map[string]bool{"cmd/chronos": true}
+	expected := map[string]bool{CmdChronosPath: true}
 	for _, name := range []string{
 		"bootstrap", "configuration", "observability", "authentication",
 		"authorization", "attribution", "execution", "dispatch", "scheduling",
@@ -46,16 +77,16 @@ func TestArchitectureBoundaries(t *testing.T) {
 	// their owning tasks (migrations/pool at M0.4; sql/, query/ and
 	// repository/ land with M1.1/M1.2 and extend this list then).
 	expected["internal/persistence/migrations"] = true
-	expected["internal/persistence/pool"] = true
+	expected[PoolPath] = true
 	expected["internal/persistence/sql"] = true
 	expected["internal/persistence/query"] = true
 	expected["internal/persistence/repository"] = true
-	expected["internal/persistence/repository/apikey"] = true
-	expected["internal/persistence/repository/catalog"] = true
-	expected["internal/persistence/repository/execution"] = true
-	expected["internal/persistence/repository/history"] = true
-	expected["internal/persistence/repository/namespace"] = true
-	expected["internal/persistence/repository/queue"] = true
+	expected[ApikeyPath] = true
+	expected[CatalogPath] = true
+	expected[RepoExecutionPath] = true
+	expected[RepoHistoryPath] = true
+	expected[RepoNamespacePath] = true
+	expected[RepoQueuePath] = true
 	expected["test/testdb"] = true
 	banned := map[string]bool{
 		"utils": true, "common": true, "helpers": true,
@@ -67,14 +98,14 @@ func TestArchitectureBoundaries(t *testing.T) {
 		"cmd/chronos": {
 			modulePath + "/internal/bootstrap",
 		},
-		"internal/bootstrap": {modulePath + "/internal"},
+		BootstrapPath: {modulePath + "/internal"},
 		// internal/configuration, internal/observability and
 		// internal/persistence import no other internal package.
 		// Gateway handlers are adapters: they import core slice types
 		// and the shared persistence contracts (Event, sentinels;
 		// DECISIONS §66 narrows the section 17.2 gateway row to
 		// contracts-only — repositories/query/pool stay banned).
-		"internal/gateway": {
+		GatewayPath: {
 			modulePath + "/internal/configuration",
 			modulePath + "/internal/administration",
 			modulePath + "/internal/authentication",
@@ -83,53 +114,53 @@ func TestArchitectureBoundaries(t *testing.T) {
 			modulePath + "/internal/persistence",
 			modulePath + "/internal/settings",
 		},
-		"internal/administration": {
+		AdministrationPath: {
 			modulePath + "/internal/settings",
 		},
-		"internal/authentication": {},
-		"internal/persistence/pool": {
+		AuthenticationPath: {},
+		PoolPath: {
 			modulePath + "/internal/persistence",
 			modulePath + "/internal/persistence/migrations",
 		},
 		// The bundle implements each slice's Tx surface (section
 		// 18a.6): adapters import core slices, never the reverse.
-		"internal/persistence/repository": {
+		RepositoryPath: {
 			modulePath + "/internal/administration",
 			modulePath + "/internal/authentication",
 			modulePath + "/internal/execution",
 			modulePath + "/internal/persistence",
 		},
-		"internal/persistence/repository/apikey": {
+		ApikeyPath: {
 			modulePath + "/internal/persistence",
 			modulePath + "/internal/persistence/query",
 		},
-		"internal/persistence/repository/catalog": {
+		CatalogPath: {
 			modulePath + "/internal/execution",
 			modulePath + "/internal/persistence",
 			modulePath + "/internal/persistence/query",
 		},
-		"internal/execution": {
+		ExecutionPath: {
 			modulePath + "/internal/persistence",
 			modulePath + "/internal/settings",
 		},
-		"internal/dispatch": {
+		DispatchPath: {
 			modulePath + "/internal/execution",
 			modulePath + "/internal/persistence",
 		},
-		"internal/persistence/repository/execution": {
+		RepoExecutionPath: {
 			modulePath + "/internal/execution",
 			modulePath + "/internal/persistence",
 			modulePath + "/internal/persistence/query",
 		},
-		"internal/persistence/repository/history": {
+		RepoHistoryPath: {
 			modulePath + "/internal/persistence",
 			modulePath + "/internal/persistence/query",
 		},
-		"internal/persistence/repository/namespace": {
+		RepoNamespacePath: {
 			modulePath + "/internal/persistence",
 			modulePath + "/internal/persistence/query",
 		},
-		"internal/persistence/repository/queue": {
+		RepoQueuePath: {
 			modulePath + "/internal/execution",
 			modulePath + "/internal/persistence",
 			modulePath + "/internal/persistence/query",
@@ -137,53 +168,53 @@ func TestArchitectureBoundaries(t *testing.T) {
 	}
 	// External module prefixes allowed per package (prefix match).
 	externalAllowed := map[string][]string{
-		"internal/bootstrap": {
-			"golang.org/x/sync", "github.com/prometheus/client_golang", "go.uber.org/zap",
-			"connectrpc.com/connect", "github.com/gin-gonic/gin",
-			"github.com/ccoveille/go-safecast",
+		BootstrapPath: {
+			"golang.org/x/sync", PrometheusPath, ZapPath,
+			ConnectPath, "github.com/gin-gonic/gin",
+			SafecastPath,
 		},
 		"internal/configuration": {"github.com/spf13/viper"},
-		"internal/gateway": {
-			"connectrpc.com/connect", "connectrpc.com/grpchealth", "go.uber.org/zap",
-			"github.com/hambosto/chronos/api", "google.golang.org/protobuf",
+		GatewayPath: {
+			ConnectPath, "connectrpc.com/grpchealth", ZapPath,
+			APIPath, ProtobufPath,
 		},
-		"internal/administration":         {"github.com/ccoveille/go-safecast", "uuid"},
-		"internal/authentication":         {},
-		"internal/observability":          {"github.com/prometheus/client_golang", "go.uber.org/zap"},
-		"internal/persistence":            {"github.com/golang-migrate/migrate", "github.com/jackc/pgx"},
+		AdministrationPath:                {SafecastPath, UUIDPath},
+		AuthenticationPath:                {},
+		"internal/observability":          {PrometheusPath, ZapPath},
+		"internal/persistence":            {MigratePath, PgxPath},
 		"internal/persistence/migrations": {},
-		"internal/persistence/pool": {
-			"github.com/golang-migrate/migrate", "github.com/jackc/pgx",
+		PoolPath: {
+			MigratePath, PgxPath,
 		},
 		"internal/persistence/query": {
-			"github.com/jackc/pgx", "google.golang.org/protobuf",
+			PgxPath, ProtobufPath,
 		},
-		"internal/persistence/repository": {
-			"github.com/jackc/pgx",
+		RepositoryPath: {
+			PgxPath,
 		},
-		"internal/persistence/repository/apikey": {
-			"github.com/jackc/pgx",
+		ApikeyPath: {
+			PgxPath,
 		},
-		"internal/persistence/repository/catalog": {
-			"github.com/jackc/pgx",
+		CatalogPath: {
+			PgxPath,
 		},
-		"internal/dispatch": {
-			"uuid",
+		DispatchPath: {
+			UUIDPath,
 		},
-		"internal/execution": {
-			"github.com/ccoveille/go-safecast",
+		ExecutionPath: {
+			SafecastPath,
 		},
-		"internal/persistence/repository/execution": {
-			"github.com/jackc/pgx",
+		RepoExecutionPath: {
+			PgxPath,
 		},
-		"internal/persistence/repository/history": {
-			"github.com/jackc/pgx",
+		RepoHistoryPath: {
+			PgxPath,
 		},
-		"internal/persistence/repository/namespace": {
-			"github.com/jackc/pgx",
+		RepoNamespacePath: {
+			PgxPath,
 		},
-		"internal/persistence/repository/queue": {
-			"github.com/ccoveille/go-safecast", "github.com/jackc/pgx",
+		RepoQueuePath: {
+			SafecastPath, PgxPath,
 		},
 		"test/testdb": {
 			"github.com/testcontainers/testcontainers-go",
@@ -191,7 +222,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 	}
 
 	packages := map[string][]string{}
-	for _, tree := range []string{"cmd", "internal", "test"} {
+	for _, tree := range []string{CmdTree, InternalTree, TestTree} {
 		err := filepath.WalkDir(filepath.Join(root, tree), func(path string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -235,7 +266,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 	dirs := slices.Sorted(maps.Keys(packages))
 
 	for _, dir := range dirs {
-		if dir == "cmd" || dir == "internal" || dir == "test" ||
+		if dir == CmdTree || dir == InternalTree || dir == TestTree ||
 			strings.HasSuffix(dir, "/testdata") || strings.Contains(dir, "/testdata/") {
 			continue // scan roots and Go testdata corpora are not packages
 		}
@@ -249,7 +280,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 			continue
 		}
 		inProductTree := strings.HasPrefix(dir, "cmd/") || strings.HasPrefix(dir, "internal/")
-		if inProductTree && dir != "cmd" && dir != "internal" {
+		if inProductTree && dir != CmdTree && dir != InternalTree {
 			if !expected[dir] {
 				t.Errorf("%s: package not in the expected section 17.1 list", dir)
 			}
@@ -339,7 +370,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 				// transport/composition packages may import it
 				// (section 17.2: gateway and bootstrap; sdk stays
 				// server-free until M2.4).
-				if imp == "github.com/hambosto/chronos/api" || strings.HasPrefix(imp, "github.com/hambosto/chronos/api/") {
+				if imp == APIPath || strings.HasPrefix(imp, "github.com/hambosto/chronos/api/") {
 					allowed := false
 					for _, prefix := range externalAllowed[dir] {
 						if imp == prefix || strings.HasPrefix(imp, prefix+"/") {

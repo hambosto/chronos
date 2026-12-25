@@ -52,8 +52,8 @@ func (s *Service) RequestCancelActivityState(
 	}
 	now := txn.Now()
 	data, err := json.Marshal(map[string]any{
-		"scheduled_event_id":               act.ScheduledEventID,
-		"workflow_task_completed_event_id": completedID,
+		ScheduledEventIDKey:             act.ScheduledEventID,
+		WorkflowTaskCompletedEventIDKey: completedID,
 	}, json.Deterministic(true))
 	if err != nil {
 		return false, fmt.Errorf("execution: cancel requested data: %w", err)
@@ -112,7 +112,7 @@ func (s *Service) RequestCancelActivityState(
 	}
 	if err := txn.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-		Event: "add", At: now,
+		Event: QueueEventAdd, At: now,
 	}); err != nil {
 		return false, err
 	}

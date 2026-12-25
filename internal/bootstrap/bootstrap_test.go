@@ -78,10 +78,16 @@ func TestRunServiceLifecycle(t *testing.T) {
 	}
 }
 
+// TestDSN is the unreachable dummy DSN for validation tests; DSNKey its config key.
+const (
+	DSNKey  = "persistence.dsn"
+	TestDSN = "postgres://chronos@localhost:5432/chronos?sslmode=disable"
+)
+
 func TestNewServerInvalidConfig(t *testing.T) {
 	t.Parallel()
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
-		"persistence.dsn": "postgres://chronos@localhost:5432/chronos?sslmode=disable",
+		DSNKey: TestDSN,
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -95,7 +101,7 @@ func TestNewServerInvalidConfig(t *testing.T) {
 func TestNewServerInvalidRole(t *testing.T) {
 	t.Parallel()
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
-		"persistence.dsn": "postgres://chronos@localhost:5432/chronos?sslmode=disable",
+		DSNKey: TestDSN,
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +117,7 @@ func TestNewServerInvalidRole(t *testing.T) {
 func TestNewServerUnreachableDB(t *testing.T) {
 	t.Parallel()
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
-		"persistence.dsn": "postgres://chronos@localhost:5432/chronos?sslmode=disable",
+		DSNKey: TestDSN,
 	}})
 	if err != nil {
 		t.Fatal(err)

@@ -39,7 +39,7 @@ func (t *Timer) Cancel() {
 		return
 	}
 	t.cancelEmitted = true
-	attrs, err := json.Marshal(map[string]any{"timer_id": t.id}, json.Deterministic(true))
+	attrs, err := json.Marshal(map[string]any{TimerIDAttrKey: t.id}, json.Deterministic(true))
 	if err != nil {
 		return
 	}
@@ -59,6 +59,9 @@ type RecordedTimer struct {
 	Fired          bool
 	Canceled       bool
 }
+
+// TimerIDAttrKey is the StartTimer timer_id attribute key (Appendix D.1).
+const TimerIDAttrKey = "timer_id"
 
 // NewTimer starts a durable timer firing after d and returns
 // its handle (section 7.5). Timer IDs are deterministic
@@ -108,7 +111,7 @@ func NewTimer(ctx Context, duration time.Duration) *Timer {
 	// Fresh start: emit the command; the future resolves when
 	// the fired/canceled event is fed in a later task.
 	attrs, err := json.Marshal(map[string]any{
-		"timer_id":                 timerID,
+		TimerIDAttrKey:             timerID,
 		"start_to_fire_timeout_ns": int64(duration),
 	}, json.Deterministic(true))
 	if err != nil {

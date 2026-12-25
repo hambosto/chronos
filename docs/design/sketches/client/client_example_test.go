@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"chronos/design/sketches/client"
-
 	"go.uber.org/goleak"
 )
 

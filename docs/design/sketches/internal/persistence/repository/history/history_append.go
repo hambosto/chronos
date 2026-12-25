@@ -1,8 +1,9 @@
 package history
 
 import (
-	"chronos/design/sketches/internal/persistence"
 	"context"
+
+	"chronos/design/sketches/internal/persistence"
 )
 
 // AppendEvents appends history events inside the caller's

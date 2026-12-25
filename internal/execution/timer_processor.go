@@ -79,7 +79,7 @@ func (s *Service) ApplyTimerFired(
 	}
 	if err := txn.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-		Event: "add", At: now,
+		Event: QueueEventAdd, At: now,
 	}); err != nil {
 		return err
 	}

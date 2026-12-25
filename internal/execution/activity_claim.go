@@ -137,10 +137,10 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 			if !act.HasRetryPolicy() {
 				startedID := row.NextEventID
 				startedData, err := json.Marshal(map[string]any{
-					"scheduled_event_id": act.ScheduledEventID,
-					"identity":           act.Identity,
-					"attempt":            act.Attempt,
-					"last_failure":       act.LastFailure,
+					ScheduledEventIDKey: act.ScheduledEventID,
+					IdentityKey:         act.Identity,
+					AttemptKey:          act.Attempt,
+					LastFailureKey:      act.LastFailure,
 				}, json.Deterministic(true))
 				if err != nil {
 					return fmt.Errorf("execution: started data: %w", err)
@@ -193,7 +193,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 			}
 			if err := txn.RecordQueueEvent(ctx, QueueEvent{
 				NamespaceID: claimed.NamespaceID, Queue: req.Queue, Kind: KindActivity,
-				Event: "dispatch", At: now,
+				Event: QueueEventDispatch, At: now,
 			}); err != nil {
 				return err
 			}

@@ -15,6 +15,9 @@ import (
 	"github.com/hambosto/chronos/sdk/converter"
 )
 
+// DefaultPollTimeout bounds one long-poll wait.
+const DefaultPollTimeout = 60 * time.Second
+
 // RunActivityLoop long-polls activity tasks and executes
 // them concurrently until ctx ends (section 7.4): each claimed
 // task runs on its own goroutine (bounded by the semaphore
@@ -85,9 +88,6 @@ func (w *Worker) RunActivityLoop(ctx context.Context) error {
 	}
 }
 
-// DefaultPollTimeout bounds one long-poll wait.
-const DefaultPollTimeout = 60 * time.Second
-
 // ExecuteActivityTask runs one delivered activity task
 // (section 7.4): decode input, invoke the registered function
 // with attempt info in context, then complete or fail by token.
@@ -98,14 +98,14 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task client.ActivityTa
 	activityFunc, ok := w.ActivityFuncFor(task.ActivityType)
 	if !ok {
 		failure, ferr := json.Marshal(map[string]any{
-			"type":    "ActivityWorkerUnhandledFailure",
-			"message": fmt.Sprintf("%s: %s", ErrActivityNotRegistered.Error(), task.ActivityType),
+			FailureTypeKey:    ActivityUnhandledType,
+			FailureMessageKey: fmt.Sprintf("%s: %s", ErrActivityNotRegistered.Error(), task.ActivityType),
 		}, json.Deterministic(true))
 		if ferr != nil {
 			return fmt.Errorf("worker: encode unregistered failure: %w", ferr)
 		}
 		if cerr := w.client.FailActivity(ctx, task.Token, converter.Payload{
-			Metadata: map[string]string{"encoding": "json"}, Data: failure,
+			Metadata: map[string]string{converter.EncodingKey: converter.EncodingJSON}, Data: failure,
 		}); cerr != nil {
 			return fmt.Errorf("worker: fail unregistered activity: %w", cerr)
 		}
@@ -125,7 +125,7 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task client.ActivityTa
 		HeartbeatDetails: task.HeartbeatDetails.Data,
 	}, func(details []byte) (bool, bool, error) {
 		return w.client.RecordHeartbeat(ctx, task.Token, converter.Payload{
-			Metadata: map[string]string{"encoding": "json"}, Data: details,
+			Metadata: map[string]string{converter.EncodingKey: converter.EncodingJSON}, Data: details,
 		})
 	}, w.logger)
 	defer func() {
@@ -135,15 +135,15 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task client.ActivityTa
 				zap.String("activity_id", task.ActivityID),
 				zap.String("workflow_id", task.WorkflowID))
 			failure, ferr := json.Marshal(map[string]any{
-				"type":    "ActivityWorkerUnhandledFailure",
-				"message": "activity panicked",
+				FailureTypeKey:    ActivityUnhandledType,
+				FailureMessageKey: "activity panicked",
 			}, json.Deterministic(true))
 			if ferr != nil {
 				err = fmt.Errorf("worker: encode panic failure: %w", ferr)
 				return
 			}
 			if cerr := w.client.FailActivity(ctx, task.Token, converter.Payload{
-				Metadata: map[string]string{"encoding": "json"}, Data: failure,
+				Metadata: map[string]string{converter.EncodingKey: converter.EncodingJSON}, Data: failure,
 			}); cerr != nil {
 				err = fmt.Errorf("worker: fail panicked activity: %w", cerr)
 				return
@@ -158,14 +158,14 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task client.ActivityTa
 		}
 		if errors.Is(context.Cause(actCtx), activity.ErrCanceled) { //nolint:contextcheck // actCtx is the activity.Context (WithCancelCause inside); checker cannot see through the type
 			failure, ferr := json.Marshal(map[string]any{
-				"type":    "CanceledError",
-				"message": "activity canceled",
+				FailureTypeKey:    "CanceledError",
+				FailureMessageKey: "activity canceled",
 			}, json.Deterministic(true))
 			if ferr != nil {
 				return fmt.Errorf("worker: encode canceled failure: %w", ferr)
 			}
 			if cerr := w.client.FailActivity(ctx, task.Token, converter.Payload{
-				Metadata: map[string]string{"encoding": "json"}, Data: failure,
+				Metadata: map[string]string{converter.EncodingKey: converter.EncodingJSON}, Data: failure,
 			}); cerr != nil {
 				return fmt.Errorf("worker: fail canceled activity: %w", cerr)
 			}

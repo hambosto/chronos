@@ -110,7 +110,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 				}
 				if err := txn.RecordQueueEvent(ctx, QueueEvent{
 					NamespaceID: claimed.NamespaceID, Queue: req.Queue, Kind: KindWorkflow,
-					Event: "dispatch", At: now,
+					Event: QueueEventDispatch, At: now,
 				}); err != nil {
 					return err
 				}
@@ -164,8 +164,8 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 			now := txn.Now()
 			startedID := row.NextEventID
 			startedData, err := json.Marshal(map[string]any{
-				"scheduled_event_id": claimed.ScheduledEventID,
-				"attempt":            attempt,
+				ScheduledEventIDKey: claimed.ScheduledEventID,
+				AttemptKey:          attempt,
 			}, json.Deterministic(true))
 			if err != nil {
 				return fmt.Errorf("execution: started data: %w", err)
@@ -182,7 +182,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 			}
 			if err := txn.RecordQueueEvent(ctx, QueueEvent{
 				NamespaceID: claimed.NamespaceID, Queue: req.Queue, Kind: KindWorkflow,
-				Event: "dispatch", At: now,
+				Event: QueueEventDispatch, At: now,
 			}); err != nil {
 				return err
 			}

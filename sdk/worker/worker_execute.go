@@ -17,6 +17,34 @@ import (
 	"github.com/hambosto/chronos/sdk/workflow"
 )
 
+// History event type strings matched during execution (section 5).
+const (
+	EventExecutionStarted            = "ExecutionStarted"
+	EventActivityFailed              = "ActivityFailed"
+	EventActivityTimedOut            = "ActivityTimedOut"
+	EventTimerFired                  = "TimerFired"
+	EventTimerCanceled               = "TimerCanceled"
+	EventWorkflowExecutionCompleted  = "WorkflowExecutionCompleted"
+	EventWorkflowExecutionFailed     = "WorkflowExecutionFailed"
+	EventWorkflowExecutionCanceled   = "WorkflowExecutionCanceled"
+	EventWorkflowExecutionTerminated = "WorkflowExecutionTerminated"
+	EventWorkflowExecutionTimedOut   = "WorkflowExecutionTimedOut"
+)
+
+// UpdateResponseKind and update outcome strings (section 7.6).
+const (
+	UpdateResponseKind    = "UpdateResponse"
+	OutcomeRejected       = "rejected"
+	OutcomeCompleted      = "completed"
+	ActivityUnhandledType = "ActivityWorkerUnhandledFailure"
+)
+
+// FailureTypeKey and FailureMessageKey are failure payload keys.
+const (
+	FailureTypeKey    = "type"
+	FailureMessageKey = "message"
+)
+
 // DecimalBase is the radix for epoch-ns metadata parsing.
 const DecimalBase = 10
 
@@ -29,7 +57,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 	var input converter.Payload
 	wfType := ""
 	for _, event := range task.History {
-		if event.Type != "ExecutionStarted" {
+		if event.Type != EventExecutionStarted {
 			continue
 		}
 		var attrs struct {
@@ -41,7 +69,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 		}
 		wfType = attrs.WorkflowType
 		wfType = cmp.Or(wfType, "unknown")
-		input.Metadata = map[string]string{"encoding": "json"}
+		input.Metadata = map[string]string{converter.EncodingKey: converter.EncodingJSON}
 		input.Data = attrs.Input
 		if len(input.Data) == 0 {
 			input.Data = []byte("null")
@@ -192,7 +220,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 		commands = append(commands, client.Command{
 			Kind: emitted.Kind,
 			Result: converter.Payload{
-				Metadata: map[string]string{"encoding": "json"}, Data: emitted.Attrs,
+				Metadata: map[string]string{converter.EncodingKey: converter.EncodingJSON}, Data: emitted.Attrs,
 			},
 		})
 	}
@@ -210,8 +238,8 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 				return ferr
 			}
 			commands = append(commands, client.Command{
-				Kind: "UpdateResponse", UpdateID: delivery.UpdateID,
-				Outcome: "rejected", Failure: failure,
+				Kind: UpdateResponseKind, UpdateID: delivery.UpdateID,
+				Outcome: OutcomeRejected, Failure: failure,
 			})
 			continue
 		}
@@ -222,14 +250,14 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 				return ferr
 			}
 			commands = append(commands, client.Command{
-				Kind: "UpdateResponse", UpdateID: delivery.UpdateID,
-				Outcome: "rejected", Failure: failure,
+				Kind: UpdateResponseKind, UpdateID: delivery.UpdateID,
+				Outcome: OutcomeRejected, Failure: failure,
 			})
 			continue
 		}
 		commands = append(commands, client.Command{
-			Kind: "UpdateResponse", UpdateID: delivery.UpdateID, Outcome: "accepted",
-			Result: converter.Payload{Metadata: map[string]string{"encoding": "json"}, Data: []byte(`{}`)},
+			Kind: UpdateResponseKind, UpdateID: delivery.UpdateID, Outcome: "accepted",
+			Result: converter.Payload{Metadata: map[string]string{converter.EncodingKey: converter.EncodingJSON}, Data: []byte(`{}`)},
 		})
 		if handlerErr != nil {
 			failure, ferr := w.UpdateFailurePayload(handlerErr)
@@ -237,8 +265,8 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 				return ferr
 			}
 			commands = append(commands, client.Command{
-				Kind: "UpdateResponse", UpdateID: delivery.UpdateID,
-				Outcome: "completed", Failure: failure,
+				Kind: UpdateResponseKind, UpdateID: delivery.UpdateID,
+				Outcome: OutcomeCompleted, Failure: failure,
 			})
 			continue
 		}
@@ -247,8 +275,8 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 			return fmt.Errorf("worker: encode update result: %w", err)
 		}
 		commands = append(commands, client.Command{
-			Kind: "UpdateResponse", UpdateID: delivery.UpdateID,
-			Outcome: "completed", Result: resultPayload,
+			Kind: UpdateResponseKind, UpdateID: delivery.UpdateID,
+			Outcome: OutcomeCompleted, Result: resultPayload,
 		})
 	}
 	if runErr != nil {

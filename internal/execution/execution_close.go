@@ -36,7 +36,7 @@ type CloseRequest struct {
 // all stores). Callers: StartWorkflow (policy replacement) and
 // CloseExecution.
 func (s *Service) Terminate(ctx context.Context, txn Tx, req TerminateRequest) error {
-	if req.Execution.State == "closed" {
+	if req.Execution.State == StateClosed {
 		return ErrExecutionClosed
 	}
 	now := txn.Now()

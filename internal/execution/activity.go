@@ -208,31 +208,31 @@ func (a *ActivityState) TerminalData(
 	switch terminalType {
 	case EventActivityCompleted:
 		data, err = json.Marshal(map[string]any{
-			"result":             payload,
-			"scheduled_event_id": a.ScheduledEventID,
-			"started_event_id":   a.StartedEventID,
-			"identity":           a.Identity,
+			ResultKey:           payload,
+			ScheduledEventIDKey: a.ScheduledEventID,
+			StartedEventIDKey:   a.StartedEventID,
+			IdentityKey:         a.Identity,
 		}, json.Deterministic(true))
 	case EventActivityCanceled:
 		data, err = json.Marshal(map[string]any{
 			"details":                          payload,
 			"latest_cancel_requested_event_id": a.LatestCancelRequestedID,
-			"scheduled_event_id":               a.ScheduledEventID,
-			"started_event_id":                 a.StartedEventID,
-			"identity":                         a.Identity,
+			ScheduledEventIDKey:                a.ScheduledEventID,
+			StartedEventIDKey:                  a.StartedEventID,
+			IdentityKey:                        a.Identity,
 		}, json.Deterministic(true))
 	default:
 		attrs := map[string]any{
-			"failure":            payload,
-			"scheduled_event_id": a.ScheduledEventID,
-			"started_event_id":   a.StartedEventID,
-			"retry_state":        retryState,
+			FailureKey:          payload,
+			ScheduledEventIDKey: a.ScheduledEventID,
+			StartedEventIDKey:   a.StartedEventID,
+			RetryStateKey:       retryState,
 		}
 		if failureType != "" {
 			attrs["failure_type"] = failureType
 		}
 		if terminalType == EventActivityFailed {
-			attrs["identity"] = a.Identity
+			attrs[IdentityKey] = a.Identity
 		}
 		data, err = json.Marshal(attrs, json.Deterministic(true))
 	}

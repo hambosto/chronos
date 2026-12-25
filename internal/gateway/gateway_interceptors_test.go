@@ -39,7 +39,7 @@ type FakeVerifier struct {
 // Verify implements gateway.Verifier.
 func (f FakeVerifier) Verify(_ context.Context, plaintext string) (gateway.VerifiedKey, error) {
 	if plaintext == "Bearer "+f.Accepted || plaintext == f.Accepted {
-		return gateway.VerifiedKey{Name: "test", Role: "admin"}, nil
+		return gateway.VerifiedKey{Name: "test", Role: AdminRole}, nil
 	}
 	return gateway.VerifiedKey{}, errFakeRejected
 }
@@ -143,7 +143,7 @@ func TestGatewayContracts(t *testing.T) {
 	// connectproto.NewErrorDetail + (*connect.Error).WithDetail).
 	detail, derr := connectproto.NewErrorDetail(&chronos.WorkflowExecutionAlreadyStartedFailure{
 		Message:    "workflow already started",
-		WorkflowId: "wf-1",
+		WorkflowId: WorkflowOne,
 	})
 	if derr != nil {
 		t.Fatalf("NewErrorDetail: %v", derr)
@@ -159,7 +159,7 @@ func TestGatewayContracts(t *testing.T) {
 		if err := proto.Unmarshal(detailErr.Details()[0].Value, &failure); err != nil {
 			t.Fatalf("detail unmarshal: %v", err)
 		}
-		if failure.GetWorkflowId() != "wf-1" {
+		if failure.GetWorkflowId() != WorkflowOne {
 			t.Errorf("detail workflow_id = %q, want wf-1", failure.GetWorkflowId())
 		}
 	}

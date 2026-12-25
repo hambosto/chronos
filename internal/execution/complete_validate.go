@@ -52,13 +52,13 @@ func (s *Service) ValidateCommands(ctx context.Context, txn Tx, namespaceID uuid
 	}
 	for index, command := range commands {
 		switch command.Kind {
-		case "CompleteWorkflow":
+		case CommandCompleteWorkflow:
 			validated.Terminal = StatusCompleted
-		case "FailWorkflow":
+		case CommandFailWorkflow:
 			validated.Terminal = StatusFailed
-		case "CancelWorkflow":
+		case CommandCancelWorkflow:
 			validated.Terminal = StatusCanceled
-		case "ScheduleActivity":
+		case CommandScheduleActivity:
 			attrs, err := command.ScheduleAttributes()
 			if err != nil {
 				return ValidatedCommands{}, err
@@ -69,7 +69,7 @@ func (s *Service) ValidateCommands(ctx context.Context, txn Tx, namespaceID uuid
 			}
 			validated.BatchActivities[attrs.ActivityID] = true
 			validated.Schedules[index] = attrs
-		case "RequestCancelActivity":
+		case CommandRequestCancelActivity:
 			attrs, err := command.CancelAttributes()
 			if err != nil {
 				return ValidatedCommands{}, err
@@ -78,7 +78,7 @@ func (s *Service) ValidateCommands(ctx context.Context, txn Tx, namespaceID uuid
 				return ValidatedCommands{}, err
 			}
 			validated.Cancels[index] = attrs
-		case "StartTimer":
+		case CommandStartTimer:
 			attrs, err := command.TimerAttributes()
 			if err != nil {
 				return ValidatedCommands{}, err
@@ -88,7 +88,7 @@ func (s *Service) ValidateCommands(ctx context.Context, txn Tx, namespaceID uuid
 			}
 			validated.BatchTimers[attrs.TimerID] = true
 			validated.Timers[index] = attrs
-		case "CancelTimer":
+		case CommandCancelTimer:
 			attrs, err := command.TimerCancelAttributes()
 			if err != nil {
 				return ValidatedCommands{}, err
@@ -98,12 +98,12 @@ func (s *Service) ValidateCommands(ctx context.Context, txn Tx, namespaceID uuid
 			}
 			validated.BatchTimerCancels[attrs.TimerID] = true
 			validated.TimerCancels[index] = attrs
-		case "UpdateResponse":
+		case CommandUpdateResponse:
 			if command.UpdateID == "" {
 				return ValidatedCommands{}, fmt.Errorf("execution: %w: BadUpdateMessage: missing update id", ErrInvalidCommand)
 			}
 			switch command.Outcome {
-			case "accepted", "rejected", "completed":
+			case UpdateStageAccepted, UpdateStageRejected, StatusCompleted:
 			default:
 				return ValidatedCommands{}, fmt.Errorf("execution: %w: BadUpdateMessage: unknown outcome %q", ErrInvalidCommand, command.Outcome)
 			}
@@ -125,19 +125,19 @@ func (s *Service) ValidateCommands(ctx context.Context, txn Tx, namespaceID uuid
 			validated.UpdateResponses[command.UpdateID] = append(validated.UpdateResponses[command.UpdateID], CommandResponse{
 				Outcome: command.Outcome, Result: command.Result, Failure: command.Failure,
 			})
-		case "RecordMarker":
+		case CommandRecordMarker:
 			attrs, err := command.MarkerAttributes()
 			if err != nil {
 				return ValidatedCommands{}, err
 			}
 			validated.Markers[index] = attrs
-		case "ModifyAnnotations":
+		case CommandModifyAnnotations:
 			mods, err := command.AnnotationAttributes()
 			if err != nil {
 				return ValidatedCommands{}, err
 			}
 			validated.AnnotationMods[index] = mods
-		case "UpsertIndexedAttributes":
+		case CommandUpsertIndexedAttributes:
 			upserts, err := command.IndexedAttributes()
 			if err != nil {
 				return ValidatedCommands{}, err

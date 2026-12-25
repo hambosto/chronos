@@ -20,6 +20,9 @@ import (
 // ErrNameTaken reports a namespace insert colliding with an existing name.
 var ErrNameTaken = errors.New("namespace: name already taken")
 
+// StateRegistered is the initial namespace lifecycle state.
+const StateRegistered = "registered"
+
 // Repository is the namespaces repository bound to one transaction
 // (constructed by the bundle; repositories never open transactions).
 //
@@ -59,7 +62,7 @@ func (r Repository) Insert(ctx context.Context, params InsertParams) error {
 		ID: params.ID, Name: params.Name, RetentionSeconds: params.RetentionSeconds,
 		Description: &params.Description, IsGlobal: params.IsGlobal,
 		ActiveCluster: &activeCluster, Archival: nil, Data: params.Data,
-		State: "registered", CreatedAt: params.CreatedAt,
+		State: StateRegistered, CreatedAt: params.CreatedAt,
 	})
 	if err != nil {
 		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {

@@ -4,8 +4,9 @@
 package approval
 
 import (
-	"chronos/design/sketches/workflow"
 	"time"
+
+	"chronos/design/sketches/workflow"
 )
 
 // Options configures one approval request.

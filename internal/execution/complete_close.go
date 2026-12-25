@@ -21,14 +21,14 @@ import (
 // pollers notify.
 func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn Tx, row Execution, mutable *MutableState, decoded WorkflowTaskToken, state WorkflowTaskState, now time.Time) error {
 	failedData, err := json.Marshal(map[string]any{
-		"scheduled_event_id": decoded.ScheduledEventID,
-		"started_event_id":   state.StartedEventID,
-		"attempt":            decoded.Attempt,
-		"cause":              "UnhandledCommand",
-		"failure":            nil,
-		"identity":           mutable.Identity,
+		ScheduledEventIDKey:  decoded.ScheduledEventID,
+		StartedEventIDKey:    state.StartedEventID,
+		AttemptKey:           decoded.Attempt,
+		"cause":              UnhandledCommandCause,
+		FailureKey:           nil,
+		IdentityKey:          mutable.Identity,
 		"base_run_id":        nil,
-		"new_run_id":         nil,
+		NewRunIDKey:          nil,
 		"fork_event_version": nil,
 	}, json.Deterministic(true))
 	if err != nil {
@@ -86,7 +86,7 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn Tx, row Executi
 	}
 	if err := txn.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-		Event: "add", At: now,
+		Event: QueueEventAdd, At: now,
 	}); err != nil {
 		return err
 	}
@@ -180,7 +180,7 @@ func (s *Service) ScheduleNextTask(ctx context.Context, txn Tx, row Execution, m
 	}
 	if err := txn.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-		Event: "add", At: now,
+		Event: QueueEventAdd, At: now,
 	}); err != nil {
 		return nil, 0, 0, 0, err
 	}

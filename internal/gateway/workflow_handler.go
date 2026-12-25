@@ -322,9 +322,9 @@ func (h WorkflowHandler) GetHistory(ctx context.Context, req *chronos.GetHistory
 		out = append(out, &chronos.Payload{
 			Data: event.Data,
 			Metadata: map[string]string{
-				"event_type":    event.Type,
-				"event_id":      fmt.Sprint(event.EventID),
-				"event_time_ns": fmt.Sprint(event.Timestamp.UnixNano()),
+				EventTypeKey:   event.Type,
+				EventIDKey:     fmt.Sprint(event.EventID),
+				EventTimeNsKey: fmt.Sprint(event.Timestamp.UnixNano()),
 			},
 		})
 	}

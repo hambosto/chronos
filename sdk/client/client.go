@@ -33,6 +33,12 @@ type Client struct {
 	closed bool
 }
 
+// StatusCanceled and StatusCompleted are wire status strings (section 7.2).
+const (
+	StatusCanceled  = "canceled"
+	StatusCompleted = "completed"
+)
+
 // PollInterval is the handle Get poll cadence.
 const PollInterval = 100 * time.Millisecond
 
@@ -143,7 +149,7 @@ func (c *Client) TranslateError(err error) error {
 	// (section 9.7: context.Canceled/DeadlineExceeded stay
 	// detectable through the wrapper).
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return &ServerError{Code: "canceled", Detail: err.Error(), Cause: err}
+		return &ServerError{Code: StatusCanceled, Detail: err.Error(), Cause: err}
 	}
 	return &ServerError{Code: "unknown", Detail: err.Error(), Cause: err}
 }
@@ -192,7 +198,7 @@ func (h *WorkflowHandle) Get(ctx context.Context, out any) error {
 			return err
 		}
 		switch desc.Status {
-		case "completed":
+		case StatusCompleted:
 			history, err := h.client.GetHistory(ctx, h.id)
 			if err != nil {
 				return err
@@ -215,7 +221,7 @@ func (h *WorkflowHandle) Get(ctx context.Context, out any) error {
 			return nil
 		case "failed":
 			return &ApplicationError{Type: "WorkflowFailed", Message: "workflow execution failed"}
-		case "canceled", "terminated", "timed_out":
+		case StatusCanceled, "terminated", "timed_out":
 			return &CanceledError{Details: desc.Status}
 		}
 		select {

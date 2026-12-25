@@ -28,6 +28,9 @@ var ErrServerSettingsInvalid = errors.New("gateway: server timeouts and message 
 // ErrLoggerRequired reports a missing injected logger.
 var ErrLoggerRequired = errors.New("gateway: logger is required")
 
+// ReadPermission is the reference-platform read permission alias (section 7.13).
+const ReadPermission = "read"
+
 // Permission ranks (section 7.13): read < write < worker < operator < admin.
 const (
 	RankRead     = 0
@@ -89,7 +92,7 @@ func (k VerifiedKey) HasSystemRole() bool {
 // operator ranks between writer and admin.
 func (k VerifiedKey) Allows(namespace, permission string) bool {
 	rank := map[string]int{
-		"reader": RankRead, "read": RankRead,
+		"reader": RankRead, ReadPermission: RankRead,
 		"writer": RankWrite, "write": RankWrite,
 		"worker":   RankWorker,
 		"operator": RankOperator,

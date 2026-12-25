@@ -250,7 +250,7 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row Execution, req Sig
 		}
 		if err := txn.RecordQueueEvent(ctx, QueueEvent{
 			NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-			Event: "add", At: now,
+			Event: QueueEventAdd, At: now,
 		}); err != nil {
 			return row, err
 		}

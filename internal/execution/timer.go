@@ -19,7 +19,7 @@ type TimerState struct {
 // TimerPayload is the timer_tasks payload linking one timer
 // row to its timer (the row columns carry the rest).
 func (t *TimerState) TimerPayload() []byte {
-	data, err := json.Marshal(map[string]any{"timer_id": t.ID}, json.Deterministic(true))
+	data, err := json.Marshal(map[string]any{TimerIDKey: t.ID}, json.Deterministic(true))
 	if err != nil {
 		return []byte(`{}`)
 	}

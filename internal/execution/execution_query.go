@@ -146,7 +146,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, req QueryRequest) (QueryOut
 			}
 			if err := txn.RecordQueueEvent(ctx, QueueEvent{
 				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-				Event: "add", At: now,
+				Event: QueueEventAdd, At: now,
 			}); err != nil {
 				return err
 			}
@@ -181,7 +181,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, req QueryRequest) (QueryOut
 			}
 			if err := txn.RecordQueueEvent(ctx, QueueEvent{
 				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
-				Event: "add", At: now,
+				Event: QueueEventAdd, At: now,
 			}); err != nil {
 				return err
 			}

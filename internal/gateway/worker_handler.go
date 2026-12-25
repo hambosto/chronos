@@ -16,6 +16,13 @@ import (
 	"github.com/hambosto/chronos/internal/persistence"
 )
 
+// Stream event attribute keys (section 8 subscription payload).
+const (
+	EventTypeKey   = "event_type"
+	EventIDKey     = "event_id"
+	EventTimeNsKey = "event_time_ns"
+)
+
 // WorkerPort is the gateway's consumer-declared worker port
 // (section 18.2): the dispatcher + engine operations the worker
 // handler serves (section 7.2 lifecycle).
@@ -94,9 +101,9 @@ func (h WorkerHandler) PollWorkflowTasks(ctx context.Context, req *chronos.PollW
 		history = append(history, &chronos.Payload{
 			Data: event.Data,
 			Metadata: map[string]string{
-				"event_type":    event.Type,
-				"event_id":      fmt.Sprint(event.EventID),
-				"event_time_ns": fmt.Sprint(event.Timestamp.UnixNano()),
+				EventTypeKey:   event.Type,
+				EventIDKey:     fmt.Sprint(event.EventID),
+				EventTimeNsKey: fmt.Sprint(event.Timestamp.UnixNano()),
 			},
 		})
 	}

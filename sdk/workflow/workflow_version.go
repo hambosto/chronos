@@ -61,15 +61,15 @@ func VersionGate(ctx Context, changeID string, minSupported, maxSupported int64)
 		return -1, nil
 	}
 	attrs := map[string]any{
-		"marker_name": key,
-		"details":     jsontext.Value(fmt.Sprintf("%d", maxSupported)),
-		"failure":     jsontext.Value("null"),
+		MarkerNameKey:  key,
+		DetailsKey:     jsontext.Value(fmt.Sprintf("%d", maxSupported)),
+		FailureAttrKey: jsontext.Value(NullJSON),
 	}
 	encoded, err := json.Marshal(attrs, json.Deterministic(true))
 	if err != nil {
 		return 0, err
 	}
-	sched.commands = append(sched.commands, Command{Kind: "RecordMarker", Attrs: encoded})
+	sched.commands = append(sched.commands, Command{Kind: RecordMarkerKind, Attrs: encoded})
 	sched.markerSeq++
 	if maxSupported < minSupported {
 		return 0, fmt.Errorf("workflow: change %q version %d below minimum %d: %w",
@@ -104,15 +104,15 @@ func ChangeGate(ctx Context, changeID string) (bool, error) {
 		return false, nil
 	}
 	attrs := map[string]any{
-		"marker_name": key,
-		"details":     jsontext.Value("true"),
-		"failure":     jsontext.Value("null"),
+		MarkerNameKey:  key,
+		DetailsKey:     jsontext.Value("true"),
+		FailureAttrKey: jsontext.Value(NullJSON),
 	}
 	encoded, err := json.Marshal(attrs, json.Deterministic(true))
 	if err != nil {
 		return false, err
 	}
-	sched.commands = append(sched.commands, Command{Kind: "RecordMarker", Attrs: encoded})
+	sched.commands = append(sched.commands, Command{Kind: RecordMarkerKind, Attrs: encoded})
 	sched.markerSeq++
 	return true, nil
 }

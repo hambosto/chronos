@@ -27,7 +27,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 	notifyQueues := map[string]bool{}
 	for index, command := range commands {
 		switch command.Kind {
-		case "ScheduleActivity":
+		case CommandScheduleActivity:
 			attrs := validated.Schedules[index]
 			data, err := json.Marshal(struct {
 				Header                       map[string]string `json:"header"`
@@ -74,7 +74,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 			}
 			if err := txn.RecordQueueEvent(ctx, QueueEvent{
 				NamespaceID: row.NamespaceID, Queue: attrs.TaskQueue, Kind: KindActivity,
-				Event: "add", At: now,
+				Event: QueueEventAdd, At: now,
 			}); err != nil {
 				return nil, 0, 0, 0, nil, err
 			}
@@ -115,7 +115,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 				}
 			}
 			notifyQueues[attrs.TaskQueue] = true
-		case "RequestCancelActivity":
+		case CommandRequestCancelActivity:
 			attrs := validated.Cancels[index]
 			target, _, found := mutable.ActivityByScheduled(attrs.ScheduledEventID)
 			if !found && attrs.ActivityID != "" {
@@ -123,8 +123,8 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 			}
 			if found {
 				data, err := json.Marshal(map[string]any{
-					"scheduled_event_id":               target.ScheduledEventID,
-					"workflow_task_completed_event_id": completedEventID,
+					ScheduledEventIDKey:             target.ScheduledEventID,
+					WorkflowTaskCompletedEventIDKey: completedEventID,
 				}, json.Deterministic(true))
 				if err != nil {
 					return nil, 0, 0, 0, nil, fmt.Errorf("execution: cancel requested data: %w", err)
@@ -142,7 +142,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 					historyBytes += int64(len(data))
 				}
 			}
-		case "StartTimer":
+		case CommandStartTimer:
 			attrs := validated.Timers[index]
 			data, err := json.Marshal(struct {
 				TimerID                      string `json:"timer_id"`
@@ -181,14 +181,14 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 			}); err != nil {
 				return nil, 0, 0, 0, nil, err
 			}
-		case "CancelTimer":
+		case CommandCancelTimer:
 			attrs := validated.TimerCancels[index]
 			target := mutable.Timers[attrs.TimerID]
 			data, err := json.Marshal(map[string]any{
-				"timer_id":                         attrs.TimerID,
-				"started_event_id":                 target.ScheduledEventID,
-				"workflow_task_completed_event_id": completedEventID,
-				"identity":                         mutable.Identity,
+				TimerIDKey:                      attrs.TimerID,
+				StartedEventIDKey:               target.ScheduledEventID,
+				WorkflowTaskCompletedEventIDKey: completedEventID,
+				IdentityKey:                     mutable.Identity,
 			}, json.Deterministic(true))
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: timer canceled data: %w", err)
@@ -207,8 +207,8 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 				return nil, 0, 0, 0, nil, err
 			}
 			delete(mutable.Timers, attrs.TimerID)
-		case "CompleteWorkflow":
-			data, err := json.Marshal(map[string]any{"result": command.Result}, json.Deterministic(true))
+		case CommandCompleteWorkflow:
+			data, err := json.Marshal(map[string]any{ResultKey: command.Result}, json.Deterministic(true))
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: completed data: %w", err)
 			}
@@ -220,8 +220,8 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 			nextID++
 			historyLen++
 			historyBytes += int64(len(data))
-		case "FailWorkflow":
-			data, err := json.Marshal(map[string]any{"failure": command.Failure}, json.Deterministic(true))
+		case CommandFailWorkflow:
+			data, err := json.Marshal(map[string]any{FailureKey: command.Failure}, json.Deterministic(true))
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: failed data: %w", err)
 			}
@@ -233,7 +233,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 			nextID++
 			historyLen++
 			historyBytes += int64(len(data))
-		case "CancelWorkflow":
+		case CommandCancelWorkflow:
 			batch = append(batch, persistence.Event{
 				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID,
 				RunID: row.RunID, EventID: nextID, Type: EventWorkflowExecutionCanceled,
@@ -242,7 +242,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 			nextID++
 			historyLen++
 			historyBytes += int64(len("{}"))
-		case "ModifyAnnotations":
+		case CommandModifyAnnotations:
 			mods := validated.AnnotationMods[index]
 			for key, value := range mods {
 				if value == "" {
@@ -268,7 +268,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 			nextID++
 			historyLen++
 			historyBytes += int64(len(data))
-		case "UpsertIndexedAttributes":
+		case CommandUpsertIndexedAttributes:
 			upserts := validated.IndexedUpserts[index]
 			if mutable.IndexedAttributes == nil {
 				mutable.IndexedAttributes = map[string]any{}
@@ -292,7 +292,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 			nextID++
 			historyLen++
 			historyBytes += int64(len(data))
-		case "RecordMarker":
+		case CommandRecordMarker:
 			attrs := validated.Markers[index]
 			data, err := json.Marshal(struct {
 				MarkerName                   string            `json:"marker_name"`
@@ -316,7 +316,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, muta
 			nextID++
 			historyLen++
 			historyBytes += int64(len(data))
-		case "UpdateResponse":
+		case CommandUpdateResponse:
 			// Applied after the command loop by
 			// ApplyUpdateResponses (acceptance and
 			// completion events append after terminal
@@ -338,7 +338,7 @@ func (s *Service) ApplyUpdateResponses(row Execution, mutable *MutableState, val
 	for _, updateID := range validated.UpdateOrder {
 		for _, response := range validated.UpdateResponses[updateID] {
 			switch response.Outcome {
-			case "accepted":
+			case UpdateStageAccepted:
 				data, marshalErr := json.Marshal(struct {
 					UpdateID          string `json:"update_id"`
 					AcceptedRequestID string `json:"accepted_request_message_id"`
@@ -367,13 +367,13 @@ func (s *Service) ApplyUpdateResponses(row Execution, mutable *MutableState, val
 				*wakeOutcomes = append(*wakeOutcomes, UpdateOutcome{
 					Stage: UpdateStageAccepted,
 				})
-			case "rejected":
+			case UpdateStageRejected:
 				*wakeIDs = append(*wakeIDs, updateID)
 				*wakeOutcomes = append(*wakeOutcomes, UpdateOutcome{
 					Stage: UpdateStageRejected, FailureData: []byte(response.Failure),
 					RejectReason: string(response.Failure),
 				})
-			case "completed":
+			case StatusCompleted:
 				outcomeValue := response.Result
 				if len(response.Failure) > 0 {
 					outcomeValue = response.Failure
@@ -413,7 +413,7 @@ func (s *Service) ApplyUpdateResponses(row Execution, mutable *MutableState, val
 		})
 		for updateID := range mutable.AcceptedUpdates {
 			for _, response := range validated.UpdateResponses[updateID] {
-				if response.Outcome == "completed" {
+				if response.Outcome == StatusCompleted {
 					delete(mutable.AcceptedUpdates, updateID)
 					if mutable.CompletedUpdates == nil {
 						mutable.CompletedUpdates = map[string]bool{}
@@ -424,7 +424,7 @@ func (s *Service) ApplyUpdateResponses(row Execution, mutable *MutableState, val
 		}
 		for _, updateID := range validated.UpdateOrder {
 			for _, response := range validated.UpdateResponses[updateID] {
-				if response.Outcome == "completed" {
+				if response.Outcome == StatusCompleted {
 					if mutable.CompletedUpdates == nil {
 						mutable.CompletedUpdates = map[string]bool{}
 					}

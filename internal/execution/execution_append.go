@@ -157,7 +157,7 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 					return fmt.Errorf("execution: decode event %d: %w", event.EventID, err)
 				}
 				if event.Type == EventExecutionStarted {
-					if v, ok := attrs["identity"].(string); ok {
+					if v, ok := attrs[IdentityKey].(string); ok {
 						rebuilt.Identity = v
 					}
 					if v, ok := attrs["annotations"].(map[string]any); ok && len(v) > 0 {
@@ -199,7 +199,7 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 						rebuilt.SignalRequestIDs = append(rebuilt.SignalRequestIDs, v)
 					}
 				}
-				if event.Type == EventWorkflowTaskFailed && attrs["cause"] == "UnhandledCommand" {
+				if event.Type == EventWorkflowTaskFailed && attrs["cause"] == UnhandledCommandCause {
 					rebuilt.ClosingRetry = true
 				}
 				if event.Type == EventWorkflowTaskCompleted {
@@ -210,7 +210,7 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 				}
 				if event.Type == EventWorkflowTaskFailed || event.Type == EventWorkflowTaskTimedOut {
 					rebuilt.CompletedCleanly = false
-					if attemptFloat, ok := attrs["attempt"].(float64); ok {
+					if attemptFloat, ok := attrs[AttemptKey].(float64); ok {
 						attempt, convErr := safecast.Convert[int32](attemptFloat)
 						if convErr != nil {
 							return fmt.Errorf("execution: rebuild attempt: %w", convErr)

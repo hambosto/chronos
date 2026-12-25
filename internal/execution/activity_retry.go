@@ -90,7 +90,7 @@ func (s *Service) ResolveActivityFailure(
 	}
 	if err := txn.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: act.TaskQueue, Kind: KindActivity,
-		Event: "add", At: now,
+		Event: QueueEventAdd, At: now,
 	}); err != nil {
 		return false, err
 	}

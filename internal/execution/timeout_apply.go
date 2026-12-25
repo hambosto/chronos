@@ -21,8 +21,8 @@ func (s *Service) ApplyExecutionTimeout(ctx context.Context, txn Tx, row Executi
 	}
 	data, err := json.Marshal(map[string]any{
 		"timeout_type": timeoutType,
-		"retry_state":  RetryStateTimeout,
-		"new_run_id":   nil,
+		RetryStateKey:  RetryStateTimeout,
+		NewRunIDKey:    nil,
 	}, json.Deterministic(true))
 	if err != nil {
 		return fmt.Errorf("execution: execution timed out data: %w", err)

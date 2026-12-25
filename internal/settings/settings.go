@@ -28,6 +28,25 @@ type Verdict struct {
 // oversized payloads (Appendix D.2/D.5 #37, Activity task #1).
 const PayloadsTooLargeCause = "PayloadsTooLarge"
 
+// Appendix A limit values (single source; Defaults copies them).
+const (
+	PayloadWarnBytesValue      = 512 << 10
+	PayloadErrorBytesValue     = 2 << 20
+	APIMessageBytesValue       = 4 << 20
+	TransactionBytesValue      = 4 << 20
+	HistorySizeWarnValue       = 10 << 20
+	HistorySizeErrorValue      = 50 << 20
+	HistoryCountWarnValue      = 10240
+	HistoryCountErrorValue     = 51200
+	MaxPendingActivitiesValue  = 2000
+	MaxPendingBridgeCallsValue = 30
+	MaxIDLengthValue           = 1000
+	IndexedValueBytesValue     = 2 << 10
+	IndexedStringCharsValue    = 255
+	IndexedTotalBytesValue     = 40 << 10
+	CatalogPageMaxValue        = 1000
+)
+
 // Limits holds the Appendix A defaults. Checkers land with the task
 // that calls them (DECISIONS section 61): payload/identifier at
 // workflow start, history count/size and transaction bytes at history
@@ -49,25 +68,6 @@ type Limits struct {
 	IndexedTotalBytes     int
 	CatalogPageMax        int
 }
-
-// Appendix A limit values (single source; Defaults copies them).
-const (
-	PayloadWarnBytesValue      = 512 << 10
-	PayloadErrorBytesValue     = 2 << 20
-	APIMessageBytesValue       = 4 << 20
-	TransactionBytesValue      = 4 << 20
-	HistorySizeWarnValue       = 10 << 20
-	HistorySizeErrorValue      = 50 << 20
-	HistoryCountWarnValue      = 10240
-	HistoryCountErrorValue     = 51200
-	MaxPendingActivitiesValue  = 2000
-	MaxPendingBridgeCallsValue = 30
-	MaxIDLengthValue           = 1000
-	IndexedValueBytesValue     = 2 << 10
-	IndexedStringCharsValue    = 255
-	IndexedTotalBytesValue     = 40 << 10
-	CatalogPageMaxValue        = 1000
-)
 
 // Defaults returns the one Appendix A snapshot.
 func Defaults() Limits {
