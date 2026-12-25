@@ -44,9 +44,9 @@ func (s *Service) GetHistory(ctx context.Context, req HistoryRequest) ([]persist
 		return nil, persistence.ErrNilContext
 	}
 	var out []persistence.Event
-	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
 		if req.RunID == (uuid.UUID{}) {
-			current, cerr := txn.CurrentRun(ctx, CurrentKey{
+			current, cerr := txn.Current.CurrentRun(ctx, CurrentKey{
 				NamespaceID: req.NamespaceID,
 				WorkflowID:  req.WorkflowID,
 			})
@@ -55,7 +55,7 @@ func (s *Service) GetHistory(ctx context.Context, req HistoryRequest) ([]persist
 			}
 			req.RunID = current.RunID
 		}
-		events, err := txn.HistoryEvents(ctx, HistoryQuery(req))
+		events, err := txn.History.HistoryEvents(ctx, HistoryQuery(req))
 		if err != nil {
 			return fmt.Errorf("execution: history: %w", err)
 		}
@@ -75,9 +75,9 @@ func (s *Service) DescribeWorkflow(ctx context.Context, req DescribeRequest) (De
 		return Description{}, persistence.ErrNilContext
 	}
 	var out Description
-	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
 		if req.RunID == (uuid.UUID{}) {
-			current, cerr := txn.CurrentRun(ctx, CurrentKey{
+			current, cerr := txn.Current.CurrentRun(ctx, CurrentKey{
 				NamespaceID: req.NamespaceID,
 				WorkflowID:  req.WorkflowID,
 			})
@@ -89,7 +89,7 @@ func (s *Service) DescribeWorkflow(ctx context.Context, req DescribeRequest) (De
 			}
 			req.RunID = current.RunID
 		}
-		row, err := txn.ExecutionSnapshot(ctx, Key(req))
+		row, err := txn.Rows.ExecutionSnapshot(ctx, Key(req))
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
 				return ErrExecutionNotFound

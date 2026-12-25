@@ -65,7 +65,7 @@ func (s *Service) SignalWorkflow(ctx context.Context, req *SignalRequest) error 
 	if err := s.ValidateSignal(req); err != nil {
 		return err
 	}
-	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Transaction) error {
 		row, err := s.SignalTarget(ctx, tx, req)
 		if err != nil {
 			return err
@@ -94,13 +94,13 @@ func (s *Service) SignalOrStartWorkflow(ctx context.Context, req *SignalOrStartR
 		return uuid.UUID{}, ErrRunIDRequired
 	}
 	var result uuid.UUID
-	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
 		runID, err := s.StartInTx(ctx, txn, &req.Start)
 		if err != nil {
 			return err
 		}
 		result = runID
-		row, err := txn.LockExecution(ctx, Key{
+		row, err := txn.Rows.LockExecution(ctx, Key{
 			NamespaceID: req.Signal.NamespaceID,
 			WorkflowID:  req.Signal.WorkflowID,
 			RunID:       runID,
@@ -145,12 +145,12 @@ func (s *Service) ValidateSignal(req *SignalRequest) error {
 // SignalTarget resolves and locks the execution a signal
 // addresses inside the caller's transaction: the named run, or
 // the current pointer's run when RunID is zero.
-func (s *Service) SignalTarget(ctx context.Context, txn Tx, req *SignalRequest) (Execution, error) {
+func (s *Service) SignalTarget(ctx context.Context, txn Transaction, req *SignalRequest) (Execution, error) {
 	var runID uuid.UUID
 	if req.RunID != (uuid.UUID{}) {
 		runID = req.RunID
 	} else {
-		current, err := txn.LockCurrent(ctx, CurrentKey{
+		current, err := txn.Current.LockCurrent(ctx, CurrentKey{
 			NamespaceID: req.NamespaceID,
 			WorkflowID:  req.WorkflowID,
 		})
@@ -162,7 +162,7 @@ func (s *Service) SignalTarget(ctx context.Context, txn Tx, req *SignalRequest) 
 		}
 		runID = current.RunID
 	}
-	row, err := txn.LockExecution(ctx, Key{
+	row, err := txn.Rows.LockExecution(ctx, Key{
 		NamespaceID: req.NamespaceID,
 		WorkflowID:  req.WorkflowID,
 		RunID:       runID,
@@ -182,7 +182,7 @@ func (s *Service) SignalTarget(ctx context.Context, txn Tx, req *SignalRequest) 
 // nothing. A signal buffered during the closing-retry task is
 // rejected BusyWorkflow. The execution must be locked by the
 // caller; the returned row carries the updated state.
-func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *SignalRequest) (Execution, error) {
+func (s *Service) SignalInTx(ctx context.Context, txn Transaction, row *Execution, req *SignalRequest) (Execution, error) {
 	if row.State != StateRunning {
 		return *row, ErrExecutionClosed
 	}
@@ -218,7 +218,7 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 	if err != nil {
 		return *row, fmt.Errorf("execution: signal data: %w", err)
 	}
-	now := txn.Now()
+	now := txn.Clock.Now()
 	if mutable.WorkflowTask != nil {
 		// Task started: buffer in arrival order (section
 		// 7.2.5); completion flushes after
@@ -236,7 +236,7 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 			return *row, err
 		}
 		row.MutableState = encoded
-		if err := txn.UpdateExecution(ctx, &Write{
+		if err := txn.Rows.UpdateExecution(ctx, &Write{
 			Row:               row,
 			ExpectedDBVersion: previousVersion,
 		}); err != nil {
@@ -275,7 +275,7 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 			Timestamp:   now,
 			Data:        []byte(`{}`),
 		})
-		if err := txn.InsertQueueTask(ctx, &QueueTask{
+		if err := txn.WorkflowTasks.InsertQueueTask(ctx, &QueueTask{
 			NamespaceID:      row.NamespaceID,
 			Queue:            row.TaskQueue,
 			Kind:             KindWorkflow,
@@ -290,7 +290,7 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 		}); err != nil {
 			return *row, fmt.Errorf("signal in tx: %w", err)
 		}
-		if err := txn.RecordQueueEvent(ctx, &QueueEvent{
+		if err := txn.Observer.RecordQueueEvent(ctx, &QueueEvent{
 			NamespaceID: row.NamespaceID,
 			Queue:       row.TaskQueue,
 			Kind:        KindWorkflow,
@@ -305,7 +305,7 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 		historyBytes += 2
 		scheduled = true
 	}
-	if err := txn.AppendEvents(ctx, batch); err != nil {
+	if err := txn.History.AppendEvents(ctx, batch); err != nil {
 		return *row, fmt.Errorf("signal in tx: %w", err)
 	}
 	previousVersion := row.DBVersion
@@ -318,20 +318,20 @@ func (s *Service) SignalInTx(ctx context.Context, txn Tx, row *Execution, req *S
 		return *row, err
 	}
 	row.MutableState = encoded
-	if err := txn.UpdateExecution(ctx, &Write{
+	if err := txn.Rows.UpdateExecution(ctx, &Write{
 		Row:               row,
 		ExpectedDBVersion: previousVersion,
 	}); err != nil {
 		return *row, fmt.Errorf("signal in tx: %w", err)
 	}
-	if err := s.SyncCatalog(ctx, txn, CatalogKey{
+	if err := s.SyncCatalog(ctx, txn.Catalog, CatalogKey{
 		NamespaceID: row.NamespaceID,
 		RunID:       row.RunID,
 	}, historyLen, historyBytes, "", nil); err != nil {
 		return *row, err
 	}
 	if scheduled {
-		if err := txn.NotifyTasks(ctx, row.TaskQueue); err != nil {
+		if err := txn.History.NotifyTasks(ctx, row.TaskQueue); err != nil {
 			return *row, fmt.Errorf("signal in tx: %w", err)
 		}
 	}

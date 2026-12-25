@@ -23,14 +23,12 @@ const (
 	EventTimeNsKey = "event_time_ns"
 )
 
-// WorkerPort is the gateway's consumer-declared worker port
-// (section 18.2): the dispatcher + engine operations the worker
-// handler serves (section 7.2 lifecycle).
-type WorkerPort interface { //nolint:interfacebloat // section 18.2: the gateway's consumer port for the full worker RPC surface (section 7.2); handlers are methods on one Server over one port
+// WorkflowTaskPort is the gateway's consumer-declared port for the
+// workflow-task RPC surface (section 18.2): one narrow interface
+// per responsibility, never one giant worker interface.
+type WorkflowTaskPort interface {
 	// PollWorkflowTask long-polls one workflow task from a queue.
 	PollWorkflowTask(ctx context.Context, in dispatch.PollRequest) (execution.ClaimedTask, error)
-	// DescribeTaskQueue returns one queue's stats core (Q02).
-	DescribeTaskQueue(ctx context.Context, in dispatch.DescribeRequest) (execution.QueueDescription, error)
 	// CompleteWorkflowTask applies one completion (I4/I6).
 	CompleteWorkflowTask(ctx context.Context, in execution.CompleteRequest) error
 	// FailWorkflowTask records a task failure and reschedules.
@@ -39,6 +37,11 @@ type WorkerPort interface { //nolint:interfacebloat // section 18.2: the gateway
 	TimeoutWorkflowTask(ctx context.Context, in execution.TimeoutRequest) error
 	// CompleteQueryTask records one worker query answer.
 	CompleteQueryTask(ctx context.Context, in *execution.CompleteQueryRequest) error
+}
+
+// ActivityTaskPort is the worker's activity RPC surface (§7.4):
+// claim, report, heartbeat, and control by token or by ID.
+type ActivityTaskPort interface {
 	// PollActivityTask long-polls one activity task (section 7.4).
 	PollActivityTask(ctx context.Context, in dispatch.PollRequest) (execution.ClaimedActivity, error)
 	// CompleteActivity records one activity completion by token.
@@ -59,6 +62,12 @@ type WorkerPort interface { //nolint:interfacebloat // section 18.2: the gateway
 	CancelActivityByID(ctx context.Context, in execution.CancelActivityByIDRequest) error
 }
 
+// QueueStatsPort is the task-queue describe surface (Q02, §7.15).
+type QueueStatsPort interface {
+	// DescribeTaskQueue returns one queue's stats core (Q02).
+	DescribeTaskQueue(ctx context.Context, in dispatch.DescribeRequest) (execution.QueueDescription, error)
+}
+
 // WorkerNamespaces resolves namespace names for the handler.
 type WorkerNamespaces interface {
 	DescribeNamespace(ctx context.Context, name string) (administration.Namespace, error)
@@ -70,8 +79,10 @@ type WorkerNamespaces interface {
 // the registry/settings/heartbeat RPCs land with their milestones
 // and return CodeUnimplemented honestly.
 type WorkerHandler struct {
-	Worker WorkerPort
-	Admin  WorkerNamespaces
+	WorkflowTasks WorkflowTaskPort
+	ActivityTasks ActivityTaskPort
+	QueueStats    QueueStatsPort
+	Admin         WorkerNamespaces
 }
 
 // PollWorkflowTasks long-polls one workflow task queue (section
@@ -86,7 +97,7 @@ func (h WorkerHandler) PollWorkflowTasks(ctx context.Context, req *chronos.PollW
 		return nil, AdminError(err)
 	}
 	timeout := time.Duration(req.GetTimeoutSeconds()) * time.Second
-	claimed, err := h.Worker.PollWorkflowTask(ctx, dispatch.PollRequest{
+	claimed, err := h.WorkflowTasks.PollWorkflowTask(ctx, dispatch.PollRequest{
 		NamespaceID: namespace.ID,
 		Queue:       req.GetQueue(),
 		Identity:    req.GetWorkerIdentity(),
@@ -142,7 +153,7 @@ func (h WorkerHandler) CompleteQueryTask(ctx context.Context, req *chronos.Compl
 	if _, ok := VerifiedKeyFromContext(ctx); !ok {
 		return nil, fmt.Errorf("complete query task: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
 	}
-	if err := h.Worker.CompleteQueryTask(ctx, &execution.CompleteQueryRequest{
+	if err := h.WorkflowTasks.CompleteQueryTask(ctx, &execution.CompleteQueryRequest{
 		Token:          req.GetTaskToken(),
 		QueryID:        req.GetQueryId(),
 		Answer:         req.GetAnswer().GetData(),
@@ -171,7 +182,7 @@ func (h WorkerHandler) CompleteWorkflowTask(ctx context.Context, req *chronos.Co
 			Outcome:  command.GetOutcome(),
 		})
 	}
-	if err := h.Worker.CompleteWorkflowTask(ctx, execution.CompleteRequest{
+	if err := h.WorkflowTasks.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token:             req.GetTaskToken(),
 		ExpectedDBVersion: req.GetExpectedDbVersion(),
 		Commands:          commands,
@@ -186,7 +197,7 @@ func (h WorkerHandler) FailWorkflowTask(ctx context.Context, req *chronos.FailWo
 	if _, ok := VerifiedKeyFromContext(ctx); !ok {
 		return nil, fmt.Errorf("fail workflow task: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
 	}
-	if err := h.Worker.FailWorkflowTask(ctx, execution.FailRequest{
+	if err := h.WorkflowTasks.FailWorkflowTask(ctx, execution.FailRequest{
 		Token: req.GetTaskToken(),
 		Cause: req.GetCause(),
 	}); err != nil {
@@ -201,7 +212,7 @@ func (h WorkerHandler) TimeoutWorkflowTask(ctx context.Context, req *chronos.Tim
 	if _, ok := VerifiedKeyFromContext(ctx); !ok {
 		return nil, fmt.Errorf("timeout workflow task: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
 	}
-	if err := h.Worker.TimeoutWorkflowTask(ctx, execution.TimeoutRequest{
+	if err := h.WorkflowTasks.TimeoutWorkflowTask(ctx, execution.TimeoutRequest{
 		Token: req.GetTaskToken(),
 	}); err != nil {
 		return nil, WorkerError(err)
@@ -221,7 +232,7 @@ func (h WorkerHandler) DescribeTaskQueue(ctx context.Context, req *chronos.Descr
 	}
 	kind := req.GetKind()
 	kind = cmp.Or(kind, "workflow")
-	desc, err := h.Worker.DescribeTaskQueue(ctx, dispatch.DescribeRequest{
+	desc, err := h.QueueStats.DescribeTaskQueue(ctx, dispatch.DescribeRequest{
 		NamespaceID: namespace.ID,
 		Queue:       req.GetQueue(),
 		Kind:        kind,

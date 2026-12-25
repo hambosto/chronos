@@ -192,16 +192,20 @@ const UnhandledCommandCause = "UnhandledCommand"
 type Persistence interface {
 	// Transact runs fn inside one transaction whose timestamp the
 	// transaction itself stamps (section 18.6, DECISIONS section 62).
-	Transact(ctx context.Context, fn func(context.Context, Tx) error) error
+	Transact(ctx context.Context, fn func(context.Context, Transaction) error) error
 }
 
-// Tx is the transaction-bound surface handed to transition functions
-// (section 18a.3): the persistence adapter supplies it bound to the
-// open transaction, delegating 1:1 to per-domain repositories
-// (section 18a.6). Every method runs inside that one transaction.
-type Tx interface { //nolint:interfacebloat // section 18a.3: Tx is the transaction-bound surface delegating 1:1 to per-domain repositories; splitting it would change every Transact callback
+// TxClock is the transaction-timestamp surface (section 18.6):
+// the one instant every stamp and expiry derivation in this
+// transaction uses.
+type TxClock interface {
 	// Now returns the transaction timestamp fetched from PostgreSQL.
 	Now() time.Time
+}
+
+// CurrentPointerStore is the current-execution pointer surface:
+// claim, lock, resolve, and repoint the current row per workflow ID.
+type CurrentPointerStore interface {
 	// NamespaceID resolves a namespace name to its UUIDv7 id.
 	NamespaceID(ctx context.Context, name string) (uuid.UUID, error)
 	// ClaimCurrent inserts the current pointer if absent, serializing
@@ -211,6 +215,13 @@ type Tx interface { //nolint:interfacebloat // section 18a.3: Tx is the transact
 	LockCurrent(ctx context.Context, in CurrentKey) (Current, error)
 	// CurrentRun resolves the current run ID for one workflow ID.
 	CurrentRun(ctx context.Context, in CurrentKey) (Current, error)
+	// UpsertCurrent points current_executions at the given run.
+	UpsertCurrent(ctx context.Context, in *Current) error
+}
+
+// ExecutionRowStore is the execution-row surface: lock, read,
+// insert, and CAS-update one execution row.
+type ExecutionRowStore interface {
 	// LockExecution locks one execution row for update.
 	LockExecution(ctx context.Context, in Key) (Execution, error)
 	// LockClosedExecutions locks retained closed executions, newest first.
@@ -223,8 +234,11 @@ type Tx interface { //nolint:interfacebloat // section 18a.3: Tx is the transact
 	InsertExecution(ctx context.Context, in *Execution) error
 	// UpdateExecution applies one CAS execution-state update.
 	UpdateExecution(ctx context.Context, in *Write) error
-	// UpsertCurrent points current_executions at the given run.
-	UpsertCurrent(ctx context.Context, in *Current) error
+}
+
+// CatalogStore is the visibility-catalog surface: lock, insert,
+// update, and attribute-definition reads.
+type CatalogStore interface {
 	// LockCatalog locks one catalog row for update.
 	LockCatalog(ctx context.Context, in CatalogKey) (Catalog, error)
 	// InsertCatalog inserts one catalog row.
@@ -234,6 +248,11 @@ type Tx interface { //nolint:interfacebloat // section 18a.3: Tx is the transact
 	// ListIndexedAttributeDefs lists one namespace's
 	// registered typed attributes (W14 validation).
 	ListIndexedAttributeDefs(ctx context.Context, in CatalogKey) ([]IndexedAttributeDef, error)
+}
+
+// WorkflowQueueStore is the workflow-task queue surface: claim,
+// insert, and delete workflow queue rows.
+type WorkflowQueueStore interface {
 	// ClaimWorkflowTask claims one due workflow queue row lock-first
 	// (FOR UPDATE SKIP LOCKED) inside the caller's transaction.
 	ClaimWorkflowTask(ctx context.Context, req persistence.ClaimRequest) (persistence.ClaimedTask, error)
@@ -246,6 +265,11 @@ type Tx interface { //nolint:interfacebloat // section 18a.3: Tx is the transact
 	// DeleteQueueTaskByScheduled deletes one scheduled workflow task
 	// row (fail/timeout reschedule replaces it).
 	DeleteQueueTaskByScheduled(ctx context.Context, in Key, ScheduledEventID int64) error
+}
+
+// ActivityQueueStore is the activity-task queue surface: claim,
+// lease, insert, and delete activity queue rows.
+type ActivityQueueStore interface {
 	// ClaimActivityTask claims one due activity queue row lock-first
 	// (FOR UPDATE SKIP LOCKED) inside the caller's transaction.
 	ClaimActivityTask(ctx context.Context, req persistence.ClaimRequest) (persistence.ClaimedTask, error)
@@ -255,6 +279,11 @@ type Tx interface { //nolint:interfacebloat // section 18a.3: Tx is the transact
 	// DeleteActivityQueueTaskByScheduled deletes one activity queue
 	// row by scheduled event (terminal/retry replaces the lease row).
 	DeleteActivityQueueTaskByScheduled(ctx context.Context, in Key, ScheduledEventID int64) error
+}
+
+// QueueObserver records task-queue poller liveness and stats events
+// (Q02 rates, §7.15) and reads backlog/rate aggregates.
+type QueueObserver interface {
 	// RecordPoller upserts one poller's liveness stamps (Q02).
 	RecordPoller(ctx context.Context, in *PollerKey) error
 	// RecordQueueEvent appends one add/dispatch/delete queue-stats
@@ -266,6 +295,11 @@ type Tx interface { //nolint:interfacebloat // section 18a.3: Tx is the transact
 	BacklogStats(ctx context.Context, in QueueStatsKey) (int64, time.Time, error)
 	// RateCounts returns 30-second window event counts (Q02).
 	RateCounts(ctx context.Context, in QueueStatsKey) (map[string]int64, error)
+}
+
+// TimerStore is the timer-task surface: insert, claim due, and
+// delete user/activity timers.
+type TimerStore interface {
 	// InsertTimer inserts one timer task.
 	InsertTimer(ctx context.Context, in *Timer) error
 	// ClaimDueTimer claims one due timer row lock-first
@@ -288,12 +322,36 @@ type Tx interface { //nolint:interfacebloat // section 18a.3: Tx is the transact
 	DeleteActivityTimerByKind(ctx context.Context, in Key, ScheduledEventID int64, kind string) error
 	// DeleteTimersForRun deletes timer tasks for one run.
 	DeleteTimersForRun(ctx context.Context, in Key) error
+}
+
+// HistoryStore is the dense-history append/read surface (I1) plus
+// the in-transaction task wakeup signal.
+type HistoryStore interface {
 	// NotifyTasks issues the in-transaction chronos_tasks wakeup.
 	NotifyTasks(ctx context.Context, payload string) error
 	// AppendEvents appends history events inside this transaction.
 	AppendEvents(ctx context.Context, events []persistence.Event) error
 	// HistoryEvents reads dense history events from fromEventID (I1).
 	HistoryEvents(ctx context.Context, in HistoryQuery) ([]persistence.Event, error)
+}
+
+// Transaction is the concrete transaction-bound bundle handed to
+// transition functions (section 18a.3): one named field per
+// single-responsibility port above (section 18.2), so every call
+// site names the store it touches. The persistence adapter
+// supplies it bound to the open transaction, delegating 1:1 to
+// per-domain repositories (section 18a.6). Every method runs
+// inside that one transaction.
+type Transaction struct {
+	Clock         TxClock
+	Current       CurrentPointerStore
+	Rows          ExecutionRowStore
+	Catalog       CatalogStore
+	WorkflowTasks WorkflowQueueStore
+	ActivityTasks ActivityQueueStore
+	Observer      QueueObserver
+	Timers        TimerStore
+	History       HistoryStore
 }
 
 // WorkflowKey identifies one workflow ID inside a namespace.

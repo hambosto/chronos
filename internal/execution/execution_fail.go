@@ -43,8 +43,8 @@ func (s *Service) FailWorkflowTask(ctx context.Context, req FailRequest) error {
 	if err != nil {
 		return err
 	}
-	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
-		row, err := txn.LockExecution(ctx, Key{
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
+		row, err := txn.Rows.LockExecution(ctx, Key{
 			NamespaceID: decoded.NamespaceID,
 			WorkflowID:  decoded.WorkflowID,
 			RunID:       decoded.RunID,
@@ -83,8 +83,8 @@ func (s *Service) TimeoutWorkflowTask(ctx context.Context, in TimeoutRequest) er
 	if err != nil {
 		return err
 	}
-	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
-		row, err := txn.LockExecution(ctx, Key{
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
+		row, err := txn.Rows.LockExecution(ctx, Key{
 			NamespaceID: decoded.NamespaceID,
 			WorkflowID:  decoded.WorkflowID,
 			RunID:       decoded.RunID,
@@ -128,8 +128,8 @@ func (s *Service) LockedWorkflowTask(row *Execution) (WorkflowTaskState, error) 
 // recorded when present), schedules the next task at attempt+1,
 // clears the in-flight record, and notifies pollers — all inside
 // the caller's transaction (section 7.2.6).
-func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row *Execution, state WorkflowTaskState, eventType, cause string) error {
-	now := txn.Now()
+func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Transaction, row *Execution, state WorkflowTaskState, eventType, cause string) error {
+	now := txn.Clock.Now()
 	mutable, err := DecodeMutableState(row.MutableState)
 	if err != nil {
 		return err
@@ -181,10 +181,10 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row *Execu
 			Data:        []byte(`{}`),
 		},
 	}
-	if err := txn.AppendEvents(ctx, batch); err != nil {
+	if err := txn.History.AppendEvents(ctx, batch); err != nil {
 		return fmt.Errorf("reschedule workflow task: %w", err)
 	}
-	if err := txn.InsertQueueTask(ctx, &QueueTask{
+	if err := txn.WorkflowTasks.InsertQueueTask(ctx, &QueueTask{
 		NamespaceID:      row.NamespaceID,
 		Queue:            row.TaskQueue,
 		Kind:             KindWorkflow,
@@ -199,7 +199,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row *Execu
 	}); err != nil {
 		return fmt.Errorf("reschedule workflow task: %w", err)
 	}
-	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
+	if err := txn.Observer.RecordQueueEvent(ctx, &QueueEvent{
 		NamespaceID: row.NamespaceID,
 		Queue:       row.TaskQueue,
 		Kind:        KindWorkflow,
@@ -226,19 +226,19 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row *Execu
 		return err
 	}
 	row.MutableState = encoded
-	if err := txn.UpdateExecution(ctx, &Write{
+	if err := txn.Rows.UpdateExecution(ctx, &Write{
 		Row:               row,
 		ExpectedDBVersion: previousVersion,
 	}); err != nil {
 		return fmt.Errorf("reschedule workflow task: %w", err)
 	}
-	if err := s.SyncCatalog(ctx, txn, CatalogKey{
+	if err := s.SyncCatalog(ctx, txn.Catalog, CatalogKey{
 		NamespaceID: row.NamespaceID,
 		RunID:       row.RunID,
 	}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 		return err
 	}
-	if err := txn.NotifyTasks(ctx, row.TaskQueue); err != nil {
+	if err := txn.History.NotifyTasks(ctx, row.TaskQueue); err != nil {
 		return fmt.Errorf("execution: notify tasks: %w", err)
 	}
 	return nil

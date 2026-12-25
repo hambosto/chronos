@@ -174,7 +174,7 @@ func (s *Service) StartWorkflow(ctx context.Context, req *StartRequest) (uuid.UU
 		return uuid.UUID{}, ErrRunIDRequired
 	}
 	var result uuid.UUID
-	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Transaction) error {
 		started, startErr := s.StartInTx(ctx, tx, req)
 		if startErr != nil {
 			return startErr
@@ -199,7 +199,7 @@ func (s *Service) StartWorkflow(ctx context.Context, req *StartRequest) (uuid.UU
 // in-transaction pg_notify wakeup delivered at commit. Shared
 // by StartWorkflow and SignalOrStartWorkflow (DECISIONS
 // section 73(3): one transaction start-if-absent + signal).
-func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uuid.UUID, error) {
+func (s *Service) StartInTx(ctx context.Context, txn Transaction, req *StartRequest) (uuid.UUID, error) {
 	var result uuid.UUID
 	normalized, err := s.NormalizeStart(req)
 	if err != nil {
@@ -219,7 +219,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 		return uuid.UUID{}, fmt.Errorf("execution: task timeout: %w", ErrInvalidPolicy)
 	}
 	err = func() error {
-		nsID, err := txn.NamespaceID(ctx, req.Namespace)
+		nsID, err := txn.Current.NamespaceID(ctx, req.Namespace)
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
 				return ErrNamespaceNotFound
@@ -232,7 +232,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 		// Transport dedupe first (section 7.1): a retried start returns
 		// the existing run regardless of ID policies.
 		if req.RequestID != "" {
-			existing, err := txn.ExecutionByRequestID(ctx, RequestIDKey{
+			existing, err := txn.Rows.ExecutionByRequestID(ctx, RequestIDKey{
 				NamespaceID: req.NamespaceID,
 				WorkflowID:  req.WorkflowID,
 				RequestID:   req.RequestID,
@@ -249,7 +249,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 		// ID even when no current row exists yet: the claim insert
 		// waits on a concurrent winner's transaction, then the lock
 		// reads the authoritative pointer.
-		if err := txn.ClaimCurrent(ctx, &Current{
+		if err := txn.Current.ClaimCurrent(ctx, &Current{
 			NamespaceID: req.NamespaceID,
 			WorkflowID:  req.WorkflowID,
 			RunID:       req.RunID,
@@ -258,7 +258,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 		}); err != nil {
 			return fmt.Errorf("execution: claim current: %w", err)
 		}
-		current, err := txn.LockCurrent(ctx, CurrentKey{
+		current, err := txn.Current.LockCurrent(ctx, CurrentKey{
 			NamespaceID: req.NamespaceID,
 			WorkflowID:  req.WorkflowID,
 		})
@@ -269,12 +269,12 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 		// our own claim above (the winner inserts the execution row in
 		// this same transaction). Any other current run is a real
 		// predecessor governed by the ID policies.
-		if _, serr := txn.ExecutionSnapshot(ctx, Key{
+		if _, serr := txn.Rows.ExecutionSnapshot(ctx, Key{
 			NamespaceID: req.NamespaceID,
 			WorkflowID:  req.WorkflowID,
 			RunID:       current.RunID,
 		}); serr == nil {
-			currentExec, err := txn.LockExecution(ctx, Key{
+			currentExec, err := txn.Rows.LockExecution(ctx, Key{
 				NamespaceID: req.NamespaceID,
 				WorkflowID:  req.WorkflowID,
 				RunID:       current.RunID,
@@ -287,7 +287,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 				// start that committed while we waited is the same
 				// transport retry, not a conflict.
 				if req.RequestID != "" {
-					existing, derr := txn.ExecutionByRequestID(ctx, RequestIDKey{
+					existing, derr := txn.Rows.ExecutionByRequestID(ctx, RequestIDKey{
 						NamespaceID: req.NamespaceID,
 						WorkflowID:  req.WorkflowID,
 						RequestID:   req.RequestID,
@@ -321,7 +321,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 		}
 		// Reuse policy against retained closed executions (section
 		// 7.1: reuse checks only retained closed executions).
-		closed, err := txn.LockClosedExecutions(ctx, WorkflowKey{
+		closed, err := txn.Rows.LockClosedExecutions(ctx, WorkflowKey{
 			NamespaceID: req.NamespaceID,
 			WorkflowID:  req.WorkflowID,
 		})
@@ -405,8 +405,8 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 		if runTimeout > 0 {
 			runTimeoutPtr = &runTimeout
 		}
-		now := txn.Now()
-		if err := txn.InsertExecution(ctx, &Execution{
+		now := txn.Clock.Now()
+		if err := txn.Rows.InsertExecution(ctx, &Execution{
 			NamespaceID:       req.NamespaceID,
 			WorkflowID:        req.WorkflowID,
 			RunID:             req.RunID,
@@ -434,7 +434,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 		}); err != nil {
 			return fmt.Errorf("start in tx: %w", err)
 		}
-		if err := txn.UpsertCurrent(ctx, &Current{
+		if err := txn.Current.UpsertCurrent(ctx, &Current{
 			NamespaceID: req.NamespaceID,
 			WorkflowID:  req.WorkflowID,
 			RunID:       req.RunID,
@@ -443,7 +443,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 		}); err != nil {
 			return fmt.Errorf("start in tx: %w", err)
 		}
-		if err := txn.AppendEvents(ctx, []persistence.Event{
+		if err := txn.History.AppendEvents(ctx, []persistence.Event{
 			{
 				NamespaceID: req.NamespaceID,
 				WorkflowID:  req.WorkflowID,
@@ -465,7 +465,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 		}); err != nil {
 			return fmt.Errorf("start in tx: %w", err)
 		}
-		if err := txn.InsertQueueTask(ctx, &QueueTask{
+		if err := txn.WorkflowTasks.InsertQueueTask(ctx, &QueueTask{
 			NamespaceID:      req.NamespaceID,
 			Queue:            req.TaskQueue,
 			Kind:             KindWorkflow,
@@ -480,7 +480,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 		}); err != nil {
 			return fmt.Errorf("start in tx: %w", err)
 		}
-		if err := txn.RecordQueueEvent(ctx, &QueueEvent{
+		if err := txn.Observer.RecordQueueEvent(ctx, &QueueEvent{
 			NamespaceID: req.NamespaceID,
 			Queue:       req.TaskQueue,
 			Kind:        KindWorkflow,
@@ -490,7 +490,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 			return fmt.Errorf("start in tx: %w", err)
 		}
 		if execTimeout > 0 {
-			if err := txn.InsertTimer(ctx, &Timer{
+			if err := txn.Timers.InsertTimer(ctx, &Timer{
 				NamespaceID: req.NamespaceID,
 				WorkflowID:  req.WorkflowID,
 				RunID:       req.RunID,
@@ -502,7 +502,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 			}
 		}
 		if runTimeout > 0 {
-			if err := txn.InsertTimer(ctx, &Timer{
+			if err := txn.Timers.InsertTimer(ctx, &Timer{
 				NamespaceID: req.NamespaceID,
 				WorkflowID:  req.WorkflowID,
 				RunID:       req.RunID,
@@ -516,7 +516,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 		historyLength := int64(ScheduledHistoryLength)
 		historySize := historyBytes
 		transitions := int64(1)
-		if err := txn.InsertCatalog(ctx, &Catalog{
+		if err := txn.Catalog.InsertCatalog(ctx, &Catalog{
 			NamespaceID:          req.NamespaceID,
 			WorkflowID:           req.WorkflowID,
 			RunID:                req.RunID,
@@ -535,7 +535,7 @@ func (s *Service) StartInTx(ctx context.Context, txn Tx, req *StartRequest) (uui
 			return fmt.Errorf("start in tx: %w", err)
 		}
 		result = req.RunID
-		return txn.NotifyTasks(ctx, req.TaskQueue)
+		return txn.History.NotifyTasks(ctx, req.TaskQueue)
 	}()
 	if err != nil {
 		return uuid.UUID{}, err

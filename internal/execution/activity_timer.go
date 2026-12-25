@@ -81,11 +81,11 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 	}
 	processed := false
 	var wait time.Duration
-	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
-		timer, err := txn.ClaimDueTimer(ctx, txn.Now())
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
+		timer, err := txn.Timers.ClaimDueTimer(ctx, txn.Clock.Now())
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
-				nearest, ferr := txn.NextTimerWait(ctx)
+				nearest, ferr := txn.Timers.NextTimerWait(ctx)
 				if ferr != nil {
 					return fmt.Errorf("execution: next timer wait: %w", ferr)
 				}
@@ -100,14 +100,14 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 			WorkflowID:  timer.WorkflowID,
 			RunID:       timer.RunID,
 		}
-		row, err := txn.LockExecution(ctx, key)
+		row, err := txn.Rows.LockExecution(ctx, key)
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
-				return txn.DeleteTimerTask(ctx, timer.ID)
+				return txn.Timers.DeleteTimerTask(ctx, timer.ID)
 			}
 			return fmt.Errorf("execution: lock timer execution: %w", err)
 		}
-		if err := txn.DeleteTimerTask(ctx, timer.ID); err != nil {
+		if err := txn.Timers.DeleteTimerTask(ctx, timer.ID); err != nil {
 			return fmt.Errorf("execution: delete timer task: %w", err)
 		}
 		if row.State == StateClosed {
@@ -149,7 +149,7 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 // already consumed by the caller.
 func (s *Service) ApplyActivityTimer(
 	ctx context.Context,
-	txn Tx,
+	txn Transaction,
 	row *Execution,
 	mutable *MutableState,
 	act *ActivityState,

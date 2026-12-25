@@ -23,7 +23,7 @@ import (
 // activity queues to notify. The caller holds the execution lock
 // and validated the batch (ValidateCommands); queue/timer rows
 // insert in the same transaction.
-func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mutable *MutableState, commands []Command, validated *ValidatedCommands, batch []persistence.Event, nextID, historyLen, historyBytes int64, now time.Time, completedEventID int64) ([]persistence.Event, int64, int64, int64, map[string]bool, error) { //nolint:gocritic // batch-threading carrier: batch+counters+notify set thread through completion steps (§18a.6); a result struct would churn every caller for no behavior gain
+func (s *Service) ApplyCommands(ctx context.Context, txn Transaction, row *Execution, mutable *MutableState, commands []Command, validated *ValidatedCommands, batch []persistence.Event, nextID, historyLen, historyBytes int64, now time.Time, completedEventID int64) ([]persistence.Event, int64, int64, int64, map[string]bool, error) { //nolint:gocritic // batch-threading carrier: batch+counters+notify set thread through completion steps (§18a.6); a result struct would churn every caller for no behavior gain
 	notifyQueues := map[string]bool{}
 	for index, command := range commands {
 		switch command.Kind {
@@ -72,7 +72,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 			nextID++
 			historyLen++
 			historyBytes += int64(len(data))
-			if err := txn.InsertQueueTask(ctx, &QueueTask{
+			if err := txn.WorkflowTasks.InsertQueueTask(ctx, &QueueTask{
 				NamespaceID:      row.NamespaceID,
 				Queue:            attrs.TaskQueue,
 				Kind:             KindActivity,
@@ -87,7 +87,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 			}); err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("apply commands: %w", err)
 			}
-			if err := txn.RecordQueueEvent(ctx, &QueueEvent{
+			if err := txn.Observer.RecordQueueEvent(ctx, &QueueEvent{
 				NamespaceID: row.NamespaceID,
 				Queue:       attrs.TaskQueue,
 				Kind:        KindActivity,
@@ -119,7 +119,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 			}
 			mutable.Activities[attrs.ActivityID] = scheduledState
 			if attrs.ScheduleToStartNs > 0 {
-				if err := txn.InsertTimer(ctx, &Timer{
+				if err := txn.Timers.InsertTimer(ctx, &Timer{
 					NamespaceID: row.NamespaceID,
 					WorkflowID:  row.WorkflowID,
 					RunID:       row.RunID,
@@ -134,7 +134,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 				}
 			}
 			if attrs.ScheduleToCloseNs > 0 {
-				if err := txn.InsertTimer(ctx, &Timer{
+				if err := txn.Timers.InsertTimer(ctx, &Timer{
 					NamespaceID: row.NamespaceID,
 					WorkflowID:  row.WorkflowID,
 					RunID:       row.RunID,
@@ -217,7 +217,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 				StartToFireNs:           attrs.StartToFireNs,
 			}
 			mutable.Timers[attrs.TimerID] = startedState
-			if err := txn.InsertTimer(ctx, &Timer{
+			if err := txn.Timers.InsertTimer(ctx, &Timer{
 				NamespaceID: row.NamespaceID,
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,
@@ -252,7 +252,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row *Execution, mut
 			nextID++
 			historyLen++
 			historyBytes += int64(len(data))
-			if err := txn.DeleteTimerByScheduledKind(ctx, Key{
+			if err := txn.Timers.DeleteTimerByScheduledKind(ctx, Key{
 				NamespaceID: row.NamespaceID,
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,

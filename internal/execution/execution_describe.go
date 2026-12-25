@@ -50,15 +50,15 @@ func (s *Service) DescribeTaskQueue(ctx context.Context, req DescribeQueueReques
 		return QueueDescription{}, persistence.ErrNilContext
 	}
 	var out QueueDescription
-	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
-		now := txn.Now()
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
+		now := txn.Clock.Now()
 		key := QueueStatsKey{
 			NamespaceID: req.NamespaceID,
 			Queue:       req.Queue,
 			Kind:        req.Kind,
 			At:          now,
 		}
-		pollers, err := txn.ListPollers(ctx, &PollerKey{
+		pollers, err := txn.Observer.ListPollers(ctx, &PollerKey{
 			NamespaceID: req.NamespaceID,
 			Queue:       req.Queue,
 			Kind:        req.Kind,
@@ -68,11 +68,11 @@ func (s *Service) DescribeTaskQueue(ctx context.Context, req DescribeQueueReques
 		if err != nil {
 			return fmt.Errorf("execution: list pollers: %w", err)
 		}
-		count, oldest, err := txn.BacklogStats(ctx, key)
+		count, oldest, err := txn.Observer.BacklogStats(ctx, key)
 		if err != nil {
 			return fmt.Errorf("execution: backlog: %w", err)
 		}
-		rates, err := txn.RateCounts(ctx, key)
+		rates, err := txn.Observer.RateCounts(ctx, key)
 		if err != nil {
 			return fmt.Errorf("execution: rates: %w", err)
 		}
@@ -121,9 +121,9 @@ func (s *Service) RecordPoller(ctx context.Context, req *PollerKey) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		req.At = tx.Now()
-		return tx.RecordPoller(ctx, req)
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Transaction) error {
+		req.At = tx.Clock.Now()
+		return tx.Observer.RecordPoller(ctx, req)
 	}); err != nil {
 		return fmt.Errorf("record poller: %w", err)
 	}

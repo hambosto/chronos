@@ -153,7 +153,15 @@ func NewServer(ctx context.Context, cfg *configuration.Config) (*Server, error) 
 			Logger: logger,
 		},
 		WorkerHandler: gateway.WorkerHandler{
-			Worker: WorkerAdapter{
+			WorkflowTasks: WorkerAdapter{
+				Dispatcher: dispatcherService,
+				Engine:     engineService,
+			},
+			ActivityTasks: WorkerAdapter{
+				Dispatcher: dispatcherService,
+				Engine:     engineService,
+			},
+			QueueStats: WorkerAdapter{
 				Dispatcher: dispatcherService,
 				Engine:     engineService,
 			},

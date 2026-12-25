@@ -83,8 +83,8 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 	// CompleteQueryTask.
 	var wakeIDs []string
 	var wakeOutcomes []UpdateOutcome
-	err = s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
-		row, err := txn.LockExecution(ctx, Key{
+	err = s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
+		row, err := txn.Rows.LockExecution(ctx, Key{
 			NamespaceID: decoded.NamespaceID,
 			WorkflowID:  decoded.WorkflowID,
 			RunID:       decoded.RunID,
@@ -106,7 +106,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 		if req.ExpectedDBVersion > 0 && req.ExpectedDBVersion != row.DBVersion {
 			return ErrStaleToken
 		}
-		now := txn.Now()
+		now := txn.Clock.Now()
 		mutable, err := DecodeMutableState(row.MutableState)
 		if err != nil {
 			return err
@@ -200,7 +200,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 		if err != nil {
 			return err
 		}
-		if err := txn.AppendEvents(ctx, batch); err != nil {
+		if err := txn.History.AppendEvents(ctx, batch); err != nil {
 			return fmt.Errorf("complete workflow task: %w", err)
 		}
 		previousVersion := row.DBVersion
@@ -229,13 +229,13 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 			return err
 		}
 		row.MutableState = encoded
-		if err := txn.UpdateExecution(ctx, &Write{
+		if err := txn.Rows.UpdateExecution(ctx, &Write{
 			Row:               &row,
 			ExpectedDBVersion: previousVersion,
 		}); err != nil {
 			return fmt.Errorf("complete workflow task: %w", err)
 		}
-		if err := s.SyncCatalog(ctx, txn, CatalogKey{
+		if err := s.SyncCatalog(ctx, txn.Catalog, CatalogKey{
 			NamespaceID: decoded.NamespaceID,
 			RunID:       decoded.RunID,
 		}, historyLen, historyBytes, closeStatus, closeTimePtr); err != nil {
@@ -245,7 +245,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 		// transaction (section 7.6): rewrite the catalog
 		// columns from mutable state when this batch touched
 		// them (X07).
-		if err := s.SyncCatalogAttributes(ctx, txn, decoded.NamespaceID, decoded.RunID, &mutable, len(validated.AnnotationMods) > 0, len(validated.IndexedUpserts) > 0); err != nil {
+		if err := s.SyncCatalogAttributes(ctx, txn.Catalog, decoded.NamespaceID, decoded.RunID, &mutable, len(validated.AnnotationMods) > 0, len(validated.IndexedUpserts) > 0); err != nil {
 			return err
 		}
 		if closeStatus != "" {
@@ -254,11 +254,11 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 			// (section 7.6); wakes fire after commit.
 			return s.ResolveAfterComplete(ctx, txn, &row, &mutable, decoded, closeStatus, &wakeIDs, &wakeOutcomes)
 		}
-		if err := txn.NotifyTasks(ctx, row.TaskQueue); err != nil {
+		if err := txn.History.NotifyTasks(ctx, row.TaskQueue); err != nil {
 			return fmt.Errorf("complete workflow task: %w", err)
 		}
 		for queue := range notifyQueues {
-			if err := txn.NotifyTasks(ctx, queue); err != nil {
+			if err := txn.History.NotifyTasks(ctx, queue); err != nil {
 				return fmt.Errorf("complete workflow task: %w", err)
 			}
 		}

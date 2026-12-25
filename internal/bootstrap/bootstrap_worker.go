@@ -9,9 +9,11 @@ import (
 )
 
 // WorkerAdapter composes the dispatcher's poll surface with the
-// engine's completion surface into the gateway's WorkerPort
-// (section 18.2): bootstrap is the only concrete-wiring site
-// (section 17.1), so the composition lives here, not in a slice.
+// engine's completion surface into the gateway's three worker
+// ports — WorkflowTaskPort, ActivityTaskPort, and QueueStatsPort
+// (section 18.2, one narrow interface per responsibility):
+// bootstrap is the only concrete-wiring site (section 17.1), so
+// the composition lives here, not in a slice.
 type WorkerAdapter struct {
 	Dispatcher *dispatch.Service
 	Engine     *execution.Service

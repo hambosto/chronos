@@ -141,7 +141,7 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 	}
 	defer s.UnregisterUpdateWaiter(req.UpdateID)
 	alreadyAccepted := &UpdateResponse{}
-	err = s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	err = s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
 		row, err := s.SignalTarget(ctx, txn, &SignalRequest{
 			NamespaceID: req.NamespaceID,
 			WorkflowID:  req.WorkflowID,
@@ -200,7 +200,7 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 			}
 			return fmt.Errorf("execution: workflow closed before update acceptance: %w", ErrUpdateNotFound)
 		}
-		now := txn.Now()
+		now := txn.Clock.Now()
 		mutable.PendingUpdates = append(mutable.PendingUpdates, PendingUpdate{
 			UpdateID: req.UpdateID,
 			Name:     req.Name,
@@ -214,7 +214,7 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 		if pendingScheduled == 0 && !started {
 			scheduledEvent = true
 			mutable.AppendEventRef(row.NextEventID, EventWorkflowTaskScheduled)
-			if err := txn.AppendEvents(ctx, []persistence.Event{{
+			if err := txn.History.AppendEvents(ctx, []persistence.Event{{
 				NamespaceID: row.NamespaceID,
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,
@@ -225,7 +225,7 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 			}}); err != nil {
 				return fmt.Errorf("update workflow: %w", err)
 			}
-			if err := txn.InsertQueueTask(ctx, &QueueTask{
+			if err := txn.WorkflowTasks.InsertQueueTask(ctx, &QueueTask{
 				NamespaceID:      row.NamespaceID,
 				Queue:            row.TaskQueue,
 				Kind:             KindWorkflow,
@@ -248,13 +248,13 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 			return err
 		}
 		if scheduledEvent {
-			if err := s.SyncCatalog(ctx, txn, CatalogKey{
+			if err := s.SyncCatalog(ctx, txn.Catalog, CatalogKey{
 				NamespaceID: row.NamespaceID,
 				RunID:       row.RunID,
 			}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 				return err
 			}
-			return txn.NotifyTasks(ctx, row.TaskQueue)
+			return txn.History.NotifyTasks(ctx, row.TaskQueue)
 		}
 		return nil
 	})
@@ -320,7 +320,7 @@ func (s *Service) PollUpdate(ctx context.Context, req *UpdateRequest) (UpdateRes
 		return UpdateResponse{}, ErrInvalidUpdate
 	}
 	resp := UpdateResponse{UpdateID: req.UpdateID}
-	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
 		row, err := s.SignalTarget(ctx, txn, &SignalRequest{
 			NamespaceID: req.NamespaceID,
 			WorkflowID:  req.WorkflowID,
@@ -347,7 +347,7 @@ func (s *Service) PollUpdate(ctx context.Context, req *UpdateRequest) (UpdateRes
 			}
 			return nil
 		}
-		history, err := s.LoadHistory(ctx, txn, Key{
+		history, err := s.LoadHistory(ctx, txn.History, Key{
 			NamespaceID: row.NamespaceID,
 			WorkflowID:  row.WorkflowID,
 			RunID:       row.RunID,

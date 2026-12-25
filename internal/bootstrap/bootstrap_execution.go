@@ -24,14 +24,14 @@ type ExecutionTransactor struct {
 }
 
 // Transact runs fn inside one bundle transaction, handing it the
-// execution Tx surface the bundle implements.
-func (a ExecutionTransactor) Transact(ctx context.Context, apply func(context.Context, execution.Tx) error) error {
+// execution Transaction bundle the adapter binds (section 18.2).
+func (a ExecutionTransactor) Transact(ctx context.Context, apply func(context.Context, execution.Transaction) error) error {
 	err := a.Bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
 		repos, ok := tx.(repository.Repositories)
 		if !ok {
 			return fmt.Errorf("bootstrap: %w", ErrWrongTx)
 		}
-		return apply(ctx, repos)
+		return apply(ctx, repos.Transaction())
 	})
 	if err != nil {
 		return fmt.Errorf("bootstrap: execution transact: %w", err)

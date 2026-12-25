@@ -19,7 +19,7 @@ import (
 // (terminal append, possibly buffered), false when it requeued.
 func (s *Service) ResolveActivityFailure(
 	ctx context.Context,
-	txn Tx,
+	txn Transaction,
 	row *Execution,
 	mutable *MutableState,
 	act *ActivityState,
@@ -59,13 +59,13 @@ func (s *Service) ResolveActivityFailure(
 	if decodeOK && failureAttrs.NextRetryDelayNs > 0 {
 		delay = time.Duration(failureAttrs.NextRetryDelayNs)
 	}
-	now := txn.Now()
+	now := txn.Clock.Now()
 	act.Attempt++
 	act.Status = ActivityStatusScheduled
 	act.LastFailure = failure
 	act.LastFailureType = failureType
 	act.LastFailureRetryState = RetryStateInProgress
-	if err := txn.DeleteActivityQueueTaskByScheduled(ctx, Key{
+	if err := txn.ActivityTasks.DeleteActivityQueueTaskByScheduled(ctx, Key{
 		NamespaceID: row.NamespaceID,
 		WorkflowID:  row.WorkflowID,
 		RunID:       row.RunID,
@@ -78,7 +78,7 @@ func (s *Service) ResolveActivityFailure(
 		TimerActivityStartToClose,
 		TimerActivityHeartbeat,
 	} {
-		if err := txn.DeleteActivityTimerByKind(ctx, Key{
+		if err := txn.Timers.DeleteActivityTimerByKind(ctx, Key{
 			NamespaceID: row.NamespaceID,
 			WorkflowID:  row.WorkflowID,
 			RunID:       row.RunID,
@@ -86,7 +86,7 @@ func (s *Service) ResolveActivityFailure(
 			return false, fmt.Errorf("execution: delete attempt timer: %w", err)
 		}
 	}
-	if err := txn.InsertQueueTask(ctx, &QueueTask{
+	if err := txn.WorkflowTasks.InsertQueueTask(ctx, &QueueTask{
 		NamespaceID:      row.NamespaceID,
 		Queue:            act.TaskQueue,
 		Kind:             KindActivity,
@@ -101,7 +101,7 @@ func (s *Service) ResolveActivityFailure(
 	}); err != nil {
 		return false, fmt.Errorf("resolve activity failure: %w", err)
 	}
-	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
+	if err := txn.Observer.RecordQueueEvent(ctx, &QueueEvent{
 		NamespaceID: row.NamespaceID,
 		Queue:       act.TaskQueue,
 		Kind:        KindActivity,
@@ -117,13 +117,13 @@ func (s *Service) ResolveActivityFailure(
 	previousVersion := row.DBVersion
 	row.DBVersion++
 	row.MutableState = encoded
-	if err := txn.UpdateExecution(ctx, &Write{
+	if err := txn.Rows.UpdateExecution(ctx, &Write{
 		Row:               row,
 		ExpectedDBVersion: previousVersion,
 	}); err != nil {
 		return false, fmt.Errorf("resolve activity failure: %w", err)
 	}
-	if err := txn.NotifyTasks(ctx, act.TaskQueue); err != nil {
+	if err := txn.History.NotifyTasks(ctx, act.TaskQueue); err != nil {
 		return false, fmt.Errorf("resolve activity failure: %w", err)
 	}
 	return false, nil

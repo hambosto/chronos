@@ -192,7 +192,7 @@ func NewServer(opts *Options) (*Server, error) {
 	if opts.AdminHandler.Auth != nil {
 		chronosconnect.RegisterAdminServiceHandler(connectServer, opts.AdminHandler)
 	}
-	if opts.WorkerHandler.Worker != nil {
+	if opts.WorkerHandler.WorkflowTasks != nil {
 		chronosconnect.RegisterWorkerServiceHandler(connectServer, opts.WorkerHandler)
 	}
 	checker := grpchealth.NewStaticChecker(chronosconnect.HealthServiceName)

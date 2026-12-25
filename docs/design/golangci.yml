@@ -64,7 +64,7 @@ linters:
           json: snake
           yaml: snake
     importas:
-      no-extra-aliases: true # aliases must be allowlisted under alias: (none yet)
+      no-extra-aliases: true # no import aliases anywhere; name clashes are solved by file splits, not aliases
     wrapcheck:
       # extra-ignore-sigs extends the built-in defaults (fmt.Errorf, errors.New, ...)
       # instead of replacing them (wrapcheck README best practice).

@@ -105,7 +105,7 @@ func (s *MutableState) AppendEventRef(id int64, eventType string) {
 // LoadHistory pages the full dense history for one execution
 // inside the caller's transaction (I1; shared by claim delivery
 // and mutable-state verification).
-func (s *Service) LoadHistory(ctx context.Context, tx Tx, key Key) ([]persistence.Event, error) {
+func (s *Service) LoadHistory(ctx context.Context, tx HistoryStore, key Key) ([]persistence.Event, error) {
 	events := []persistence.Event{}
 	from := int64(1)
 	for {

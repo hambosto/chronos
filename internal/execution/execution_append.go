@@ -49,8 +49,8 @@ func (s *Service) AppendEvents(ctx context.Context, req AppendRequest) error {
 	if verdict := limits.CheckTransaction(batchBytes); verdict.Level == settings.LevelError {
 		return fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 	}
-	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
-		row, err := txn.LockExecution(ctx, Key{
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
+		row, err := txn.Rows.LockExecution(ctx, Key{
 			NamespaceID: req.NamespaceID,
 			WorkflowID:  req.WorkflowID,
 			RunID:       req.RunID,
@@ -67,7 +67,7 @@ func (s *Service) AppendEvents(ctx context.Context, req AppendRequest) error {
 		nextID := row.NextEventID
 		historyLen := row.HistoryLength
 		historyBytes := row.HistoryBytes
-		now := txn.Now() // transaction-constant (section 18.6): fetch once
+		now := txn.Clock.Now() // transaction-constant (section 18.6): fetch once
 		batch := make([]persistence.Event, 0, len(req.Events))
 		for _, event := range req.Events {
 			if event.EventID != nextID {
@@ -94,7 +94,7 @@ func (s *Service) AppendEvents(ctx context.Context, req AppendRequest) error {
 		if verdict := limits.CheckHistorySize(historyBytes); verdict.Level == settings.LevelError {
 			return fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 		}
-		if err := txn.AppendEvents(ctx, batch); err != nil {
+		if err := txn.History.AppendEvents(ctx, batch); err != nil {
 			return fmt.Errorf("execution: append events: %w", err)
 		}
 		// Fold the appended events into persisted mutable state in the
@@ -115,13 +115,13 @@ func (s *Service) AppendEvents(ctx context.Context, req AppendRequest) error {
 		row.MutableState = encoded
 		row.HistoryLength = historyLen
 		row.HistoryBytes = historyBytes
-		if err := txn.UpdateExecution(ctx, &Write{
+		if err := txn.Rows.UpdateExecution(ctx, &Write{
 			Row:               &row,
 			ExpectedDBVersion: row.DBVersion - 1,
 		}); err != nil {
 			return fmt.Errorf("execution: update execution: %w", err)
 		}
-		return s.SyncCatalog(ctx, txn, CatalogKey{
+		return s.SyncCatalog(ctx, txn.Catalog, CatalogKey{
 			NamespaceID: req.NamespaceID,
 			RunID:       req.RunID,
 		}, historyLen, historyBytes, "", nil)
@@ -148,8 +148,8 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
-		row, err := txn.LockExecution(ctx, Key(req))
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
+		row, err := txn.Rows.LockExecution(ctx, Key(req))
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
 				return ErrExecutionNotFound
@@ -162,7 +162,7 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 		rebuilt := MutableState{Events: []MutableEventRef{}}
 		from := int64(1)
 		for {
-			page, pageErr := txn.HistoryEvents(ctx, HistoryQuery{
+			page, pageErr := txn.History.HistoryEvents(ctx, HistoryQuery{
 				NamespaceID: req.NamespaceID,
 				WorkflowID:  req.WorkflowID,
 				RunID:       req.RunID,

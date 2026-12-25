@@ -75,9 +75,9 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 	}
 	var out ClaimedActivity
 	dispatched := false
-	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
 		{
-			claimed, err := txn.ClaimActivityTask(ctx, persistence.ClaimRequest{
+			claimed, err := txn.ActivityTasks.ClaimActivityTask(ctx, persistence.ClaimRequest{
 				NamespaceID: req.NamespaceID,
 				Queue:       req.Queue,
 				Limit:       1,
@@ -93,10 +93,10 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 				WorkflowID:  claimed.WorkflowID,
 				RunID:       claimed.RunID,
 			}
-			row, err := txn.LockExecution(ctx, key)
+			row, err := txn.Rows.LockExecution(ctx, key)
 			if err != nil {
 				if errors.Is(err, persistence.ErrNoRows) {
-					if err := txn.DeleteQueueTask(ctx, claimed.ID); err != nil {
+					if err := txn.WorkflowTasks.DeleteQueueTask(ctx, claimed.ID); err != nil {
 						return fmt.Errorf("execution: drop stale activity task: %w", err)
 					}
 					return nil
@@ -116,12 +116,12 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 				act.Attempt != claimedAttempt ||
 				(act.Status != ActivityStatusScheduled && act.Status != ActivityStatusRunning)
 			if stale {
-				if err := txn.DeleteQueueTask(ctx, claimed.ID); err != nil {
+				if err := txn.WorkflowTasks.DeleteQueueTask(ctx, claimed.ID); err != nil {
 					return fmt.Errorf("execution: drop stale activity task: %w", err)
 				}
 				return nil
 			}
-			now := txn.Now()
+			now := txn.Clock.Now()
 			if act.Status == ActivityStatusRunning {
 				// Lease lapse: the previous attempt was abandoned
 				// (worker crash before completion, section 7.4
@@ -147,7 +147,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 				if err != nil {
 					return fmt.Errorf("execution: started data: %w", err)
 				}
-				if err := txn.AppendEvents(ctx, []persistence.Event{{
+				if err := txn.History.AppendEvents(ctx, []persistence.Event{{
 					NamespaceID: claimed.NamespaceID,
 					WorkflowID:  claimed.WorkflowID,
 					RunID:       claimed.RunID,
@@ -164,7 +164,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 				row.HistoryBytes += int64(len(startedData))
 				mutable.AppendEventRef(startedID, EventActivityStarted)
 			}
-			if err := txn.LeaseActivityTask(ctx, claimed.ID, act.Attempt, now.Add(act.Lease())); err != nil {
+			if err := txn.ActivityTasks.LeaseActivityTask(ctx, claimed.ID, act.Attempt, now.Add(act.Lease())); err != nil {
 				return fmt.Errorf("execution: lease activity task: %w", err)
 			}
 			timerKey := Key{
@@ -172,11 +172,11 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 				WorkflowID:  claimed.WorkflowID,
 				RunID:       claimed.RunID,
 			}
-			if err := txn.DeleteActivityTimerByKind(ctx, timerKey, act.ScheduledEventID, TimerActivityScheduleToStart); err != nil {
+			if err := txn.Timers.DeleteActivityTimerByKind(ctx, timerKey, act.ScheduledEventID, TimerActivityScheduleToStart); err != nil {
 				return fmt.Errorf("execution: delete schedule-to-start timer: %w", err)
 			}
 			if act.StartToCloseNs > 0 {
-				if err := txn.InsertTimer(ctx, &Timer{
+				if err := txn.Timers.InsertTimer(ctx, &Timer{
 					NamespaceID: claimed.NamespaceID,
 					WorkflowID:  claimed.WorkflowID,
 					RunID:       claimed.RunID,
@@ -191,7 +191,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 				}
 			}
 			if act.HeartbeatTimeoutNs > 0 {
-				if err := txn.InsertTimer(ctx, &Timer{
+				if err := txn.Timers.InsertTimer(ctx, &Timer{
 					NamespaceID: claimed.NamespaceID,
 					WorkflowID:  claimed.WorkflowID,
 					RunID:       claimed.RunID,
@@ -205,7 +205,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 					return fmt.Errorf("claim activity task once: %w", err)
 				}
 			}
-			if err := txn.RecordQueueEvent(ctx, &QueueEvent{
+			if err := txn.Observer.RecordQueueEvent(ctx, &QueueEvent{
 				NamespaceID: claimed.NamespaceID,
 				Queue:       req.Queue,
 				Kind:        KindActivity,
@@ -221,13 +221,13 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 				return err
 			}
 			row.MutableState = encoded
-			if err := txn.UpdateExecution(ctx, &Write{
+			if err := txn.Rows.UpdateExecution(ctx, &Write{
 				Row:               &row,
 				ExpectedDBVersion: previousVersion,
 			}); err != nil {
 				return fmt.Errorf("claim activity task once: %w", err)
 			}
-			if err := s.SyncCatalog(ctx, txn, CatalogKey{
+			if err := s.SyncCatalog(ctx, txn.Catalog, CatalogKey{
 				NamespaceID: claimed.NamespaceID,
 				RunID:       claimed.RunID,
 			}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {

@@ -41,7 +41,7 @@ type CancelActivityByIDRequest struct {
 // (external requests pass the next event ID).
 func (s *Service) RequestCancelActivityState(
 	ctx context.Context,
-	txn Tx,
+	txn Transaction,
 	row *Execution,
 	mutable *MutableState,
 	act *ActivityState,
@@ -50,7 +50,7 @@ func (s *Service) RequestCancelActivityState(
 	if act.CancelRequested {
 		return false, nil
 	}
-	now := txn.Now()
+	now := txn.Clock.Now()
 	data, err := json.Marshal(map[string]any{
 		ScheduledEventIDKey:             act.ScheduledEventID,
 		WorkflowTaskCompletedEventIDKey: completedID,
@@ -76,7 +76,7 @@ func (s *Service) RequestCancelActivityState(
 			return false, err
 		}
 		row.MutableState = encoded
-		if err := txn.UpdateExecution(ctx, &Write{
+		if err := txn.Rows.UpdateExecution(ctx, &Write{
 			Row:               row,
 			ExpectedDBVersion: previousVersion,
 		}); err != nil {
@@ -111,10 +111,10 @@ func (s *Service) RequestCancelActivityState(
 			Data:        []byte("{}"),
 		},
 	}
-	if err := txn.AppendEvents(ctx, batch); err != nil {
+	if err := txn.History.AppendEvents(ctx, batch); err != nil {
 		return false, fmt.Errorf("request cancel activity state: %w", err)
 	}
-	if err := txn.InsertQueueTask(ctx, &QueueTask{
+	if err := txn.WorkflowTasks.InsertQueueTask(ctx, &QueueTask{
 		NamespaceID:      row.NamespaceID,
 		Queue:            row.TaskQueue,
 		Kind:             KindWorkflow,
@@ -129,7 +129,7 @@ func (s *Service) RequestCancelActivityState(
 	}); err != nil {
 		return false, fmt.Errorf("request cancel activity state: %w", err)
 	}
-	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
+	if err := txn.Observer.RecordQueueEvent(ctx, &QueueEvent{
 		NamespaceID: row.NamespaceID,
 		Queue:       row.TaskQueue,
 		Kind:        KindWorkflow,
@@ -147,19 +147,19 @@ func (s *Service) RequestCancelActivityState(
 		return false, err
 	}
 	row.MutableState = encoded
-	if err := txn.UpdateExecution(ctx, &Write{
+	if err := txn.Rows.UpdateExecution(ctx, &Write{
 		Row:               row,
 		ExpectedDBVersion: previousVersion,
 	}); err != nil {
 		return false, fmt.Errorf("request cancel activity state: %w", err)
 	}
-	if err := s.SyncCatalog(ctx, txn, CatalogKey{
+	if err := s.SyncCatalog(ctx, txn.Catalog, CatalogKey{
 		NamespaceID: row.NamespaceID,
 		RunID:       row.RunID,
 	}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 		return false, err
 	}
-	if err := txn.NotifyTasks(ctx, row.TaskQueue); err != nil {
+	if err := txn.History.NotifyTasks(ctx, row.TaskQueue); err != nil {
 		return false, fmt.Errorf("request cancel activity state: %w", err)
 	}
 	return true, nil
@@ -199,8 +199,8 @@ func (s *Service) CancelActivity(ctx context.Context, in CancelActivityRequest) 
 	if err != nil {
 		return err
 	}
-	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, act, mutable, _, err := s.LockedActivity(ctx, tx, decoded)
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Transaction) error {
+		row, act, mutable, _, err := s.LockedActivity(ctx, tx.Rows, decoded)
 		if err != nil {
 			return err
 		}
@@ -219,7 +219,7 @@ func (s *Service) CancelActivityByID(ctx context.Context, in CancelActivityByIDR
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Transaction) error {
 		row, act, mutable, _, err := s.LockedActivityByID(ctx, tx, in.NamespaceID, in.WorkflowID, in.ActivityID, in.RunID)
 		if err != nil {
 			return err

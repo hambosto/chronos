@@ -30,8 +30,8 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, req *BufferReques
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
-		row, err := txn.LockExecution(ctx, Key{
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
+		row, err := txn.Rows.LockExecution(ctx, Key{
 			NamespaceID: req.NamespaceID,
 			WorkflowID:  req.WorkflowID,
 			RunID:       req.RunID,
@@ -72,7 +72,7 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, req *BufferReques
 			return err
 		}
 		row.MutableState = encoded
-		return txn.UpdateExecution(ctx, &Write{
+		return txn.Rows.UpdateExecution(ctx, &Write{
 			Row:               &row,
 			ExpectedDBVersion: previousVersion,
 		})

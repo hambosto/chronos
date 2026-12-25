@@ -38,8 +38,8 @@ func (s *Service) CompleteActivity(ctx context.Context, req ActivityCompleteRequ
 	if err != nil {
 		return err
 	}
-	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
-		row, act, mutable, key, err := s.LockedActivity(ctx, txn, decoded)
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
+		row, act, mutable, key, err := s.LockedActivity(ctx, txn.Rows, decoded)
 		if err != nil {
 			return err
 		}
@@ -65,8 +65,8 @@ func (s *Service) FailActivity(ctx context.Context, req ActivityFailRequest) err
 	if err != nil {
 		return err
 	}
-	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
-		row, act, mutable, key, err := s.LockedActivity(ctx, txn, decoded)
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
+		row, act, mutable, key, err := s.LockedActivity(ctx, txn.Rows, decoded)
 		if err != nil {
 			return err
 		}
@@ -97,7 +97,7 @@ func (s *Service) FailActivity(ctx context.Context, req ActivityFailRequest) err
 // unknown activity, superseded attempt, already-terminal — is
 // ErrStaleActivityToken; a closed workflow rejects late
 // completions the same way (§69 first-terminal-wins).
-func (s *Service) LockedActivity(ctx context.Context, tx Tx, decoded ActivityTaskToken) (Execution, *ActivityState, MutableState, string, error) {
+func (s *Service) LockedActivity(ctx context.Context, tx ExecutionRowStore, decoded ActivityTaskToken) (Execution, *ActivityState, MutableState, string, error) {
 	row, err := tx.LockExecution(ctx, Key{
 		NamespaceID: decoded.NamespaceID,
 		WorkflowID:  decoded.WorkflowID,
@@ -132,7 +132,7 @@ func (s *Service) LockedActivity(ctx context.Context, tx Tx, decoded ActivityTas
 // caller holds the execution lock and validated the outcome.
 func (s *Service) AppendActivityTerminal(
 	ctx context.Context,
-	txn Tx,
+	txn Transaction,
 	row *Execution,
 	mutable *MutableState,
 	act *ActivityState,
@@ -142,7 +142,7 @@ func (s *Service) AppendActivityTerminal(
 	failureType string,
 	retryState string,
 ) error {
-	now := txn.Now()
+	now := txn.Clock.Now()
 	nextID := row.NextEventID
 	var events []persistence.Event
 	if act.HasRetryPolicy() && act.StartedEventID == 0 {
@@ -182,14 +182,14 @@ func (s *Service) AppendActivityTerminal(
 	})
 	nextID++
 	delete(mutable.Activities, key)
-	if err := txn.DeleteActivityQueueTaskByScheduled(ctx, Key{
+	if err := txn.ActivityTasks.DeleteActivityQueueTaskByScheduled(ctx, Key{
 		NamespaceID: row.NamespaceID,
 		WorkflowID:  row.WorkflowID,
 		RunID:       row.RunID,
 	}, act.ScheduledEventID); err != nil {
 		return fmt.Errorf("execution: delete activity queue row: %w", err)
 	}
-	if err := txn.DeleteActivityTimers(ctx, Key{
+	if err := txn.Timers.DeleteActivityTimers(ctx, Key{
 		NamespaceID: row.NamespaceID,
 		WorkflowID:  row.WorkflowID,
 		RunID:       row.RunID,
@@ -211,7 +211,7 @@ func (s *Service) AppendActivityTerminal(
 			return err
 		}
 		row.MutableState = encoded
-		if err := txn.UpdateExecution(ctx, &Write{
+		if err := txn.Rows.UpdateExecution(ctx, &Write{
 			Row:               row,
 			ExpectedDBVersion: previousVersion,
 		}); err != nil {
@@ -219,7 +219,7 @@ func (s *Service) AppendActivityTerminal(
 		}
 		return nil
 	}
-	if err := txn.AppendEvents(ctx, events); err != nil {
+	if err := txn.History.AppendEvents(ctx, events); err != nil {
 		return fmt.Errorf("append activity terminal: %w", err)
 	}
 	for i := range events {
@@ -228,7 +228,7 @@ func (s *Service) AppendActivityTerminal(
 		row.HistoryBytes += int64(len(events[i].Data))
 	}
 	workflowScheduledID := nextID
-	if err := txn.AppendEvents(ctx, []persistence.Event{{
+	if err := txn.History.AppendEvents(ctx, []persistence.Event{{
 		NamespaceID: row.NamespaceID,
 		WorkflowID:  row.WorkflowID,
 		RunID:       row.RunID,
@@ -243,7 +243,7 @@ func (s *Service) AppendActivityTerminal(
 	row.HistoryLength++
 	row.HistoryBytes += 2
 	nextID++
-	if err := txn.InsertQueueTask(ctx, &QueueTask{
+	if err := txn.WorkflowTasks.InsertQueueTask(ctx, &QueueTask{
 		NamespaceID:      row.NamespaceID,
 		Queue:            row.TaskQueue,
 		Kind:             KindWorkflow,
@@ -258,7 +258,7 @@ func (s *Service) AppendActivityTerminal(
 	}); err != nil {
 		return fmt.Errorf("append activity terminal: %w", err)
 	}
-	if err := txn.RecordQueueEvent(ctx, &QueueEvent{
+	if err := txn.Observer.RecordQueueEvent(ctx, &QueueEvent{
 		NamespaceID: row.NamespaceID,
 		Queue:       row.TaskQueue,
 		Kind:        KindWorkflow,
@@ -273,19 +273,19 @@ func (s *Service) AppendActivityTerminal(
 	}
 	row.NextEventID = nextID
 	row.MutableState = encoded
-	if err := txn.UpdateExecution(ctx, &Write{
+	if err := txn.Rows.UpdateExecution(ctx, &Write{
 		Row:               row,
 		ExpectedDBVersion: previousVersion,
 	}); err != nil {
 		return fmt.Errorf("append activity terminal: %w", err)
 	}
-	if err := s.SyncCatalog(ctx, txn, CatalogKey{
+	if err := s.SyncCatalog(ctx, txn.Catalog, CatalogKey{
 		NamespaceID: row.NamespaceID,
 		RunID:       row.RunID,
 	}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 		return err
 	}
-	if err := txn.NotifyTasks(ctx, row.TaskQueue); err != nil {
+	if err := txn.History.NotifyTasks(ctx, row.TaskQueue); err != nil {
 		return fmt.Errorf("execution: notify tasks: %w", err)
 	}
 	return nil
