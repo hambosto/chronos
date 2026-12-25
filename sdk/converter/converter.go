@@ -79,8 +79,8 @@ type JSONConverter struct{}
 func NewJSONConverter() JSONConverter { return JSONConverter{} }
 
 // ToPayload encodes v as JSON bytes with encoding metadata.
-func (c JSONConverter) ToPayload(v any) (Payload, error) {
-	switch value := v.(type) {
+func (c JSONConverter) ToPayload(value any) (Payload, error) {
+	switch value := value.(type) {
 	case nil:
 		return Payload{Metadata: map[string]string{"encoding": "json"}, Data: []byte("null")}, nil
 	case []byte:
@@ -94,7 +94,7 @@ func (c JSONConverter) ToPayload(v any) (Payload, error) {
 	case Payload:
 		return Payload{Metadata: maps.Clone(value.Metadata), Data: slices.Clone(value.Data)}, nil
 	}
-	data, err := json.Marshal(v, json.Deterministic(true), json.WithMarshalers(c.DurationMarshaler()))
+	data, err := json.Marshal(value, json.Deterministic(true), json.WithMarshalers(c.DurationMarshaler()))
 	if err != nil {
 		return Payload{}, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
 	}
@@ -103,19 +103,19 @@ func (c JSONConverter) ToPayload(v any) (Payload, error) {
 
 // FromPayload decodes p into out. A nil out or a Payload-typed out
 // receives the raw payload; otherwise JSON unmarshals into out.
-func (c JSONConverter) FromPayload(p Payload, out any) error {
+func (c JSONConverter) FromPayload(payload Payload, out any) error {
 	if out == nil {
 		return nil
 	}
 	if target, ok := out.(*Payload); ok {
-		*target = p
+		*target = payload
 		return nil
 	}
 	if target, ok := out.(*[]byte); ok {
-		*target = slices.Clone(p.Data)
+		*target = slices.Clone(payload.Data)
 		return nil
 	}
-	if err := json.Unmarshal(p.Data, out, json.WithUnmarshalers(c.DurationUnmarshaler())); err != nil {
+	if err := json.Unmarshal(payload.Data, out, json.WithUnmarshalers(c.DurationUnmarshaler())); err != nil {
 		return fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
 	}
 	return nil
@@ -123,11 +123,11 @@ func (c JSONConverter) FromPayload(p Payload, out any) error {
 
 // ToFailure encodes a failure value (usually an error) as JSON
 // attributes: message plus the error's type name when available.
-func (c JSONConverter) ToFailure(v any) (Payload, error) {
-	if v == nil {
+func (c JSONConverter) ToFailure(value any) (Payload, error) {
+	if value == nil {
 		return Payload{Metadata: map[string]string{"encoding": "json"}, Data: []byte("null")}, nil
 	}
-	if err, ok := v.(error); ok {
+	if err, ok := value.(error); ok {
 		attrs := map[string]any{"message": err.Error()}
 		if typed, typedOK := err.(interface{ Type() string }); typedOK && typed.Type() != "" {
 			attrs["type"] = typed.Type()
@@ -144,7 +144,7 @@ func (c JSONConverter) ToFailure(v any) (Payload, error) {
 		}
 		return Payload{Metadata: map[string]string{"encoding": "json"}, Data: data}, nil
 	}
-	data, err := json.Marshal(map[string]any{"value": v}, json.Deterministic(true), json.WithMarshalers(c.DurationMarshaler()))
+	data, err := json.Marshal(map[string]any{"value": value}, json.Deterministic(true), json.WithMarshalers(c.DurationMarshaler()))
 	if err != nil {
 		return Payload{}, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
 	}

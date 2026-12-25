@@ -44,7 +44,7 @@ func (h NamespaceHandler) RegisterNamespace(ctx context.Context, req *chronos.Re
 	if retentionSeconds == 0 && req.GetRetentionDays() > 0 {
 		retentionSeconds = req.GetRetentionDays() * SecondsPerDay
 	}
-	id, err := h.Admin.RegisterNamespace(ctx, administration.RegisterRequest{
+	namespaceID, err := h.Admin.RegisterNamespace(ctx, administration.RegisterRequest{
 		Name:             req.GetName(),
 		Description:      req.GetDescription(),
 		RetentionSeconds: retentionSeconds,
@@ -55,7 +55,7 @@ func (h NamespaceHandler) RegisterNamespace(ctx context.Context, req *chronos.Re
 	if err != nil {
 		return nil, AdminError(err)
 	}
-	return &chronos.RegisterNamespaceResponse{Id: id.String(), Name: req.GetName()}, nil
+	return &chronos.RegisterNamespaceResponse{Id: namespaceID.String(), Name: req.GetName()}, nil
 }
 
 // DescribeNamespace describes one namespace.
@@ -170,12 +170,12 @@ func (h NamespaceHandler) DescribeNamespaceRestore(_ context.Context, _ *chronos
 }
 
 // Info translates one administration view to the wire shape.
-func (h NamespaceHandler) Info(ns administration.Namespace) *chronos.NamespaceInfo {
+func (h NamespaceHandler) Info(namespace administration.Namespace) *chronos.NamespaceInfo {
 	return &chronos.NamespaceInfo{
-		Id: ns.ID.String(), Name: ns.Name, State: ns.State,
-		RetentionDays:    ns.RetentionSeconds / SecondsPerDay,
-		RetentionSeconds: ns.RetentionSeconds,
-		Description:      ns.Description, IsGlobal: ns.IsGlobal,
-		ActiveCluster: ns.ActiveCluster, Data: ns.Data,
+		Id: namespace.ID.String(), Name: namespace.Name, State: namespace.State,
+		RetentionDays:    namespace.RetentionSeconds / SecondsPerDay,
+		RetentionSeconds: namespace.RetentionSeconds,
+		Description:      namespace.Description, IsGlobal: namespace.IsGlobal,
+		ActiveCluster: namespace.ActiveCluster, Data: namespace.Data,
 	}
 }

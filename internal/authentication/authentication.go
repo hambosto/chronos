@@ -171,11 +171,11 @@ func (s *Service) RequireValidRole(role string) error {
 // Mint creates a new API key: 32 random bytes, base64url-encoded,
 // stored only as its SHA-256 hash + short prefix. The plaintext is
 // returned once.
-func (s *Service) Mint(ctx context.Context, in MintRequest) (Key, string, error) {
+func (s *Service) Mint(ctx context.Context, req MintRequest) (Key, string, error) {
 	if ctx == nil {
 		return Key{}, "", ErrNilContext
 	}
-	if err := s.RequireValidRole(in.Role); err != nil {
+	if err := s.RequireValidRole(req.Role); err != nil {
 		return Key{}, "", err
 	}
 	raw := make([]byte, KeyBytes)
@@ -184,8 +184,8 @@ func (s *Service) Mint(ctx context.Context, in MintRequest) (Key, string, error)
 	}
 	plaintext := base64.RawURLEncoding.EncodeToString(raw)
 	key, err := s.Store(ctx, MintPlaintextRequest{
-		Name: in.Name, Role: in.Role, Namespaces: in.Namespaces,
-		Plaintext: plaintext, TTLSeconds: in.TTLSeconds,
+		Name: req.Name, Role: req.Role, Namespaces: req.Namespaces,
+		Plaintext: plaintext, TTLSeconds: req.TTLSeconds,
 	})
 	if err != nil {
 		return Key{}, "", err
@@ -195,48 +195,48 @@ func (s *Service) Mint(ctx context.Context, in MintRequest) (Key, string, error)
 
 // MintWithPlaintext stores a caller-supplied plaintext key. The
 // plaintext is hashed immediately and never stored.
-func (s *Service) MintWithPlaintext(ctx context.Context, in MintPlaintextRequest) (Key, string, error) {
+func (s *Service) MintWithPlaintext(ctx context.Context, req MintPlaintextRequest) (Key, string, error) {
 	if ctx == nil {
 		return Key{}, "", ErrNilContext
 	}
-	if err := s.RequireValidRole(in.Role); err != nil {
+	if err := s.RequireValidRole(req.Role); err != nil {
 		return Key{}, "", err
 	}
-	if len(in.Plaintext) < MinPlaintextLength {
+	if len(req.Plaintext) < MinPlaintextLength {
 		return Key{}, "", ErrInvalidKey
 	}
-	key, err := s.Store(ctx, in)
+	key, err := s.Store(ctx, req)
 	if err != nil {
 		return Key{}, "", err
 	}
-	return key, in.Plaintext, nil
+	return key, req.Plaintext, nil
 }
 
 // Store hashes the request plaintext and inserts the row; expiry
 // derives from the transaction timestamp (section 18.6).
-func (s *Service) Store(ctx context.Context, in MintPlaintextRequest) (Key, error) {
-	prefix := in.Plaintext
+func (s *Service) Store(ctx context.Context, req MintPlaintextRequest) (Key, error) {
+	prefix := req.Plaintext
 	if len(prefix) > MaxPrefixLen {
 		prefix = prefix[:8]
 	}
-	id := uuid.NewV7()
+	newID := uuid.NewV7()
 	var expiresAt *time.Time
-	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		if in.TTLSeconds != 0 {
-			at := tx.Now().Add(time.Duration(in.TTLSeconds) * time.Second)
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+		if req.TTLSeconds != 0 {
+			at := txn.Now().Add(time.Duration(req.TTLSeconds) * time.Second)
 			expiresAt = &at
 		}
-		return tx.InsertKey(ctx, StoredKey{
-			ID: id, Name: in.Name, KeyHash: HashKey(in.Plaintext), Prefix: prefix,
-			Role: in.Role, Namespaces: in.Namespaces, ExpiresAt: expiresAt,
-			CreatedAt: tx.Now(),
+		return txn.InsertKey(ctx, StoredKey{
+			ID: newID, Name: req.Name, KeyHash: HashKey(req.Plaintext), Prefix: prefix,
+			Role: req.Role, Namespaces: req.Namespaces, ExpiresAt: expiresAt,
+			CreatedAt: txn.Now(),
 		})
 	})
 	if err != nil {
 		return Key{}, err
 	}
 	return Key{
-		ID: id, Name: in.Name, Role: in.Role, Namespaces: in.Namespaces,
+		ID: newID, Name: req.Name, Role: req.Role, Namespaces: req.Namespaces,
 		Prefix: prefix, ExpiresAt: expiresAt,
 	}, nil
 }
@@ -259,15 +259,15 @@ func (s *Service) Verify(ctx context.Context, plaintext string) (Key, error) {
 	}
 	hash := HashKey(plaintext)
 	var out Key
-	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, err := tx.KeyByHash(ctx, hash)
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+		row, err := txn.KeyByHash(ctx, hash)
 		if err != nil {
 			return err
 		}
 		if row.RevokedAt != nil {
 			return ErrKeyRevoked
 		}
-		if row.ExpiresAt != nil && !tx.Now().Before(*row.ExpiresAt) {
+		if row.ExpiresAt != nil && !txn.Now().Before(*row.ExpiresAt) {
 			return ErrKeyExpired
 		}
 		if subtle.ConstantTimeCompare([]byte(row.KeyHash), []byte(hash)) != 1 {

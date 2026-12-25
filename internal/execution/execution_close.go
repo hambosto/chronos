@@ -35,73 +35,73 @@ type CloseRequest struct {
 // current pointer closed when it still references this run (I7 across
 // all stores). Callers: StartWorkflow (policy replacement) and
 // CloseExecution.
-func (s *Service) Terminate(ctx context.Context, tx Tx, in TerminateRequest) error {
-	if in.Execution.State == "closed" {
+func (s *Service) Terminate(ctx context.Context, txn Tx, req TerminateRequest) error {
+	if req.Execution.State == "closed" {
 		return ErrExecutionClosed
 	}
-	now := tx.Now()
-	eventType := in.EventType
+	now := txn.Now()
+	eventType := req.EventType
 	eventType = cmp.Or(eventType, EventExecutionTerminated)
-	eventData := in.EventData
+	eventData := req.EventData
 	if len(eventData) == 0 {
 		var err error
-		eventData, err = json.Marshal(map[string]any{"reason": in.Reason, "status": in.Status}, json.Deterministic(true))
+		eventData, err = json.Marshal(map[string]any{"reason": req.Reason, "status": req.Status}, json.Deterministic(true))
 		if err != nil {
 			return fmt.Errorf("execution: terminated data: %w", err)
 		}
 	}
-	row := in.Execution
+	row := req.Execution
 	row.State = StateClosed
-	row.Status = in.Status
+	row.Status = req.Status
 	row.CloseTime = &now
 	row.NextEventID++
 	row.HistoryLength++
 	row.HistoryBytes += int64(len(eventData))
 	row.DBVersion++
-	if err := tx.AppendEvents(ctx, []persistence.Event{{
+	if err := txn.AppendEvents(ctx, []persistence.Event{{
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-		EventID: in.Execution.NextEventID, Type: eventType,
+		EventID: req.Execution.NextEventID, Type: eventType,
 		Timestamp: now, Data: eventData,
 	}}); err != nil {
 		return err
 	}
-	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: in.Execution.DBVersion}); err != nil {
+	if err := txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: req.Execution.DBVersion}); err != nil {
 		return err
 	}
 	key := Key{NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID}
-	if err := tx.DeleteQueueTasksForRun(ctx, key); err != nil {
+	if err := txn.DeleteQueueTasksForRun(ctx, key); err != nil {
 		return err
 	}
-	if err := tx.DeleteTimersForRun(ctx, key); err != nil {
+	if err := txn.DeleteTimersForRun(ctx, key); err != nil {
 		return err
 	}
 	// Fold the terminal event into persisted mutable state.
 	if mutable, decodeErr := DecodeMutableState(row.MutableState); decodeErr == nil {
 		mutable.CompletedCleanly = false
-		mutable.AppendEventRef(in.Execution.NextEventID, eventType)
+		mutable.AppendEventRef(req.Execution.NextEventID, eventType)
 		encoded, merr := mutable.Encode()
 		if merr != nil {
 			return fmt.Errorf("execution: marshal mutable state: %w", merr)
 		}
 		row.MutableState = encoded
-		if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: in.Execution.DBVersion + 1}); err != nil {
+		if err := txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: req.Execution.DBVersion + 1}); err != nil {
 			return err
 		}
 	}
-	catalog, err := tx.LockCatalog(ctx, CatalogKey{NamespaceID: row.NamespaceID, RunID: row.RunID})
+	catalog, err := txn.LockCatalog(ctx, CatalogKey{NamespaceID: row.NamespaceID, RunID: row.RunID})
 	if err != nil {
 		return fmt.Errorf("execution: lock catalog: %w", err)
 	}
-	catalog.Status = in.Status
+	catalog.Status = req.Status
 	catalog.CloseTime = &now
 	historyLen := row.HistoryLength
 	historySize := row.HistoryBytes
 	catalog.HistoryLength = &historyLen
 	catalog.HistorySizeBytes = &historySize
-	if err := tx.UpdateCatalog(ctx, catalog); err != nil {
+	if err := txn.UpdateCatalog(ctx, catalog); err != nil {
 		return err
 	}
-	current, err := tx.LockCurrent(ctx, CurrentKey{
+	current, err := txn.LockCurrent(ctx, CurrentKey{
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID,
 	})
 	if err != nil {
@@ -111,24 +111,24 @@ func (s *Service) Terminate(ctx context.Context, tx Tx, in TerminateRequest) err
 		return fmt.Errorf("execution: lock current: %w", err)
 	}
 	if current.RunID == row.RunID {
-		return tx.UpsertCurrent(ctx, Current{
+		return txn.UpsertCurrent(ctx, Current{
 			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
-			State: StateClosed, Status: in.Status,
+			State: StateClosed, Status: req.Status,
 		})
 	}
 	return nil
 }
 
-// CloseExecution closes a run in one transaction (I7 immutability):
+// CloseExecution closes a run req one transaction (I7 immutability):
 // terminal event, execution/current/catalog closed together, pending
 // tasks and timers deleted.
-func (s *Service) CloseExecution(ctx context.Context, in CloseRequest) error {
+func (s *Service) CloseExecution(ctx context.Context, req CloseRequest) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, err := tx.LockExecution(ctx, Key{
-			NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
+	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+		row, err := txn.LockExecution(ctx, Key{
+			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
 		})
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
@@ -136,6 +136,6 @@ func (s *Service) CloseExecution(ctx context.Context, in CloseRequest) error {
 			}
 			return fmt.Errorf("execution: lock execution: %w", err)
 		}
-		return s.Terminate(ctx, tx, TerminateRequest{Execution: row, Status: in.Status, Reason: "closed"})
+		return s.Terminate(ctx, txn, TerminateRequest{Execution: row, Status: req.Status, Reason: "closed"})
 	})
 }

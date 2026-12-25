@@ -72,12 +72,12 @@ func TestGatewayContracts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ts := httptest.NewServer(server.Handler())
-	t.Cleanup(ts.Close)
+	testServer := httptest.NewServer(server.Handler())
+	t.Cleanup(testServer.Close)
 	ctx := t.Context()
 
 	// JSON codec: POST JSON to the procedure path.
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, ts.URL+"/chronos.HealthService/Check", strings.NewReader(`{"service":""}`))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, testServer.URL+"/chronos.HealthService/Check", strings.NewReader(`{"service":""}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestGatewayContracts(t *testing.T) {
 	}
 
 	// Missing auth must be rejected before the handler.
-	req2, err := http.NewRequestWithContext(ctx, http.MethodPost, ts.URL+"/chronos.HealthService/Check", strings.NewReader(`{}`))
+	req2, err := http.NewRequestWithContext(ctx, http.MethodPost, testServer.URL+"/chronos.HealthService/Check", strings.NewReader(`{}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestGatewayContracts(t *testing.T) {
 
 	// gRPC-Web codec: same handler, web content type (framed binary;
 	// an empty message is a zero-length frame).
-	req3, err := http.NewRequestWithContext(ctx, http.MethodPost, ts.URL+"/chronos.HealthService/Check", strings.NewReader(string([]byte{0, 0, 0, 0, 0})))
+	req3, err := http.NewRequestWithContext(ctx, http.MethodPost, testServer.URL+"/chronos.HealthService/Check", strings.NewReader(string([]byte{0, 0, 0, 0, 0})))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestGatewayContracts(t *testing.T) {
 	}
 
 	// Generated client over the same handler (Connect protocol).
-	client := chronosconnect.NewHealthServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, ts.URL)))
+	client := chronosconnect.NewHealthServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, testServer.URL)))
 	callCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	callCtx, info := connect.NewClientContext(callCtx)

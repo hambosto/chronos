@@ -21,19 +21,19 @@ import (
 // with struct fields take the slice's request structs.
 
 // InsertNamespace inserts one namespace row.
-func (r Repositories) InsertNamespace(ctx context.Context, in administration.InsertNamespace) error {
-	ns := in.Namespace
-	dataJSON, err := json.Marshal(ns.Data, json.Deterministic(true))
+func (r Repositories) InsertNamespace(ctx context.Context, req administration.InsertNamespace) error {
+	record := req.Namespace
+	dataJSON, err := json.Marshal(record.Data, json.Deterministic(true))
 	if err != nil {
 		return fmt.Errorf("repository: marshal namespace data: %w", err)
 	}
-	if ns.Data == nil {
+	if record.Data == nil {
 		dataJSON = nil
 	}
 	err = r.Namespaces.Insert(ctx, namespace.InsertParams{
-		ID: ns.ID, Name: ns.Name, RetentionSeconds: ns.RetentionSeconds,
-		Description: ns.Description, IsGlobal: ns.IsGlobal,
-		ActiveCluster: ns.ActiveCluster, Data: dataJSON, CreatedAt: in.CreatedAt,
+		ID: record.ID, Name: record.Name, RetentionSeconds: record.RetentionSeconds,
+		Description: record.Description, IsGlobal: record.IsGlobal,
+		ActiveCluster: record.ActiveCluster, Data: dataJSON, CreatedAt: req.CreatedAt,
 	})
 	if err != nil {
 		if errors.Is(err, namespace.ErrNameTaken) {
@@ -73,18 +73,18 @@ func (r Repositories) ListNamespaces(ctx context.Context, in administration.List
 }
 
 // UpdateNamespace updates one namespace row.
-func (r Repositories) UpdateNamespace(ctx context.Context, in administration.Namespace) error {
-	dataJSON, err := json.Marshal(in.Data, json.Deterministic(true))
+func (r Repositories) UpdateNamespace(ctx context.Context, req administration.Namespace) error {
+	dataJSON, err := json.Marshal(req.Data, json.Deterministic(true))
 	if err != nil {
 		return fmt.Errorf("repository: marshal namespace data: %w", err)
 	}
-	if in.Data == nil {
+	if req.Data == nil {
 		dataJSON = nil
 	}
 	err = r.Namespaces.Update(ctx, query.UpdateNamespaceParams{
-		ID: in.ID, RetentionSeconds: in.RetentionSeconds, Description: &in.Description,
-		IsGlobal: in.IsGlobal, ActiveCluster: &in.ActiveCluster,
-		Archival: nil, Data: dataJSON, State: in.State,
+		ID: req.ID, RetentionSeconds: req.RetentionSeconds, Description: &req.Description,
+		IsGlobal: req.IsGlobal, ActiveCluster: &req.ActiveCluster,
+		Archival: nil, Data: dataJSON, State: req.State,
 	})
 	if err != nil {
 		if errors.Is(err, persistence.ErrNoRows) {

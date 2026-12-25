@@ -35,16 +35,16 @@ type WorkflowTaskState struct {
 // UnhandledCommand is dropped with ErrWorkflowTaskAttemptDropped
 // and nothing is recorded; UnhandledCommand (signal-while-closing)
 // always records and reschedules.
-func (s *Service) FailWorkflowTask(ctx context.Context, in FailRequest) error {
+func (s *Service) FailWorkflowTask(ctx context.Context, req FailRequest) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	decoded, err := DecodeWorkflowTaskToken(in.Token)
+	decoded, err := DecodeWorkflowTaskToken(req.Token)
 	if err != nil {
 		return err
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, err := tx.LockExecution(ctx, Key{
+	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+		row, err := txn.LockExecution(ctx, Key{
 			NamespaceID: decoded.NamespaceID,
 			WorkflowID:  decoded.WorkflowID,
 			RunID:       decoded.RunID,
@@ -63,10 +63,10 @@ func (s *Service) FailWorkflowTask(ctx context.Context, in FailRequest) error {
 			state.Attempt != decoded.Attempt || row.DBVersion != state.DBVersion {
 			return ErrStaleToken
 		}
-		if state.Attempt > 1 && in.Cause != "UnhandledCommand" {
+		if state.Attempt > 1 && req.Cause != "UnhandledCommand" {
 			return ErrWorkflowTaskAttemptDropped
 		}
-		return s.RescheduleWorkflowTask(ctx, tx, row, state, "WorkflowTaskFailed", in.Cause)
+		return s.RescheduleWorkflowTask(ctx, txn, row, state, "WorkflowTaskFailed", req.Cause)
 	})
 }
 
@@ -80,8 +80,8 @@ func (s *Service) TimeoutWorkflowTask(ctx context.Context, in TimeoutRequest) er
 	if err != nil {
 		return err
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, err := tx.LockExecution(ctx, Key{
+	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+		row, err := txn.LockExecution(ctx, Key{
 			NamespaceID: decoded.NamespaceID,
 			WorkflowID:  decoded.WorkflowID,
 			RunID:       decoded.RunID,
@@ -100,7 +100,7 @@ func (s *Service) TimeoutWorkflowTask(ctx context.Context, in TimeoutRequest) er
 			state.Attempt != decoded.Attempt || row.State != StateRunning {
 			return ErrStaleToken
 		}
-		return s.RescheduleWorkflowTask(ctx, tx, row, state, "WorkflowTaskTimedOut", "")
+		return s.RescheduleWorkflowTask(ctx, txn, row, state, "WorkflowTaskTimedOut", "")
 	})
 }
 
@@ -122,8 +122,8 @@ func (s *Service) LockedWorkflowTask(row Execution) (WorkflowTaskState, error) {
 // recorded when present), schedules the next task at attempt+1,
 // clears the in-flight record, and notifies pollers — all inside
 // the caller's transaction (section 7.2.6).
-func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Execution, state WorkflowTaskState, eventType, cause string) error {
-	now := tx.Now()
+func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Tx, row Execution, state WorkflowTaskState, eventType, cause string) error {
+	now := txn.Now()
 	mutable, err := DecodeMutableState(row.MutableState)
 	if err != nil {
 		return err
@@ -166,10 +166,10 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 			Timestamp: now, Data: []byte(`{}`),
 		},
 	}
-	if err := tx.AppendEvents(ctx, batch); err != nil {
+	if err := txn.AppendEvents(ctx, batch); err != nil {
 		return err
 	}
-	if err := tx.InsertQueueTask(ctx, QueueTask{
+	if err := txn.InsertQueueTask(ctx, QueueTask{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: scheduledID, Attempt: state.Attempt + 1,
@@ -177,7 +177,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 	}); err != nil {
 		return err
 	}
-	if err := tx.RecordQueueEvent(ctx, QueueEvent{
+	if err := txn.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		Event: "add", At: now,
 	}); err != nil {
@@ -201,15 +201,15 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 		return err
 	}
 	row.MutableState = encoded
-	if err := tx.UpdateExecution(ctx, Write{
+	if err := txn.UpdateExecution(ctx, Write{
 		Row: row, ExpectedDBVersion: previousVersion,
 	}); err != nil {
 		return err
 	}
-	if err := s.SyncCatalog(ctx, tx, CatalogKey{
+	if err := s.SyncCatalog(ctx, txn, CatalogKey{
 		NamespaceID: row.NamespaceID, RunID: row.RunID,
 	}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 		return err
 	}
-	return tx.NotifyTasks(ctx, row.TaskQueue)
+	return txn.NotifyTasks(ctx, row.TaskQueue)
 }

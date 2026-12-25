@@ -29,33 +29,33 @@ func (r Repository) LockExecution(ctx context.Context, in execution.Key) (query.
 // UpdateState applies a state write at the expected db_version
 // (optimistic concurrency, section 4.2): zero rows affected means the
 // version moved under the caller.
-func (r Repository) UpdateState(ctx context.Context, in execution.Write) error {
-	n, err := r.q.UpdateExecutionState(ctx, query.UpdateExecutionStateParams{
-		State:               in.Row.State,
-		Status:              in.Row.Status,
-		Paused:              in.Row.Paused,
-		PauseInfo:           in.Row.PauseInfo,
-		NextEventID:         in.Row.NextEventID,
-		DbVersion:           in.Row.DBVersion,
-		Attempt:             in.Row.Attempt,
-		Annotations:         in.Row.Annotations,
-		IndexedAttributes:   in.Row.IndexedAttributes,
-		MutableState:        in.Row.MutableState,
-		HistoryLength:       in.Row.HistoryLength,
-		HistoryBytes:        in.Row.HistoryBytes,
-		CloseTime:           in.Row.CloseTime,
-		StartedByPrincipal:  in.Row.StartedByPrincipal,
-		LastWorkerPrincipal: in.Row.LastWorkerPrincipal,
-		ClosedByPrincipal:   in.Row.ClosedByPrincipal,
-		NamespaceID:         in.Row.NamespaceID,
-		WorkflowID:          in.Row.WorkflowID,
-		RunID:               in.Row.RunID,
-		ExpectedDbVersion:   in.ExpectedDBVersion,
+func (r Repository) UpdateState(ctx context.Context, req execution.Write) error {
+	affected, err := r.q.UpdateExecutionState(ctx, query.UpdateExecutionStateParams{
+		State:               req.Row.State,
+		Status:              req.Row.Status,
+		Paused:              req.Row.Paused,
+		PauseInfo:           req.Row.PauseInfo,
+		NextEventID:         req.Row.NextEventID,
+		DbVersion:           req.Row.DBVersion,
+		Attempt:             req.Row.Attempt,
+		Annotations:         req.Row.Annotations,
+		IndexedAttributes:   req.Row.IndexedAttributes,
+		MutableState:        req.Row.MutableState,
+		HistoryLength:       req.Row.HistoryLength,
+		HistoryBytes:        req.Row.HistoryBytes,
+		CloseTime:           req.Row.CloseTime,
+		StartedByPrincipal:  req.Row.StartedByPrincipal,
+		LastWorkerPrincipal: req.Row.LastWorkerPrincipal,
+		ClosedByPrincipal:   req.Row.ClosedByPrincipal,
+		NamespaceID:         req.Row.NamespaceID,
+		WorkflowID:          req.Row.WorkflowID,
+		RunID:               req.Row.RunID,
+		ExpectedDbVersion:   req.ExpectedDBVersion,
 	})
 	if err != nil {
 		return fmt.Errorf("execution: update state: %w", err)
 	}
-	if n == 0 {
+	if affected == 0 {
 		return persistence.ErrVersionConflict
 	}
 	return nil

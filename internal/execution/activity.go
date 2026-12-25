@@ -77,14 +77,14 @@ const (
 // start-to-close timeout (which defaults from schedule-to-close
 // at schedule time, so it is always set on a valid activity).
 func (a *ActivityState) Lease() time.Duration {
-	ns := a.StartToCloseNs
-	if ns <= 0 {
-		ns = a.ScheduleToCloseNs
+	startToCloseNs := a.StartToCloseNs
+	if startToCloseNs <= 0 {
+		startToCloseNs = a.ScheduleToCloseNs
 	}
-	if ns <= 0 {
+	if startToCloseNs <= 0 {
 		return DefaultLeaseTimeout
 	}
-	return time.Duration(ns)
+	return time.Duration(startToCloseNs)
 }
 
 // TimerPayload is the timer_tasks payload linking one timer

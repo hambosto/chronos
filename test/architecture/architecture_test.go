@@ -212,13 +212,13 @@ func TestArchitectureBoundaries(t *testing.T) {
 				return readErr
 			}
 			var files []string
-			for _, e := range entries {
+			for _, entry := range entries {
 				// .sql files count as content: the authored-SQL tree
 				// (internal/persistence/sql) holds no Go files but is
 				// real implementation, not a placeholder (section 17.2
 				// intent). Generated query/ holds .go only.
-				if !e.IsDir() && (strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), ".sql")) {
-					files = append(files, filepath.Join(path, e.Name()))
+				if !entry.IsDir() && (strings.HasSuffix(entry.Name(), ".go") || strings.HasSuffix(entry.Name(), ".sql")) {
+					files = append(files, filepath.Join(path, entry.Name()))
 				}
 			}
 			packages[rel] = files
@@ -263,8 +263,8 @@ func TestArchitectureBoundaries(t *testing.T) {
 				t.Errorf("%s: no non-test Go files (placeholder package)", dir)
 			}
 		}
-		for _, f := range files {
-			if !strings.HasSuffix(f, ".go") {
+		for _, fileName := range files {
+			if !strings.HasSuffix(fileName, ".go") {
 				continue // authored SQL: content-counted above, not parsed
 			}
 			// Private-helper scan (section 18.2, DECISIONS section 43):
@@ -276,21 +276,21 @@ func TestArchitectureBoundaries(t *testing.T) {
 			// used directly as arguments stay allowed; assigned `:=`
 			// closures do not.
 			funcs := token.NewFileSet()
-			parsedFile, err := parser.ParseFile(funcs, f, nil, parser.SkipObjectResolution)
+			parsedFile, err := parser.ParseFile(funcs, fileName, nil, parser.SkipObjectResolution)
 			if err != nil {
-				t.Fatalf("parse %s: %v", f, err)
+				t.Fatalf("parse %s: %v", fileName, err)
 			}
 			for _, decl := range parsedFile.Decls {
-				d, ok := decl.(*ast.FuncDecl)
+				decl, ok := decl.(*ast.FuncDecl)
 				if !ok {
 					continue
 				}
-				if d.Recv == nil {
-					if d.Name.Name != "main" && !d.Name.IsExported() {
-						t.Errorf("%s: unexported free function %q (section 18.2: inline, owning-type method, or documented public API)", f, d.Name.Name)
+				if decl.Recv == nil {
+					if decl.Name.Name != "main" && !decl.Name.IsExported() {
+						t.Errorf("%s: unexported free function %q (section 18.2: inline, owning-type method, or documented public API)", fileName, decl.Name.Name)
 					}
-				} else if !d.Name.IsExported() {
-					t.Errorf("%s: unexported method %q (section 18.2: inline or make it exported public API)", f, d.Name.Name)
+				} else if !decl.Name.IsExported() {
+					t.Errorf("%s: unexported method %q (section 18.2: inline or make it exported public API)", fileName, decl.Name.Name)
 				}
 			}
 			ast.Inspect(parsedFile, func(node ast.Node) bool {
@@ -300,7 +300,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 				}
 				for _, expr := range assign.Rhs {
 					if _, isFunc := expr.(*ast.FuncLit); isFunc {
-						t.Errorf("%s: assigned helper closure (section 18.2: inline, owning-type method, or documented public API)", f)
+						t.Errorf("%s: assigned helper closure (section 18.2: inline, owning-type method, or documented public API)", fileName)
 					}
 				}
 				// Blank-assignment scan (section 22, DECISIONS):
@@ -311,24 +311,24 @@ func TestArchitectureBoundaries(t *testing.T) {
 				// (`_ = p.Close()`, `_ = tx.Rollback(...)`, which
 				// carries a //nolint:errcheck justification) and
 				// the map-presence / multi-return idiom
-				// (`_, ok := m[k]`, `_, err := f()`) where the
+				// (`_, ok := m[k]`, `_, err := fileName()`) where the
 				// blank is one LHS of several.
 				if len(assign.Lhs) == 1 {
 					if ident, isIdent := assign.Lhs[0].(*ast.Ident); isIdent && ident.Name == "_" {
 						if _, isCall := assign.Rhs[0].(*ast.CallExpr); !isCall {
-							t.Errorf("%s: blank assignment `_ = ...` discards a value (section 22: delete or wire the value, never silence the compiler)", f)
+							t.Errorf("%s: blank assignment `_ = ...` discards a value (section 22: delete or wire the value, never silence the compiler)", fileName)
 						}
 					}
 				}
 				return true
 			})
-			if strings.HasSuffix(f, "_test.go") {
+			if strings.HasSuffix(fileName, "_test.go") {
 				continue
 			}
 			for _, spec := range parsedFile.Imports {
 				imp, err := strconv.Unquote(spec.Path.Value)
 				if err != nil {
-					t.Fatalf("import path %s in %s: %v", spec.Path.Value, f, err)
+					t.Fatalf("import path %s in %s: %v", spec.Path.Value, fileName, err)
 				}
 				firstSegment, _, _ := strings.Cut(imp, "/")
 				if !strings.Contains(firstSegment, ".") {
@@ -422,16 +422,16 @@ func TestArchitectureBoundaries(t *testing.T) {
 			t.Fatalf("parse %s: %v", path, parseErr)
 		}
 		for _, decl := range parsedFile.Decls {
-			d, ok := decl.(*ast.FuncDecl)
+			decl, ok := decl.(*ast.FuncDecl)
 			if !ok {
 				continue
 			}
-			if d.Recv == nil {
-				if !d.Name.IsExported() {
-					t.Errorf("%s: unexported free function %q (section 18.2: inline, owning-type method, or documented public API)", path, d.Name.Name)
+			if decl.Recv == nil {
+				if !decl.Name.IsExported() {
+					t.Errorf("%s: unexported free function %q (section 18.2: inline, owning-type method, or documented public API)", path, decl.Name.Name)
 				}
-			} else if !d.Name.IsExported() {
-				t.Errorf("%s: unexported method %q (section 18.2: inline or make it exported public API)", path, d.Name.Name)
+			} else if !decl.Name.IsExported() {
+				t.Errorf("%s: unexported method %q (section 18.2: inline or make it exported public API)", path, decl.Name.Name)
 			}
 		}
 		ast.Inspect(parsedFile, func(node ast.Node) bool {

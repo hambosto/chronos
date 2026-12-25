@@ -40,14 +40,14 @@ func (s *SchedulerScope) Value(_ any) any { return nil }
 func (s *SchedulerScope) Now() time.Time { return s.now }
 
 // Go launches a deterministic coroutine on the workflow scheduler.
-func Go(ctx Context, fn func(Context)) {
+func Go(ctx Context, task func(Context)) {
 	scope, ok := ctx.(*SchedulerScope)
 	if !ok || scope.scope == nil {
 		return
 	}
 	parent := scope
 	scope.scope.Spawn(func(inner coroutine.Scope) {
-		fn(&SchedulerScope{
+		task(&SchedulerScope{
 			scope: inner, now: parent.now, info: parent.info,
 			sched: parent.sched, activityOptions: parent.activityOptions,
 		})

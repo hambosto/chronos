@@ -19,7 +19,7 @@ import (
 // (terminal append, possibly buffered), false when it requeued.
 func (s *Service) ResolveActivityFailure(
 	ctx context.Context,
-	tx Tx,
+	txn Tx,
 	row Execution,
 	mutable MutableState,
 	act *ActivityState,
@@ -33,7 +33,7 @@ func (s *Service) ResolveActivityFailure(
 		terminalType = EventActivityTimedOut
 	}
 	if !act.HasRetryPolicy() {
-		err := s.AppendActivityTerminal(ctx, tx, row, mutable, act, key, terminalType, failure, failureType, RetryStatePolicyNotSet)
+		err := s.AppendActivityTerminal(ctx, txn, row, mutable, act, key, terminalType, failure, failureType, RetryStatePolicyNotSet)
 		return err == nil, err
 	}
 	policy := act.RetryPolicy
@@ -52,20 +52,20 @@ func (s *Service) ResolveActivityFailure(
 		} else if timeoutKind != "" {
 			retryState = RetryStateTimeout
 		}
-		err := s.AppendActivityTerminal(ctx, tx, row, mutable, act, key, terminalType, failure, failureType, retryState)
+		err := s.AppendActivityTerminal(ctx, txn, row, mutable, act, key, terminalType, failure, failureType, retryState)
 		return err == nil, err
 	}
 	delay := policy.NextInterval(act.Attempt)
 	if decodeOK && failureAttrs.NextRetryDelayNs > 0 {
 		delay = time.Duration(failureAttrs.NextRetryDelayNs)
 	}
-	now := tx.Now()
+	now := txn.Now()
 	act.Attempt++
 	act.Status = ActivityStatusScheduled
 	act.LastFailure = failure
 	act.LastFailureType = failureType
 	act.LastFailureRetryState = RetryStateInProgress
-	if err := tx.DeleteActivityQueueTaskByScheduled(ctx, Key{
+	if err := txn.DeleteActivityQueueTaskByScheduled(ctx, Key{
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 	}, act.ScheduledEventID); err != nil {
 		return false, fmt.Errorf("execution: delete activity queue row: %w", err)
@@ -73,13 +73,13 @@ func (s *Service) ResolveActivityFailure(
 	// Per-attempt timers died with the attempt; the overall
 	// schedule-to-close row stays armed across retries.
 	for _, kind := range []string{TimerActivityStartToClose, TimerActivityHeartbeat} {
-		if err := tx.DeleteActivityTimerByKind(ctx, Key{
+		if err := txn.DeleteActivityTimerByKind(ctx, Key{
 			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 		}, act.ScheduledEventID, kind); err != nil {
 			return false, fmt.Errorf("execution: delete attempt timer: %w", err)
 		}
 	}
-	if err := tx.InsertQueueTask(ctx, QueueTask{
+	if err := txn.InsertQueueTask(ctx, QueueTask{
 		NamespaceID: row.NamespaceID, Queue: act.TaskQueue, Kind: KindActivity,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: act.ScheduledEventID, Attempt: act.Attempt,
@@ -88,7 +88,7 @@ func (s *Service) ResolveActivityFailure(
 	}); err != nil {
 		return false, err
 	}
-	if err := tx.RecordQueueEvent(ctx, QueueEvent{
+	if err := txn.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: act.TaskQueue, Kind: KindActivity,
 		Event: "add", At: now,
 	}); err != nil {
@@ -101,10 +101,10 @@ func (s *Service) ResolveActivityFailure(
 	previousVersion := row.DBVersion
 	row.DBVersion++
 	row.MutableState = encoded
-	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
+	if err := txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
 		return false, err
 	}
-	if err := tx.NotifyTasks(ctx, act.TaskQueue); err != nil {
+	if err := txn.NotifyTasks(ctx, act.TaskQueue); err != nil {
 		return false, err
 	}
 	return false, nil

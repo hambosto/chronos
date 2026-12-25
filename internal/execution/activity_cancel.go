@@ -41,7 +41,7 @@ type CancelActivityByIDRequest struct {
 // (external requests pass the next event ID).
 func (s *Service) RequestCancelActivityState(
 	ctx context.Context,
-	tx Tx,
+	txn Tx,
 	row Execution,
 	mutable MutableState,
 	act *ActivityState,
@@ -50,7 +50,7 @@ func (s *Service) RequestCancelActivityState(
 	if act.CancelRequested {
 		return false, nil
 	}
-	now := tx.Now()
+	now := txn.Now()
 	data, err := json.Marshal(map[string]any{
 		"scheduled_event_id":               act.ScheduledEventID,
 		"workflow_task_completed_event_id": completedID,
@@ -75,7 +75,7 @@ func (s *Service) RequestCancelActivityState(
 			return false, err
 		}
 		row.MutableState = encoded
-		if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
+		if err := txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
 			return false, err
 		}
 		return true, nil
@@ -99,10 +99,10 @@ func (s *Service) RequestCancelActivityState(
 			Timestamp: now, Data: []byte("{}"),
 		},
 	}
-	if err := tx.AppendEvents(ctx, batch); err != nil {
+	if err := txn.AppendEvents(ctx, batch); err != nil {
 		return false, err
 	}
-	if err := tx.InsertQueueTask(ctx, QueueTask{
+	if err := txn.InsertQueueTask(ctx, QueueTask{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: scheduledID, Attempt: 1,
@@ -110,7 +110,7 @@ func (s *Service) RequestCancelActivityState(
 	}); err != nil {
 		return false, err
 	}
-	if err := tx.RecordQueueEvent(ctx, QueueEvent{
+	if err := txn.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		Event: "add", At: now,
 	}); err != nil {
@@ -125,15 +125,15 @@ func (s *Service) RequestCancelActivityState(
 		return false, err
 	}
 	row.MutableState = encoded
-	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
+	if err := txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
 		return false, err
 	}
-	if err := s.SyncCatalog(ctx, tx, CatalogKey{
+	if err := s.SyncCatalog(ctx, txn, CatalogKey{
 		NamespaceID: row.NamespaceID, RunID: row.RunID,
 	}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 		return false, err
 	}
-	if err := tx.NotifyTasks(ctx, row.TaskQueue); err != nil {
+	if err := txn.NotifyTasks(ctx, row.TaskQueue); err != nil {
 		return false, err
 	}
 	return true, nil

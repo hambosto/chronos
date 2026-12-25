@@ -38,49 +38,49 @@ type ActivityFailByIDRequest struct {
 // by workflow/activity ID (optional run ID narrows to one run;
 // empty resolves the current run, section 7.4). Any later
 // completion is rejected (first terminal outcome wins, §69).
-func (s *Service) CompleteActivityByID(ctx context.Context, in ActivityCompleteByIDRequest) error {
+func (s *Service) CompleteActivityByID(ctx context.Context, req ActivityCompleteByIDRequest) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, act, mutable, actKey, err := s.LockedActivityByID(ctx, tx, in.NamespaceID, in.WorkflowID, in.ActivityID, in.RunID)
+	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+		row, act, mutable, actKey, err := s.LockedActivityByID(ctx, txn, req.NamespaceID, req.WorkflowID, req.ActivityID, req.RunID)
 		if err != nil {
 			return err
 		}
-		result := in.Result
+		result := req.Result
 		if len(result) == 0 {
 			result = []byte("null")
 		}
-		return s.AppendActivityTerminal(ctx, tx, row, mutable, act, actKey, EventActivityCompleted, jsontext.Value(result), "", "")
+		return s.AppendActivityTerminal(ctx, txn, row, mutable, act, actKey, EventActivityCompleted, jsontext.Value(result), "", "")
 	})
 }
 
 // FailActivityByID fails one open activity addressed by
 // workflow/activity ID through the retry policy (A01).
-func (s *Service) FailActivityByID(ctx context.Context, in ActivityFailByIDRequest) error {
+func (s *Service) FailActivityByID(ctx context.Context, req ActivityFailByIDRequest) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, act, mutable, actKey, err := s.LockedActivityByID(ctx, tx, in.NamespaceID, in.WorkflowID, in.ActivityID, in.RunID)
+	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+		row, act, mutable, actKey, err := s.LockedActivityByID(ctx, txn, req.NamespaceID, req.WorkflowID, req.ActivityID, req.RunID)
 		if err != nil {
 			return err
 		}
-		failureType := in.FailureType
-		if failureType == "" && len(in.Failure) > 0 {
+		failureType := req.FailureType
+		if failureType == "" && len(req.Failure) > 0 {
 			var attrs struct {
 				Type string `json:"type"`
 			}
-			if jsonErr := json.Unmarshal(in.Failure, &attrs); jsonErr == nil {
+			if jsonErr := json.Unmarshal(req.Failure, &attrs); jsonErr == nil {
 				failureType = attrs.Type
 			}
 		}
 		failureType = cmp.Or(failureType, "ApplicationError")
-		failure := in.Failure
+		failure := req.Failure
 		if len(failure) == 0 {
 			failure = []byte("null")
 		}
-		_, resolveErr := s.ResolveActivityFailure(ctx, tx, row, mutable, act, actKey, jsontext.Value(failure), failureType, "")
+		_, resolveErr := s.ResolveActivityFailure(ctx, txn, row, mutable, act, actKey, jsontext.Value(failure), failureType, "")
 		return resolveErr
 	})
 }
@@ -92,14 +92,14 @@ func (s *Service) FailActivityByID(ctx context.Context, in ActivityFailByIDReque
 // ErrStaleActivityToken (first-terminal-wins, §69).
 func (s *Service) LockedActivityByID(
 	ctx context.Context,
-	tx Tx,
+	txn Tx,
 	namespaceID uuid.UUID,
 	workflowID string,
 	activityID string,
 	runID uuid.UUID,
 ) (Execution, *ActivityState, MutableState, string, error) {
 	if runID == (uuid.UUID{}) {
-		current, err := tx.CurrentRun(ctx, CurrentKey{
+		current, err := txn.CurrentRun(ctx, CurrentKey{
 			NamespaceID: namespaceID, WorkflowID: workflowID,
 		})
 		if err != nil {
@@ -110,7 +110,7 @@ func (s *Service) LockedActivityByID(
 		}
 		runID = current.RunID
 	}
-	row, err := tx.LockExecution(ctx, Key{
+	row, err := txn.LockExecution(ctx, Key{
 		NamespaceID: namespaceID, WorkflowID: workflowID, RunID: runID,
 	})
 	if err != nil {

@@ -74,13 +74,13 @@ func (h WorkerHandler) PollWorkflowTasks(ctx context.Context, req *chronos.PollW
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
-	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
 	if err != nil {
 		return nil, AdminError(err)
 	}
 	timeout := time.Duration(req.GetTimeoutSeconds()) * time.Second
 	claimed, err := h.Worker.PollWorkflowTask(ctx, dispatch.PollRequest{
-		NamespaceID: ns.ID, Queue: req.GetQueue(),
+		NamespaceID: namespace.ID, Queue: req.GetQueue(),
 		Identity: req.GetWorkerIdentity(), Timeout: timeout,
 	})
 	if err != nil {
@@ -203,14 +203,14 @@ func (h WorkerHandler) DescribeTaskQueue(ctx context.Context, req *chronos.Descr
 	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
-	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
 	if err != nil {
 		return nil, AdminError(err)
 	}
 	kind := req.GetKind()
 	kind = cmp.Or(kind, "workflow")
 	desc, err := h.Worker.DescribeTaskQueue(ctx, dispatch.DescribeRequest{
-		NamespaceID: ns.ID, Queue: req.GetQueue(), Kind: kind,
+		NamespaceID: namespace.ID, Queue: req.GetQueue(), Kind: kind,
 	})
 	if err != nil {
 		return nil, WorkerError(err)

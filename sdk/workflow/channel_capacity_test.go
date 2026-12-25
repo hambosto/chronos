@@ -19,13 +19,13 @@ func TestChannelCapacityBlocks(t *testing.T) {
 	channel.SetWake(sched.Wake)
 	var order []string
 	sched.Spawn(func(ctx workflow.Context) {
-		workflow.Go(ctx, func(c workflow.Context) {
-			if err := channel.Send(c, 1); err != nil {
+		workflow.Go(ctx, func(ctx workflow.Context) {
+			if err := channel.Send(ctx, 1); err != nil {
 				order = append(order, "send1 err")
 				return
 			}
 			order = append(order, "send1 done")
-			if err := channel.Send(c, 2); err != nil {
+			if err := channel.Send(ctx, 2); err != nil {
 				order = append(order, "send2 err")
 				return
 			}
@@ -33,8 +33,8 @@ func TestChannelCapacityBlocks(t *testing.T) {
 		})
 		// Receive one value, then yield so the blocked sender
 		// can proceed before the second receive.
-		value, ok, err := channel.Receive(ctx)
-		if err != nil || !ok {
+		value, receivedOk, err := channel.Receive(ctx)
+		if err != nil || !receivedOk {
 			order = append(order, "recv1 err")
 			return
 		}
@@ -44,8 +44,8 @@ func TestChannelCapacityBlocks(t *testing.T) {
 			return
 		}
 		workflow.Yield(ctx)
-		value, ok, err = channel.Receive(ctx)
-		if err != nil || !ok {
+		value, receivedOk, err = channel.Receive(ctx)
+		if err != nil || !receivedOk {
 			order = append(order, "recv2 err")
 			return
 		}

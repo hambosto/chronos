@@ -50,7 +50,7 @@ func NewWakeup(ctx context.Context, pool *pgxpool.Pool) (*Wakeup, error) {
 	}
 	//nolint:contextcheck // process-bound loop ends only at Close, never at a caller ctx (section 18.7)
 	ctx, cancel := context.WithCancel(context.Background())
-	w := &Wakeup{
+	wakeup := &Wakeup{
 		pool:    pool,
 		waiters: map[chan struct{}]struct{}{},
 		done:    cancel,
@@ -64,14 +64,14 @@ func NewWakeup(ctx context.Context, pool *pgxpool.Pool) (*Wakeup, error) {
 						if _, err = conn.Conn().WaitForNotification(ctx); err != nil {
 							break
 						}
-						w.mu.Lock()
-						for ch := range w.waiters {
+						wakeup.mu.Lock()
+						for ch := range wakeup.waiters {
 							select {
 							case ch <- struct{}{}:
 							default:
 							}
 						}
-						w.mu.Unlock()
+						wakeup.mu.Unlock()
 					}
 				}
 				conn.Release()
@@ -88,7 +88,7 @@ func NewWakeup(ctx context.Context, pool *pgxpool.Pool) (*Wakeup, error) {
 			}
 		}
 	}()
-	return w, nil
+	return wakeup, nil
 }
 
 // Wait blocks until the next notification broadcast or ctx ends.
@@ -98,21 +98,21 @@ func (w *Wakeup) Wait(ctx context.Context) error {
 	if ctx == nil {
 		return fmt.Errorf("persistence: %w", ErrWakeupUnavailable)
 	}
-	ch := make(chan struct{}, 1)
+	signal := make(chan struct{}, 1)
 	w.mu.Lock()
 	if w.closed.Load() {
 		w.mu.Unlock()
 		return fmt.Errorf("persistence: %w", ErrWakeupUnavailable)
 	}
-	w.waiters[ch] = struct{}{}
+	w.waiters[signal] = struct{}{}
 	w.mu.Unlock()
 	defer func() {
 		w.mu.Lock()
-		delete(w.waiters, ch)
+		delete(w.waiters, signal)
 		w.mu.Unlock()
 	}()
 	select {
-	case <-ch:
+	case <-signal:
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()

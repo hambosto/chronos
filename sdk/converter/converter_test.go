@@ -16,16 +16,16 @@ func TestPayloadDurationRoundTrip(t *testing.T) {
 		Name string        `json:"name"`
 		Wait time.Duration `json:"wait_ns"`
 	}
-	c := converter.NewJSONConverter()
-	p, err := c.ToPayload(job{Wait: 1500 * time.Millisecond, Name: "x"})
+	conv := converter.NewJSONConverter()
+	payload, err := conv.ToPayload(job{Wait: 1500 * time.Millisecond, Name: "x"})
 	if err != nil {
 		t.Fatalf("ToPayload: %v", err)
 	}
-	if got, want := string(p.Data), `{"name":"x","wait_ns":1500000000}`; got != want {
+	if got, want := string(payload.Data), `{"name":"x","wait_ns":1500000000}`; got != want {
 		t.Fatalf("payload = %s, want %s", got, want)
 	}
 	var out job
-	if err := c.FromPayload(p, &out); err != nil {
+	if err := conv.FromPayload(payload, &out); err != nil {
 		t.Fatalf("FromPayload: %v", err)
 	}
 	if out.Wait != 1500*time.Millisecond || out.Name != "x" {

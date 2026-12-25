@@ -98,7 +98,7 @@ func (h WorkflowHandler) SignalWorkflow(ctx context.Context, req *chronos.Signal
 	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
 		return nil, err
 	}
-	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
 	if err != nil {
 		return nil, AdminError(err)
 	}
@@ -111,7 +111,7 @@ func (h WorkflowHandler) SignalWorkflow(ctx context.Context, req *chronos.Signal
 		runID = parsed
 	}
 	if err := h.Engine.SignalWorkflow(ctx, execution.SignalRequest{
-		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
+		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
 		Name: req.GetSignalName(), Input: req.GetInput().GetData(),
 		Identity: req.GetIdentity(), RequestID: req.GetRequestId(),
 		Headers: req.GetHeaders(), SkipGenerateWorkflowTask: req.GetSkipGenerateWorkflowTask(),
@@ -128,7 +128,7 @@ func (h WorkflowHandler) SignalOrStartWorkflow(ctx context.Context, req *chronos
 	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
 		return nil, err
 	}
-	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
 	if err != nil {
 		return nil, AdminError(err)
 	}
@@ -140,7 +140,7 @@ func (h WorkflowHandler) SignalOrStartWorkflow(ctx context.Context, req *chronos
 	}
 	runID, err := h.Engine.SignalOrStartWorkflow(ctx, execution.SignalOrStartRequest{
 		Start: execution.StartRequest{
-			NamespaceID: ns.ID, Namespace: req.GetNamespace(),
+			NamespaceID: namespace.ID, Namespace: req.GetNamespace(),
 			WorkflowID: req.GetWorkflowId(), WorkflowType: req.GetWorkflowType(),
 			TaskQueue: req.GetTaskQueue(), RunID: uuid.NewV7(),
 			Input: startInput, RequestID: req.GetRequestId(),
@@ -153,7 +153,7 @@ func (h WorkflowHandler) SignalOrStartWorkflow(ctx context.Context, req *chronos
 			Identity:                req.GetIdentity(), Headers: req.GetHeaders(),
 		},
 		Signal: execution.SignalRequest{
-			NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(),
+			NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(),
 			Name: req.GetSignalName(), Input: req.GetInput().GetData(),
 			Identity: req.GetIdentity(), RequestID: req.GetRequestId(),
 			Headers: req.GetHeaders(), SkipGenerateWorkflowTask: req.GetSkipGenerateWorkflowTask(),
@@ -172,7 +172,7 @@ func (h WorkflowHandler) QueryWorkflow(ctx context.Context, req *chronos.QueryWo
 	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
-	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
 	if err != nil {
 		return nil, AdminError(err)
 	}
@@ -185,7 +185,7 @@ func (h WorkflowHandler) QueryWorkflow(ctx context.Context, req *chronos.QueryWo
 		runID = parsed
 	}
 	outcome, err := h.Engine.QueryWorkflow(ctx, execution.QueryRequest{
-		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
+		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
 		Type: req.GetQueryType(), Input: req.GetInput().GetData(),
 		QueryID: uuid.NewV7().String(),
 	})
@@ -205,7 +205,7 @@ func (h WorkflowHandler) UpdateWorkflow(ctx context.Context, req *chronos.Update
 	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
 		return nil, err
 	}
-	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
 	if err != nil {
 		return nil, AdminError(err)
 	}
@@ -218,7 +218,7 @@ func (h WorkflowHandler) UpdateWorkflow(ctx context.Context, req *chronos.Update
 		runID = parsed
 	}
 	resp, err := h.Engine.UpdateWorkflow(ctx, execution.UpdateRequest{
-		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
+		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
 		Name: req.GetUpdateName(), Input: req.GetInput().GetData(),
 		Identity: req.GetIdentity(), RequestID: req.GetRequestId(),
 		UpdateID: req.GetRequestId(), Headers: req.GetHeaders(),
@@ -240,7 +240,7 @@ func (h WorkflowHandler) PollUpdate(ctx context.Context, req *chronos.PollUpdate
 	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
-	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
 	if err != nil {
 		return nil, AdminError(err)
 	}
@@ -253,7 +253,7 @@ func (h WorkflowHandler) PollUpdate(ctx context.Context, req *chronos.PollUpdate
 		runID = parsed
 	}
 	resp, err := h.Engine.PollUpdate(ctx, execution.UpdateRequest{
-		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
+		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
 		UpdateID: req.GetUpdateId(), RequestID: req.GetUpdateId(),
 	})
 	if err != nil {
@@ -272,7 +272,7 @@ func (h WorkflowHandler) DescribeWorkflow(ctx context.Context, req *chronos.Desc
 	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
-	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
 	if err != nil {
 		return nil, AdminError(err)
 	}
@@ -285,7 +285,7 @@ func (h WorkflowHandler) DescribeWorkflow(ctx context.Context, req *chronos.Desc
 		runID = parsed
 	}
 	desc, err := h.Engine.DescribeWorkflow(ctx, execution.DescribeRequest{
-		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
+		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
 	})
 	if err != nil {
 		return nil, ExecutionError(err)
@@ -298,7 +298,7 @@ func (h WorkflowHandler) GetHistory(ctx context.Context, req *chronos.GetHistory
 	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
-	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
 	if err != nil {
 		return nil, AdminError(err)
 	}
@@ -311,7 +311,7 @@ func (h WorkflowHandler) GetHistory(ctx context.Context, req *chronos.GetHistory
 		runID = parsed
 	}
 	events, err := h.Engine.GetHistory(ctx, execution.HistoryRequest{
-		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
+		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
 		FromEventID: FirstEventID, Limit: HistoryLimit,
 	})
 	if err != nil {

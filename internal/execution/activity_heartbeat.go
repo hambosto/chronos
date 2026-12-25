@@ -37,11 +37,11 @@ type HeartbeatResponse struct {
 // RecordHeartbeat stores heartbeat details for the token's
 // running attempt, extends the heartbeat timer, and returns
 // the cancel/paused flags (section 7.4, A03).
-func (s *Service) RecordHeartbeat(ctx context.Context, in HeartbeatRequest) (HeartbeatResponse, error) {
+func (s *Service) RecordHeartbeat(ctx context.Context, req HeartbeatRequest) (HeartbeatResponse, error) {
 	if ctx == nil {
 		return HeartbeatResponse{}, persistence.ErrNilContext
 	}
-	decoded, err := DecodeActivityTaskToken(in.Token)
+	decoded, err := DecodeActivityTaskToken(req.Token)
 	if err != nil {
 		return HeartbeatResponse{}, err
 	}
@@ -51,7 +51,7 @@ func (s *Service) RecordHeartbeat(ctx context.Context, in HeartbeatRequest) (Hea
 		if err != nil {
 			return err
 		}
-		response, err = s.ApplyHeartbeat(ctx, tx, row, mutable, act, in.Details)
+		response, err = s.ApplyHeartbeat(ctx, tx, row, mutable, act, req.Details)
 		return err
 	})
 	if err != nil {
@@ -63,14 +63,14 @@ func (s *Service) RecordHeartbeat(ctx context.Context, in HeartbeatRequest) (Hea
 // RecordHeartbeatByID stores heartbeat details for the open
 // activity addressed by workflow/activity ID in the current
 // run (section 7.4 async surface beyond the task token).
-func (s *Service) RecordHeartbeatByID(ctx context.Context, in HeartbeatByIDRequest) (HeartbeatResponse, error) {
+func (s *Service) RecordHeartbeatByID(ctx context.Context, req HeartbeatByIDRequest) (HeartbeatResponse, error) {
 	if ctx == nil {
 		return HeartbeatResponse{}, persistence.ErrNilContext
 	}
 	var response HeartbeatResponse
-	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		current, err := tx.CurrentRun(ctx, CurrentKey{
-			NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID,
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+		current, err := txn.CurrentRun(ctx, CurrentKey{
+			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID,
 		})
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
@@ -78,8 +78,8 @@ func (s *Service) RecordHeartbeatByID(ctx context.Context, in HeartbeatByIDReque
 			}
 			return fmt.Errorf("execution: current run: %w", err)
 		}
-		row, err := tx.LockExecution(ctx, Key{
-			NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: current.RunID,
+		row, err := txn.LockExecution(ctx, Key{
+			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: current.RunID,
 		})
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
@@ -94,11 +94,11 @@ func (s *Service) RecordHeartbeatByID(ctx context.Context, in HeartbeatByIDReque
 		if err != nil {
 			return err
 		}
-		act, open := mutable.Activities[in.ActivityID]
+		act, open := mutable.Activities[req.ActivityID]
 		if !open || act.Status != ActivityStatusRunning {
 			return ErrStaleActivityToken
 		}
-		response, err = s.ApplyHeartbeat(ctx, tx, row, mutable, act, in.Details)
+		response, err = s.ApplyHeartbeat(ctx, txn, row, mutable, act, req.Details)
 		return err
 	})
 	if err != nil {
@@ -113,13 +113,13 @@ func (s *Service) RecordHeartbeatByID(ctx context.Context, in HeartbeatByIDReque
 // next count version (superseded rows no-op in the processor).
 func (s *Service) ApplyHeartbeat(
 	ctx context.Context,
-	tx Tx,
+	txn Tx,
 	row Execution,
 	mutable MutableState,
 	act *ActivityState,
 	details []byte,
 ) (HeartbeatResponse, error) {
-	now := tx.Now()
+	now := txn.Now()
 	act.HeartbeatDetails = details
 	act.LastHeartbeatAtNs = now.UnixNano()
 	act.HeartbeatCount++
@@ -127,10 +127,10 @@ func (s *Service) ApplyHeartbeat(
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 	}
 	if act.HeartbeatTimeoutNs > 0 {
-		if err := tx.DeleteActivityTimerByKind(ctx, key, act.ScheduledEventID, TimerActivityHeartbeat); err != nil {
+		if err := txn.DeleteActivityTimerByKind(ctx, key, act.ScheduledEventID, TimerActivityHeartbeat); err != nil {
 			return HeartbeatResponse{}, fmt.Errorf("execution: delete heartbeat timer: %w", err)
 		}
-		if err := tx.InsertTimer(ctx, Timer{
+		if err := txn.InsertTimer(ctx, Timer{
 			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 			Kind:    TimerActivityHeartbeat,
 			FireAt:  now.Add(time.Duration(act.HeartbeatTimeoutNs)),
@@ -147,7 +147,7 @@ func (s *Service) ApplyHeartbeat(
 	previousVersion := row.DBVersion
 	row.DBVersion++
 	row.MutableState = encoded
-	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
+	if err := txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
 		return HeartbeatResponse{}, err
 	}
 	return HeartbeatResponse{

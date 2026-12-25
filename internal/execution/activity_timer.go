@@ -82,11 +82,11 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 	}
 	processed := false
 	var wait time.Duration
-	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		timer, err := tx.ClaimDueTimer(ctx, tx.Now())
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+		timer, err := txn.ClaimDueTimer(ctx, txn.Now())
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
-				nearest, ferr := tx.NextTimerWait(ctx)
+				nearest, ferr := txn.NextTimerWait(ctx)
 				if ferr != nil {
 					return fmt.Errorf("execution: next timer wait: %w", ferr)
 				}
@@ -101,21 +101,21 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 			WorkflowID:  timer.WorkflowID,
 			RunID:       timer.RunID,
 		}
-		row, err := tx.LockExecution(ctx, key)
+		row, err := txn.LockExecution(ctx, key)
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
-				return tx.DeleteTimerTask(ctx, timer.ID)
+				return txn.DeleteTimerTask(ctx, timer.ID)
 			}
 			return fmt.Errorf("execution: lock timer execution: %w", err)
 		}
-		if err := tx.DeleteTimerTask(ctx, timer.ID); err != nil {
+		if err := txn.DeleteTimerTask(ctx, timer.ID); err != nil {
 			return fmt.Errorf("execution: delete timer task: %w", err)
 		}
 		if row.State == StateClosed {
 			return nil
 		}
 		if timer.Kind == TimerExecutionTimeout || timer.Kind == TimerRunTimeout {
-			return s.ApplyExecutionTimeout(ctx, tx, row, timer.Kind)
+			return s.ApplyExecutionTimeout(ctx, txn, row, timer.Kind)
 		}
 		if timer.EventID == nil {
 			return nil
@@ -129,13 +129,13 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 			if !found {
 				return nil
 			}
-			return s.ApplyTimerFired(ctx, tx, row, mutable, open, timerKey)
+			return s.ApplyTimerFired(ctx, txn, row, mutable, open, timerKey)
 		}
 		act, actKey, found := mutable.ActivityByScheduled(*timer.EventID)
 		if !found {
 			return nil
 		}
-		return s.ApplyActivityTimer(ctx, tx, row, mutable, act, actKey, timer)
+		return s.ApplyActivityTimer(ctx, txn, row, mutable, act, actKey, timer)
 	})
 	if err != nil {
 		return false, 0, err
@@ -150,7 +150,7 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 // already consumed by the caller.
 func (s *Service) ApplyActivityTimer(
 	ctx context.Context,
-	tx Tx,
+	txn Tx,
 	row Execution,
 	mutable MutableState,
 	act *ActivityState,
@@ -165,7 +165,7 @@ func (s *Service) ApplyActivityTimer(
 		// Schedule-to-start expiry is non-retryable by design
 		// (Appendix B): terminal timeout, policy bypassed.
 		return s.AppendActivityTerminal(
-			ctx, tx, row, mutable, act, actKey,
+			ctx, txn, row, mutable, act, actKey,
 			EventActivityTimedOut,
 			jsontext.Value(s.ActivityTimeoutFailure(TimeoutKindScheduleToStart)),
 			"TimeoutError", RetryStateTimeout,
@@ -173,7 +173,7 @@ func (s *Service) ApplyActivityTimer(
 	case TimerActivityScheduleToClose:
 		// Overall deadline: terminal regardless of attempt.
 		return s.AppendActivityTerminal(
-			ctx, tx, row, mutable, act, actKey,
+			ctx, txn, row, mutable, act, actKey,
 			EventActivityTimedOut,
 			jsontext.Value(s.ActivityTimeoutFailure(TimeoutKindScheduleToClose)),
 			"TimeoutError", RetryStateTimeout,
@@ -183,7 +183,7 @@ func (s *Service) ApplyActivityTimer(
 			return nil
 		}
 		_, err := s.ResolveActivityFailure(
-			ctx, tx, row, mutable, act, actKey,
+			ctx, txn, row, mutable, act, actKey,
 			jsontext.Value(s.ActivityTimeoutFailure(TimeoutKindStartToClose)),
 			"TimeoutError", TimeoutKindStartToClose,
 		)
@@ -194,7 +194,7 @@ func (s *Service) ApplyActivityTimer(
 			return nil
 		}
 		_, err := s.ResolveActivityFailure(
-			ctx, tx, row, mutable, act, actKey,
+			ctx, txn, row, mutable, act, actKey,
 			jsontext.Value(s.ActivityTimeoutFailure(TimeoutKindHeartbeat)),
 			"TimeoutError", TimeoutKindHeartbeat,
 		)

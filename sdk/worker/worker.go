@@ -89,8 +89,8 @@ type Worker struct {
 }
 
 // New constructs a Worker. Validation failures return errors.
-func New(c *client.Client, taskQueue string, opts Options) (*Worker, error) {
-	if c == nil {
+func New(client *client.Client, taskQueue string, opts Options) (*Worker, error) {
+	if client == nil {
 		return nil, ErrClientRequired
 	}
 	if taskQueue == "" {
@@ -103,8 +103,8 @@ func New(c *client.Client, taskQueue string, opts Options) (*Worker, error) {
 	if logger == nil {
 		logger = zap.NewNop()
 	}
-	w := &Worker{
-		client:     c,
+	worker := &Worker{
+		client:     client,
 		taskQueue:  taskQueue,
 		opts:       opts,
 		logger:     logger,
@@ -115,13 +115,13 @@ func New(c *client.Client, taskQueue string, opts Options) (*Worker, error) {
 	}
 	// Signal subscription is registered in Run, not here: a
 	// constructed-but-never-run Worker must not swallow signals.
-	return w, nil
+	return worker, nil
 }
 
 // RegisterWorkflow registers fn under name. A nil fn or a
 // duplicate name is an error.
-func (w *Worker) RegisterWorkflow(name string, fn WorkflowFunc) error {
-	if fn == nil || name == "" {
+func (w *Worker) RegisterWorkflow(name string, workflowFunc WorkflowFunc) error {
+	if workflowFunc == nil || name == "" {
 		return ErrWorkflowFunctionRequired
 	}
 	w.mu.Lock()
@@ -129,15 +129,15 @@ func (w *Worker) RegisterWorkflow(name string, fn WorkflowFunc) error {
 	if _, exists := w.workflows[name]; exists {
 		return fmt.Errorf("worker: %s: %w", name, ErrDuplicateWorkflow)
 	}
-	w.workflows[name] = fn
+	w.workflows[name] = workflowFunc
 	return nil
 }
 
 // RegisterActivity registers fn under name. A nil fn or a
 // duplicate name is an error. Activities registered before
 // Run get an activity poll loop; register before Run.
-func (w *Worker) RegisterActivity(name string, fn ActivityFunc) error {
-	if fn == nil || name == "" {
+func (w *Worker) RegisterActivity(name string, activityFunc ActivityFunc) error {
+	if activityFunc == nil || name == "" {
 		return ErrActivityFunctionRequired
 	}
 	w.mu.Lock()
@@ -145,7 +145,7 @@ func (w *Worker) RegisterActivity(name string, fn ActivityFunc) error {
 	if _, exists := w.activities[name]; exists {
 		return fmt.Errorf("worker: %s: %w", name, ErrDuplicateActivity)
 	}
-	w.activities[name] = fn
+	w.activities[name] = activityFunc
 	return nil
 }
 

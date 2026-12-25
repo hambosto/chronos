@@ -159,19 +159,19 @@ func (s *SettableFuture[T]) SetError(err error) error {
 // resolutions are no-ops, so the spawning coroutine needs no
 // error handling. Public Set/SetError keep checked semantics.
 func (s *SettableFuture[T]) ResolveFirst(value any, err error) {
-	f := s.future
-	f.mu.Lock()
-	if f.set {
-		f.mu.Unlock()
+	future := s.future
+	future.mu.Lock()
+	if future.set {
+		future.mu.Unlock()
 		return
 	}
-	f.set = true
-	f.value = value
-	f.err = err
-	waiters := f.waiters
-	f.waiters = nil
-	wake := f.wake
-	f.mu.Unlock()
+	future.set = true
+	future.value = value
+	future.err = err
+	waiters := future.waiters
+	future.waiters = nil
+	wake := future.wake
+	future.mu.Unlock()
 	if wake != nil {
 		for _, id := range waiters {
 			wake(id)
@@ -182,19 +182,19 @@ func (s *SettableFuture[T]) ResolveFirst(value any, err error) {
 // Resolve resolves the future with a value or error; a second
 // resolution returns ErrSettableClosed.
 func (s *SettableFuture[T]) Resolve(value any, err error) error {
-	f := s.future
-	f.mu.Lock()
-	if f.set {
-		f.mu.Unlock()
+	future := s.future
+	future.mu.Lock()
+	if future.set {
+		future.mu.Unlock()
 		return ErrSettableClosed
 	}
-	f.set = true
-	f.value = value
-	f.err = err
-	waiters := f.waiters
-	f.waiters = nil
-	wake := f.wake
-	f.mu.Unlock()
+	future.set = true
+	future.value = value
+	future.err = err
+	waiters := future.waiters
+	future.waiters = nil
+	wake := future.wake
+	future.mu.Unlock()
 	if wake != nil {
 		for _, id := range waiters {
 			wake(id)
@@ -257,7 +257,7 @@ func (s *Selector) Select(ctx Context) (int, error) {
 // future for its result (deterministic child execution). The
 // caller wires the future's wake to the scheduler (tests and
 // the M2.6 runtime do); until then Get parks until Set wakes it.
-func GoFuture[T any](ctx Context, fn func(Context) (T, error)) *Future[T] {
+func GoFuture[T any](ctx Context, task func(Context) (T, error)) *Future[T] {
 	future, settable := NewSettableFuture[T]()
 	scope, ok := ctx.(*SchedulerScope)
 	if !ok {
@@ -268,7 +268,7 @@ func GoFuture[T any](ctx Context, fn func(Context) (T, error)) *Future[T] {
 	}
 	parent := scope
 	scope.scope.Spawn(func(inner coroutine.Scope) {
-		result, err := fn(&SchedulerScope{
+		result, err := task(&SchedulerScope{
 			scope: inner, now: parent.now, info: parent.info,
 			sched: parent.sched, activityOptions: parent.activityOptions,
 		})

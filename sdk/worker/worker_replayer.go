@@ -57,8 +57,8 @@ func NewWorkflowReplayer() *WorkflowReplayer {
 }
 
 // RegisterWorkflow registers fn under name for replay.
-func (r *WorkflowReplayer) RegisterWorkflow(name string, fn WorkflowFunc) error {
-	if fn == nil || name == "" {
+func (r *WorkflowReplayer) RegisterWorkflow(name string, workflowFunc WorkflowFunc) error {
+	if workflowFunc == nil || name == "" {
 		return ErrWorkflowFunctionRequired
 	}
 	r.mu.Lock()
@@ -66,7 +66,7 @@ func (r *WorkflowReplayer) RegisterWorkflow(name string, fn WorkflowFunc) error 
 	if _, exists := r.workflows[name]; exists {
 		return fmt.Errorf("worker: %s: %w", name, ErrDuplicateWorkflow)
 	}
-	r.workflows[name] = fn
+	r.workflows[name] = workflowFunc
 	return nil
 }
 
@@ -101,7 +101,7 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 		return fmt.Errorf("worker: decode replay history: %w", err)
 	}
 	r.mu.Lock()
-	fn, ok := r.workflows[document.WorkflowType]
+	workflowFunc, ok := r.workflows[document.WorkflowType]
 	r.mu.Unlock()
 	if !ok {
 		return fmt.Errorf("worker: %s: %w", document.WorkflowType, ErrUnknownWorkflow)
@@ -147,7 +147,7 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 	var runErr error
 	returned := false
 	sched.Spawn(func(wctx workflow.Context) {
-		result, runErr = fn(wctx, input)
+		result, runErr = workflowFunc(wctx, input)
 		returned = !sched.BoundaryReached()
 	})
 	if err := sched.RunToBoundary(ctx); err != nil {

@@ -55,7 +55,7 @@ func LoggingInterceptor(logger *zap.Logger) connect.ServerInterceptor {
 // the consumer-declared Verifier port before the handler runs.
 // The verified identity is attached to the request context for
 // downstream authorization (section 17.2 inward dependencies).
-func AuthInterceptorWithVerifier(v Verifier) connect.ServerInterceptor {
+func AuthInterceptorWithVerifier(verifier Verifier) connect.ServerInterceptor {
 	return func(next connect.ServerFunc) connect.ServerFunc {
 		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
 			info, ok := connect.CallInfoForServerContext(ctx)
@@ -66,7 +66,7 @@ func AuthInterceptorWithVerifier(v Verifier) connect.ServerInterceptor {
 			if header == "" {
 				return connect.NewError(connect.CodeUnauthenticated, "missing Authorization header")
 			}
-			verified, err := v.Verify(ctx, header)
+			verified, err := verifier.Verify(ctx, header)
 			if err != nil {
 				return connect.NewError(connect.CodeUnauthenticated, "invalid api key")
 			}

@@ -14,19 +14,19 @@ import (
 func TestRendezvousReceiverFirst(t *testing.T) {
 	t.Parallel()
 	sched := workflow.NewScheduler(workflow.ExecutionInfo{WorkflowID: "rv"}, time.Unix(0, 0))
-	ch := workflow.NewChannel[int](0)
-	ch.SetWake(sched.Wake)
+	channel := workflow.NewChannel[int](0)
+	channel.SetWake(sched.Wake)
 	got := -1
 	sched.Spawn(func(ctx workflow.Context) {
 		workflow.Go(ctx, func(c workflow.Context) {
-			v, ok, err := ch.Receive(c)
+			v, ok, err := channel.Receive(c)
 			if err == nil && ok {
 				got = v
 			}
 		})
 		workflow.Yield(ctx)
 		workflow.Yield(ctx)
-		if err := ch.Send(ctx, 7); err != nil {
+		if err := channel.Send(ctx, 7); err != nil {
 			got = -2
 		}
 	})
@@ -45,21 +45,21 @@ func TestRendezvousReceiverFirst(t *testing.T) {
 func TestCloseDiscardsParkedSend(t *testing.T) {
 	t.Parallel()
 	sched := workflow.NewScheduler(workflow.ExecutionInfo{WorkflowID: "cls"}, time.Unix(0, 0))
-	ch := workflow.NewChannel[int](1)
-	ch.SetWake(sched.Wake)
+	channel := workflow.NewChannel[int](1)
+	channel.SetWake(sched.Wake)
 	sendErr := error(nil)
 	sched.Spawn(func(ctx workflow.Context) {
 		// Fill the buffer, then park on the second send.
-		if err := ch.Send(ctx, 1); err != nil {
+		if err := channel.Send(ctx, 1); err != nil {
 			sendErr = err
 			return
 		}
 		workflow.Go(ctx, func(c workflow.Context) {
-			sendErr = ch.Send(c, 2)
+			sendErr = channel.Send(c, 2)
 		})
 		workflow.Yield(ctx)
 		workflow.Yield(ctx)
-		ch.Close()
+		channel.Close()
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()

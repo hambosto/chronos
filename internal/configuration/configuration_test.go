@@ -105,14 +105,14 @@ func TestLoadInvalidValues(t *testing.T) {
 		{name: "page size", overrides: map[string]any{"history.max_page_size": 5000}, want: configuration.ErrHistoryPageSizeInvalid},
 		{name: "bad logging level", overrides: map[string]any{"logging.level": "bogus"}, want: configuration.ErrInvalidLoggingLevel},
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 			overrides := map[string]any{"persistence.dsn": "postgres://chronos@localhost:5432/chronos?sslmode=disable"}
-			maps.Copy(overrides, tc.overrides)
+			maps.Copy(overrides, testCase.overrides)
 			_, err := configuration.Load(configuration.Options{Overrides: overrides})
-			if !errors.Is(err, tc.want) {
-				t.Errorf("Load err = %v, want %v", err, tc.want)
+			if !errors.Is(err, testCase.want) {
+				t.Errorf("Load err = %v, want %v", err, testCase.want)
 			}
 		})
 	}
@@ -173,13 +173,13 @@ func TestValidate(t *testing.T) {
 		{name: "bad cluster increment", mut: func(c *configuration.Config) { c.Cluster.FailoverVersionIncrement = 0 }, want: configuration.ErrClusterInvalid},
 		{name: "bad prometheus framework", mut: func(c *configuration.Config) { c.Metrics.Prometheus.Framework = "bogus" }, want: configuration.ErrInvalidMetrics},
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 			cfg := base
-			tc.mut(&cfg)
-			if err := cfg.Validate(); !errors.Is(err, tc.want) {
-				t.Errorf("Validate err = %v, want %v", err, tc.want)
+			testCase.mut(&cfg)
+			if err := cfg.Validate(); !errors.Is(err, testCase.want) {
+				t.Errorf("Validate err = %v, want %v", err, testCase.want)
 			}
 		})
 	}

@@ -322,12 +322,12 @@ func (s *Scheduler) Dispatch(ctx context.Context, boundary bool) error {
 
 // Start launches one coroutine goroutine parked on its resume
 // channel until the dispatcher resumes it.
-func (s *Scheduler) Start(fn Coroutine) Parked {
-	id := s.nextID
+func (s *Scheduler) Start(coroutine Coroutine) Parked {
+	nextID := s.nextID
 	s.nextID++
-	sc := &Runner{
+	runner := &Runner{
 		sched:  s,
-		id:     id,
+		id:     nextID,
 		resume: make(chan struct{}),
 		done:   s.done,
 	}
@@ -335,26 +335,26 @@ func (s *Scheduler) Start(fn Coroutine) Parked {
 		defer func() {
 			if recovered := recover(); recovered != nil {
 				select {
-				case s.events <- Event{Kind: EventPanicked, ID: id, PanicValue: recovered}:
+				case s.events <- Event{Kind: EventPanicked, ID: nextID, PanicValue: recovered}:
 				case <-s.done:
 				}
 				return
 			}
 			select {
-			case s.events <- Event{Kind: EventFinished, ID: id}:
+			case s.events <- Event{Kind: EventFinished, ID: nextID}:
 			case <-s.done:
 			}
 		}()
 		// Initial park: the dispatcher resumes us before any user
 		// code runs, so exactly one coroutine is ever runnable.
 		select {
-		case <-sc.resume:
+		case <-runner.resume:
 		case <-s.done:
 			return
 		}
-		fn(sc)
+		coroutine(runner)
 	})
-	return Parked{id: id, resume: sc.resume, scope: sc}
+	return Parked{id: nextID, resume: runner.resume, scope: runner}
 }
 
 // TakeParked removes one parked coroutine by ID (dispatcher-only).

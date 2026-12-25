@@ -160,10 +160,10 @@ func TestSchedulerPrimitives(t *testing.T) {
 	sched := workflow.NewScheduler(workflow.ExecutionInfo{WorkflowID: "prim"}, time.Unix(0, 0))
 	channel := workflow.NewChannel[string](1)
 	channel.SetWake(sched.Wake)
-	wg := workflow.NewWaitGroup()
-	wg.SetWake(sched.Wake)
-	mu := workflow.NewMutex()
-	mu.SetWake(sched.Wake)
+	waitGroup := workflow.NewWaitGroup()
+	waitGroup.SetWake(sched.Wake)
+	mutex := workflow.NewMutex()
+	mutex.SetWake(sched.Wake)
 	future, settable := workflow.NewSettableFuture[int]()
 	future.SetWake(sched.Wake)
 	var results []string
@@ -173,17 +173,17 @@ func TestSchedulerPrimitives(t *testing.T) {
 				results = append(results, "send err")
 				return
 			}
-			wg.Done()
+			waitGroup.Done()
 			if err := settable.Set(42); err != nil {
 				results = append(results, "set err")
 			}
 		})
 		workflow.Go(ctx, func(c workflow.Context) {
-			if err := mu.Lock(c); err != nil {
+			if err := mutex.Lock(c); err != nil {
 				return
 			}
 			results = append(results, "locked")
-			mu.Unlock()
+			mutex.Unlock()
 		})
 		value, ok, err := channel.Receive(ctx)
 		if err != nil || !ok {
@@ -191,15 +191,15 @@ func TestSchedulerPrimitives(t *testing.T) {
 			return
 		}
 		results = append(results, value)
-		wg.Add(1)
+		waitGroup.Add(1)
 		workflow.Go(ctx, func(c workflow.Context) {
 			got, err := future.Get(c)
 			if err == nil {
 				results = append(results, fmt.Sprintf("future=%d", got))
 			}
-			wg.Done()
+			waitGroup.Done()
 		})
-		if err := wg.Wait(ctx); err != nil {
+		if err := waitGroup.Wait(ctx); err != nil {
 			results = append(results, "wait err")
 		}
 	})

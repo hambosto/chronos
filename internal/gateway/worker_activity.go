@@ -19,13 +19,13 @@ func (h WorkerHandler) PollActivityTasks(ctx context.Context, req *chronos.PollA
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
-	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
 	if err != nil {
 		return nil, AdminError(err)
 	}
 	timeout := time.Duration(req.GetTimeoutSeconds()) * time.Second
 	claimed, err := h.Worker.PollActivityTask(ctx, dispatch.PollRequest{
-		NamespaceID: ns.ID, Queue: req.GetQueue(),
+		NamespaceID: namespace.ID, Queue: req.GetQueue(),
 		Identity: req.GetWorkerIdentity(), Timeout: timeout,
 	})
 	if err != nil {
@@ -126,7 +126,7 @@ func (h WorkerHandler) CompleteActivityById(ctx context.Context, req *chronos.Co
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
-	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
 	if err != nil {
 		return nil, AdminError(err)
 	}
@@ -139,7 +139,7 @@ func (h WorkerHandler) CompleteActivityById(ctx context.Context, req *chronos.Co
 		runID = parsed
 	}
 	if err := h.Worker.CompleteActivityByID(ctx, execution.ActivityCompleteByIDRequest{
-		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(),
+		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(),
 		ActivityID: req.GetActivityId(), RunID: runID,
 		Result: req.GetResult().GetData(),
 	}); err != nil {
@@ -154,7 +154,7 @@ func (h WorkerHandler) FailActivityById(ctx context.Context, req *chronos.FailAc
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
-	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
 	if err != nil {
 		return nil, AdminError(err)
 	}
@@ -167,7 +167,7 @@ func (h WorkerHandler) FailActivityById(ctx context.Context, req *chronos.FailAc
 		runID = parsed
 	}
 	if err := h.Worker.FailActivityByID(ctx, execution.ActivityFailByIDRequest{
-		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(),
+		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(),
 		ActivityID: req.GetActivityId(), RunID: runID,
 		Failure: req.GetFailure().GetData(), FailureType: req.GetFailureType(),
 	}); err != nil {
@@ -196,7 +196,7 @@ func (h WorkerHandler) CancelActivityById(ctx context.Context, req *chronos.Canc
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
-	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
 	if err != nil {
 		return nil, AdminError(err)
 	}
@@ -209,7 +209,7 @@ func (h WorkerHandler) CancelActivityById(ctx context.Context, req *chronos.Canc
 		runID = parsed
 	}
 	if err := h.Worker.CancelActivityByID(ctx, execution.CancelActivityByIDRequest{
-		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(),
+		NamespaceID: namespace.ID, WorkflowID: req.GetWorkflowId(),
 		ActivityID: req.GetActivityId(), RunID: runID,
 		WaitForCancellation: req.GetWaitForCancellation(),
 	}); err != nil {

@@ -60,15 +60,15 @@ type ClaimedTask struct {
 // (unknown/closed/paused execution, already in-flight task, missing
 // scheduled event) are deleted and the loop continues in the same
 // transaction; an empty queue is ErrTaskNotAvailable.
-func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (ClaimedTask, error) {
+func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (ClaimedTask, error) {
 	if ctx == nil {
 		return ClaimedTask{}, persistence.ErrNilContext
 	}
 	var out ClaimedTask
-	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
 		for {
-			claimed, err := tx.ClaimWorkflowTask(ctx, persistence.ClaimRequest{
-				NamespaceID: in.NamespaceID, Queue: in.Queue, Limit: 1,
+			claimed, err := txn.ClaimWorkflowTask(ctx, persistence.ClaimRequest{
+				NamespaceID: req.NamespaceID, Queue: req.Queue, Limit: 1,
 			})
 			if err != nil {
 				if errors.Is(err, persistence.ErrNoRows) {
@@ -81,10 +81,10 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 				WorkflowID:  claimed.WorkflowID,
 				RunID:       claimed.RunID,
 			}
-			row, err := tx.LockExecution(ctx, key)
+			row, err := txn.LockExecution(ctx, key)
 			if err != nil {
 				if errors.Is(err, persistence.ErrNoRows) {
-					if err := tx.DeleteQueueTask(ctx, claimed.ID); err != nil {
+					if err := txn.DeleteQueueTask(ctx, claimed.ID); err != nil {
 						return fmt.Errorf("execution: drop stale task: %w", err)
 					}
 					continue
@@ -104,17 +104,17 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 				if err != nil {
 					return fmt.Errorf("execution: attempt overflow: %w", err)
 				}
-				now := tx.Now()
-				if err := tx.DeleteQueueTask(ctx, claimed.ID); err != nil {
+				now := txn.Now()
+				if err := txn.DeleteQueueTask(ctx, claimed.ID); err != nil {
 					return fmt.Errorf("execution: delete query task: %w", err)
 				}
-				if err := tx.RecordQueueEvent(ctx, QueueEvent{
-					NamespaceID: claimed.NamespaceID, Queue: in.Queue, Kind: KindWorkflow,
+				if err := txn.RecordQueueEvent(ctx, QueueEvent{
+					NamespaceID: claimed.NamespaceID, Queue: req.Queue, Kind: KindWorkflow,
 					Event: "dispatch", At: now,
 				}); err != nil {
 					return err
 				}
-				history, err := s.LoadHistory(ctx, tx, key)
+				history, err := s.LoadHistory(ctx, txn, key)
 				if err != nil {
 					return err
 				}
@@ -142,7 +142,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 			inFlight := mutable.WorkflowTask != nil
 			stale := row.State != StateRunning || row.Paused || inFlight
 			if !stale {
-				scheduled, err := tx.HistoryEvents(ctx, HistoryQuery{
+				scheduled, err := txn.HistoryEvents(ctx, HistoryQuery{
 					NamespaceID: claimed.NamespaceID, WorkflowID: claimed.WorkflowID,
 					RunID: claimed.RunID, FromEventID: claimed.ScheduledEventID, Limit: 1,
 				})
@@ -152,7 +152,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 				stale = len(scheduled) == 0 || scheduled[0].Type != "WorkflowTaskScheduled"
 			}
 			if stale {
-				if err := tx.DeleteQueueTask(ctx, claimed.ID); err != nil {
+				if err := txn.DeleteQueueTask(ctx, claimed.ID); err != nil {
 					return fmt.Errorf("execution: drop stale task: %w", err)
 				}
 				continue
@@ -161,7 +161,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 			if err != nil {
 				return fmt.Errorf("execution: attempt overflow: %w", err)
 			}
-			now := tx.Now()
+			now := txn.Now()
 			startedID := row.NextEventID
 			startedData, err := json.Marshal(map[string]any{
 				"scheduled_event_id": claimed.ScheduledEventID,
@@ -170,18 +170,18 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 			if err != nil {
 				return fmt.Errorf("execution: started data: %w", err)
 			}
-			if err := tx.AppendEvents(ctx, []persistence.Event{{
+			if err := txn.AppendEvents(ctx, []persistence.Event{{
 				NamespaceID: claimed.NamespaceID, WorkflowID: claimed.WorkflowID,
 				RunID: claimed.RunID, EventID: startedID, Type: EventWorkflowTaskStarted,
 				Timestamp: now, Data: startedData,
 			}}); err != nil {
 				return err
 			}
-			if err := tx.DeleteQueueTask(ctx, claimed.ID); err != nil {
+			if err := txn.DeleteQueueTask(ctx, claimed.ID); err != nil {
 				return fmt.Errorf("execution: delete claimed task: %w", err)
 			}
-			if err := tx.RecordQueueEvent(ctx, QueueEvent{
-				NamespaceID: claimed.NamespaceID, Queue: in.Queue, Kind: KindWorkflow,
+			if err := txn.RecordQueueEvent(ctx, QueueEvent{
+				NamespaceID: claimed.NamespaceID, Queue: req.Queue, Kind: KindWorkflow,
 				Event: "dispatch", At: now,
 			}); err != nil {
 				return err
@@ -206,19 +206,19 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, in ClaimRequest) (Claim
 				return err
 			}
 			row.MutableState = encoded
-			if err := tx.UpdateExecution(ctx, Write{
+			if err := txn.UpdateExecution(ctx, Write{
 				Row: row, ExpectedDBVersion: previousVersion,
 			}); err != nil {
 				return err
 			}
-			if err := s.SyncCatalog(ctx, tx, CatalogKey{
+			if err := s.SyncCatalog(ctx, txn, CatalogKey{
 				NamespaceID: claimed.NamespaceID, RunID: claimed.RunID,
 			}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 				return err
 			}
 			// Delivery snapshot: dense history through the started
 			// event, read in the same transaction (section 7.2).
-			history, err := s.LoadHistory(ctx, tx, key)
+			history, err := s.LoadHistory(ctx, txn, key)
 			if err != nil {
 				return err
 			}

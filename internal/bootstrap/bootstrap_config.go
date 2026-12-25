@@ -86,7 +86,7 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 	if err := observability.RegisterBuildInfo(registry); err != nil {
 		return nil, fmt.Errorf("bootstrap: metrics: %w", err)
 	}
-	p, err := pool.Open(ctx, pool.Options{
+	pool, err := pool.Open(ctx, pool.Options{
 		DSN: cfg.Persistence.DSN, MaxConns: cfg.Persistence.MaxConns,
 		MinConns:        cfg.Persistence.MinConns,
 		MaxConnLifetime: cfg.Persistence.MaxConnLifetime,
@@ -96,8 +96,8 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrDatabaseUnavailable, err)
 	}
-	if _, _, err := p.Migrate(ctx); err != nil {
-		_ = p.Close() //nolint:errcheck // best-effort cleanup on the migrate failure path
+	if _, _, err := pool.Migrate(ctx); err != nil {
+		_ = pool.Close() //nolint:errcheck // best-effort cleanup on the migrate failure path
 		return nil, fmt.Errorf("bootstrap: migrate: %w", err)
 	}
 	ginModeOnce.Do(func() { gin.SetMode(gin.ReleaseMode) })
@@ -110,26 +110,26 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 	rest.GET("/metrics", func(c *gin.Context) {
 		metricsHandler.ServeHTTP(c.Writer, c.Request)
 	})
-	bundle := repository.New(p.PGX())
+	bundle := repository.New(pool.PGX())
 	authService := authentication.New(AuthenticationTransactor{Bundle: bundle})
 	// Seed the bootstrap admin key on first start (section 8): when no
 	// keys exist, mint one admin key scoped to every namespace. The
 	// plaintext comes from CHRONOS_BOOTSTRAP_ADMIN_KEY when set,
 	// otherwise it is minted and printed once to stderr.
 	if err := SeedBootstrapAdminKey(ctx, authService); err != nil {
-		_ = p.Close() //nolint:errcheck // cleanup on seed failure
+		_ = pool.Close() //nolint:errcheck // cleanup on seed failure
 		return nil, fmt.Errorf("bootstrap: admin key: %w", err)
 	}
 	adminService := administration.New(AdministrationTransactor{Bundle: bundle})
 	engineService := execution.New(ExecutionTransactor{Bundle: bundle})
 	var wakeup dispatch.Wakeup
-	if w := p.Wakeup(); w != nil {
+	if w := pool.Wakeup(); w != nil {
 		wakeup = w
 	}
 	dispatcherService := dispatch.New(engineService, engineService, wakeup)
-	s := &Server{
+	srv := &Server{
 		logger:     logger,
-		pool:       p,
+		pool:       pool,
 		bundle:     bundle,
 		admin:      adminService,
 		auth:       authService,
@@ -150,16 +150,16 @@ func NewServer(ctx context.Context, cfg configuration.Config) (*Server, error) {
 		WorkerHandler:    gateway.WorkerHandler{Worker: WorkerAdapter{Dispatcher: dispatcherService, Engine: engineService}, Admin: adminService},
 		NamespaceHandler: gateway.NamespaceHandler{Admin: adminService},
 		AdminHandler:     gateway.AdminHandler{Auth: authService},
-		Ready:            s.Ready,
+		Ready:            srv.Ready,
 		Rest:             rest,
 	})
 	if err != nil {
-		_ = p.Close() //nolint:errcheck // cleanup on gateway construction failure
+		_ = pool.Close() //nolint:errcheck // cleanup on gateway construction failure
 		return nil, fmt.Errorf("bootstrap: http server: %w", err)
 	}
-	s.http = httpServer
-	s.ready.Store(true)
-	return s, nil
+	srv.http = httpServer
+	srv.ready.Store(true)
+	return srv, nil
 }
 
 // NewLoadedServer loads the process configuration (flags >

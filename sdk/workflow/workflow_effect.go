@@ -29,7 +29,7 @@ type RecordedMarker struct {
 // (section 7.3): on replay the recorded value is fed back
 // and fn does NOT re-run. A marker recorded on an earlier
 // task is matched positionally by (name, sequence).
-func Recorded[T any](ctx Context, name string, fn func() (T, error)) (T, error) {
+func Recorded[T any](ctx Context, name string, produce func() (T, error)) (T, error) {
 	var zero T
 	scope, ok := ctx.(*SchedulerScope)
 	if !ok || scope.sched == nil {
@@ -47,7 +47,7 @@ func Recorded[T any](ctx Context, name string, fn func() (T, error)) (T, error) 
 		}
 		return value, nil
 	}
-	value, err := fn()
+	value, err := produce()
 	attrs := map[string]any{"marker_name": key}
 	if err != nil {
 		failureBytes, merr := json.Marshal(map[string]any{"message": err.Error()}, json.Deterministic(true))
@@ -79,7 +79,7 @@ func Recorded[T any](ctx Context, name string, fn func() (T, error)) (T, error) 
 // replay feeds the recorded value when unchanged; a value
 // different from the last recorded one re-executes and
 // records a fresh marker.
-func RecordedRefreshable[T any](ctx Context, name string, fn func() (T, error)) (T, error) {
+func RecordedRefreshable[T any](ctx Context, name string, produce func() (T, error)) (T, error) {
 	var zero T
 	scope, ok := ctx.(*SchedulerScope)
 	if !ok || scope.sched == nil {
@@ -94,7 +94,7 @@ func RecordedRefreshable[T any](ctx Context, name string, fn func() (T, error)) 
 		var recordedValue T
 		if len(rec.Failure) == 0 || string(rec.Failure) == "null" {
 			if err := json.Unmarshal(rec.Details, &recordedValue); err == nil {
-				fresh, ferr := fn()
+				fresh, ferr := produce()
 				if ferr == nil {
 					freshBytes, merr := json.Marshal(fresh, json.Deterministic(true))
 					if merr != nil {
@@ -129,7 +129,7 @@ func RecordedRefreshable[T any](ctx Context, name string, fn func() (T, error)) 
 			}
 		}
 	}
-	value, err := fn()
+	value, err := produce()
 	attrs := map[string]any{"marker_name": key}
 	if err != nil {
 		failureBytes, merr := json.Marshal(map[string]any{"message": err.Error()}, json.Deterministic(true))

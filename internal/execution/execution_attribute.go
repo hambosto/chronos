@@ -134,7 +134,7 @@ func (s *Service) ValidateIndexedUpsert(ctx context.Context, tx Tx, namespaceID 
 // family (the validated per-command maps' non-emptiness).
 func (s *Service) SyncCatalogAttributes(
 	ctx context.Context,
-	tx Tx,
+	txn Tx,
 	namespaceID uuid.UUID,
 	runID uuid.UUID,
 	mutable *MutableState,
@@ -144,7 +144,7 @@ func (s *Service) SyncCatalogAttributes(
 		return nil
 	}
 	key := CatalogKey{NamespaceID: namespaceID, RunID: runID}
-	catalog, err := tx.LockCatalog(ctx, key)
+	catalog, err := txn.LockCatalog(ctx, key)
 	if err != nil {
 		if errors.Is(err, persistence.ErrNoRows) {
 			return nil
@@ -165,7 +165,7 @@ func (s *Service) SyncCatalogAttributes(
 		}
 		catalog.IndexedAttributes = encoded
 	}
-	if err := tx.UpdateCatalog(ctx, catalog); err != nil {
+	if err := txn.UpdateCatalog(ctx, catalog); err != nil {
 		return fmt.Errorf("execution: catalog upsert update: %w", err)
 	}
 	return nil

@@ -26,13 +26,13 @@ type BufferRequest struct {
 // (section 7.2.5; DECISIONS section 65). Completion flushes the
 // buffer in arrival order after WorkflowTaskCompleted. With no
 // outstanding task there is nothing to buffer into.
-func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, in BufferRequest) error {
+func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, req BufferRequest) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, err := tx.LockExecution(ctx, Key{
-			NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
+	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+		row, err := txn.LockExecution(ctx, Key{
+			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
 		})
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
@@ -50,11 +50,11 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, in BufferRequest)
 		// Validate the payload is JSON (buffering must not store
 		// corrupt data that completion would later flush).
 		var compacted jsontext.Value
-		if err := json.Unmarshal(in.Data, &compacted); err != nil {
+		if err := json.Unmarshal(req.Data, &compacted); err != nil {
 			return fmt.Errorf("execution: buffer data: %w", err)
 		}
 		mutable.BufferedEvents = append(mutable.BufferedEvents, BufferedEvent{
-			Type: in.EventType, Data: compacted,
+			Type: req.EventType, Data: compacted,
 		})
 		// The in-flight record's db_version must track the CAS
 		// version or the outstanding token goes stale on the
@@ -69,7 +69,7 @@ func (s *Service) BufferWorkflowTaskEvent(ctx context.Context, in BufferRequest)
 			return err
 		}
 		row.MutableState = encoded
-		return tx.UpdateExecution(ctx, Write{
+		return txn.UpdateExecution(ctx, Write{
 			Row: row, ExpectedDBVersion: previousVersion,
 		})
 	})

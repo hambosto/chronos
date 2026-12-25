@@ -9,13 +9,13 @@ import (
 )
 
 // InsertRow inserts one queue task from the core domain value.
-func (r Repository) InsertRow(ctx context.Context, in execution.QueueTask) error {
+func (r Repository) InsertRow(ctx context.Context, req execution.QueueTask) error {
 	if err := r.q.InsertQueueTask(ctx, query.InsertQueueTaskParams{
-		NamespaceID: in.NamespaceID, Queue: in.Queue, Kind: in.Kind,
-		WorkflowID: in.WorkflowID, RunID: in.RunID, ScheduledEventID: in.ScheduledEventID,
-		Attempt: in.Attempt, Priority: in.Priority, FairnessKey: in.FairnessKey,
-		FairnessWeight: in.FairnessWeight, Vtime: in.Vtime, ConcurrencyKey: in.ConcurrencyKey,
-		Build: in.Build, VisibleAt: in.VisibleAt, ExpiresAt: in.ExpiresAt,
+		NamespaceID: req.NamespaceID, Queue: req.Queue, Kind: req.Kind,
+		WorkflowID: req.WorkflowID, RunID: req.RunID, ScheduledEventID: req.ScheduledEventID,
+		Attempt: req.Attempt, Priority: req.Priority, FairnessKey: req.FairnessKey,
+		FairnessWeight: req.FairnessWeight, Vtime: req.Vtime, ConcurrencyKey: req.ConcurrencyKey,
+		Build: req.Build, VisibleAt: req.VisibleAt, ExpiresAt: req.ExpiresAt,
 	}); err != nil {
 		return fmt.Errorf("queue: insert task: %w", err)
 	}

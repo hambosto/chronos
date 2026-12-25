@@ -63,16 +63,16 @@ func TestCancelActivityValidation(t *testing.T) {
 			wantErr: true,
 		},
 	}
-	for _, tc := range cases {
-		err := tc.run()
-		if !tc.wantErr {
+	for _, testCase := range cases {
+		err := testCase.run()
+		if !testCase.wantErr {
 			if err != nil {
-				t.Errorf("%s: unexpected error: %v", tc.name, err)
+				t.Errorf("%s: unexpected error: %v", testCase.name, err)
 			}
 			continue
 		}
 		if !errors.Is(err, execution.ErrInvalidCommand) {
-			t.Errorf("%s: err = %v, want ErrInvalidCommand", tc.name, err)
+			t.Errorf("%s: err = %v, want ErrInvalidCommand", testCase.name, err)
 		}
 	}
 }

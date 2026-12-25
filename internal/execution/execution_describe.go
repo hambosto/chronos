@@ -45,28 +45,28 @@ type QueueDescription struct {
 // now(), DECISIONS section 65), backlog count and oldest-task age,
 // and 30-second window rates. Rates exclude eager-dispatched
 // tasks by construction (no eager path exists in Tier 1).
-func (s *Service) DescribeTaskQueue(ctx context.Context, in DescribeQueueRequest) (QueueDescription, error) {
+func (s *Service) DescribeTaskQueue(ctx context.Context, req DescribeQueueRequest) (QueueDescription, error) {
 	if ctx == nil {
 		return QueueDescription{}, persistence.ErrNilContext
 	}
 	var out QueueDescription
-	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		now := tx.Now()
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+		now := txn.Now()
 		key := QueueStatsKey{
-			NamespaceID: in.NamespaceID, Queue: in.Queue, Kind: in.Kind, At: now,
+			NamespaceID: req.NamespaceID, Queue: req.Queue, Kind: req.Kind, At: now,
 		}
-		pollers, err := tx.ListPollers(ctx, PollerKey{
-			NamespaceID: in.NamespaceID, Queue: in.Queue, Kind: in.Kind,
+		pollers, err := txn.ListPollers(ctx, PollerKey{
+			NamespaceID: req.NamespaceID, Queue: req.Queue, Kind: req.Kind,
 			Identity: "", At: now,
 		})
 		if err != nil {
 			return fmt.Errorf("execution: list pollers: %w", err)
 		}
-		count, oldest, err := tx.BacklogStats(ctx, key)
+		count, oldest, err := txn.BacklogStats(ctx, key)
 		if err != nil {
 			return fmt.Errorf("execution: backlog: %w", err)
 		}
-		rates, err := tx.RateCounts(ctx, key)
+		rates, err := txn.RateCounts(ctx, key)
 		if err != nil {
 			return fmt.Errorf("execution: rates: %w", err)
 		}
@@ -90,8 +90,8 @@ func (s *Service) DescribeTaskQueue(ctx context.Context, in DescribeQueueRequest
 			return fmt.Errorf("execution: dispatch rate: %w", err)
 		}
 		out = QueueDescription{
-			Queue:                in.Queue,
-			Kind:                 in.Kind,
+			Queue:                req.Queue,
+			Kind:                 req.Kind,
 			Pollers:              infos,
 			BacklogCount:         count,
 			OldestTaskAgeSeconds: ageSeconds,
@@ -111,12 +111,12 @@ func (s *Service) DescribeTaskQueue(ctx context.Context, in DescribeQueueRequest
 // its own transaction (Q02). Poll records before waiting and
 // after claiming, so describe's last-poll/last-access are fresh
 // regardless of delivery.
-func (s *Service) RecordPoller(ctx context.Context, in PollerKey) error {
+func (s *Service) RecordPoller(ctx context.Context, req PollerKey) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
 	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		in.At = tx.Now()
-		return tx.RecordPoller(ctx, in)
+		req.At = tx.Now()
+		return tx.RecordPoller(ctx, req)
 	})
 }

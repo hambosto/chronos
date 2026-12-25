@@ -30,58 +30,58 @@ type ActivityFailRequest struct {
 // CompleteActivity records ActivityCompleted for the token's
 // attempt and delivers it (buffered behind an outstanding
 // workflow task, or appended with a fresh workflow task).
-func (s *Service) CompleteActivity(ctx context.Context, in ActivityCompleteRequest) error {
+func (s *Service) CompleteActivity(ctx context.Context, req ActivityCompleteRequest) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	decoded, err := DecodeActivityTaskToken(in.Token)
+	decoded, err := DecodeActivityTaskToken(req.Token)
 	if err != nil {
 		return err
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, act, mutable, key, err := s.LockedActivity(ctx, tx, decoded)
+	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+		row, act, mutable, key, err := s.LockedActivity(ctx, txn, decoded)
 		if err != nil {
 			return err
 		}
-		result := in.Result
+		result := req.Result
 		if len(result) == 0 {
 			result = []byte("null")
 		}
-		return s.AppendActivityTerminal(ctx, tx, row, mutable, act, key, EventActivityCompleted, jsontext.Value(result), "", "")
+		return s.AppendActivityTerminal(ctx, txn, row, mutable, act, key, EventActivityCompleted, jsontext.Value(result), "", "")
 	})
 }
 
 // FailActivity resolves one activity failure through the
 // retry policy (A01): retryable failures requeue silently,
 // terminal failures append the final event.
-func (s *Service) FailActivity(ctx context.Context, in ActivityFailRequest) error {
+func (s *Service) FailActivity(ctx context.Context, req ActivityFailRequest) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	decoded, err := DecodeActivityTaskToken(in.Token)
+	decoded, err := DecodeActivityTaskToken(req.Token)
 	if err != nil {
 		return err
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, act, mutable, key, err := s.LockedActivity(ctx, tx, decoded)
+	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+		row, act, mutable, key, err := s.LockedActivity(ctx, txn, decoded)
 		if err != nil {
 			return err
 		}
-		failureType := in.FailureType
-		if failureType == "" && len(in.Failure) > 0 {
+		failureType := req.FailureType
+		if failureType == "" && len(req.Failure) > 0 {
 			var attrs struct {
 				Type string `json:"type"`
 			}
-			if jsonErr := json.Unmarshal(in.Failure, &attrs); jsonErr == nil {
+			if jsonErr := json.Unmarshal(req.Failure, &attrs); jsonErr == nil {
 				failureType = attrs.Type
 			}
 		}
 		failureType = cmp.Or(failureType, "ApplicationError")
-		failure := in.Failure
+		failure := req.Failure
 		if len(failure) == 0 {
 			failure = []byte("null")
 		}
-		_, resolveErr := s.ResolveActivityFailure(ctx, tx, row, mutable, act, key, jsontext.Value(failure), failureType, "")
+		_, resolveErr := s.ResolveActivityFailure(ctx, txn, row, mutable, act, key, jsontext.Value(failure), failureType, "")
 		return resolveErr
 	})
 }
@@ -126,7 +126,7 @@ func (s *Service) LockedActivity(ctx context.Context, tx Tx, decoded ActivityTas
 // caller holds the execution lock and validated the outcome.
 func (s *Service) AppendActivityTerminal(
 	ctx context.Context,
-	tx Tx,
+	txn Tx,
 	row Execution,
 	mutable MutableState,
 	act *ActivityState,
@@ -136,7 +136,7 @@ func (s *Service) AppendActivityTerminal(
 	failureType string,
 	retryState string,
 ) error {
-	now := tx.Now()
+	now := txn.Now()
 	nextID := row.NextEventID
 	var events []persistence.Event
 	if act.HasRetryPolicy() && act.StartedEventID == 0 {
@@ -166,12 +166,12 @@ func (s *Service) AppendActivityTerminal(
 	})
 	nextID++
 	delete(mutable.Activities, key)
-	if err := tx.DeleteActivityQueueTaskByScheduled(ctx, Key{
+	if err := txn.DeleteActivityQueueTaskByScheduled(ctx, Key{
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 	}, act.ScheduledEventID); err != nil {
 		return fmt.Errorf("execution: delete activity queue row: %w", err)
 	}
-	if err := tx.DeleteActivityTimers(ctx, Key{
+	if err := txn.DeleteActivityTimers(ctx, Key{
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 	}, act.ScheduledEventID); err != nil {
 		return fmt.Errorf("execution: delete activity timers: %w", err)
@@ -190,9 +190,9 @@ func (s *Service) AppendActivityTerminal(
 			return err
 		}
 		row.MutableState = encoded
-		return tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion})
+		return txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion})
 	}
-	if err := tx.AppendEvents(ctx, events); err != nil {
+	if err := txn.AppendEvents(ctx, events); err != nil {
 		return err
 	}
 	for _, event := range events {
@@ -201,7 +201,7 @@ func (s *Service) AppendActivityTerminal(
 		row.HistoryBytes += int64(len(event.Data))
 	}
 	workflowScheduledID := nextID
-	if err := tx.AppendEvents(ctx, []persistence.Event{{
+	if err := txn.AppendEvents(ctx, []persistence.Event{{
 		NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 		EventID: workflowScheduledID, Type: EventWorkflowTaskScheduled,
 		Timestamp: now, Data: []byte("{}"),
@@ -212,7 +212,7 @@ func (s *Service) AppendActivityTerminal(
 	row.HistoryLength++
 	row.HistoryBytes += 2
 	nextID++
-	if err := tx.InsertQueueTask(ctx, QueueTask{
+	if err := txn.InsertQueueTask(ctx, QueueTask{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: workflowScheduledID, Attempt: 1,
@@ -220,7 +220,7 @@ func (s *Service) AppendActivityTerminal(
 	}); err != nil {
 		return err
 	}
-	if err := tx.RecordQueueEvent(ctx, QueueEvent{
+	if err := txn.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		Event: "add", At: now,
 	}); err != nil {
@@ -232,13 +232,13 @@ func (s *Service) AppendActivityTerminal(
 	}
 	row.NextEventID = nextID
 	row.MutableState = encoded
-	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
+	if err := txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
 		return err
 	}
-	if err := s.SyncCatalog(ctx, tx, CatalogKey{
+	if err := s.SyncCatalog(ctx, txn, CatalogKey{
 		NamespaceID: row.NamespaceID, RunID: row.RunID,
 	}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 		return err
 	}
-	return tx.NotifyTasks(ctx, row.TaskQueue)
+	return txn.NotifyTasks(ctx, row.TaskQueue)
 }

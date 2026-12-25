@@ -23,7 +23,7 @@ import (
 // activity queues to notify. The caller holds the execution lock
 // and validated the batch (ValidateCommands); queue/timer rows
 // insert in the same transaction.
-func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutable *MutableState, commands []Command, validated ValidatedCommands, batch []persistence.Event, nextID, historyLen, historyBytes int64, now time.Time, completedEventID int64) ([]persistence.Event, int64, int64, int64, map[string]bool, error) {
+func (s *Service) ApplyCommands(ctx context.Context, txn Tx, row Execution, mutable *MutableState, commands []Command, validated ValidatedCommands, batch []persistence.Event, nextID, historyLen, historyBytes int64, now time.Time, completedEventID int64) ([]persistence.Event, int64, int64, int64, map[string]bool, error) {
 	notifyQueues := map[string]bool{}
 	for index, command := range commands {
 		switch command.Kind {
@@ -64,7 +64,7 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 			nextID++
 			historyLen++
 			historyBytes += int64(len(data))
-			if err := tx.InsertQueueTask(ctx, QueueTask{
+			if err := txn.InsertQueueTask(ctx, QueueTask{
 				NamespaceID: row.NamespaceID, Queue: attrs.TaskQueue, Kind: KindActivity,
 				WorkflowID: row.WorkflowID, RunID: row.RunID,
 				ScheduledEventID: scheduledID, Attempt: 1,
@@ -72,7 +72,7 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 			}); err != nil {
 				return nil, 0, 0, 0, nil, err
 			}
-			if err := tx.RecordQueueEvent(ctx, QueueEvent{
+			if err := txn.RecordQueueEvent(ctx, QueueEvent{
 				NamespaceID: row.NamespaceID, Queue: attrs.TaskQueue, Kind: KindActivity,
 				Event: "add", At: now,
 			}); err != nil {
@@ -93,7 +93,7 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 			}
 			mutable.Activities[attrs.ActivityID] = scheduledState
 			if attrs.ScheduleToStartNs > 0 {
-				if err := tx.InsertTimer(ctx, Timer{
+				if err := txn.InsertTimer(ctx, Timer{
 					NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 					Kind:    TimerActivityScheduleToStart,
 					FireAt:  now.Add(time.Duration(attrs.ScheduleToStartNs)),
@@ -104,7 +104,7 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 				}
 			}
 			if attrs.ScheduleToCloseNs > 0 {
-				if err := tx.InsertTimer(ctx, Timer{
+				if err := txn.InsertTimer(ctx, Timer{
 					NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 					Kind:    TimerActivityScheduleToClose,
 					FireAt:  now.Add(time.Duration(attrs.ScheduleToCloseNs)),
@@ -173,7 +173,7 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 				WorkflowTaskCompletedID: completedEventID, StartToFireNs: attrs.StartToFireNs,
 			}
 			mutable.Timers[attrs.TimerID] = startedState
-			if err := tx.InsertTimer(ctx, Timer{
+			if err := txn.InsertTimer(ctx, Timer{
 				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 				Kind:    TimerUser,
 				FireAt:  now.Add(time.Duration(attrs.StartToFireNs)),
@@ -201,7 +201,7 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 			nextID++
 			historyLen++
 			historyBytes += int64(len(data))
-			if err := tx.DeleteTimerByScheduledKind(ctx, Key{
+			if err := txn.DeleteTimerByScheduledKind(ctx, Key{
 				NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 			}, target.ScheduledEventID, TimerUser); err != nil {
 				return nil, 0, 0, 0, nil, err

@@ -49,16 +49,16 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 		break
 	}
 	wfType = cmp.Or(wfType, task.WorkflowID)
-	fn, ok := w.WorkflowFuncFor(wfType)
-	if !ok {
+	workflowFunc, found := w.WorkflowFuncFor(wfType)
+	if !found {
 		// Alternate lookup by workflow ID (clients start with
 		// WorkflowType equal to the function name in M2.4 tests).
 		if alt, altOK := w.WorkflowFuncFor(task.WorkflowID); altOK {
-			fn = alt
-			ok = true
+			workflowFunc = alt
+			found = true
 		}
 	}
-	if !ok {
+	if !found {
 		failErr := w.client.FailWorkflowTask(ctx, task.Token, "WorkerUnhandledFailure")
 		if failErr != nil {
 			return fmt.Errorf("worker: %w: fail unregistered task: %w", ErrWorkflowNotRegistered, failErr)
@@ -107,11 +107,11 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 	var runErr error
 	completed := false
 	sched.Spawn(func(wctx workflow.Context) {
-		result, runErr = fn(wctx, decodedInput)
+		result, runErr = workflowFunc(wctx, decodedInput)
 		completed = !sched.BoundaryReached()
 	})
 	if err := sched.RunToBoundary(ctx); err != nil {
-		if panicErr, ok := errors.AsType[*coroutine.PanicError](err); ok {
+		if panicErr, found := errors.AsType[*coroutine.PanicError](err); found {
 			// A coroutine panic fails the workflow task (section
 			// 7.2.6): the task fails with WorkerUnhandledFailure
 			// and reschedules for a fixed deploy; the workflow
@@ -150,7 +150,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 			if err != nil {
 				return fmt.Errorf("worker: encode stack trace: %w", err)
 			}
-		} else if handler, ok := sched.QueryHandlerFor(task.QueryType); !ok {
+		} else if handler, found := sched.QueryHandlerFor(task.QueryType); !found {
 			handlerErr = fmt.Errorf("%w for %q", ErrQueryHandlerNotRegistered, task.QueryType)
 		} else if result, herr := w.RunQueryHandler(handler, task.QueryInput.Data); herr != nil {
 			handlerErr = herr
@@ -203,8 +203,8 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 	// validator rejection completes the batch as rejected
 	// with no history event server-side.
 	for _, delivery := range task.Updates {
-		entry, ok := sched.UpdateHandlerFor(delivery.Name)
-		if !ok {
+		entry, found := sched.UpdateHandlerFor(delivery.Name)
+		if !found {
 			failure, ferr := w.UpdateFailurePayload(fmt.Errorf("%w for %q", ErrUpdateHandlerNotRegistered, delivery.Name))
 			if ferr != nil {
 				return ferr

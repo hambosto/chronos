@@ -39,14 +39,14 @@ func (r Repository) ClaimDue(ctx context.Context, now time.Time) (execution.Time
 // pending): the processor sleeps on database time, never the
 // app wall clock (section 18.6).
 func (r Repository) NextWait(ctx context.Context) (time.Duration, error) {
-	ms, err := r.q.NextTimerWaitMs(ctx)
+	waitMs, err := r.q.NextTimerWaitMs(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("queue: next timer wait: %w", err)
 	}
-	if ms < 0 {
+	if waitMs < 0 {
 		return 0, nil
 	}
-	return time.Duration(ms) * time.Millisecond, nil
+	return time.Duration(waitMs) * time.Millisecond, nil
 }
 
 // DeleteTimerForScheduledKind deletes pending timers of one

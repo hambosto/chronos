@@ -19,7 +19,7 @@ import (
 // already done by the caller; the whole transaction completes
 // here — events append, mutable state folds, catalog syncs and
 // pollers notify.
-func (s *Service) ApplyUnhandledClosing(ctx context.Context, tx Tx, row Execution, mutable *MutableState, decoded WorkflowTaskToken, state WorkflowTaskState, now time.Time) error {
+func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn Tx, row Execution, mutable *MutableState, decoded WorkflowTaskToken, state WorkflowTaskState, now time.Time) error {
 	failedData, err := json.Marshal(map[string]any{
 		"scheduled_event_id": decoded.ScheduledEventID,
 		"started_event_id":   state.StartedEventID,
@@ -76,7 +76,7 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, tx Tx, row Executio
 	nextID++
 	historyLen++
 	historyBytes += 2
-	if err := tx.InsertQueueTask(ctx, QueueTask{
+	if err := txn.InsertQueueTask(ctx, QueueTask{
 		NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
 		ScheduledEventID: scheduledID, Attempt: state.Attempt + 1,
@@ -84,13 +84,13 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, tx Tx, row Executio
 	}); err != nil {
 		return err
 	}
-	if err := tx.RecordQueueEvent(ctx, QueueEvent{
+	if err := txn.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		Event: "add", At: now,
 	}); err != nil {
 		return err
 	}
-	if err := tx.AppendEvents(ctx, batch); err != nil {
+	if err := txn.AppendEvents(ctx, batch); err != nil {
 		return err
 	}
 	previousVersion := row.DBVersion
@@ -111,17 +111,17 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, tx Tx, row Executio
 		return err
 	}
 	row.MutableState = encoded
-	if err := tx.UpdateExecution(ctx, Write{
+	if err := txn.UpdateExecution(ctx, Write{
 		Row: row, ExpectedDBVersion: previousVersion,
 	}); err != nil {
 		return err
 	}
-	if err := s.SyncCatalog(ctx, tx, CatalogKey{
+	if err := s.SyncCatalog(ctx, txn, CatalogKey{
 		NamespaceID: decoded.NamespaceID, RunID: decoded.RunID,
 	}, historyLen, historyBytes, "", nil); err != nil {
 		return err
 	}
-	return tx.NotifyTasks(ctx, row.TaskQueue)
+	return txn.NotifyTasks(ctx, row.TaskQueue)
 }
 
 // ScheduleNextTask appends the next WorkflowTaskScheduled and
@@ -134,7 +134,7 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, tx Tx, row Executio
 // timer blocks the workflow on its future unless a cancel in
 // this batch must be delivered (section 7.5). Called inside the
 // caller's transaction after commands apply.
-func (s *Service) ScheduleNextTask(ctx context.Context, tx Tx, row Execution, mutable *MutableState, decoded WorkflowTaskToken, state WorkflowTaskState, validated ValidatedCommands, flushedCount, commandCount int, now time.Time, batch []persistence.Event, nextID, historyLen, historyBytes int64) ([]persistence.Event, int64, int64, int64, error) {
+func (s *Service) ScheduleNextTask(ctx context.Context, txn Tx, row Execution, mutable *MutableState, decoded WorkflowTaskToken, state WorkflowTaskState, validated ValidatedCommands, flushedCount, commandCount int, now time.Time, batch []persistence.Event, nextID, historyLen, historyBytes int64) ([]persistence.Event, int64, int64, int64, error) {
 	terminal := validated.Terminal
 	scheduledAny := len(validated.Schedules) > 0
 	startedTimer := len(validated.Timers) > 0
@@ -170,7 +170,7 @@ func (s *Service) ScheduleNextTask(ctx context.Context, tx Tx, row Execution, mu
 	nextID++
 	historyLen++
 	historyBytes += 2
-	if err := tx.InsertQueueTask(ctx, QueueTask{
+	if err := txn.InsertQueueTask(ctx, QueueTask{
 		NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
 		ScheduledEventID: scheduledID, Attempt: attempt,
@@ -178,7 +178,7 @@ func (s *Service) ScheduleNextTask(ctx context.Context, tx Tx, row Execution, mu
 	}); err != nil {
 		return nil, 0, 0, 0, err
 	}
-	if err := tx.RecordQueueEvent(ctx, QueueEvent{
+	if err := txn.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		Event: "add", At: now,
 	}); err != nil {
@@ -196,22 +196,22 @@ func (s *Service) ScheduleNextTask(ctx context.Context, tx Tx, row Execution, mu
 // resolve not-found. Called inside the caller's transaction
 // after the execution row is written; wakes fire after commit
 // (DECISIONS section 74).
-func (s *Service) ResolveAfterComplete(ctx context.Context, tx Tx, _ Execution, mutable *MutableState, decoded WorkflowTaskToken, closeStatus string, wakeIDs *[]string, wakeOutcomes *[]UpdateOutcome) error {
+func (s *Service) ResolveAfterComplete(ctx context.Context, txn Tx, _ Execution, mutable *MutableState, decoded WorkflowTaskToken, closeStatus string, wakeIDs *[]string, wakeOutcomes *[]UpdateOutcome) error {
 	key := Key{
 		NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
 		RunID: decoded.RunID,
 	}
-	if err := tx.DeleteQueueTasksForRun(ctx, key); err != nil {
+	if err := txn.DeleteQueueTasksForRun(ctx, key); err != nil {
 		return err
 	}
-	current, err := tx.LockCurrent(ctx, CurrentKey{
+	current, err := txn.LockCurrent(ctx, CurrentKey{
 		NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
 	})
 	if err != nil && !errors.Is(err, persistence.ErrNoRows) {
 		return fmt.Errorf("execution: lock current: %w", err)
 	}
 	if err == nil && current.RunID == decoded.RunID {
-		if err := tx.UpsertCurrent(ctx, Current{
+		if err := txn.UpsertCurrent(ctx, Current{
 			NamespaceID: decoded.NamespaceID, WorkflowID: decoded.WorkflowID,
 			RunID: decoded.RunID, State: StateClosed, Status: closeStatus,
 		}); err != nil {

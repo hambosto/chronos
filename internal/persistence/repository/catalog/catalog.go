@@ -42,22 +42,22 @@ func (r Repository) Lock(ctx context.Context, in execution.CatalogKey) (query.Ca
 
 // InsertRow inserts one catalog row from the core domain value
 // (same transaction as execution/history/tasks, X07).
-func (r Repository) InsertRow(ctx context.Context, in execution.Catalog) error {
+func (r Repository) InsertRow(ctx context.Context, req execution.Catalog) error {
 	if err := r.q.InsertCatalog(ctx, query.InsertCatalogParams{
-		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
-		Kind: in.Kind, WorkflowType: in.WorkflowType, ActivityID: in.ActivityID,
-		ActivityType: in.ActivityType, Status: in.Status, TaskQueue: in.TaskQueue,
-		Paused: in.Paused, ExecutionTime: in.ExecutionTime, StartTime: in.StartTime,
-		CloseTime: in.CloseTime, HistoryLength: in.HistoryLength,
-		HistorySizeBytes: in.HistorySizeBytes, StateTransitionCount: in.StateTransitionCount,
-		ParentWorkflowID: in.ParentWorkflowID, ParentRunID: in.ParentRunID,
-		RootWorkflowID: in.RootWorkflowID, RootRunID: in.RootRunID,
-		Annotations: in.Annotations, IndexedAttributes: in.IndexedAttributes,
-		Principal: in.Principal, ReleaseName: in.ReleaseName, Build: in.Build,
-		UsedBuilds: in.UsedBuilds, VersioningBehavior: in.VersioningBehavior,
-		BatchNamespace: in.BatchNamespace, BatchUser: in.BatchUser,
-		ExternalPayloadCount:     in.ExternalPayloadCount,
-		ExternalPayloadSizeBytes: in.ExternalPayloadSize,
+		NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
+		Kind: req.Kind, WorkflowType: req.WorkflowType, ActivityID: req.ActivityID,
+		ActivityType: req.ActivityType, Status: req.Status, TaskQueue: req.TaskQueue,
+		Paused: req.Paused, ExecutionTime: req.ExecutionTime, StartTime: req.StartTime,
+		CloseTime: req.CloseTime, HistoryLength: req.HistoryLength,
+		HistorySizeBytes: req.HistorySizeBytes, StateTransitionCount: req.StateTransitionCount,
+		ParentWorkflowID: req.ParentWorkflowID, ParentRunID: req.ParentRunID,
+		RootWorkflowID: req.RootWorkflowID, RootRunID: req.RootRunID,
+		Annotations: req.Annotations, IndexedAttributes: req.IndexedAttributes,
+		Principal: req.Principal, ReleaseName: req.ReleaseName, Build: req.Build,
+		UsedBuilds: req.UsedBuilds, VersioningBehavior: req.VersioningBehavior,
+		BatchNamespace: req.BatchNamespace, BatchUser: req.BatchUser,
+		ExternalPayloadCount:     req.ExternalPayloadCount,
+		ExternalPayloadSizeBytes: req.ExternalPayloadSize,
 	}); err != nil {
 		return fmt.Errorf("catalog: insert: %w", err)
 	}
@@ -75,18 +75,18 @@ func (r Repository) ListDefs(ctx context.Context, namespaceID execution.CatalogK
 }
 
 // UpdateRow updates one catalog row; zero rows affected means the row is gone.
-func (r Repository) UpdateRow(ctx context.Context, in execution.Catalog) error {
-	n, err := r.q.UpdateCatalog(ctx, query.UpdateCatalogParams{
-		Status: in.Status, Paused: in.Paused, CloseTime: in.CloseTime,
-		HistoryLength: in.HistoryLength, HistorySizeBytes: in.HistorySizeBytes,
-		StateTransitionCount: in.StateTransitionCount, Annotations: in.Annotations,
-		IndexedAttributes: in.IndexedAttributes, Principal: in.Principal,
-		NamespaceID: in.NamespaceID, RunID: in.RunID,
+func (r Repository) UpdateRow(ctx context.Context, req execution.Catalog) error {
+	affected, err := r.q.UpdateCatalog(ctx, query.UpdateCatalogParams{
+		Status: req.Status, Paused: req.Paused, CloseTime: req.CloseTime,
+		HistoryLength: req.HistoryLength, HistorySizeBytes: req.HistorySizeBytes,
+		StateTransitionCount: req.StateTransitionCount, Annotations: req.Annotations,
+		IndexedAttributes: req.IndexedAttributes, Principal: req.Principal,
+		NamespaceID: req.NamespaceID, RunID: req.RunID,
 	})
 	if err != nil {
 		return fmt.Errorf("catalog: update: %w", err)
 	}
-	if n == 0 {
+	if affected == 0 {
 		return persistence.ErrNoRows
 	}
 	return nil

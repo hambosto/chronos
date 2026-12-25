@@ -14,8 +14,8 @@ import (
 // and
 // applies history counters, the transition bump, and an optional
 // terminal status/close time, in the caller's transaction.
-func (s *Service) SyncCatalog(ctx context.Context, tx Tx, key CatalogKey, historyLength, historyBytes int64, closeStatus string, closeTime *time.Time) error {
-	catalog, err := tx.LockCatalog(ctx, key)
+func (s *Service) SyncCatalog(ctx context.Context, txn Tx, key CatalogKey, historyLength, historyBytes int64, closeStatus string, closeTime *time.Time) error {
+	catalog, err := txn.LockCatalog(ctx, key)
 	if err != nil {
 		if errors.Is(err, persistence.ErrNoRows) {
 			return nil
@@ -33,5 +33,5 @@ func (s *Service) SyncCatalog(ctx context.Context, tx Tx, key CatalogKey, histor
 		catalog.Status = closeStatus
 		catalog.CloseTime = closeTime
 	}
-	return tx.UpdateCatalog(ctx, catalog)
+	return txn.UpdateCatalog(ctx, catalog)
 }

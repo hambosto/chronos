@@ -36,8 +36,8 @@ func TestGatewayLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Handler surface works without a listener (httptest).
-	ts := httptest.NewServer(server.Handler())
-	resp, err := http.Get(ts.URL + "/health") //nolint:noctx // test client
+	testServer := httptest.NewServer(server.Handler())
+	resp, err := http.Get(testServer.URL + "/health") //nolint:noctx // test client
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestGatewayLifecycle(t *testing.T) {
 	if err := resp.Body.Close(); err != nil {
 		t.Fatal(err)
 	}
-	ts.Close()
+	testServer.Close()
 
 	// Real listener: ListenAndServe binds :0 (kernel-assigned port);
 	// Shutdown must return nil and stop accepting.

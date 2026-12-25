@@ -17,13 +17,13 @@ import (
 // timer is open, and already consumed the timer row.
 func (s *Service) ApplyTimerFired(
 	ctx context.Context,
-	tx Tx,
+	txn Tx,
 	row Execution,
 	mutable MutableState,
 	timer *TimerState,
 	key string,
 ) error {
-	now := tx.Now()
+	now := txn.Now()
 	data, err := json.Marshal(struct {
 		TimerID        string `json:"timer_id"`
 		StartedEventID int64  `json:"started_event_id"`
@@ -47,11 +47,11 @@ func (s *Service) ApplyTimerFired(
 			return err
 		}
 		row.MutableState = encoded
-		return tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion})
+		return txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion})
 	}
 	firedID := row.NextEventID
 	workflowScheduledID := firedID + 1
-	if err := tx.AppendEvents(ctx, []persistence.Event{
+	if err := txn.AppendEvents(ctx, []persistence.Event{
 		{
 			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 			EventID: firedID, Type: EventTimerFired, Timestamp: now, Data: data,
@@ -69,7 +69,7 @@ func (s *Service) ApplyTimerFired(
 	row.HistoryLength += 2
 	row.HistoryBytes += int64(len(data)) + EmptyEventBytes
 	nextID := workflowScheduledID + 1
-	if err := tx.InsertQueueTask(ctx, QueueTask{
+	if err := txn.InsertQueueTask(ctx, QueueTask{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: workflowScheduledID, Attempt: 1,
@@ -77,7 +77,7 @@ func (s *Service) ApplyTimerFired(
 	}); err != nil {
 		return err
 	}
-	if err := tx.RecordQueueEvent(ctx, QueueEvent{
+	if err := txn.RecordQueueEvent(ctx, QueueEvent{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		Event: "add", At: now,
 	}); err != nil {
@@ -89,13 +89,13 @@ func (s *Service) ApplyTimerFired(
 	}
 	row.NextEventID = nextID
 	row.MutableState = encoded
-	if err := tx.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
+	if err := txn.UpdateExecution(ctx, Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
 		return err
 	}
-	if err := s.SyncCatalog(ctx, tx, CatalogKey{
+	if err := s.SyncCatalog(ctx, txn, CatalogKey{
 		NamespaceID: row.NamespaceID, RunID: row.RunID,
 	}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
 		return err
 	}
-	return tx.NotifyTasks(ctx, row.TaskQueue)
+	return txn.NotifyTasks(ctx, row.TaskQueue)
 }

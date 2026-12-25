@@ -38,11 +38,11 @@ type PollRequest struct {
 // wakeup (with bounded claim sweeps) until the timeout or ctx
 // ends. A claimed task returns immediately; expiry with no task
 // is ErrPollTimeout.
-func (s *Service) Poll(ctx context.Context, in PollRequest) (execution.ClaimedTask, error) {
+func (s *Service) Poll(ctx context.Context, req PollRequest) (execution.ClaimedTask, error) {
 	if ctx == nil {
 		return execution.ClaimedTask{}, persistence.ErrNilContext
 	}
-	timeout := in.Timeout
+	timeout := req.Timeout
 	if timeout <= 0 || timeout > MaxPollTimeout {
 		timeout = MaxPollTimeout
 	}
@@ -51,17 +51,17 @@ func (s *Service) Poll(ctx context.Context, in PollRequest) (execution.ClaimedTa
 	// Stamp liveness before waiting so describe sees this poller
 	// even on an empty poll (Q02); the stamp transaction is
 	// short and outside any claim transaction.
-	if s.stats != nil && in.Identity != "" {
+	if s.stats != nil && req.Identity != "" {
 		if err := s.stats.RecordPoller(ctx, execution.PollerKey{
-			NamespaceID: in.NamespaceID, Queue: in.Queue, Kind: "workflow",
-			Identity: in.Identity,
+			NamespaceID: req.NamespaceID, Queue: req.Queue, Kind: "workflow",
+			Identity: req.Identity,
 		}); err != nil {
 			return execution.ClaimedTask{}, err
 		}
 	}
 	for {
 		claimed, err := s.claimer.ClaimWorkflowTask(ctx, execution.ClaimRequest{
-			NamespaceID: in.NamespaceID, Queue: in.Queue,
+			NamespaceID: req.NamespaceID, Queue: req.Queue,
 		})
 		if err == nil {
 			return claimed, nil

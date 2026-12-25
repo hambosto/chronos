@@ -51,19 +51,19 @@ type SignalOrStartRequest struct {
 // workflow task is started, appended directly otherwise, and
 // scheduling a workflow task unless one is already pending or
 // skip_generate_workflow_task is set.
-func (s *Service) SignalWorkflow(ctx context.Context, in SignalRequest) error {
+func (s *Service) SignalWorkflow(ctx context.Context, req SignalRequest) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	if err := s.ValidateSignal(in); err != nil {
+	if err := s.ValidateSignal(req); err != nil {
 		return err
 	}
 	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, err := s.SignalTarget(ctx, tx, in)
+		row, err := s.SignalTarget(ctx, tx, req)
 		if err != nil {
 			return err
 		}
-		_, err = s.SignalInTx(ctx, tx, row, in)
+		_, err = s.SignalInTx(ctx, tx, row, req)
 		return err
 	})
 }
@@ -73,25 +73,25 @@ func (s *Service) SignalWorkflow(ctx context.Context, in SignalRequest) error {
 // one transaction (section 7.6; DECISIONS section 73(3)). The
 // start conflict policy decides reuse of a running execution
 // (use_existing signals it; fail rejects; terminate replaces).
-func (s *Service) SignalOrStartWorkflow(ctx context.Context, in SignalOrStartRequest) (uuid.UUID, error) {
+func (s *Service) SignalOrStartWorkflow(ctx context.Context, req SignalOrStartRequest) (uuid.UUID, error) {
 	if ctx == nil {
 		return uuid.UUID{}, persistence.ErrNilContext
 	}
-	if err := s.ValidateSignal(in.Signal); err != nil {
+	if err := s.ValidateSignal(req.Signal); err != nil {
 		return uuid.UUID{}, err
 	}
-	if in.Start.RunID == (uuid.UUID{}) {
+	if req.Start.RunID == (uuid.UUID{}) {
 		return uuid.UUID{}, ErrRunIDRequired
 	}
 	var result uuid.UUID
-	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		runID, err := s.StartInTx(ctx, tx, in.Start)
+	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+		runID, err := s.StartInTx(ctx, txn, req.Start)
 		if err != nil {
 			return err
 		}
 		result = runID
-		row, err := tx.LockExecution(ctx, Key{
-			NamespaceID: in.Signal.NamespaceID, WorkflowID: in.Signal.WorkflowID, RunID: runID,
+		row, err := txn.LockExecution(ctx, Key{
+			NamespaceID: req.Signal.NamespaceID, WorkflowID: req.Signal.WorkflowID, RunID: runID,
 		})
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
@@ -99,7 +99,7 @@ func (s *Service) SignalOrStartWorkflow(ctx context.Context, in SignalOrStartReq
 			}
 			return fmt.Errorf("execution: lock signal target: %w", err)
 		}
-		_, err = s.SignalInTx(ctx, tx, row, in.Signal)
+		_, err = s.SignalInTx(ctx, txn, row, req.Signal)
 		return err
 	})
 	if err != nil {
@@ -110,16 +110,16 @@ func (s *Service) SignalOrStartWorkflow(ctx context.Context, in SignalOrStartReq
 
 // ValidateSignal checks one signal request's name and payload
 // limits (section 7.6; Appendix A identifier/payload limits).
-func (s *Service) ValidateSignal(in SignalRequest) error {
-	if in.Name == "" {
+func (s *Service) ValidateSignal(req SignalRequest) error {
+	if req.Name == "" {
 		return ErrInvalidSignal
 	}
-	for _, text := range []string{in.Name, in.WorkflowID, in.RequestID} {
+	for _, text := range []string{req.Name, req.WorkflowID, req.RequestID} {
 		if verdict := settings.Defaults().CheckIdentifier(len(text)); verdict.Level == settings.LevelError {
 			return fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 		}
 	}
-	if verdict := settings.Defaults().CheckPayload(int64(len(in.Input))); verdict.Level == settings.LevelError {
+	if verdict := settings.Defaults().CheckPayload(int64(len(req.Input))); verdict.Level == settings.LevelError {
 		return fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 	}
 	return nil
@@ -128,13 +128,13 @@ func (s *Service) ValidateSignal(in SignalRequest) error {
 // SignalTarget resolves and locks the execution a signal
 // addresses inside the caller's transaction: the named run, or
 // the current pointer's run when RunID is zero.
-func (s *Service) SignalTarget(ctx context.Context, tx Tx, in SignalRequest) (Execution, error) {
+func (s *Service) SignalTarget(ctx context.Context, txn Tx, req SignalRequest) (Execution, error) {
 	var runID uuid.UUID
-	if in.RunID != (uuid.UUID{}) {
-		runID = in.RunID
+	if req.RunID != (uuid.UUID{}) {
+		runID = req.RunID
 	} else {
-		current, err := tx.LockCurrent(ctx, CurrentKey{
-			NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID,
+		current, err := txn.LockCurrent(ctx, CurrentKey{
+			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID,
 		})
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
@@ -144,8 +144,8 @@ func (s *Service) SignalTarget(ctx context.Context, tx Tx, in SignalRequest) (Ex
 		}
 		runID = current.RunID
 	}
-	row, err := tx.LockExecution(ctx, Key{
-		NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: runID,
+	row, err := txn.LockExecution(ctx, Key{
+		NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: runID,
 	})
 	if err != nil {
 		if errors.Is(err, persistence.ErrNoRows) {
@@ -162,7 +162,7 @@ func (s *Service) SignalTarget(ctx context.Context, tx Tx, in SignalRequest) (Ex
 // nothing. A signal buffered during the closing-retry task is
 // rejected BusyWorkflow. The execution must be locked by the
 // caller; the returned row carries the updated state.
-func (s *Service) SignalInTx(ctx context.Context, tx Tx, row Execution, in SignalRequest) (Execution, error) {
+func (s *Service) SignalInTx(ctx context.Context, txn Tx, row Execution, req SignalRequest) (Execution, error) {
 	if row.State != StateRunning {
 		return row, ErrExecutionClosed
 	}
@@ -170,13 +170,13 @@ func (s *Service) SignalInTx(ctx context.Context, tx Tx, row Execution, in Signa
 	if err != nil {
 		return row, err
 	}
-	if in.RequestID != "" && s.SignalDeduped(mutable, in.RequestID) {
+	if req.RequestID != "" && s.SignalDeduped(mutable, req.RequestID) {
 		return row, nil
 	}
 	if mutable.ClosingRetry {
 		return row, ErrBusyWorkflow
 	}
-	input := in.Input
+	input := req.Input
 	if len(input) == 0 {
 		input = []byte("null")
 	}
@@ -188,14 +188,14 @@ func (s *Service) SignalInTx(ctx context.Context, tx Tx, row Execution, in Signa
 		Input                    jsontext.Value    `json:"input"`
 		SkipGenerateWorkflowTask bool              `json:"skip_generate_workflow_task"`
 	}{
-		Name: in.Name, Input: jsontext.Value(input), Identity: in.Identity,
-		RequestID: in.RequestID, Headers: in.Headers,
-		SkipGenerateWorkflowTask: in.SkipGenerateWorkflowTask,
+		Name: req.Name, Input: jsontext.Value(input), Identity: req.Identity,
+		RequestID: req.RequestID, Headers: req.Headers,
+		SkipGenerateWorkflowTask: req.SkipGenerateWorkflowTask,
 	}, json.Deterministic(true))
 	if err != nil {
 		return row, fmt.Errorf("execution: signal data: %w", err)
 	}
-	now := tx.Now()
+	now := txn.Now()
 	if mutable.WorkflowTask != nil {
 		// Task started: buffer in arrival order (section
 		// 7.2.5); completion flushes after
@@ -212,7 +212,7 @@ func (s *Service) SignalInTx(ctx context.Context, tx Tx, row Execution, in Signa
 			return row, err
 		}
 		row.MutableState = encoded
-		if err := tx.UpdateExecution(ctx, Write{
+		if err := txn.UpdateExecution(ctx, Write{
 			Row: row, ExpectedDBVersion: previousVersion,
 		}); err != nil {
 			return row, err
@@ -229,18 +229,18 @@ func (s *Service) SignalInTx(ctx context.Context, tx Tx, row Execution, in Signa
 	nextID := row.NextEventID + 1
 	historyLen := row.HistoryLength + 1
 	historyBytes := row.HistoryBytes + int64(len(data))
-	mutable.Signals = append(mutable.Signals, in.Name)
-	if in.RequestID != "" {
-		mutable.SignalRequestIDs = append(mutable.SignalRequestIDs, in.RequestID)
+	mutable.Signals = append(mutable.Signals, req.Name)
+	if req.RequestID != "" {
+		mutable.SignalRequestIDs = append(mutable.SignalRequestIDs, req.RequestID)
 	}
 	mutable.AppendEventRef(row.NextEventID, EventSignaled)
 	scheduled := false
-	if !in.SkipGenerateWorkflowTask && mutable.PendingScheduledID() == 0 {
+	if !req.SkipGenerateWorkflowTask && mutable.PendingScheduledID() == 0 {
 		batch = append(batch, persistence.Event{
 			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
 			EventID: nextID, Type: EventWorkflowTaskScheduled, Timestamp: now, Data: []byte(`{}`),
 		})
-		if err := tx.InsertQueueTask(ctx, QueueTask{
+		if err := txn.InsertQueueTask(ctx, QueueTask{
 			NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 			WorkflowID: row.WorkflowID, RunID: row.RunID,
 			ScheduledEventID: nextID, Attempt: 1,
@@ -248,7 +248,7 @@ func (s *Service) SignalInTx(ctx context.Context, tx Tx, row Execution, in Signa
 		}); err != nil {
 			return row, err
 		}
-		if err := tx.RecordQueueEvent(ctx, QueueEvent{
+		if err := txn.RecordQueueEvent(ctx, QueueEvent{
 			NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 			Event: "add", At: now,
 		}); err != nil {
@@ -260,7 +260,7 @@ func (s *Service) SignalInTx(ctx context.Context, tx Tx, row Execution, in Signa
 		historyBytes += 2
 		scheduled = true
 	}
-	if err := tx.AppendEvents(ctx, batch); err != nil {
+	if err := txn.AppendEvents(ctx, batch); err != nil {
 		return row, err
 	}
 	previousVersion := row.DBVersion
@@ -273,18 +273,18 @@ func (s *Service) SignalInTx(ctx context.Context, tx Tx, row Execution, in Signa
 		return row, err
 	}
 	row.MutableState = encoded
-	if err := tx.UpdateExecution(ctx, Write{
+	if err := txn.UpdateExecution(ctx, Write{
 		Row: row, ExpectedDBVersion: previousVersion,
 	}); err != nil {
 		return row, err
 	}
-	if err := s.SyncCatalog(ctx, tx, CatalogKey{
+	if err := s.SyncCatalog(ctx, txn, CatalogKey{
 		NamespaceID: row.NamespaceID, RunID: row.RunID,
 	}, historyLen, historyBytes, "", nil); err != nil {
 		return row, err
 	}
 	if scheduled {
-		if err := tx.NotifyTasks(ctx, row.TaskQueue); err != nil {
+		if err := txn.NotifyTasks(ctx, row.TaskQueue); err != nil {
 			return row, err
 		}
 	}

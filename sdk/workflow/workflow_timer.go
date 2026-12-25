@@ -63,7 +63,7 @@ type RecordedTimer struct {
 // NewTimer starts a durable timer firing after d and returns
 // its handle (section 7.5). Timer IDs are deterministic
 // sequence IDs ("1", "2", ...), unique among open timers.
-func NewTimer(ctx Context, d time.Duration) *Timer {
+func NewTimer(ctx Context, duration time.Duration) *Timer {
 	future, settable := NewSettableFuture[any]()
 	scope, ok := ctx.(*SchedulerScope)
 	if !ok || scope.sched == nil {
@@ -88,9 +88,9 @@ func NewTimer(ctx Context, d time.Duration) *Timer {
 		// Zero-crossing duration changes are non-deterministic
 		// (section 7.2 compatibility); nonzero-to-nonzero is
 		// compatible and keeps the recorded outcome.
-		if (d == 0) != (rec.StartToFireNs == 0) {
+		if (duration == 0) != (rec.StartToFireNs == 0) {
 			settable.ResolveFirst(nil, fmt.Errorf("workflow: event %d (TimerStarted): timer duration zero-crossing produced %dns recorded %dns: %w",
-				rec.StartedEventID, int64(d), rec.StartToFireNs, ErrNonDeterminism))
+				rec.StartedEventID, int64(duration), rec.StartToFireNs, ErrNonDeterminism))
 			return timer
 		}
 		sched.timerIndex++
@@ -109,7 +109,7 @@ func NewTimer(ctx Context, d time.Duration) *Timer {
 	// the fired/canceled event is fed in a later task.
 	attrs, err := json.Marshal(map[string]any{
 		"timer_id":                 timerID,
-		"start_to_fire_timeout_ns": int64(d),
+		"start_to_fire_timeout_ns": int64(duration),
 	}, json.Deterministic(true))
 	if err != nil {
 		settable.ResolveFirst(nil, NewApplicationError("timer attrs encode failed", "PayloadsTooLarge", true))

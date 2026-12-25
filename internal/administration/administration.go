@@ -79,23 +79,23 @@ func New(persistence Persistence) *Service {
 // RegisterNamespace creates a namespace with a UUIDv7 id minted here
 // (section 18.6: IDs at the edges). Retention 0 selects the 72h
 // default; explicit values below the local/global floors are rejected.
-func (s *Service) RegisterNamespace(ctx context.Context, in RegisterRequest) (uuid.UUID, error) {
+func (s *Service) RegisterNamespace(ctx context.Context, req RegisterRequest) (uuid.UUID, error) {
 	if ctx == nil {
 		return uuid.UUID{}, ErrNilContext
 	}
-	if in.Name == "" {
+	if req.Name == "" {
 		return uuid.UUID{}, ErrInvalidName
 	}
-	if verdict := settings.Defaults().CheckIdentifier(len(in.Name)); verdict.Level == settings.LevelError {
+	if verdict := settings.Defaults().CheckIdentifier(len(req.Name)); verdict.Level == settings.LevelError {
 		return uuid.UUID{}, fmt.Errorf("administration: %s: %w", verdict.Cause, ErrInvalidName)
 	}
-	retention := in.RetentionSeconds
+	retention := req.RetentionSeconds
 	retention = cmp.Or(retention, DefaultRetentionSeconds)
 	if retention < 0 {
 		return uuid.UUID{}, ErrInvalidRetention
 	}
 	minimum := int64(MinRetentionLocalSeconds)
-	if in.IsGlobal {
+	if req.IsGlobal {
 		minimum = MinRetentionGlobalSeconds
 	}
 	if retention < minimum {
@@ -104,20 +104,20 @@ func (s *Service) RegisterNamespace(ctx context.Context, in RegisterRequest) (uu
 	if _, err := safecast.Convert[int64](retention); err != nil {
 		return uuid.UUID{}, fmt.Errorf("administration: retention overflow: %w", err)
 	}
-	id := uuid.NewV7()
-	ns := Namespace{
-		ID: id, Name: in.Name, State: "registered",
-		RetentionSeconds: retention, Description: in.Description,
-		IsGlobal: in.IsGlobal, ActiveCluster: in.ActiveCluster,
-		Data: in.Data,
+	newID := uuid.NewV7()
+	namespace := Namespace{
+		ID: newID, Name: req.Name, State: "registered",
+		RetentionSeconds: retention, Description: req.Description,
+		IsGlobal: req.IsGlobal, ActiveCluster: req.ActiveCluster,
+		Data: req.Data,
 	}
 	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		return tx.InsertNamespace(ctx, InsertNamespace{Namespace: ns, CreatedAt: tx.Now()})
+		return tx.InsertNamespace(ctx, InsertNamespace{Namespace: namespace, CreatedAt: tx.Now()})
 	})
 	if err != nil {
 		return uuid.UUID{}, err
 	}
-	return id, nil
+	return newID, nil
 }
 
 // DescribeNamespace returns one namespace by name; deleted namespaces
@@ -173,8 +173,8 @@ func (s *Service) UpdateNamespace(ctx context.Context, name, description string)
 	if ctx == nil {
 		return ErrNilContext
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, err := tx.NamespaceByName(ctx, name)
+	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+		row, err := txn.NamespaceByName(ctx, name)
 		if err != nil {
 			return err
 		}
@@ -182,7 +182,7 @@ func (s *Service) UpdateNamespace(ctx context.Context, name, description string)
 			return ErrNamespaceNotFound
 		}
 		row.Description = description
-		return tx.UpdateNamespace(ctx, row)
+		return txn.UpdateNamespace(ctx, row)
 	})
 }
 
@@ -192,8 +192,8 @@ func (s *Service) DeprecateNamespace(ctx context.Context, name string) error {
 	if ctx == nil {
 		return ErrNilContext
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, err := tx.NamespaceByName(ctx, name)
+	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+		row, err := txn.NamespaceByName(ctx, name)
 		if err != nil {
 			return err
 		}
@@ -201,7 +201,7 @@ func (s *Service) DeprecateNamespace(ctx context.Context, name string) error {
 			return ErrNamespaceNotFound
 		}
 		row.State = "deprecated"
-		return tx.UpdateNamespace(ctx, row)
+		return txn.UpdateNamespace(ctx, row)
 	})
 }
 
@@ -215,8 +215,8 @@ func (s *Service) DeleteNamespace(ctx context.Context, name string, confirm bool
 	if !confirm {
 		return ErrDeleteNotConfirmed
 	}
-	return s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		row, err := tx.NamespaceByName(ctx, name)
+	return s.persistence.Transact(ctx, func(ctx context.Context, txn Tx) error {
+		row, err := txn.NamespaceByName(ctx, name)
 		if err != nil {
 			return err
 		}
@@ -224,6 +224,6 @@ func (s *Service) DeleteNamespace(ctx context.Context, name string, confirm bool
 			return nil
 		}
 		row.State = "deleted"
-		return tx.UpdateNamespace(ctx, row)
+		return txn.UpdateNamespace(ctx, row)
 	})
 }

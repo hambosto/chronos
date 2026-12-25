@@ -159,10 +159,10 @@ func TestServerHandlerWithPool(t *testing.T) {
 	if err != nil {
 		t.Fatalf("mint key: %v", err)
 	}
-	ts := httptest.NewServer(server.Handler())
-	defer ts.Close()
+	testServer := httptest.NewServer(server.Handler())
+	defer testServer.Close()
 	for _, path := range []string{"/health", "/ready"} {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+path, http.NoBody)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, testServer.URL+path, http.NoBody)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -180,7 +180,7 @@ func TestServerHandlerWithPool(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, ts.URL+"/chronos.HealthService/Check", strings.NewReader(`{"service":""}`))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, testServer.URL+"/chronos.HealthService/Check", strings.NewReader(`{"service":""}`))
 	if err != nil {
 		t.Fatal(err)
 	}

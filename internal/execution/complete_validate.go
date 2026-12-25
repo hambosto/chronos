@@ -36,7 +36,7 @@ type ValidatedCommands struct {
 // caller's transaction before any event appends; the indexed
 // upsert validation reads the namespace's registered definitions
 // through the same transaction.
-func (s *Service) ValidateCommands(ctx context.Context, tx Tx, namespaceID uuid.UUID, commands []Command, mutable MutableState) (ValidatedCommands, error) {
+func (s *Service) ValidateCommands(ctx context.Context, txn Tx, namespaceID uuid.UUID, commands []Command, mutable MutableState) (ValidatedCommands, error) {
 	validated := ValidatedCommands{
 		Schedules:         map[int]ActivityAttributes{},
 		Cancels:           map[int]CancelAttributes{},
@@ -142,7 +142,7 @@ func (s *Service) ValidateCommands(ctx context.Context, tx Tx, namespaceID uuid.
 			if err != nil {
 				return ValidatedCommands{}, err
 			}
-			if err := s.ValidateIndexedUpsert(ctx, tx, namespaceID, upserts); err != nil {
+			if err := s.ValidateIndexedUpsert(ctx, txn, namespaceID, upserts); err != nil {
 				return ValidatedCommands{}, err
 			}
 			validated.IndexedUpserts[index] = upserts

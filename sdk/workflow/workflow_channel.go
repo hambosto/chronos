@@ -46,7 +46,7 @@ func NewChannel[T any](capacity int) *Channel[T] {
 
 // Send delivers v, parking while the channel is full. Closed
 // channels reject sends with ErrChannelClosed.
-func (c *Channel[T]) Send(ctx Context, v T) error {
+func (c *Channel[T]) Send(ctx Context, value T) error {
 	scope, ok := ctx.(*SchedulerScope)
 	if !ok {
 		return ErrNoScheduler
@@ -58,7 +58,7 @@ func (c *Channel[T]) Send(ctx Context, v T) error {
 			return ErrChannelClosed
 		}
 		if len(c.buffer)-c.head < c.capacity {
-			c.buffer = append(c.buffer, v)
+			c.buffer = append(c.buffer, value)
 			receivers := c.receivers
 			c.receivers = nil
 			wake := c.wake
@@ -70,7 +70,7 @@ func (c *Channel[T]) Send(ctx Context, v T) error {
 			}
 			return nil
 		}
-		c.pending = append(c.pending, PendingSend[T]{id: scope.scope.ID(), value: v})
+		c.pending = append(c.pending, PendingSend[T]{id: scope.scope.ID(), value: value})
 		// Rendezvous: receivers parked before us must wake to
 		// take directly (cap-0) — otherwise both sides park
 		// forever. Wake the longest-waiting receiver.

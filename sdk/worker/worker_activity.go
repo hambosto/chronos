@@ -31,8 +31,8 @@ func (w *Worker) RunActivityLoop(ctx context.Context) error {
 	if w.opts.MaxConcurrentActivityExecutionSize > 0 {
 		slots = make(chan struct{}, w.opts.MaxConcurrentActivityExecutionSize)
 	}
-	var wg sync.WaitGroup
-	defer wg.Wait()
+	var waitGroup sync.WaitGroup
+	defer waitGroup.Wait()
 	for {
 		select {
 		case <-ctx.Done():
@@ -63,7 +63,7 @@ func (w *Worker) RunActivityLoop(ctx context.Context) error {
 				return nil
 			}
 		}
-		wg.Go(func() {
+		waitGroup.Go(func() {
 			if slots != nil {
 				defer func() { <-slots }()
 			}
@@ -95,7 +95,7 @@ const DefaultPollTimeout = 60 * time.Second
 // never the worker process; ErrCompletionPending leaves the
 // attempt for async completion (A04).
 func (w *Worker) ExecuteActivityTask(ctx context.Context, task client.ActivityTask) (err error) {
-	fn, ok := w.ActivityFuncFor(task.ActivityType)
+	activityFunc, ok := w.ActivityFuncFor(task.ActivityType)
 	if !ok {
 		failure, ferr := json.Marshal(map[string]any{
 			"type":    "ActivityWorkerUnhandledFailure",
@@ -151,7 +151,7 @@ func (w *Worker) ExecuteActivityTask(ctx context.Context, task client.ActivityTa
 			err = nil
 		}
 	}()
-	result, runErr := fn(actCtx, decodedInput) //nolint:contextcheck // actCtx derives via activity.NewContext (WithCancelCause inside; checker cannot see through the Context type)
+	result, runErr := activityFunc(actCtx, decodedInput) //nolint:contextcheck // actCtx derives via activity.NewContext (WithCancelCause inside; checker cannot see through the Context type)
 	if runErr != nil {
 		if errors.Is(runErr, activity.ErrCompletionPending) {
 			return nil
