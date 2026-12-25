@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/hambosto/chronos/internal/execution"
+	"github.com/hambosto/chronos/internal/persistence"
 )
 
 // Claimer is the dispatch slice's consumer-declared claim port
@@ -13,11 +14,11 @@ type Claimer interface {
 	// ClaimWorkflowTask claims one due workflow task, or returns
 	// execution.ErrTaskNotAvailable when the queue has no valid
 	// due task.
-	ClaimWorkflowTask(ctx context.Context, in execution.ClaimRequest) (execution.ClaimedTask, error)
+	ClaimWorkflowTask(ctx context.Context, in persistence.ClaimRequest) (execution.ClaimedTask, error)
 	// ClaimActivityTask claims one due activity task, or returns
 	// execution.ErrTaskNotAvailable when the queue has no valid
 	// due activity.
-	ClaimActivityTask(ctx context.Context, in execution.ClaimRequest) (execution.ClaimedActivity, error)
+	ClaimActivityTask(ctx context.Context, in persistence.ClaimRequest) (execution.ClaimedActivity, error)
 }
 
 // StatsPort is the dispatcher's describe/poller port (section

@@ -2,18 +2,11 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/hambosto/chronos/internal/execution"
-	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/repository"
 )
-
-// ErrWrongTx reports a transaction function handed a non-bundle Tx.
-// The bundle always supplies repository.Repositories; anything else
-// is a wiring bug in bootstrap.
-var ErrWrongTx = errors.New("bootstrap: wrong transaction type")
 
 // ExecutionTransactor adapts the repository bundle to the execution
 // slice's one-method Persistence port (section 18.2). Bootstrap is
@@ -24,14 +17,23 @@ type ExecutionTransactor struct {
 }
 
 // Transact runs fn inside one bundle transaction, handing it the
-// execution Transaction bundle the adapter binds (section 18.2).
+// execution Transaction bundle composed here (section 17.1:
+// bootstrap is the only wiring site; section 18.2: every narrow
+// port rides the same Repositories value, so all ports share the
+// one open transaction).
 func (a ExecutionTransactor) Transact(ctx context.Context, apply func(context.Context, execution.Transaction) error) error {
-	err := a.Bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
-		repos, ok := tx.(repository.Repositories)
-		if !ok {
-			return fmt.Errorf("bootstrap: %w", ErrWrongTx)
-		}
-		return apply(ctx, repos.Transaction())
+	err := a.Bundle.Transact(ctx, func(ctx context.Context, repos repository.Repositories) error {
+		return apply(ctx, execution.Transaction{
+			Clock:         repos,
+			Current:       repos,
+			Rows:          repos,
+			Catalog:       repos,
+			WorkflowTasks: repos,
+			ActivityTasks: repos,
+			Observer:      repos,
+			Timers:        repos,
+			History:       repos,
+		})
 	})
 	if err != nil {
 		return fmt.Errorf("bootstrap: execution transact: %w", err)

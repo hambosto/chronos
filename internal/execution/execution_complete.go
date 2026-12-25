@@ -136,7 +136,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 		if err != nil {
 			return fmt.Errorf("execution: completed data: %w", err)
 		}
-		batch := []persistence.Event{{
+		batch := []Event{{
 			NamespaceID: decoded.NamespaceID,
 			WorkflowID:  decoded.WorkflowID,
 			RunID:       decoded.RunID,
@@ -169,7 +169,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 					}
 				}
 			}
-			batch = append(batch, persistence.Event{
+			batch = append(batch, Event{
 				NamespaceID: decoded.NamespaceID,
 				WorkflowID:  decoded.WorkflowID,
 				RunID:       decoded.RunID,

@@ -161,7 +161,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn *Transaction, 
 	}
 	failedID := row.NextEventID
 	scheduledID := failedID + 1
-	batch := []persistence.Event{
+	batch := []Event{
 		{
 			NamespaceID: row.NamespaceID,
 			WorkflowID:  row.WorkflowID,

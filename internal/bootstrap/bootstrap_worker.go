@@ -53,7 +53,7 @@ func (a WorkerAdapter) FailActivity(ctx context.Context, in execution.ActivityFa
 	return nil
 }
 
-// RecordHeartbeat stores heartbeat details through the engine.
+// RecordHeartbeat txn heartbeat details through the engine.
 func (a WorkerAdapter) RecordHeartbeat(ctx context.Context, in execution.HeartbeatRequest) (execution.HeartbeatResponse, error) {
 	resp, err := a.Engine.RecordHeartbeat(ctx, in)
 	if err != nil {
@@ -62,7 +62,7 @@ func (a WorkerAdapter) RecordHeartbeat(ctx context.Context, in execution.Heartbe
 	return resp, nil
 }
 
-// RecordHeartbeatByID stores heartbeat details by ID through
+// RecordHeartbeatByID txn heartbeat details by ID through
 // the engine.
 func (a WorkerAdapter) RecordHeartbeatByID(ctx context.Context, in execution.HeartbeatByIDRequest) (execution.HeartbeatResponse, error) {
 	resp, err := a.Engine.RecordHeartbeatByID(ctx, in)
@@ -107,7 +107,7 @@ func (a WorkerAdapter) CancelActivityByID(ctx context.Context, in execution.Canc
 }
 
 // DescribeTaskQueue reads stats through the dispatcher.
-func (a WorkerAdapter) DescribeTaskQueue(ctx context.Context, in dispatch.DescribeRequest) (execution.QueueDescription, error) {
+func (a WorkerAdapter) DescribeTaskQueue(ctx context.Context, in execution.DescribeQueueRequest) (execution.QueueDescription, error) {
 	desc, err := a.Dispatcher.DescribeTaskQueue(ctx, in)
 	if err != nil {
 		return execution.QueueDescription{}, fmt.Errorf("bootstrap: describe task queue: %w", err)

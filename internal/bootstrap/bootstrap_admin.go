@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/hambosto/chronos/internal/administration"
-	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/persistence/repository"
 )
 
@@ -16,13 +15,9 @@ type AdministrationTransactor struct {
 }
 
 // Transact runs fn inside one bundle transaction, handing it the
-// administration Tx surface the bundle implements.
-func (a AdministrationTransactor) Transact(ctx context.Context, apply func(context.Context, administration.Tx) error) error {
-	err := a.Bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
-		repos, ok := tx.(repository.Repositories)
-		if !ok {
-			return fmt.Errorf("bootstrap: %w", ErrWrongTx)
-		}
+// administration Transaction surface the bundle implements.
+func (a AdministrationTransactor) Transact(ctx context.Context, apply func(context.Context, administration.Transaction) error) error {
+	err := a.Bundle.Transact(ctx, func(ctx context.Context, repos repository.Repositories) error {
 		return apply(ctx, repos)
 	})
 	if err != nil {

@@ -3,7 +3,8 @@
 // <domain>.go plus <domain>_<concern>.go files (section 18.1). The
 // bundle's Transact is the ONLY transaction site: it opens the pgx
 // transaction once, binds the generated queries once with WithTx, and
-// hands fn a Tx whose per-domain repositories all share that one
+// hands fn the transaction-bound Repositories whose per-domain
+// repositories all share that one
 // transaction (one transaction per state change, section 4).
 // Repository packages are created only by the task implementing that
 // domain (no placeholders, section 17.2).
@@ -23,7 +24,8 @@ import (
 	"github.com/hambosto/chronos/internal/persistence/repository/queue"
 )
 
-// Repositories is the Tx-bound bundle handed to transaction functions.
+// Repositories is the transaction-bound bundle handed to
+// transaction functions.
 // Every field is bound to the SAME pgx transaction, so cross-domain
 // writes commit or roll back together (section 4). Domain packages
 // are added here by the task that implements them.

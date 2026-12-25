@@ -52,7 +52,7 @@ Canonical: `internal/coroutine/coroutine.go` (contract + invariants in its packa
 Layout (normative — authored SQL and generated Go never mix):
 
 ```text
-internal/persistence/          contracts only: history.go (package comment layout + HistoryStore/Tx ports + ErrNoRows sentinel at top), history_claim.go, history_event.go, config.go
+internal/persistence/          contracts only: persistence.go (package doc + ErrNoRows/ErrNilContext/ErrVersionConflict sentinels at top), claim.go (queue claim vocabulary)
   sql/                        authored statements (this is where SQL is written)
     executions.sql            -- name: ClaimWorkflowTask :one
     queue_tasks.sql
@@ -63,7 +63,7 @@ internal/persistence/          contracts only: history.go (package comment layou
   repository/                 per-domain repositories + Bundle.Transact (the ONLY tx site)
     repository.go             Bundle + New + Repositories bundle
     repository_transact.go    Transact (the ONLY tx site)
-    repository.go               Tx methods on Repositories (1:1 delegation to domain repositories)
+    repository_<concern>.go   delegate methods on Repositories by concern (row/current/catalog/queue/stats/timer/history, 1:1 to domain repositories)
     queue/                    queue.go + queue_claim.go + queue_<concern>.go
     history/  execution/  …   one package per domain, created by its implementing task
   pool/                       pool.go + wakeup.go only (no query, no Transact)

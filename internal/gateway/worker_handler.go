@@ -65,12 +65,7 @@ type ActivityTaskPort interface {
 // QueueStatsPort is the task-queue describe surface (Q02, §7.15).
 type QueueStatsPort interface {
 	// DescribeTaskQueue returns one queue's stats core (Q02).
-	DescribeTaskQueue(ctx context.Context, in dispatch.DescribeRequest) (execution.QueueDescription, error)
-}
-
-// WorkerNamespaces resolves namespace names for the handler.
-type WorkerNamespaces interface {
-	DescribeNamespace(ctx context.Context, name string) (administration.Namespace, error)
+	DescribeTaskQueue(ctx context.Context, in execution.DescribeQueueRequest) (execution.QueueDescription, error)
 }
 
 // WorkerHandler implements the generated WorkerServiceHandler
@@ -82,7 +77,7 @@ type WorkerHandler struct {
 	WorkflowTasks WorkflowTaskPort
 	ActivityTasks ActivityTaskPort
 	QueueStats    QueueStatsPort
-	Admin         WorkerNamespaces
+	Admin         NamespaceResolver
 }
 
 // PollWorkflowTasks long-polls one workflow task queue (section
@@ -232,7 +227,7 @@ func (h WorkerHandler) DescribeTaskQueue(ctx context.Context, req *chronos.Descr
 	}
 	kind := req.GetKind()
 	kind = cmp.Or(kind, "workflow")
-	desc, err := h.QueueStats.DescribeTaskQueue(ctx, dispatch.DescribeRequest{
+	desc, err := h.QueueStats.DescribeTaskQueue(ctx, execution.DescribeQueueRequest{
 		NamespaceID: namespace.ID,
 		Queue:       req.GetQueue(),
 		Kind:        kind,

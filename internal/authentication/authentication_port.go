@@ -11,14 +11,14 @@ import (
 type Persistence interface {
 	// Transact runs fn inside one transaction whose timestamp the
 	// transaction itself stamps (section 18.6).
-	Transact(ctx context.Context, fn func(context.Context, Tx) error) error
+	Transact(ctx context.Context, fn func(context.Context, Transaction) error) error
 }
 
-// Tx is the transaction-bound surface handed to authentication
-// operations (section 18a.6): the persistence adapter supplies it
-// bound to the open transaction, delegating 1:1 to the api_keys
-// repository.
-type Tx interface {
+// Transaction is the transaction-bound surface handed to
+// authentication operations (section 18a.6): the persistence
+// adapter supplies it bound to the open transaction, delegating
+// 1:1 to the api_keys repository.
+type Transaction interface {
 	// Now returns the transaction timestamp fetched from PostgreSQL.
 	Now() time.Time
 	// InsertKey stores one API key row (hash + prefix only).

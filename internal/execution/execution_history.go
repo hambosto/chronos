@@ -39,11 +39,11 @@ type HistoryRequest struct {
 
 // GetHistory returns dense history events (I1) from fromEventID.
 // An empty RunID resolves the current run (SDK history-by-ID).
-func (s *Service) GetHistory(ctx context.Context, req HistoryRequest) ([]persistence.Event, error) {
+func (s *Service) GetHistory(ctx context.Context, req HistoryRequest) ([]Event, error) {
 	if ctx == nil {
 		return nil, persistence.ErrNilContext
 	}
-	var out []persistence.Event
+	var out []Event
 	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
 		if req.RunID == (uuid.UUID{}) {
 			current, cerr := txn.Current.CurrentRun(ctx, CurrentKey{

@@ -182,9 +182,9 @@ func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOu
 		pending := mutable.PendingScheduledID()
 		started := mutable.WorkflowTask != nil
 		directDispatch := mutable.HasCompletedTask && pending == 0 && !started
-		var scheduledEvent *persistence.Event
+		var scheduledEvent *Event
 		if directDispatch {
-			event := persistence.Event{
+			event := Event{
 				NamespaceID: row.NamespaceID,
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,
@@ -221,7 +221,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOu
 			}
 		}
 		if scheduledEvent != nil {
-			if err := txn.History.AppendEvents(ctx, []persistence.Event{*scheduledEvent}); err != nil {
+			if err := txn.History.AppendEvents(ctx, []Event{*scheduledEvent}); err != nil {
 				return fmt.Errorf("query workflow: %w", err)
 			}
 			row.NextEventID++

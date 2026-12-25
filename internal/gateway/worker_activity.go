@@ -109,12 +109,12 @@ func (h WorkerHandler) RecordHeartbeatById(ctx context.Context, req *chronos.Rec
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
-	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
 	if err != nil {
 		return nil, AdminError(err)
 	}
 	response, err := h.ActivityTasks.RecordHeartbeatByID(ctx, execution.HeartbeatByIDRequest{
-		NamespaceID: ns.ID,
+		NamespaceID: namespace.ID,
 		WorkflowID:  req.GetWorkflowId(),
 		ActivityID:  req.GetActivityId(),
 		Details:     req.GetDetails().GetData(),

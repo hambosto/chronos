@@ -91,8 +91,8 @@ type UpdateResponse struct {
 	FailureData  []byte
 }
 
-// UpdateDelivery is one pending update attached to a
-// claimed task (section 7.6).
+// UpdateDelivery is one pending update attached to a claimed
+// task (section 7.6).
 type UpdateDelivery struct {
 	UpdateID string
 	Name     string
@@ -214,7 +214,7 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 		if pendingScheduled == 0 && !started {
 			scheduledEvent = true
 			mutable.AppendEventRef(row.NextEventID, EventWorkflowTaskScheduled)
-			if err := txn.History.AppendEvents(ctx, []persistence.Event{{
+			if err := txn.History.AppendEvents(ctx, []Event{{
 				NamespaceID: row.NamespaceID,
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,

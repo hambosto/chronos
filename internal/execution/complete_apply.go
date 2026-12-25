@@ -6,10 +6,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
-	"slices"
 	"time"
-
-	"github.com/hambosto/chronos/internal/persistence"
 )
 
 // ApplyCommands applies one validated completion batch's
@@ -23,7 +20,7 @@ import (
 // activity queues to notify. The caller holds the execution lock
 // and validated the batch (ValidateCommands); queue/timer rows
 // insert in the same transaction.
-func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Execution, mutable *MutableState, commands []Command, validated *ValidatedCommands, batch []persistence.Event, nextID, historyLen, historyBytes int64, now time.Time, completedEventID int64) ([]persistence.Event, int64, int64, int64, map[string]bool, error) { //nolint:gocritic // batch-threading carrier: batch+counters+notify set thread through completion steps (§18a.6); a result struct would churn every caller for no behavior gain
+func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Execution, mutable *MutableState, commands []Command, validated *ValidatedCommands, batch []Event, nextID, historyLen, historyBytes int64, now time.Time, completedEventID int64) ([]Event, int64, int64, int64, map[string]bool, error) { //nolint:gocritic // batch-threading carrier: batch+counters+notify set thread through completion steps (§18a.6); a result struct would churn every caller for no behavior gain
 	notifyQueues := map[string]bool{}
 	for index, command := range commands {
 		switch command.Kind {
@@ -60,7 +57,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: scheduled data: %w", err)
 			}
 			scheduledID := nextID
-			batch = append(batch, persistence.Event{
+			batch = append(batch, Event{
 				NamespaceID: row.NamespaceID,
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,
@@ -164,7 +161,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 					return nil, 0, 0, 0, nil, fmt.Errorf("execution: cancel requested data: %w", err)
 				}
 				if !target.CancelRequested {
-					batch = append(batch, persistence.Event{
+					batch = append(batch, Event{
 						NamespaceID: row.NamespaceID,
 						WorkflowID:  row.WorkflowID,
 						RunID:       row.RunID,
@@ -195,7 +192,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: timer started data: %w", err)
 			}
 			startedID := nextID
-			batch = append(batch, persistence.Event{
+			batch = append(batch, Event{
 				NamespaceID: row.NamespaceID,
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,
@@ -240,7 +237,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: timer canceled data: %w", err)
 			}
-			batch = append(batch, persistence.Event{
+			batch = append(batch, Event{
 				NamespaceID: row.NamespaceID,
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,
@@ -265,7 +262,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: completed data: %w", err)
 			}
-			batch = append(batch, persistence.Event{
+			batch = append(batch, Event{
 				NamespaceID: row.NamespaceID,
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,
@@ -282,7 +279,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: failed data: %w", err)
 			}
-			batch = append(batch, persistence.Event{
+			batch = append(batch, Event{
 				NamespaceID: row.NamespaceID,
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,
@@ -295,7 +292,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 			historyLen++
 			historyBytes += int64(len(data))
 		case CommandCancelWorkflow:
-			batch = append(batch, persistence.Event{
+			batch = append(batch, Event{
 				NamespaceID: row.NamespaceID,
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,
@@ -325,7 +322,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: annotations data: %w", err)
 			}
-			batch = append(batch, persistence.Event{
+			batch = append(batch, Event{
 				NamespaceID: row.NamespaceID,
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,
@@ -353,7 +350,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: indexed attributes data: %w", err)
 			}
-			batch = append(batch, persistence.Event{
+			batch = append(batch, Event{
 				NamespaceID: row.NamespaceID,
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,
@@ -383,7 +380,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: marker data: %w", err)
 			}
-			batch = append(batch, persistence.Event{
+			batch = append(batch, Event{
 				NamespaceID: row.NamespaceID,
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,
@@ -403,127 +400,4 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 		}
 	}
 	return batch, nextID, historyLen, historyBytes, notifyQueues, nil
-}
-
-// ApplyUpdateResponses appends validated UpdateResponse outcomes
-// after terminal events (section 7.6): accepted appends
-// UpdateAccepted and records acceptance; completed appends
-// UpdateCompleted with its outcome; a rejection writes no event
-// (the error rides the waiter only). Outcomes queue into
-// wakeIDs/wakeOutcomes for the caller to fire after commit
-// (DECISIONS section 74). Pending updates the batch addressed
-// leave mutable state; completed ones record for dedupe.
-func (s *Service) ApplyUpdateResponses(row *Execution, mutable *MutableState, validated *ValidatedCommands, batch []persistence.Event, nextID, historyLen, historyBytes int64, now time.Time, completedEventID int64, wakeIDs *[]string, wakeOutcomes *[]UpdateOutcome) (outBatch []persistence.Event, outNextID, outHistoryLen, outHistoryBytes int64, err error) {
-	for _, updateID := range validated.UpdateOrder {
-		for _, response := range validated.UpdateResponses[updateID] {
-			switch response.Outcome {
-			case UpdateStageAccepted:
-				data, marshalErr := json.Marshal(struct {
-					UpdateID          string `json:"update_id"`
-					AcceptedRequestID string `json:"accepted_request_message_id"`
-					SequencingEventID int64  `json:"sequencing_event_id"`
-				}{
-					UpdateID:          updateID,
-					AcceptedRequestID: updateID,
-					SequencingEventID: completedEventID,
-				}, json.Deterministic(true))
-				if marshalErr != nil {
-					return nil, 0, 0, 0, fmt.Errorf("execution: update accepted data: %w", marshalErr)
-				}
-				batch = append(batch, persistence.Event{
-					NamespaceID: row.NamespaceID,
-					WorkflowID:  row.WorkflowID,
-					RunID:       row.RunID,
-					EventID:     nextID,
-					Type:        EventUpdateAccepted,
-					Timestamp:   now,
-					Data:        data,
-				})
-				if mutable.AcceptedUpdates == nil {
-					mutable.AcceptedUpdates = map[string]int64{}
-				}
-				mutable.AcceptedUpdates[updateID] = nextID
-				nextID++
-				historyLen++
-				historyBytes += int64(len(data))
-				*wakeIDs = append(*wakeIDs, updateID)
-				*wakeOutcomes = append(*wakeOutcomes, UpdateOutcome{
-					Stage: UpdateStageAccepted,
-				})
-			case UpdateStageRejected:
-				*wakeIDs = append(*wakeIDs, updateID)
-				*wakeOutcomes = append(*wakeOutcomes, UpdateOutcome{
-					Stage:        UpdateStageRejected,
-					FailureData:  []byte(response.Failure),
-					RejectReason: string(response.Failure),
-				})
-			case StatusCompleted:
-				outcomeValue := response.Result
-				if len(response.Failure) > 0 {
-					outcomeValue = response.Failure
-				}
-				data, marshalErr := json.Marshal(struct {
-					UpdateID        string         `json:"update_id"`
-					Outcome         jsontext.Value `json:"outcome"`
-					AcceptedEventID int64          `json:"accepted_event_id"`
-				}{
-					UpdateID:        updateID,
-					AcceptedEventID: completedEventID,
-					Outcome:         outcomeValue,
-				}, json.Deterministic(true))
-				if marshalErr != nil {
-					return nil, 0, 0, 0, fmt.Errorf("execution: update completed data: %w", marshalErr)
-				}
-				batch = append(batch, persistence.Event{
-					NamespaceID: row.NamespaceID,
-					WorkflowID:  row.WorkflowID,
-					RunID:       row.RunID,
-					EventID:     nextID,
-					Type:        EventUpdateCompleted,
-					Timestamp:   now,
-					Data:        data,
-				})
-				nextID++
-				historyLen++
-				historyBytes += int64(len(data))
-				*wakeIDs = append(*wakeIDs, updateID)
-				*wakeOutcomes = append(*wakeOutcomes, UpdateOutcome{
-					Stage:       UpdateStageCompleted,
-					OutcomeData: []byte(response.Result),
-					FailureData: []byte(response.Failure),
-				})
-			}
-		}
-	}
-	if len(validated.UpdateResponses) > 0 {
-		mutable.PendingUpdates = slices.DeleteFunc(mutable.PendingUpdates, func(p PendingUpdate) bool {
-			_, addressed := validated.UpdateResponses[p.UpdateID]
-			return addressed
-		})
-		for updateID := range mutable.AcceptedUpdates {
-			for _, response := range validated.UpdateResponses[updateID] {
-				if response.Outcome == StatusCompleted {
-					delete(mutable.AcceptedUpdates, updateID)
-					if mutable.CompletedUpdates == nil {
-						mutable.CompletedUpdates = map[string]bool{}
-					}
-					mutable.CompletedUpdates[updateID] = true
-				}
-			}
-		}
-		for _, updateID := range validated.UpdateOrder {
-			for _, response := range validated.UpdateResponses[updateID] {
-				if response.Outcome == StatusCompleted {
-					if mutable.CompletedUpdates == nil {
-						mutable.CompletedUpdates = map[string]bool{}
-					}
-					mutable.CompletedUpdates[updateID] = true
-				}
-			}
-		}
-		// Close after acceptance: wake accepted-but-open
-		// updates with AcceptedUpdateCompletedWorkflow in
-		// ResolveAfterComplete, once closeStatus is known.
-	}
-	return batch, nextID, historyLen, historyBytes, nil
 }

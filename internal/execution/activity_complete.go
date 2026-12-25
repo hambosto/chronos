@@ -97,8 +97,8 @@ func (s *Service) FailActivity(ctx context.Context, req ActivityFailRequest) err
 // unknown activity, superseded attempt, already-terminal — is
 // ErrStaleActivityToken; a closed workflow rejects late
 // completions the same way (§69 first-terminal-wins).
-func (s *Service) LockedActivity(ctx context.Context, tx RowStore, decoded ActivityTaskToken) (Execution, *ActivityState, MutableState, string, error) {
-	row, err := tx.LockExecution(ctx, Key{
+func (s *Service) LockedActivity(ctx context.Context, txn RowStore, decoded ActivityTaskToken) (Execution, *ActivityState, MutableState, string, error) {
+	row, err := txn.LockExecution(ctx, Key{
 		NamespaceID: decoded.NamespaceID,
 		WorkflowID:  decoded.WorkflowID,
 		RunID:       decoded.RunID,
@@ -144,7 +144,7 @@ func (s *Service) AppendActivityTerminal(
 ) error {
 	now := txn.Clock.Now()
 	nextID := row.NextEventID
-	var events []persistence.Event
+	var events []Event
 	if act.HasRetryPolicy() && act.StartedEventID == 0 {
 		startedData, err := json.Marshal(map[string]any{
 			ScheduledEventIDKey: act.ScheduledEventID,
@@ -155,7 +155,7 @@ func (s *Service) AppendActivityTerminal(
 		if err != nil {
 			return fmt.Errorf("execution: started data: %w", err)
 		}
-		events = append(events, persistence.Event{
+		events = append(events, Event{
 			NamespaceID: row.NamespaceID,
 			WorkflowID:  row.WorkflowID,
 			RunID:       row.RunID,
@@ -171,7 +171,7 @@ func (s *Service) AppendActivityTerminal(
 	if err != nil {
 		return err
 	}
-	events = append(events, persistence.Event{
+	events = append(events, Event{
 		NamespaceID: row.NamespaceID,
 		WorkflowID:  row.WorkflowID,
 		RunID:       row.RunID,
@@ -228,7 +228,7 @@ func (s *Service) AppendActivityTerminal(
 		row.HistoryBytes += int64(len(events[i].Data))
 	}
 	workflowScheduledID := nextID
-	if err := txn.History.AppendEvents(ctx, []persistence.Event{{
+	if err := txn.History.AppendEvents(ctx, []Event{{
 		NamespaceID: row.NamespaceID,
 		WorkflowID:  row.WorkflowID,
 		RunID:       row.RunID,

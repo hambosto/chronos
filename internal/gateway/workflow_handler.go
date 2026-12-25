@@ -13,16 +13,7 @@ import (
 	"github.com/hambosto/chronos/api/chronos"
 	"github.com/hambosto/chronos/internal/administration"
 	"github.com/hambosto/chronos/internal/execution"
-	"github.com/hambosto/chronos/internal/persistence"
 	"github.com/hambosto/chronos/internal/settings"
-)
-
-// WorkflowEngine is the gateway's consumer-declared engine port
-// (section 18.2): the M1 operations the workflow handler serves.
-// FirstEventID is the dense history start; HistoryLimit bounds one page.
-const (
-	FirstEventID = 1
-	HistoryLimit = 1000
 )
 
 // WorkflowEngine is the gateway's consumer-declared engine port (section 18.2).
@@ -34,7 +25,7 @@ type WorkflowEngine interface {
 	UpdateWorkflow(ctx context.Context, in *execution.UpdateRequest) (execution.UpdateResponse, error)
 	PollUpdate(ctx context.Context, in *execution.UpdateRequest) (execution.UpdateResponse, error)
 	DescribeWorkflow(ctx context.Context, in execution.DescribeRequest) (execution.Description, error)
-	GetHistory(ctx context.Context, in execution.HistoryRequest) ([]persistence.Event, error)
+	GetHistory(ctx context.Context, in execution.HistoryRequest) ([]execution.Event, error)
 }
 
 // WorkflowHandler implements the generated WorkflowServiceHandler
@@ -44,13 +35,8 @@ type WorkflowEngine interface {
 // CodeUnimplemented rather than pretending to work.
 type WorkflowHandler struct {
 	Engine WorkflowEngine
-	Admin  WorkflowNamespaces
+	Admin  NamespaceResolver
 	Logger *zap.Logger
-}
-
-// WorkflowNamespaces resolves namespace names for the handler.
-type WorkflowNamespaces interface {
-	DescribeNamespace(ctx context.Context, name string) (administration.Namespace, error)
 }
 
 // StartWorkflow starts a workflow (section 7.1).
@@ -64,12 +50,12 @@ func (h WorkflowHandler) StartWorkflow(ctx context.Context, req *chronos.StartWo
 			h.Logger.Warn("payload size warning", zap.String("cause", verdict.Cause))
 		}
 	}
-	ns, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
 	if err != nil {
 		return nil, AdminError(err)
 	}
 	runID, err := h.Engine.StartWorkflow(ctx, &execution.StartRequest{
-		NamespaceID:             ns.ID,
+		NamespaceID:             namespace.ID,
 		Namespace:               req.GetNamespace(),
 		WorkflowID:              req.GetWorkflowId(),
 		WorkflowType:            req.GetWorkflowType(),
@@ -179,192 +165,6 @@ func (h WorkflowHandler) SignalOrStartWorkflow(ctx context.Context, req *chronos
 		return nil, ExecutionError(err)
 	}
 	return &chronos.SignalOrStartWorkflowResponse{RunId: runID.String()}, nil
-}
-
-// QueryWorkflow answers one query from workflow state
-// (section 7.6); the engine blocks until a worker answers
-// or a reject condition fires.
-func (h WorkflowHandler) QueryWorkflow(ctx context.Context, req *chronos.QueryWorkflowRequest) (*chronos.QueryWorkflowResponse, error) {
-	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
-		return nil, err
-	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
-	if err != nil {
-		return nil, AdminError(err)
-	}
-	var runID uuid.UUID
-	if req.GetRunId() != "" {
-		parsed, parseErr := uuid.Parse(req.GetRunId())
-		if parseErr != nil {
-			return nil, fmt.Errorf("query workflow: %w", connect.NewError(connect.CodeInvalidArgument, "invalid run_id"))
-		}
-		runID = parsed
-	}
-	outcome, err := h.Engine.QueryWorkflow(ctx, &execution.QueryRequest{
-		NamespaceID: namespace.ID,
-		WorkflowID:  req.GetWorkflowId(),
-		RunID:       runID,
-		Type:        req.GetQueryType(),
-		Input:       req.GetInput().GetData(),
-		QueryID:     uuid.NewV7().String(),
-	})
-	if err != nil {
-		return nil, ExecutionError(err)
-	}
-	return &chronos.QueryWorkflowResponse{
-		Answer: &chronos.Payload{
-			Data:     outcome.AnswerData,
-			Metadata: outcome.AnswerMetadata,
-		},
-	}, nil
-}
-
-// UpdateWorkflow registers or attaches to one update and
-// waits for the configured stage (section 7.6): validator
-// rejections return a rejected stage with the failure bytes;
-// acceptance/completion carry their outcomes.
-func (h WorkflowHandler) UpdateWorkflow(ctx context.Context, req *chronos.UpdateWorkflowRequest) (*chronos.UpdateWorkflowResponse, error) {
-	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
-		return nil, err
-	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
-	if err != nil {
-		return nil, AdminError(err)
-	}
-	var runID uuid.UUID
-	if req.GetRunId() != "" {
-		parsed, parseErr := uuid.Parse(req.GetRunId())
-		if parseErr != nil {
-			return nil, fmt.Errorf("update workflow: %w", connect.NewError(connect.CodeInvalidArgument, "invalid run_id"))
-		}
-		runID = parsed
-	}
-	resp, err := h.Engine.UpdateWorkflow(ctx, &execution.UpdateRequest{
-		NamespaceID: namespace.ID,
-		WorkflowID:  req.GetWorkflowId(),
-		RunID:       runID,
-		Name:        req.GetUpdateName(),
-		Input:       req.GetInput().GetData(),
-		Identity:    req.GetIdentity(),
-		RequestID:   req.GetRequestId(),
-		UpdateID:    req.GetRequestId(),
-		Headers:     req.GetHeaders(),
-		WaitStage:   req.GetWaitStage(),
-	})
-	if err != nil {
-		return nil, ExecutionError(err)
-	}
-	return &chronos.UpdateWorkflowResponse{
-		UpdateId:     resp.UpdateID,
-		Stage:        resp.Stage,
-		Outcome:      &chronos.Payload{Data: resp.OutcomeData},
-		Failure:      &chronos.Payload{Data: resp.FailureData},
-		RejectReason: resp.RejectReason,
-	}, nil
-}
-
-// PollUpdate reads one update's stage (section 7.6).
-func (h WorkflowHandler) PollUpdate(ctx context.Context, req *chronos.PollUpdateRequest) (*chronos.PollUpdateResponse, error) {
-	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
-		return nil, err
-	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
-	if err != nil {
-		return nil, AdminError(err)
-	}
-	var runID uuid.UUID
-	if req.GetRunId() != "" {
-		parsed, parseErr := uuid.Parse(req.GetRunId())
-		if parseErr != nil {
-			return nil, fmt.Errorf("poll update: %w", connect.NewError(connect.CodeInvalidArgument, "invalid run_id"))
-		}
-		runID = parsed
-	}
-	resp, err := h.Engine.PollUpdate(ctx, &execution.UpdateRequest{
-		NamespaceID: namespace.ID,
-		WorkflowID:  req.GetWorkflowId(),
-		RunID:       runID,
-		UpdateID:    req.GetUpdateId(),
-		RequestID:   req.GetUpdateId(),
-	})
-	if err != nil {
-		return nil, ExecutionError(err)
-	}
-	return &chronos.PollUpdateResponse{
-		Stage:        resp.Stage,
-		Outcome:      &chronos.Payload{Data: resp.OutcomeData},
-		Failure:      &chronos.Payload{Data: resp.FailureData},
-		RejectReason: resp.RejectReason,
-	}, nil
-}
-
-// DescribeWorkflow describes one execution.
-func (h WorkflowHandler) DescribeWorkflow(ctx context.Context, req *chronos.DescribeWorkflowRequest) (*chronos.DescribeWorkflowResponse, error) {
-	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
-		return nil, err
-	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
-	if err != nil {
-		return nil, AdminError(err)
-	}
-	var runID uuid.UUID
-	if req.GetRunId() != "" {
-		parsed, parseErr := uuid.Parse(req.GetRunId())
-		if parseErr != nil {
-			return nil, fmt.Errorf("describe workflow: %w", connect.NewError(connect.CodeInvalidArgument, "invalid run_id"))
-		}
-		runID = parsed
-	}
-	desc, err := h.Engine.DescribeWorkflow(ctx, execution.DescribeRequest{
-		NamespaceID: namespace.ID,
-		WorkflowID:  req.GetWorkflowId(),
-		RunID:       runID,
-	})
-	if err != nil {
-		return nil, ExecutionError(err)
-	}
-	return &chronos.DescribeWorkflowResponse{Status: desc.Status}, nil
-}
-
-// GetHistory returns dense history events (I1).
-func (h WorkflowHandler) GetHistory(ctx context.Context, req *chronos.GetHistoryRequest) (*chronos.GetHistoryResponse, error) {
-	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
-		return nil, err
-	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
-	if err != nil {
-		return nil, AdminError(err)
-	}
-	var runID uuid.UUID
-	if req.GetRunId() != "" {
-		parsed, parseErr := uuid.Parse(req.GetRunId())
-		if parseErr != nil {
-			return nil, fmt.Errorf("get history: %w", connect.NewError(connect.CodeInvalidArgument, "invalid run_id"))
-		}
-		runID = parsed
-	}
-	events, err := h.Engine.GetHistory(ctx, execution.HistoryRequest{
-		NamespaceID: namespace.ID,
-		WorkflowID:  req.GetWorkflowId(),
-		RunID:       runID,
-		FromEventID: FirstEventID,
-		Limit:       HistoryLimit,
-	})
-	if err != nil {
-		return nil, ExecutionError(err)
-	}
-	out := make([]*chronos.Payload, 0, len(events))
-	for idx := range events {
-		out = append(out, &chronos.Payload{
-			Data: events[idx].Data,
-			Metadata: map[string]string{
-				EventTypeKey:   events[idx].Type,
-				EventIDKey:     fmt.Sprint(events[idx].EventID),
-				EventTimeNsKey: fmt.Sprint(events[idx].Timestamp.UnixNano()),
-			},
-		})
-	}
-	return &chronos.GetHistoryResponse{Events: out}, nil
 }
 
 // ExecutionError translates engine sentinels to wire codes at the

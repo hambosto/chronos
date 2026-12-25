@@ -91,7 +91,7 @@ func (s *Service) RequestCancelActivityState(
 	row.HistoryBytes += int64(len(data))
 	mutable.AppendEventRef(requestedID, EventActivityCancelRequested)
 	scheduledID := requestedID + 1
-	batch := []persistence.Event{
+	batch := []Event{
 		{
 			NamespaceID: row.NamespaceID,
 			WorkflowID:  row.WorkflowID,
@@ -199,12 +199,12 @@ func (s *Service) CancelActivity(ctx context.Context, in CancelActivityRequest) 
 	if err != nil {
 		return err
 	}
-	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Transaction) error {
-		row, act, mutable, _, err := s.LockedActivity(ctx, tx.Rows, decoded)
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
+		row, act, mutable, _, err := s.LockedActivity(ctx, txn.Rows, decoded)
 		if err != nil {
 			return err
 		}
-		_, err = s.RequestCancelActivityState(ctx, &tx, &row, &mutable, act, row.NextEventID)
+		_, err = s.RequestCancelActivityState(ctx, &txn, &row, &mutable, act, row.NextEventID)
 		return err
 	}); err != nil {
 		return fmt.Errorf("cancel activity: %w", err)
@@ -219,12 +219,12 @@ func (s *Service) CancelActivityByID(ctx context.Context, in CancelActivityByIDR
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Transaction) error {
-		row, act, mutable, _, err := s.LockedActivityByID(ctx, &tx, in.NamespaceID, in.WorkflowID, in.ActivityID, in.RunID)
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
+		row, act, mutable, _, err := s.LockedActivityByID(ctx, &txn, in.NamespaceID, in.WorkflowID, in.ActivityID, in.RunID)
 		if err != nil {
 			return err
 		}
-		_, err = s.RequestCancelActivityState(ctx, &tx, &row, &mutable, act, row.NextEventID)
+		_, err = s.RequestCancelActivityState(ctx, &txn, &row, &mutable, act, row.NextEventID)
 		return err
 	}); err != nil {
 		return fmt.Errorf("cancel activity by id: %w", err)

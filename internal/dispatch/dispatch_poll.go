@@ -63,7 +63,7 @@ func (s *Service) Poll(ctx context.Context, req PollRequest) (execution.ClaimedT
 		}
 	}
 	for {
-		claimed, err := s.claimer.ClaimWorkflowTask(ctx, execution.ClaimRequest{
+		claimed, err := s.claimer.ClaimWorkflowTask(ctx, persistence.ClaimRequest{
 			NamespaceID: req.NamespaceID,
 			Queue:       req.Queue,
 		})

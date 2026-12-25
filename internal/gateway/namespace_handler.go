@@ -67,11 +67,11 @@ func (h NamespaceHandler) DescribeNamespace(ctx context.Context, req *chronos.De
 		// the M1 path.
 		return nil, fmt.Errorf("describe namespace: %w", connect.NewError(connect.CodeInvalidArgument, "name is required"))
 	}
-	ns, err := h.Admin.DescribeNamespace(ctx, name)
+	namespace, err := h.Admin.DescribeNamespace(ctx, name)
 	if err != nil {
 		return nil, AdminError(err)
 	}
-	return &chronos.DescribeNamespaceResponse{NamespaceInfo: h.Info(&ns)}, nil
+	return &chronos.DescribeNamespaceResponse{NamespaceInfo: h.Info(&namespace)}, nil
 }
 
 // ListNamespaces lists namespaces; cluster-scoped (system role only).
@@ -88,8 +88,8 @@ func (h NamespaceHandler) ListNamespaces(ctx context.Context, req *chronos.ListN
 		return nil, AdminError(err)
 	}
 	out := make([]*chronos.NamespaceInfo, 0, len(rows))
-	for _, ns := range rows {
-		out = append(out, h.Info(&ns))
+	for idx := range rows {
+		out = append(out, h.Info(&rows[idx]))
 	}
 	return &chronos.ListNamespacesResponse{Namespaces: out}, nil
 }

@@ -121,9 +121,9 @@ func (s *Service) RecordPoller(ctx context.Context, req *PollerKey) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
 	}
-	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Transaction) error {
-		req.At = tx.Clock.Now()
-		return tx.Observer.RecordPoller(ctx, req)
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
+		req.At = txn.Clock.Now()
+		return txn.Observer.RecordPoller(ctx, req)
 	}); err != nil {
 		return fmt.Errorf("record poller: %w", err)
 	}

@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hambosto/chronos/internal/persistence"
+	"github.com/hambosto/chronos/internal/execution"
 	"github.com/hambosto/chronos/internal/persistence/query"
 )
 
@@ -20,7 +20,7 @@ func (r Repository) ListEvents(ctx context.Context, params query.ListHistoryEven
 // AppendEvents appends history events inside the caller's transaction.
 //
 // history_append.go owns only append mechanics (section 18.1).
-func (r Repository) AppendEvents(ctx context.Context, events []persistence.Event) error {
+func (r Repository) AppendEvents(ctx context.Context, events []execution.Event) error {
 	for idx := range events {
 		row := query.AppendHistoryEventParams{
 			NamespaceID:       events[idx].NamespaceID,

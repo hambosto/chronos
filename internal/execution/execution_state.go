@@ -5,8 +5,6 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
-
-	"github.com/hambosto/chronos/internal/persistence"
 )
 
 // MutableEventRef is one event folded into mutable state (the
@@ -105,11 +103,11 @@ func (s *MutableState) AppendEventRef(id int64, eventType string) {
 // LoadHistory pages the full dense history for one execution
 // inside the caller's transaction (I1; shared by claim delivery
 // and mutable-state verification).
-func (s *Service) LoadHistory(ctx context.Context, tx HistoryStore, key Key) ([]persistence.Event, error) {
-	events := []persistence.Event{}
+func (s *Service) LoadHistory(ctx context.Context, txn HistoryStore, key Key) ([]Event, error) {
+	events := []Event{}
 	from := int64(1)
 	for {
-		page, err := tx.HistoryEvents(ctx, HistoryQuery{
+		page, err := txn.HistoryEvents(ctx, HistoryQuery{
 			NamespaceID: key.NamespaceID,
 			WorkflowID:  key.WorkflowID,
 			RunID:       key.RunID,

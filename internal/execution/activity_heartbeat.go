@@ -34,7 +34,7 @@ type HeartbeatResponse struct {
 	Paused          bool
 }
 
-// RecordHeartbeat stores heartbeat details for the token's
+// RecordHeartbeat txn heartbeat details for the token's
 // running attempt, extends the heartbeat timer, and returns
 // the cancel/paused flags (section 7.4, A03).
 func (s *Service) RecordHeartbeat(ctx context.Context, req HeartbeatRequest) (HeartbeatResponse, error) {
@@ -46,12 +46,12 @@ func (s *Service) RecordHeartbeat(ctx context.Context, req HeartbeatRequest) (He
 		return HeartbeatResponse{}, err
 	}
 	var response HeartbeatResponse
-	err = s.persistence.Transact(ctx, func(ctx context.Context, tx Transaction) error {
-		row, act, mutable, _, err := s.LockedActivity(ctx, tx.Rows, decoded)
+	err = s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
+		row, act, mutable, _, err := s.LockedActivity(ctx, txn.Rows, decoded)
 		if err != nil {
 			return err
 		}
-		response, err = s.ApplyHeartbeat(ctx, &tx, &row, &mutable, act, req.Details)
+		response, err = s.ApplyHeartbeat(ctx, &txn, &row, &mutable, act, req.Details)
 		return err
 	})
 	if err != nil {
@@ -60,7 +60,7 @@ func (s *Service) RecordHeartbeat(ctx context.Context, req HeartbeatRequest) (He
 	return response, nil
 }
 
-// RecordHeartbeatByID stores heartbeat details for the open
+// RecordHeartbeatByID txn heartbeat details for the open
 // activity addressed by workflow/activity ID in the current
 // run (section 7.4 async surface beyond the task token).
 func (s *Service) RecordHeartbeatByID(ctx context.Context, req HeartbeatByIDRequest) (HeartbeatResponse, error) {

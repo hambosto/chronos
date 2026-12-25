@@ -82,8 +82,8 @@ func (f FakeEngine) DescribeWorkflow(_ context.Context, _ execution.DescribeRequ
 }
 
 // GetHistory returns one fixed event.
-func (f FakeEngine) GetHistory(_ context.Context, _ execution.HistoryRequest) ([]persistence.Event, error) {
-	return []persistence.Event{{
+func (f FakeEngine) GetHistory(_ context.Context, _ execution.HistoryRequest) ([]execution.Event, error) {
+	return []execution.Event{{
 		EventID: 1,
 		Type:    "ExecutionStarted",
 		Data:    []byte("{}"),

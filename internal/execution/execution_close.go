@@ -36,7 +36,7 @@ type CloseRequest struct {
 // transaction: terminal ExecutionTerminated event, CAS state update,
 // pending queue tasks and timers deleted, catalog row closed, and the
 // current pointer closed when it still references this run (I7 across
-// all stores). Callers: StartWorkflow (policy replacement) and
+// all txn). Callers: StartWorkflow (policy replacement) and
 // CloseExecution.
 func (s *Service) Terminate(ctx context.Context, txn *Transaction, req *TerminateRequest) error {
 	if req.Execution.State == StateClosed {
@@ -64,7 +64,7 @@ func (s *Service) Terminate(ctx context.Context, txn *Transaction, req *Terminat
 	row.HistoryLength++
 	row.HistoryBytes += int64(len(eventData))
 	row.DBVersion++
-	if err := txn.History.AppendEvents(ctx, []persistence.Event{{
+	if err := txn.History.AppendEvents(ctx, []Event{{
 		NamespaceID: row.NamespaceID,
 		WorkflowID:  row.WorkflowID,
 		RunID:       row.RunID,

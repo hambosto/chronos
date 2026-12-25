@@ -65,12 +65,12 @@ func (s *Service) SignalWorkflow(ctx context.Context, req *SignalRequest) error 
 	if err := s.ValidateSignal(req); err != nil {
 		return err
 	}
-	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Transaction) error {
-		row, err := s.SignalTarget(ctx, &tx, req)
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
+		row, err := s.SignalTarget(ctx, &txn, req)
 		if err != nil {
 			return err
 		}
-		_, err = s.SignalInTx(ctx, &tx, &row, req)
+		_, err = s.SignalInTransaction(ctx, &txn, &row, req)
 		return err
 	}); err != nil {
 		return fmt.Errorf("signal workflow: %w", err)
@@ -95,7 +95,7 @@ func (s *Service) SignalOrStartWorkflow(ctx context.Context, req *SignalOrStartR
 	}
 	var result uuid.UUID
 	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
-		runID, err := s.StartInTx(ctx, &txn, &req.Start)
+		runID, err := s.StartInTransaction(ctx, &txn, &req.Start)
 		if err != nil {
 			return err
 		}
@@ -111,7 +111,7 @@ func (s *Service) SignalOrStartWorkflow(ctx context.Context, req *SignalOrStartR
 			}
 			return fmt.Errorf("execution: lock signal target: %w", err)
 		}
-		_, err = s.SignalInTx(ctx, &txn, &row, &req.Signal)
+		_, err = s.SignalInTransaction(ctx, &txn, &row, &req.Signal)
 		return err
 	})
 	if err != nil {
@@ -176,13 +176,13 @@ func (s *Service) SignalTarget(ctx context.Context, txn *Transaction, req *Signa
 	return row, nil
 }
 
-// SignalInTx appends or buffers one signal for an already
+// SignalInTransaction appends or buffers one signal for an already
 // locked execution inside the caller's transaction (section
 // 7.6/7.2.5). Transport retries (same RequestID) append
 // nothing. A signal buffered during the closing-retry task is
 // rejected BusyWorkflow. The execution must be locked by the
 // caller; the returned row carries the updated state.
-func (s *Service) SignalInTx(ctx context.Context, txn *Transaction, row *Execution, req *SignalRequest) (Execution, error) {
+func (s *Service) SignalInTransaction(ctx context.Context, txn *Transaction, row *Execution, req *SignalRequest) (Execution, error) {
 	if row.State != StateRunning {
 		return *row, ErrExecutionClosed
 	}
@@ -247,7 +247,7 @@ func (s *Service) SignalInTx(ctx context.Context, txn *Transaction, row *Executi
 	// No started task: append directly. A scheduled-not-started
 	// task already covers delivery; otherwise schedule one
 	// unless the caller asked to skip generation.
-	batch := []persistence.Event{{
+	batch := []Event{{
 		NamespaceID: row.NamespaceID,
 		WorkflowID:  row.WorkflowID,
 		RunID:       row.RunID,
@@ -266,7 +266,7 @@ func (s *Service) SignalInTx(ctx context.Context, txn *Transaction, row *Executi
 	mutable.AppendEventRef(row.NextEventID, EventSignaled)
 	scheduled := false
 	if !req.SkipGenerateWorkflowTask && mutable.PendingScheduledID() == 0 {
-		batch = append(batch, persistence.Event{
+		batch = append(batch, Event{
 			NamespaceID: row.NamespaceID,
 			WorkflowID:  row.WorkflowID,
 			RunID:       row.RunID,

@@ -64,7 +64,7 @@ type Server struct {
 // roles, builds the logger and metrics registry, opens the PostgreSQL
 // pool, applies pending migrations, and handles the bootstrap admin key
 // (CHRONOS_BOOTSTRAP_ADMIN_KEY when set, otherwise minted and printed
-// once to stderr). Both stores are PostgreSQL in the same database
+// once to stderr). Both txn are PostgreSQL in the same database
 // (DECISIONS section 21/56/57); the pool below is the only datastore.
 func NewServer(ctx context.Context, cfg *configuration.Config) (*Server, error) {
 	if ctx == nil {
@@ -146,7 +146,7 @@ func NewServer(ctx context.Context, cfg *configuration.Config) (*Server, error) 
 			gateway.RecoveryInterceptor(logger),
 			gateway.LoggingInterceptor(logger),
 		},
-		Verifier: VerifierAdapter{Svc: authService},
+		Verifier: VerifierAdapter{Service: authService},
 		WorkflowHandler: gateway.WorkflowHandler{
 			Engine: engineService,
 			Admin:  adminService,

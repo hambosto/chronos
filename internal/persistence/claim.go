@@ -7,6 +7,7 @@ import "uuid"
 // (section 18.6); the claimed-at timestamp is database time.
 type ClaimRequest struct {
 	Queue       string
+	Identity    string
 	Limit       int32
 	NamespaceID uuid.UUID
 }

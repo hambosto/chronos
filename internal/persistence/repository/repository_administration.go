@@ -14,7 +14,8 @@ import (
 	"github.com/hambosto/chronos/internal/persistence/repository/namespace"
 )
 
-// Repositories implements the administration slice's Tx surface
+// Repositories implements the administration slice's Transaction
+// surface
 // (section 18a.6): 1:1 delegation to the namespaces repository,
 // translating generated rows to administration values at this
 // adapter boundary (section 18.2). Method names that would collide

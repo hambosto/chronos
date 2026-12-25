@@ -26,7 +26,7 @@ const RollbackTimeout = 10 * time.Second
 // (generated SelectNowNs; now() is transaction-constant, section 18.6,
 // DECISIONS section 62) — no caller ever supplies a clock value.
 // Rollback after Commit is a deliberate no-op error (section 18a.6).
-func (b *Bundle) Transact(ctx context.Context, apply func(context.Context, persistence.Tx) error) error {
+func (b *Bundle) Transact(ctx context.Context, apply func(context.Context, Repositories) error) error {
 	if ctx == nil {
 		return fmt.Errorf("repository: %w", persistence.ErrNilContext)
 	}

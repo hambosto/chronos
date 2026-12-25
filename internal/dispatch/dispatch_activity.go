@@ -34,7 +34,7 @@ func (s *Service) PollActivityTasks(ctx context.Context, req PollRequest) (execu
 		}
 	}
 	for {
-		claimed, err := s.claimer.ClaimActivityTask(ctx, execution.ClaimRequest{
+		claimed, err := s.claimer.ClaimActivityTask(ctx, persistence.ClaimRequest{
 			NamespaceID: req.NamespaceID,
 			Queue:       req.Queue,
 			Identity:    req.Identity,

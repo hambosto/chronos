@@ -87,8 +87,8 @@ func (c *Command) IndexedAttributes() (map[string]any, error) {
 // integral number; Double number; Datetime RFC3339 string;
 // Keyword/Text string within limits; KeywordList array of
 // strings). Any failure aborts the whole completion.
-func (s *Service) ValidateIndexedUpsert(ctx context.Context, tx CatalogStore, namespaceID uuid.UUID, upserts map[string]any) error {
-	defs, err := tx.ListIndexedAttributeDefs(ctx, CatalogKey{NamespaceID: namespaceID})
+func (s *Service) ValidateIndexedUpsert(ctx context.Context, txn CatalogStore, namespaceID uuid.UUID, upserts map[string]any) error {
+	defs, err := txn.ListIndexedAttributeDefs(ctx, CatalogKey{NamespaceID: namespaceID})
 	if err != nil {
 		return fmt.Errorf("execution: list indexed attribute defs: %w", err)
 	}

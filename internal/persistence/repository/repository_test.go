@@ -21,10 +21,6 @@ import (
 	"github.com/hambosto/chronos/test/testdb"
 )
 
-// errWrongTx reports a transaction function handed a non-bundle Tx
-// in tests (section 18.4: sentinel at file top).
-var errWrongTx = errors.New("wrong tx type")
-
 // TestMain ensures the integration-test database (testcontainers
 // when the compose DSN is unset, DECISIONS section 58 A5), runs the
 // suite, verifies no goroutines leak (section 18a.9; pgxpool's
@@ -88,11 +84,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 		WorkflowID:  "wf",
 		RunID:       runID,
 	}
-	err = bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
-		repos, ok := tx.(repository.Repositories)
-		if !ok {
-			return errWrongTx
-		}
+	err = bundle.Transact(ctx, func(ctx context.Context, repos repository.Repositories) error {
 		if err := repos.Namespaces.Insert(ctx, &namespace.InsertParams{
 			ID:               nsID,
 			Name:             "ns-" + nsID.String(),
@@ -133,11 +125,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 	for range Workers {
 		waitGroup.Go(func() {
 			for range 100 {
-				err := bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
-					repos, ok := tx.(repository.Repositories)
-					if !ok {
-						return errWrongTx
-					}
+				err := bundle.Transact(ctx, func(ctx context.Context, repos repository.Repositories) error {
 					row, err := repos.LockExecution(ctx, key)
 					if err != nil {
 						return fmt.Errorf("test transact concurrent no lost updates: %w", err)
@@ -165,11 +153,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 		t.Errorf("succeeded = %d, want %d", got, Workers)
 	}
 	var finalVersion int64
-	err = bundle.Transact(ctx, func(ctx context.Context, tx persistence.Tx) error {
-		repos, ok := tx.(repository.Repositories)
-		if !ok {
-			return errWrongTx
-		}
+	err = bundle.Transact(ctx, func(ctx context.Context, repos repository.Repositories) error {
 		row, err := repos.ExecutionSnapshot(ctx, key)
 		if err != nil {
 			return fmt.Errorf("test transact concurrent no lost updates: %w", err)

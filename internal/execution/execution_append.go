@@ -68,12 +68,12 @@ func (s *Service) AppendEvents(ctx context.Context, req AppendRequest) error {
 		historyLen := row.HistoryLength
 		historyBytes := row.HistoryBytes
 		now := txn.Clock.Now() // transaction-constant (section 18.6): fetch once
-		batch := make([]persistence.Event, 0, len(req.Events))
+		batch := make([]Event, 0, len(req.Events))
 		for _, event := range req.Events {
 			if event.EventID != nextID {
 				return ErrHistoryGap
 			}
-			batch = append(batch, persistence.Event{
+			batch = append(batch, Event{
 				NamespaceID: req.NamespaceID,
 				WorkflowID:  req.WorkflowID,
 				RunID:       req.RunID,

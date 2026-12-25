@@ -43,7 +43,7 @@ type ClaimedActivity struct {
 // so a resolved crashed attempt commits before the next claim
 // probes the queue — returning ErrTaskNotAvailable from the
 // same transaction would roll the resolution back.
-func (s *Service) ClaimActivityTask(ctx context.Context, in ClaimRequest) (ClaimedActivity, error) {
+func (s *Service) ClaimActivityTask(ctx context.Context, in persistence.ClaimRequest) (ClaimedActivity, error) {
 	if ctx == nil {
 		return ClaimedActivity{}, persistence.ErrNilContext
 	}
@@ -69,7 +69,7 @@ func (s *Service) ClaimActivityTask(ctx context.Context, in ClaimRequest) (Claim
 // transaction; dispatched=false tells the caller to attempt
 // again (progress was committed), ErrTaskNotAvailable means
 // the queue has no due row.
-func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (ClaimedActivity, bool, error) {
+func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req persistence.ClaimRequest) (ClaimedActivity, bool, error) {
 	if ctx == nil {
 		return ClaimedActivity{}, false, persistence.ErrNilContext
 	}
@@ -147,7 +147,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req ClaimRequest) (
 				if err != nil {
 					return fmt.Errorf("execution: started data: %w", err)
 				}
-				if err := txn.History.AppendEvents(ctx, []persistence.Event{{
+				if err := txn.History.AppendEvents(ctx, []Event{{
 					NamespaceID: claimed.NamespaceID,
 					WorkflowID:  claimed.WorkflowID,
 					RunID:       claimed.RunID,

@@ -14,12 +14,13 @@ import (
 	"github.com/hambosto/chronos/internal/persistence/repository/apikey"
 )
 
-// Repositories implements the authentication slice's Tx surface
+// Repositories implements the authentication slice's Transaction
+// surface
 // (section 18a.6): 1:1 delegation to the api_keys repository,
 // translating generated rows to authentication values at this
 // adapter boundary (section 18.2).
 
-// InsertKey stores one API key row (hash + prefix only, never plaintext).
+// InsertKey txn one API key row (hash + prefix only, never plaintext).
 func (r Repositories) InsertKey(ctx context.Context, storedKey *authentication.StoredKey) error {
 	if err := r.APIKeys.Insert(ctx, &query.InsertAPIKeyParams{
 		ID:         storedKey.ID,

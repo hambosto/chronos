@@ -13,27 +13,19 @@ import (
 )
 
 // ErrTaskNotAvailable reports a claim attempt that found no due,
-// valid workflow task (the dispatcher long-poll keeps waiting).
-var ErrTaskNotAvailable = errors.New("execution: no workflow task available")
+// valid task (the dispatcher long-poll keeps waiting).
+var ErrTaskNotAvailable = errors.New("execution: no task available")
 
 // ErrStaleToken reports a workflow task token whose identity or
 // db_version no longer matches the locked in-flight task: the task
 // completed, failed, timed out, or was superseded (section 7.2).
 var ErrStaleToken = errors.New("execution: stale workflow task token")
 
-// ClaimRequest selects one task queue claim (section 7.2
-// workflow tasks; section 7.4 activity tasks share the shape).
-type ClaimRequest struct {
-	Queue string
-	//exhaustruct:optional
-	Identity    string
-	NamespaceID uuid.UUID
-}
-
-// ClaimedTask is one claimed workflow task ready for delivery: the
-// opaque token, the event identity, and the dense history through
-// the just-appended WorkflowTaskStarted (full history; affinity
-// partial delivery is Q03, Tier 2).
+// ClaimedTask is one claimed workflow task ready for delivery
+// (section 7.2 step 1): the opaque token, the event identity,
+// and the dense history through the just-appended
+// WorkflowTaskStarted (full history; affinity partial delivery
+// is Q03, Tier 2).
 type ClaimedTask struct {
 	QueryID            string
 	WorkflowID         string
@@ -41,7 +33,7 @@ type ClaimedTask struct {
 	Updates            []UpdateDelivery
 	QueryInput         []byte
 	Token              []byte
-	History            []persistence.Event
+	History            []Event
 	ScheduledEventID   int64
 	StartedEventID     int64
 	Attempt            int32
@@ -61,7 +53,7 @@ type ClaimedTask struct {
 // (unknown/closed/paused execution, already in-flight task, missing
 // scheduled event) are deleted and the loop continues in the same
 // transaction; an empty queue is ErrTaskNotAvailable.
-func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (ClaimedTask, error) {
+func (s *Service) ClaimWorkflowTask(ctx context.Context, req persistence.ClaimRequest) (ClaimedTask, error) {
 	if ctx == nil {
 		return ClaimedTask{}, persistence.ErrNilContext
 	}
@@ -185,7 +177,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 			if err != nil {
 				return fmt.Errorf("execution: started data: %w", err)
 			}
-			if err := txn.History.AppendEvents(ctx, []persistence.Event{{
+			if err := txn.History.AppendEvents(ctx, []Event{{
 				NamespaceID: claimed.NamespaceID,
 				WorkflowID:  claimed.WorkflowID,
 				RunID:       claimed.RunID,
@@ -224,7 +216,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req ClaimRequest) (Clai
 						Attempt:            attempt,
 						TaskTimeoutSeconds: row.TaskTimeoutS,
 					}
-					return ct.StartedTimeout().Seconds()
+					return StartedTimeout(&ct).Seconds()
 				}(),
 			}
 			encoded, err := mutable.Encode()
@@ -307,8 +299,8 @@ func (s *Service) ValidateWorkflowTaskToken(ctx context.Context, token []byte) e
 	if err != nil {
 		return err
 	}
-	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Transaction) error {
-		row, err := tx.Rows.LockExecution(ctx, Key{
+	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
+		row, err := txn.Rows.LockExecution(ctx, Key{
 			NamespaceID: decoded.NamespaceID,
 			WorkflowID:  decoded.WorkflowID,
 			RunID:       decoded.RunID,
