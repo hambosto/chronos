@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	dispatchpkg "github.com/hambosto/chronos/internal/dispatch"
 	"github.com/hambosto/chronos/internal/execution"
 	sdkclient "github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/worker"
@@ -186,7 +185,7 @@ func TestConformance_W12_versions(t *testing.T) {
 	// Wait for the new-code worker to appear as a poller.
 	dispatcher := h.Server().Dispatcher()
 	for i := 0; i < 50; i++ {
-		desc, derr := dispatcher.DescribeTaskQueue(ctx, dispatchpkg.DescribeRequest{
+		desc, derr := dispatcher.DescribeTaskQueue(ctx, execution.DescribeQueueRequest{
 			NamespaceID: h.NamespaceID(),
 			Queue:       "version-queue-absent",
 			Kind:        "workflow",

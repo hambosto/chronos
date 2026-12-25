@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hambosto/chronos/internal/dispatch"
+	"github.com/hambosto/chronos/internal/execution"
 	sdkclient "github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/worker"
 	"github.com/hambosto/chronos/sdk/workflow"
@@ -98,7 +98,7 @@ func TestConformance_T05_sdk_core(t *testing.T) {
 	// Wait until the worker is polling (bounded).
 	deadline := time.Now().Add(15 * time.Second)
 	for {
-		desc, derr := server.Dispatcher().DescribeTaskQueue(ctx, dispatch.DescribeRequest{
+		desc, derr := server.Dispatcher().DescribeTaskQueue(ctx, execution.DescribeQueueRequest{
 			NamespaceID: nsID,
 			Queue:       "sdk-queue",
 			Kind:        "workflow",

@@ -367,7 +367,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	// Timeout reschedules; after attempt 3 the start-to-close
 	// timeout gains the extended interval (5s base doubling,
 	// capped 10m, §7.2.6/§7.32). Attempt-3 claim shows offset 0.
-	if dt := claimB4.StartedTimeout(); dt != 10*time.Second {
+	if dt := execution.StartedTimeout(&claimB4); dt != 10*time.Second {
 		t.Errorf("attempt-3 timeout = %v, want 10s base", dt)
 	}
 	if err := engine.TimeoutWorkflowTask(ctx, execution.TimeoutRequest{
@@ -388,7 +388,7 @@ func TestConformance_M22_complete(t *testing.T) {
 		t.Errorf("wf-b after timeout attempt = %d, want 4", claimB5.Attempt)
 	}
 	// First extension interval is 5s: attempt 4 timeout = 15s.
-	if dt := claimB5.StartedTimeout(); dt != 15*time.Second {
+	if dt := execution.StartedTimeout(&claimB5); dt != 15*time.Second {
 		t.Errorf("attempt-4 timeout = %v, want 15s (10s + 5s extension)", dt)
 	}
 	// Forged attempt token is stale even with a fresh-looking shape.

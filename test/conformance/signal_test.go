@@ -543,7 +543,7 @@ func TestConformance_W04_signals(t *testing.T) {
 
 	// Signal-or-start creates atomically, then signals existing.
 	sosHandle, err := cl.SignalOrStartWorkflow(ctx, &sdkclient.SignalOrStartOptions{
-		WorkflowOptions: sdkclient.WorkflowOptions{
+		Workflow: sdkclient.WorkflowOptions{
 			ID:           "sig-sos-1",
 			TaskQueue:    "sig-queue",
 			WorkflowType: "WaitOne",
@@ -580,7 +580,7 @@ func TestConformance_W04_signals(t *testing.T) {
 		t.Fatalf("execute sig-sos-2: %v", err)
 	}
 	againHandle, err := cl.SignalOrStartWorkflow(ctx, &sdkclient.SignalOrStartOptions{
-		WorkflowOptions: sdkclient.WorkflowOptions{
+		Workflow: sdkclient.WorkflowOptions{
 			ID:           "sig-sos-2",
 			TaskQueue:    "sig-queue",
 			WorkflowType: "WaitOne",

@@ -67,7 +67,7 @@ func TestConformance_Q02_describe(t *testing.T) {
 		t.Log("second poll claimed remaining task (expected possible)")
 	}
 
-	desc, err := dispatcher.DescribeTaskQueue(ctx, dispatch.DescribeRequest{
+	desc, err := dispatcher.DescribeTaskQueue(ctx, execution.DescribeQueueRequest{
 		NamespaceID: nsID,
 		Queue:       "tq-main",
 		Kind:        "workflow",
@@ -100,7 +100,7 @@ func TestConformance_Q02_describe(t *testing.T) {
 
 	// Kind separation: activity describe on the same queue name
 	// shows no workflow backlog pollers.
-	actDesc, err := dispatcher.DescribeTaskQueue(ctx, dispatch.DescribeRequest{
+	actDesc, err := dispatcher.DescribeTaskQueue(ctx, execution.DescribeQueueRequest{
 		NamespaceID: nsID,
 		Queue:       "tq-main",
 		Kind:        "activity",
@@ -126,7 +126,7 @@ func TestConformance_Q02_describe(t *testing.T) {
 		WHERE namespace_id = $1 AND queue = 'tq-main' AND identity = 'worker-a'`, nsID); err != nil {
 		t.Fatalf("age poller: %v", err)
 	}
-	descAfter, err := dispatcher.DescribeTaskQueue(ctx, dispatch.DescribeRequest{
+	descAfter, err := dispatcher.DescribeTaskQueue(ctx, execution.DescribeQueueRequest{
 		NamespaceID: nsID,
 		Queue:       "tq-main",
 		Kind:        "workflow",
