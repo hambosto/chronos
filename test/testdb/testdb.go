@@ -6,9 +6,12 @@ package testdb
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"os"
+	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
@@ -21,6 +24,58 @@ const (
 	ContainerStopTimeout  = 30 * time.Second
 	ReadyOccurrences      = 2 // postgres readiness log lines before accepting
 )
+
+// FreshDatabase creates an empty per-test database on the same
+// server as dsn (name: prefix plus a microsecond timestamp) and
+// returns its DSN; the database is dropped and the maintenance
+// connection closed at test cleanup. For scenarios only provable
+// on an EMPTY database (first-start bootstrap seeding, membership
+// in an unfiltered capped list page) while the suite otherwise
+// shares one database isolated by unique names (see the EnsureDSN
+// shortcut).
+func FreshDatabase(t *testing.T, dsn, prefix string) string {
+	t.Helper()
+	name := prefix + "_" + time.Now().Format("150405.000000")
+	maintDSN, err := DatabaseURLWithName(dsn, "postgres")
+	if err != nil {
+		t.Fatal(err)
+	}
+	maintConn, err := pgx.Connect(t.Context(), maintDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := maintConn.Exec(t.Context(), `CREATE DATABASE "`+name+`"`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		// t.Context() is already canceled at cleanup; drop on a
+		// fresh bounded context.
+		dropCtx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		if _, err := maintConn.Exec(dropCtx, `DROP DATABASE "`+name+`" WITH (FORCE)`); err != nil {
+			t.Errorf("drop test database: %v", err)
+		}
+		if err := maintConn.Close(dropCtx); err != nil {
+			t.Errorf("close maintenance conn: %v", err)
+		}
+	})
+	freshDSN, err := DatabaseURLWithName(dsn, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return freshDSN
+}
+
+// DatabaseURLWithName rewrites the database path segment of a
+// postgres DSN.
+func DatabaseURLWithName(dsn, name string) (string, error) {
+	parsed, err := url.Parse(dsn)
+	if err != nil {
+		return "", fmt.Errorf("testdb: parse dsn: %w", err)
+	}
+	parsed.Path = "/" + name
+	return parsed.String(), nil
+}
 
 // EnsureDSN makes CHRONOS_TEST_DATABASE_URL usable for integration
 // tests (DECISIONS section 58 A5): when the compose fast path is set

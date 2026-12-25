@@ -271,6 +271,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 		},
 		"test/testdb": {
 			"github.com/testcontainers/testcontainers-go",
+			PgxPath,
 		},
 	}
 

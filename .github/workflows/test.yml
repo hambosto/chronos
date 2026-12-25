@@ -153,7 +153,10 @@ jobs:
           CHRONOS_TEST_DATABASE_URL: postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable
         run: |
           set -euo pipefail
-          go test -tags=integration -coverprofile=coverage.out -coverpkg=./internal/... ./...
+          # coverpkg patterns match IMPORT PATHS: the absolute pattern is
+          # required for cross-package (conformance binary) instrumentation;
+          # a relative ./internal/... pattern silently measures ~10% (DECISIONS section 87).
+          go test -tags=integration -coverprofile=coverage.out -coverpkg=github.com/hambosto/chronos/internal/... ./...
           total=$(go tool cover -func=coverage.out | tail -n 1 | awk '{print $3}' | tr -d '%')
           echo "core coverage: $total%"
           awk -v t="$total" 'BEGIN{ if (t < 75.0) { print "FAIL: coverage below floor"; exit 1 } }'

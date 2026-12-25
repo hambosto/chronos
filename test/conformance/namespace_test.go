@@ -16,6 +16,7 @@ import (
 	"github.com/hambosto/chronos/internal/bootstrap"
 	"github.com/hambosto/chronos/internal/configuration"
 	"github.com/hambosto/chronos/internal/execution"
+	"github.com/hambosto/chronos/test/testdb"
 )
 
 // TestConformance_N01_namespaces proves namespace register/describe/
@@ -27,6 +28,13 @@ func TestConformance_N01_namespaces(t *testing.T) {
 	if dsn == "" {
 		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
 	}
+	// The unfiltered-list assertion below is only deterministic on
+	// an EMPTY database: the suite shares one DB (isolated by
+	// unique names), and ListNamespaces' name-ordered first page
+	// (limit 100) drops this test's namespace once >100 namespaces
+	// accumulate ahead of it. Boot against a fresh per-test
+	// database instead (dropped at cleanup, after server close).
+	dsn = testdb.FreshDatabase(t, dsn, "chronos_n01")
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
 		"persistence.dsn": dsn,
 		"server.addr":     ":0",
@@ -111,7 +119,7 @@ func TestConformance_N01_namespaces(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
-	found := slices.ContainsFunc(list, func(n *administration.Namespace) bool { return n.Name == name })
+	found := slices.ContainsFunc(list, func(n administration.Namespace) bool { return n.Name == name })
 	if !found {
 		t.Error("namespace missing from list")
 	}

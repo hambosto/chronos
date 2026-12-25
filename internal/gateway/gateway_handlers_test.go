@@ -118,9 +118,16 @@ func (f FakeAPIKeys) Mint(_ context.Context, in authentication.MintRequest) (aut
 	}, PlaintextKey, nil
 }
 
-// List returns no keys.
+// List returns one fixed key.
 func (f FakeAPIKeys) List(_ context.Context) ([]authentication.Key, error) {
-	return []authentication.Key{}, nil
+	return []authentication.Key{
+		{
+			ID:     uuid.NewV7(),
+			Name:   "k1",
+			Role:   authentication.RoleReader,
+			Prefix: KeyPrefix,
+		},
+	}, nil
 }
 
 // Revoke records nothing and succeeds.
@@ -270,6 +277,237 @@ func TestNamespaceAndAdminHandlerContracts(t *testing.T) {
 	if _, err := admin.CreateApiKey(plainCtx, &chronos.CreateApiKeyRequest{Name: "k2"}); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("non-system create code = %v, want PermissionDenied", connect.CodeOf(err))
 	}
+	// Remaining namespace and admin RPCs: describe/list/update/
+	// deprecate/delete and key list/revoke, behind the same gates.
+	described, err := nsHandler.DescribeNamespace(sysCtx, &chronos.DescribeNamespaceRequest{Name: TeamX})
+	if err != nil {
+		t.Fatalf("DescribeNamespace: %v", err)
+	}
+	if described.GetNamespaceInfo().GetName() != TeamX {
+		t.Errorf("described = %+v", described.GetNamespaceInfo())
+	}
+	if _, err := nsHandler.DescribeNamespace(t.Context(), &chronos.DescribeNamespaceRequest{Name: TeamX}); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("anonymous describe code = %v, want Unauthenticated", connect.CodeOf(err))
+	}
+	nsList, err := nsHandler.ListNamespaces(sysCtx, &chronos.ListNamespacesRequest{})
+	if err != nil {
+		t.Fatalf("ListNamespaces: %v", err)
+	}
+	if len(nsList.GetNamespaces()) != 1 || nsList.GetNamespaces()[0].GetName() != TeamX {
+		t.Errorf("namespace list = %+v", nsList.GetNamespaces())
+	}
+	if _, err := nsHandler.UpdateNamespace(sysCtx, &chronos.UpdateNamespaceRequest{
+		Name:        TeamX,
+		Description: "renamed",
+	}); err != nil {
+		t.Errorf("UpdateNamespace: %v", err)
+	}
+	if _, err := nsHandler.DeprecateNamespace(sysCtx, &chronos.DeprecateNamespaceRequest{Name: TeamX}); err != nil {
+		t.Errorf("DeprecateNamespace: %v", err)
+	}
+	if _, err := nsHandler.DeleteNamespace(sysCtx, &chronos.DeleteNamespaceRequest{
+		Name:    TeamX,
+		Confirm: true,
+	}); err != nil {
+		t.Errorf("DeleteNamespace: %v", err)
+	}
+	keyList, err := admin.ListApiKeys(sysCtx, &chronos.ListApiKeysRequest{})
+	if err != nil {
+		t.Fatalf("ListApiKeys: %v", err)
+	}
+	if len(keyList.GetKeys()) != 1 || keyList.GetKeys()[0].GetName() != "k1" {
+		t.Errorf("key list = %+v", keyList.GetKeys())
+	}
+	if _, err := admin.RevokeApiKey(sysCtx, &chronos.RevokeApiKeyRequest{Name: "k1"}); err != nil {
+		t.Errorf("RevokeApiKey: %v", err)
+	}
+}
+
+// TestUnimplementedHandlerContracts proves every not-yet-implemented
+// RPC honestly returns CodeUnimplemented (never a fake success), and
+// the AuthError/AdminError sentinel mappings land on the wire codes.
+func TestUnimplementedHandlerContracts(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	workflowHandler := gateway.WorkflowHandler{Engine: FakeEngine{}}
+	if _, err := workflowHandler.ExecuteMultiOperation(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("ExecuteMultiOperation code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.CancelWorkflow(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("CancelWorkflow code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.TerminateWorkflow(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("TerminateWorkflow code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.ResetWorkflow(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("ResetWorkflow code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.DeleteWorkflow(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("DeleteWorkflow code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.PauseWorkflow(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("PauseWorkflow code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.UnpauseWorkflow(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("UnpauseWorkflow code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.UpdateWorkflowOptions(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("UpdateWorkflowOptions code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.GetHistoryReverse(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("GetHistoryReverse code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.ListWorkflows(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("ListWorkflows code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.ScanWorkflows(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("ScanWorkflows code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.ListOpenWorkflows(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("ListOpenWorkflows code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.ListClosedWorkflows(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("ListClosedWorkflows code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.CountWorkflows(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("CountWorkflows code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.ListArchivedExecutions(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("ListArchivedExecutions code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.GetArchivedHistory(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("GetArchivedHistory code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.PollWorkflowVirtualTime(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("PollWorkflowVirtualTime code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.CreateActivityRule(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("CreateActivityRule code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.DescribeActivityRule(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("DescribeActivityRule code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.DeleteActivityRule(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("DeleteActivityRule code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.ListActivityRules(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("ListActivityRules code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workflowHandler.TriggerActivityRule(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("TriggerActivityRule code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	workerHandler := gateway.WorkerHandler{}
+	if _, err := workerHandler.ResetAffinityQueue(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("ResetAffinityQueue code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workerHandler.ShutdownWorker(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("ShutdownWorker code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workerHandler.RecordWorkerHeartbeat(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("RecordWorkerHeartbeat code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workerHandler.ListWorkers(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("ListWorkers code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workerHandler.DescribeWorker(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("DescribeWorker code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workerHandler.CountWorkers(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("CountWorkers code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workerHandler.GetWorkerSettings(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("GetWorkerSettings code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workerHandler.UpdateWorkerSettings(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("UpdateWorkerSettings code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workerHandler.ListTaskQueuePartitions(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("ListTaskQueuePartitions code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workerHandler.UpdateTaskQueueConfig(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("UpdateTaskQueueConfig code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := workerHandler.GetSystemInfo(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("GetSystemInfo code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	adminHandler := gateway.AdminHandler{Auth: FakeAPIKeys{}}
+	if _, err := adminHandler.AddIndexedAttributes(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("AddIndexedAttributes code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := adminHandler.RemoveIndexedAttributes(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("RemoveIndexedAttributes code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := adminHandler.ListIndexedAttributes(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("ListIndexedAttributes code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := adminHandler.GetClusterInfo(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("GetClusterInfo code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := adminHandler.ListClusters(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("ListClusters code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := adminHandler.AddOrUpdateRemoteCluster(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("AddOrUpdateRemoteCluster code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := adminHandler.RemoveRemoteCluster(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("RemoveRemoteCluster code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := adminHandler.GetReplicationMessages(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("GetReplicationMessages code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := adminHandler.ListOverrides(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("ListOverrides code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := adminHandler.GetOverride(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("GetOverride code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := adminHandler.SetOverride(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("SetOverride code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := adminHandler.DeleteOverride(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("DeleteOverride code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := adminHandler.GetQuota(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("GetQuota code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := adminHandler.SetQuota(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("SetQuota code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	nsHandler := gateway.NamespaceHandler{Admin: FakeNamespaceAdmin{}}
+	if _, err := nsHandler.FailoverNamespace(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("FailoverNamespace code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := nsHandler.SoftDeleteNamespace(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("SoftDeleteNamespace code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := nsHandler.RestoreNamespace(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("RestoreNamespace code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	if _, err := nsHandler.DescribeNamespaceRestore(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("DescribeNamespaceRestore code = %v, want Unimplemented", connect.CodeOf(err))
+	}
+	// AuthError/AdminError sentinel mappings (section 7.13).
+	if code := connect.CodeOf(gateway.AuthError(authentication.ErrInvalidRole)); code != connect.CodeInvalidArgument {
+		t.Errorf("AuthError(ErrInvalidRole) code = %v, want InvalidArgument", code)
+	}
+	if code := connect.CodeOf(gateway.AuthError(authentication.ErrForbidden)); code != connect.CodePermissionDenied {
+		t.Errorf("AuthError(ErrForbidden) code = %v, want PermissionDenied", code)
+	}
+	if code := connect.CodeOf(gateway.AuthError(persistence.ErrNoRows)); code != connect.CodeInternal {
+		t.Errorf("AuthError(other) code = %v, want Internal", code)
+	}
+	if code := connect.CodeOf(gateway.AdminError(administration.ErrNamespaceNotFound)); code != connect.CodeNotFound {
+		t.Errorf("AdminError(ErrNamespaceNotFound) code = %v, want NotFound", code)
+	}
+	if code := connect.CodeOf(gateway.AdminError(administration.ErrNamespaceExists)); code != connect.CodeAlreadyExists {
+		t.Errorf("AdminError(ErrNamespaceExists) code = %v, want AlreadyExists", code)
+	}
+	if code := connect.CodeOf(gateway.AdminError(administration.ErrInvalidRetention)); code != connect.CodeInvalidArgument {
+		t.Errorf("AdminError(ErrInvalidRetention) code = %v, want InvalidArgument", code)
+	}
+	if code := connect.CodeOf(gateway.AdminError(persistence.ErrNoRows)); code != connect.CodeInternal {
+		t.Errorf("AdminError(other) code = %v, want Internal", code)
+	}
 }
 
 // FakeNamespaceAdmin is the hand-written test fake for the namespace
@@ -290,9 +528,15 @@ func (f FakeNamespaceAdmin) DescribeNamespace(_ context.Context, name string) (a
 	}, nil
 }
 
-// ListNamespaces returns an empty list.
+// ListNamespaces returns one fixed namespace.
 func (f FakeNamespaceAdmin) ListNamespaces(_ context.Context, _ string, _ int32) ([]administration.Namespace, error) {
-	return []administration.Namespace{}, nil
+	return []administration.Namespace{
+		{
+			ID:    uuid.NewV7(),
+			Name:  TeamX,
+			State: administration.StateRegistered,
+		},
+	}, nil
 }
 
 // UpdateNamespace succeeds.

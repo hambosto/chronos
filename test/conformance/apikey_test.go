@@ -12,6 +12,7 @@ import (
 	"github.com/hambosto/chronos/internal/authentication"
 	"github.com/hambosto/chronos/internal/bootstrap"
 	"github.com/hambosto/chronos/internal/configuration"
+	"github.com/hambosto/chronos/test/testdb"
 )
 
 // TestConformance_N02_apikeys proves the API-key model: mint/verify,
@@ -22,6 +23,16 @@ func TestConformance_N02_apikeys(t *testing.T) {
 	if dsn == "" {
 		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
 	}
+	// First-start bootstrap seeding (asserted at the end of this
+	// test) is only provable on an EMPTY database: the suite shares
+	// one DB and isolates by unique names, but the seeded
+	// bootstrap-admin key is the oldest row and falls off the
+	// newest-first List page (ListKeysLimit) once the suite mints
+	// >100 keys. Boot this scenario against a fresh per-test
+	// database instead (dropped at cleanup, after server close).
+	dsn = testdb.FreshDatabase(t, dsn, "chronos_n02")
+	now := time.Now() // unique-suffix timestamp only; stamps come from DB (DECISIONS section 62)
+	suffix := now.Format("150405.000000")
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
 		"persistence.dsn": dsn,
 		"server.addr":     ":0",
@@ -45,8 +56,6 @@ func TestConformance_N02_apikeys(t *testing.T) {
 	if auth == nil {
 		t.Fatal("server has no authentication service")
 	}
-	now := time.Now() // unique-suffix timestamp only; stamps come from DB (DECISIONS section 62)
-	suffix := now.Format("150405.000000")
 
 	readerKey, readerPlain, err := auth.Mint(ctx, authentication.MintRequest{
 		Name:       "reader-" + suffix,
@@ -202,7 +211,7 @@ func TestConformance_N02_apikeys(t *testing.T) {
 		t.Errorf("invalid role err = %v, want ErrInvalidRole", err)
 	}
 	// Short caller-supplied plaintext is rejected at mint.
-	if _, _, err := auth.MintWithPlaintext(ctx, authentication.MintPlaintextRequest{
+	if _, _, err := auth.MintWithPlaintext(ctx, &authentication.MintPlaintextRequest{
 		Name:      "short-" + suffix,
 		Role:      authentication.RoleAdmin,
 		Plaintext: "short",
