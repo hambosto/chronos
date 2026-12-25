@@ -35,15 +35,15 @@ var ErrConfigInvalid = errors.New("bootstrap: configuration invalid")
 // printed once (section 8); verification and storage land with the
 // authentication slice (M1.4), so the key is not kept in memory.
 type Server struct {
-	logger     *zap.Logger
-	pool       *pool.Pool
-	admin      *administration.Service
-	auth       *authentication.Service
-	engine     *execution.Service
-	dispatcher *dispatch.Service
-	http       *gateway.Server
-	server     configuration.ServerConfig
-	ready      atomic.Bool
+	logger         *zap.Logger
+	pool           *pool.Pool
+	admin          *administration.Service
+	authentication *authentication.Service
+	engine         *execution.Service
+	dispatcher     *dispatch.Service
+	http           *gateway.Server
+	server         configuration.ServerConfig
+	ready          atomic.Bool
 }
 
 // NewServer wires the composition root: validates configuration and
@@ -90,12 +90,12 @@ func NewServer(ctx context.Context, cfg *configuration.Config) (srv *Server, err
 	}
 	metricsHandler := promhttp.HandlerFor(registry, promhttp.HandlerOpts{})
 	bundle := repository.New(dbPool.PGX())
-	authService := authentication.New(AuthenticationTransactor{Bundle: bundle})
+	authenticationService := authentication.New(AuthenticationTransactor{Bundle: bundle})
 	// Seed the bootstrap admin key on first start (section 8): when no
 	// keys exist, mint one admin key scoped to every namespace. The
 	// plaintext comes from CHRONOS_BOOTSTRAP_ADMIN_KEY when set,
 	// otherwise it is minted and printed once to stderr.
-	if err := SeedBootstrapAdminKey(ctx, authService); err != nil {
+	if err := SeedBootstrapAdminKey(ctx, authenticationService); err != nil {
 		return nil, fmt.Errorf("bootstrap: admin key: %w", err)
 	}
 	adminService := administration.New(AdministrationTransactor{Bundle: bundle})
@@ -106,13 +106,13 @@ func NewServer(ctx context.Context, cfg *configuration.Config) (srv *Server, err
 	}
 	dispatcherService := dispatch.New(engineService, engineService, wakeup)
 	srv = &Server{
-		logger:     logger,
-		pool:       dbPool,
-		admin:      adminService,
-		auth:       authService,
-		engine:     engineService,
-		dispatcher: dispatcherService,
-		server:     cfg.Server,
+		logger:         logger,
+		pool:           dbPool,
+		admin:          adminService,
+		authentication: authenticationService,
+		engine:         engineService,
+		dispatcher:     dispatcherService,
+		server:         cfg.Server,
 	}
 	worker := WorkerAdapter{
 		Dispatcher: dispatcherService,
@@ -125,7 +125,7 @@ func NewServer(ctx context.Context, cfg *configuration.Config) (srv *Server, err
 			gateway.RecoveryInterceptor(logger),
 			gateway.LoggingInterceptor(logger),
 		},
-		Verifier: VerifierAdapter{Service: authService},
+		Verifier: VerifierAdapter{Service: authenticationService},
 		WorkflowHandler: gateway.WorkflowHandler{
 			Engine: engineService,
 			Admin:  adminService,
@@ -138,7 +138,7 @@ func NewServer(ctx context.Context, cfg *configuration.Config) (srv *Server, err
 			Admin:         adminService,
 		},
 		NamespaceHandler: gateway.NamespaceHandler{Admin: adminService},
-		AdminHandler:     gateway.AdminHandler{Auth: authService},
+		AdminHandler:     gateway.AdminHandler{Authentication: authenticationService},
 		Ready:            srv.Ready,
 		Metrics:          metricsHandler,
 	})

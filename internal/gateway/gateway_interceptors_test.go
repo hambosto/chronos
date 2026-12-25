@@ -50,7 +50,7 @@ func (f FakeVerifier) Verify(_ context.Context, plaintext string) (gateway.Verif
 var errFakeRejected = errors.New("fake verifier: rejected")
 
 // TestGatewayContracts proves the one Connect handler serves JSON,
-// gRPC-Web and gRPC from the same mux, that the auth hook rejects
+// gRPC-Web and gRPC from the same mux, that the authentication hook rejects
 // missing credentials before the handler, and that typed error details
 // round-trip (M0.5 Accept: error-code contracts over the three codecs).
 func TestGatewayContracts(t *testing.T) {
@@ -100,7 +100,7 @@ func TestGatewayContracts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Missing auth must be rejected before the handler.
+	// Missing authentication must be rejected before the handler.
 	req2, err := http.NewRequestWithContext(ctx, http.MethodPost, testServer.URL+"/chronos.HealthService/Check", strings.NewReader(`{}`))
 	if err != nil {
 		t.Fatal(err)

@@ -52,12 +52,12 @@ func TestConformance_N02_apikeys(t *testing.T) {
 			t.Errorf("close server: %v", err)
 		}
 	}()
-	auth := server.Authentication()
-	if auth == nil {
+	authenticationService := server.Authentication()
+	if authenticationService == nil {
 		t.Fatal("server has no authentication service")
 	}
 
-	readerKey, readerPlain, err := auth.Mint(ctx, authentication.MintRequest{
+	readerKey, readerPlain, err := authenticationService.Mint(ctx, authentication.MintRequest{
 		Name:       "reader-" + suffix,
 		Role:       authentication.RoleReader,
 		Namespaces: []string{"team-a"},
@@ -65,7 +65,7 @@ func TestConformance_N02_apikeys(t *testing.T) {
 	if err != nil {
 		t.Fatalf("mint reader: %v", err)
 	}
-	verified, err := auth.Verify(ctx, readerPlain)
+	verified, err := authenticationService.Verify(ctx, readerPlain)
 	if err != nil {
 		t.Fatalf("verify reader: %v", err)
 	}
@@ -73,7 +73,7 @@ func TestConformance_N02_apikeys(t *testing.T) {
 		t.Errorf("verified = %+v", verified)
 	}
 	// Case-insensitive Bearer scheme verifies too.
-	if _, err := auth.Verify(ctx, "bearer "+readerPlain); err != nil {
+	if _, err := authenticationService.Verify(ctx, "bearer "+readerPlain); err != nil {
 		t.Errorf("lowercase bearer verify: %v", err)
 	}
 	// Role/namespace matrix (section 7.13 hierarchy).
@@ -161,7 +161,7 @@ func TestConformance_N02_apikeys(t *testing.T) {
 		t.Error("team-a scoped key must not allow team-b")
 	}
 	// System key allows every namespace and reports the system role.
-	_, sysPlain, err := auth.Mint(ctx, authentication.MintRequest{
+	_, sysPlain, err := authenticationService.Mint(ctx, authentication.MintRequest{
 		Name:       "sys-" + suffix,
 		Role:       authentication.RoleAdmin,
 		Namespaces: []string{authentication.SystemNamespace},
@@ -169,7 +169,7 @@ func TestConformance_N02_apikeys(t *testing.T) {
 	if err != nil {
 		t.Fatalf("mint system: %v", err)
 	}
-	sysKey, err := auth.Verify(ctx, sysPlain)
+	sysKey, err := authenticationService.Verify(ctx, sysPlain)
 	if err != nil {
 		t.Fatalf("verify system: %v", err)
 	}
@@ -180,7 +180,7 @@ func TestConformance_N02_apikeys(t *testing.T) {
 		t.Error("system key must report system role")
 	}
 	// Expired keys are rejected: negative TTL mints already-expired.
-	_, expiredPlain, err := auth.Mint(ctx, authentication.MintRequest{
+	_, expiredPlain, err := authenticationService.Mint(ctx, authentication.MintRequest{
 		Name:       "expired-" + suffix,
 		Role:       authentication.RoleReader,
 		Namespaces: []string{"team-a"},
@@ -189,29 +189,29 @@ func TestConformance_N02_apikeys(t *testing.T) {
 	if err != nil {
 		t.Fatalf("mint expired: %v", err)
 	}
-	if _, err := auth.Verify(ctx, expiredPlain); !errors.Is(err, authentication.ErrKeyExpired) {
+	if _, err := authenticationService.Verify(ctx, expiredPlain); !errors.Is(err, authentication.ErrKeyExpired) {
 		t.Errorf("expired err = %v, want ErrKeyExpired", err)
 	}
 	// Revoked keys are rejected with the revoked sentinel.
-	if err := auth.Revoke(ctx, readerKey.Name); err != nil {
+	if err := authenticationService.Revoke(ctx, readerKey.Name); err != nil {
 		t.Fatalf("revoke: %v", err)
 	}
-	if _, err := auth.Verify(ctx, readerPlain); !errors.Is(err, authentication.ErrKeyRevoked) {
+	if _, err := authenticationService.Verify(ctx, readerPlain); !errors.Is(err, authentication.ErrKeyRevoked) {
 		t.Errorf("revoked err = %v, want ErrKeyRevoked", err)
 	}
 	// Wrong plaintext is rejected with the invalid sentinel.
-	if _, err := auth.Verify(ctx, "not-a-real-key"); !errors.Is(err, authentication.ErrInvalidKey) {
+	if _, err := authenticationService.Verify(ctx, "not-a-real-key"); !errors.Is(err, authentication.ErrInvalidKey) {
 		t.Errorf("bogus err = %v, want ErrInvalidKey", err)
 	}
 	// Invalid role is rejected at mint.
-	if _, _, err := auth.Mint(ctx, authentication.MintRequest{
+	if _, _, err := authenticationService.Mint(ctx, authentication.MintRequest{
 		Name: "bad-" + suffix,
 		Role: "superuser",
 	}); !errors.Is(err, authentication.ErrInvalidRole) {
 		t.Errorf("invalid role err = %v, want ErrInvalidRole", err)
 	}
 	// Short caller-supplied plaintext is rejected at mint.
-	if _, _, err := auth.MintWithPlaintext(ctx, &authentication.MintPlaintextRequest{
+	if _, _, err := authenticationService.MintWithPlaintext(ctx, &authentication.MintPlaintextRequest{
 		Name:      "short-" + suffix,
 		Role:      authentication.RoleAdmin,
 		Plaintext: "short",
@@ -219,7 +219,7 @@ func TestConformance_N02_apikeys(t *testing.T) {
 		t.Errorf("short plaintext err = %v, want ErrInvalidKey", err)
 	}
 	// Bootstrap admin key exists on first start (section 8).
-	keys, err := auth.List(ctx)
+	keys, err := authenticationService.List(ctx)
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}

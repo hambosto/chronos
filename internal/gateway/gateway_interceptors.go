@@ -9,8 +9,9 @@ import (
 	"go.uber.org/zap"
 )
 
-// ErrUnauthenticated reports a rejected Bearer credential. The auth
-// interceptor hook is wired here; verified-credential authorization
+// ErrUnauthenticated reports a rejected Bearer credential. The
+// authentication interceptor hook is wired here;
+// verified-credential authorization
 // lands with the authentication slice (M1.4).
 var ErrUnauthenticated = errors.New("gateway: unauthenticated")
 
@@ -34,7 +35,7 @@ func RecoveryInterceptor(logger *zap.Logger) connect.ServerInterceptor {
 }
 
 // LoggingInterceptor logs one line per RPC with its procedure and code.
-// It never logs payload bytes, credentials, or auth_context values
+// It never logs payload bytes, credentials, or authentication context values
 // (section 18a.7).
 func LoggingInterceptor(logger *zap.Logger) connect.ServerInterceptor {
 	return func(next connect.ServerFunc) connect.ServerFunc {
@@ -51,11 +52,11 @@ func LoggingInterceptor(logger *zap.Logger) connect.ServerInterceptor {
 	}
 }
 
-// AuthInterceptorWithVerifier verifies the Bearer credential through
+// AuthenticationInterceptorWithVerifier verifies the Bearer credential through
 // the consumer-declared Verifier port before the handler runs.
 // The verified identity is attached to the request context for
 // downstream authorization (section 17.2 inward dependencies).
-func AuthInterceptorWithVerifier(verifier Verifier) connect.ServerInterceptor {
+func AuthenticationInterceptorWithVerifier(verifier Verifier) connect.ServerInterceptor {
 	return func(next connect.ServerFunc) connect.ServerFunc {
 		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
 			info, ok := connect.CallInfoForServerContext(ctx)
@@ -83,7 +84,7 @@ func AuthInterceptorWithVerifier(verifier Verifier) connect.ServerInterceptor {
 type VerifiedKeyContextKey struct{}
 
 // VerifiedKeyFromContext returns the verified identity attached by
-// AuthInterceptorWithVerifier, if any.
+// AuthenticationInterceptorWithVerifier, if any.
 func VerifiedKeyFromContext(ctx context.Context) (VerifiedKey, bool) {
 	key, ok := ctx.Value(VerifiedKeyContextKey{}).(VerifiedKey)
 	return key, ok

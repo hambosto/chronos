@@ -3,7 +3,7 @@
 Envelope fields: `user_metadata` and event-group markers ride on the command/history-event envelopes, not inside individual attribute messages.
  Event Catalog
 
-Every event has `event_id`, `event_time`, `event_type`, `version` and `task_id`, and may carry `event_group_markers` (explicit label, inbound event reference or inbound update reference), links, user metadata and the server-computed principal (type, name, optional opaque `auth_context`). Section 5 abbreviates names by group; the full name adds the group prefix (`ExecutionStarted` is the workflow event, `ChildStarted` is `ChildWorkflowStarted`, and so on). Implement all of these.
+Every event has `event_id`, `event_time`, `event_type`, `version` and `task_id`, and may carry `event_group_markers` (explicit label, inbound event reference or inbound update reference), links, user metadata and the server-computed principal (type, name, optional opaque `authentication_context`). Section 5 abbreviates names by group; the full name adds the group prefix (`ExecutionStarted` is the workflow event, `ChildStarted` is `ChildWorkflowStarted`, and so on). Implement all of these.
 
 | Event | Key attributes |
 | --- | --- |

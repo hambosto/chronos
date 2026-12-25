@@ -23,7 +23,7 @@ type APIKeyAdmin interface {
 // translation between wire requests and authentication calls. Key
 // management is cluster-scoped (system role, section 7.13).
 type AdminHandler struct {
-	Auth APIKeyAdmin
+	Authentication APIKeyAdmin
 }
 
 // CreateApiKey mints a new API key; plaintext returned once.
@@ -35,14 +35,14 @@ func (h AdminHandler) CreateApiKey(ctx context.Context, req *chronos.CreateApiKe
 	if err := identity.RequireSystem("admin"); err != nil {
 		return nil, err
 	}
-	key, plaintext, err := h.Auth.Mint(ctx, authentication.MintRequest{
+	key, plaintext, err := h.Authentication.Mint(ctx, authentication.MintRequest{
 		Name:       req.GetName(),
 		Role:       req.GetRole(),
 		Namespaces: req.GetNamespaces(),
 		TTLSeconds: req.GetTtlSeconds(),
 	})
 	if err != nil {
-		return nil, AuthError(err)
+		return nil, AuthenticationError(err)
 	}
 	return &chronos.CreateApiKeyResponse{
 		Id:     key.ID.String(),
@@ -60,9 +60,9 @@ func (h AdminHandler) ListApiKeys(ctx context.Context, _ *chronos.ListApiKeysReq
 	if err := identity.RequireSystem("admin"); err != nil {
 		return nil, err
 	}
-	keys, err := h.Auth.List(ctx)
+	keys, err := h.Authentication.List(ctx)
 	if err != nil {
-		return nil, AuthError(err)
+		return nil, AuthenticationError(err)
 	}
 	out := make([]*chronos.ApiKeyInfo, 0, len(keys))
 	for _, key := range keys {
@@ -87,8 +87,8 @@ func (h AdminHandler) RevokeApiKey(ctx context.Context, req *chronos.RevokeApiKe
 	if err := identity.RequireSystem("admin"); err != nil {
 		return nil, err
 	}
-	if err := h.Auth.Revoke(ctx, req.GetName()); err != nil {
-		return nil, AuthError(err)
+	if err := h.Authentication.Revoke(ctx, req.GetName()); err != nil {
+		return nil, AuthenticationError(err)
 	}
 	return &chronos.RevokeApiKeyResponse{}, nil
 }
@@ -163,8 +163,8 @@ func (h AdminHandler) SetQuota(_ context.Context, _ *chronos.SetQuotaRequest) (*
 	return nil, fmt.Errorf("set quota: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
-// AuthError translates authentication sentinels to wire codes.
-func AuthError(err error) error {
+// AuthenticationError translates authentication sentinels to wire codes.
+func AuthenticationError(err error) error {
 	switch {
 	case errors.Is(err, authentication.ErrInvalidRole), errors.Is(err, authentication.ErrInvalidKey):
 		return connect.NewError(connect.CodeInvalidArgument, "invalid api key request")

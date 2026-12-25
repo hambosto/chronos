@@ -181,7 +181,7 @@ func NewServer(opts *Options) (*Server, error) {
 	mux := http.NewServeMux()
 	interceptors := append([]connect.ServerInterceptor(nil), opts.Interceptors...)
 	if opts.Verifier != nil {
-		interceptors = append(interceptors, AuthInterceptorWithVerifier(opts.Verifier))
+		interceptors = append(interceptors, AuthenticationInterceptorWithVerifier(opts.Verifier))
 	}
 	connectServer := connect.NewServer(interceptors...)
 	chronosconnect.RegisterHealthServiceHandler(connectServer, HealthHandler{Ready: opts.Ready})
@@ -191,7 +191,7 @@ func NewServer(opts *Options) (*Server, error) {
 	if opts.NamespaceHandler.Admin != nil {
 		chronosconnect.RegisterNamespaceServiceHandler(connectServer, opts.NamespaceHandler)
 	}
-	if opts.AdminHandler.Auth != nil {
+	if opts.AdminHandler.Authentication != nil {
 		chronosconnect.RegisterAdminServiceHandler(connectServer, opts.AdminHandler)
 	}
 	if opts.WorkerHandler.WorkflowTasks != nil {

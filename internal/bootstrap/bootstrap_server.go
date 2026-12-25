@@ -114,7 +114,7 @@ func (s *Server) Administration() *administration.Service {
 
 // Authentication returns the API-key authentication service.
 func (s *Server) Authentication() *authentication.Service {
-	return s.auth
+	return s.authentication
 }
 
 // Engine returns the execution (engine) service.

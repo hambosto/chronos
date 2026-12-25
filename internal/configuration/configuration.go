@@ -31,7 +31,7 @@ var ErrDSNRequired = errors.New("config: persistence dsn is required (secret via
 var ErrInvalidServices = errors.New("config: services must be a non-empty subset of gateway,engine,dispatcher,background (or all)")
 
 // ErrInvalidMetrics reports invalid metrics provider settings.
-var ErrInvalidMetrics = errors.New("config: metrics settings invalid (statsd flush interval/bytes positive, prometheus framework tally|opentelemetry, handler path starting with /)")
+var ErrInvalidMetrics = errors.New("config: metrics settings invalid (statsd flush interval/bytes positive, prometheus framework tally|opentelemetry)")
 
 // ErrInvalidLoggingLevel reports an unknown logging level.
 var ErrInvalidLoggingLevel = errors.New("config: logging level must be debug, info, warn or error")
@@ -39,11 +39,12 @@ var ErrInvalidLoggingLevel = errors.New("config: logging level must be debug, in
 // ErrTLSFilesUnpaired reports a certificate without its key (or the reverse).
 var ErrTLSFilesUnpaired = errors.New("config: tls cert_file and key_file must be set together")
 
-// ErrTLSClientAuthInvalid reports requireClientAuth without client CA files.
-var ErrTLSClientAuthInvalid = errors.New("config: tls require_client_auth requires client_ca_files")
+// ErrTLSClientAuthenticationInvalid reports
+// requireClientAuthentication without client CA files.
+var ErrTLSClientAuthenticationInvalid = errors.New("config: tls require_client_authentication requires client_ca_files")
 
-// ErrHeaderNameRequired reports an empty auth header name.
-var ErrHeaderNameRequired = errors.New("config: auth header_name is required")
+// ErrHeaderNameRequired reports an empty authentication header name.
+var ErrHeaderNameRequired = errors.New("config: authentication header_name is required")
 
 // ErrArchivalInvalid reports an unknown archival provider or missing URI.
 var ErrArchivalInvalid = errors.New("config: archival provider must be filestore, gstorage, s3store or custom, with a uri when set")
@@ -64,16 +65,16 @@ var ErrUnsupportedTopologyKey = errors.New("config: unsupported topology key rej
 // with precedence flag > env > file and passed to constructors. The DSN is a
 // secret: it is never logged and no error message includes its value.
 type Config struct {
-	Metrics     MetricsConfig     `mapstructure:"metrics"`
-	Logging     LoggingConfig     `mapstructure:"logging"`
-	Archival    ArchivalConfig    `mapstructure:"archival"`
-	TLS         TLSConfig         `mapstructure:"tls"`
-	Cluster     ClusterConfig     `mapstructure:"cluster"`
-	Auth        AuthConfig        `mapstructure:"auth"`
-	Persistence PersistenceConfig `mapstructure:"persistence"`
-	Server      ServerConfig      `mapstructure:"server"`
-	History     HistoryConfig     `mapstructure:"history"`
-	Dynamic     DynamicConfig     `mapstructure:"dynamic"`
+	Metrics        MetricsConfig        `mapstructure:"metrics"`
+	Logging        LoggingConfig        `mapstructure:"logging"`
+	Archival       ArchivalConfig       `mapstructure:"archival"`
+	TLS            TLSConfig            `mapstructure:"tls"`
+	Cluster        ClusterConfig        `mapstructure:"cluster"`
+	Authentication AuthenticationConfig `mapstructure:"authentication"`
+	Persistence    PersistenceConfig    `mapstructure:"persistence"`
+	Server         ServerConfig         `mapstructure:"server"`
+	History        HistoryConfig        `mapstructure:"history"`
+	Dynamic        DynamicConfig        `mapstructure:"dynamic"`
 }
 
 // HistoryConfig holds history paging settings.

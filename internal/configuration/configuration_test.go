@@ -52,8 +52,8 @@ func TestLoadDefaults(t *testing.T) {
 	if _, err := configuration.Load(configuration.Options{}); !errors.Is(err, configuration.ErrDSNRequired) {
 		t.Errorf("load without dsn err = %v, want ErrDSNRequired", err)
 	}
-	if cfg.Auth.HeaderName != "authorization" {
-		t.Errorf("auth header = %q, want authorization", cfg.Auth.HeaderName)
+	if cfg.Authentication.HeaderName != "authorization" {
+		t.Errorf("authentication header = %q, want authorization", cfg.Authentication.HeaderName)
 	}
 	if cfg.Dynamic.PollInterval != 10*time.Second {
 		t.Errorf("dynamic poll = %v, want 10s", cfg.Dynamic.PollInterval)
@@ -217,9 +217,9 @@ func TestValidate(t *testing.T) {
 			want: configuration.ErrTLSFilesUnpaired,
 		},
 		{
-			name: "client auth without ca",
-			mut:  func(c *configuration.Config) { c.TLS.Internode.RequireClientAuth = true },
-			want: configuration.ErrTLSClientAuthInvalid,
+			name: "client authentication without ca",
+			mut:  func(c *configuration.Config) { c.TLS.Internode.RequireClientAuthentication = true },
+			want: configuration.ErrTLSClientAuthenticationInvalid,
 		},
 		{
 			name: "bad archival provider",
@@ -233,7 +233,7 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name: "empty header name",
-			mut:  func(c *configuration.Config) { c.Auth.HeaderName = "" },
+			mut:  func(c *configuration.Config) { c.Authentication.HeaderName = "" },
 			want: configuration.ErrHeaderNameRequired,
 		},
 		{

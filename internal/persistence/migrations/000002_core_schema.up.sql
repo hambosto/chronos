@@ -3,7 +3,8 @@
 -- the required indexes. No triggers, views, materialized views, stored
 -- procedures or row-level security (section 18.7); deliberately no
 -- foreign keys (retention/archival delete order, section 6).
--- auth_context is never indexed: it lives only inside JSONB payloads
+-- The authentication context value is never indexed: it lives only
+-- inside JSONB payloads
 -- (principal columns) and catalog.principal stores type/name only.
 --
 -- Hot tables carry fillfactor 80 + tuned autovacuum (section 6):

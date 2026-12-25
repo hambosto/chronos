@@ -21,12 +21,6 @@ type Options struct {
 	File      string
 }
 
-// Load builds the configuration with a per-instance Viper (never the
-// global), registers every default key before decoding so env-only keys
-// bind, rejects shard/membership topology keys (section 7.22; the single
-// accepted shard key is numHistoryShards, whose stored value wins from
-// first run, T22), expands the "all" role set, and validates. Errors
-// never contain secret values (section 18a.7).
 // Section 7.22 default values registered in Load.
 const (
 	DefaultRPCReadHeaderTimeout = 10 * time.Second
@@ -45,14 +39,20 @@ const (
 	DefaultPollInterval         = 10 * time.Second
 )
 
-// Load builds the configuration from options (overrides, file,
-// environment), applying section 7.22 defaults.
+// Load builds the configuration with a per-instance Viper (never the
+// global), registers every default key before decoding so env-only keys
+// bind, rejects shard/membership topology keys (section 7.22; the single
+// accepted shard key is numHistoryShards, whose stored value wins from
+// first run, T22), expands the "all" role set, and validates. Errors
+// never contain secret values (section 18a.7).
 func Load(opts Options) (Config, error) {
 	vip := viper.New()
 	// Register every default key so environment values bind through
 	// UnmarshalExact. Defaults follow section 7.22. The DSN carries a
 	// secret: it has no default and must come from env or file
 	// (section 18.9) — an empty DSN fails validation at startup.
+
+	// Server.
 	vip.SetDefault("server.addr", ":8080")
 	vip.SetDefault("server.admin_addr", "")
 	vip.SetDefault("server.services", AllRoles())
@@ -61,6 +61,8 @@ func Load(opts Options) (Config, error) {
 	vip.SetDefault("server.max_message_bytes", DefaultMaxMessageBytes)
 	vip.SetDefault("server.max_stream_bytes", DefaultMaxStreamBytes)
 	vip.SetDefault("server.shutdown_grace", DefaultShutdownGrace)
+
+	// Persistence.
 	vip.SetDefault("persistence.dsn", "")
 	vip.SetDefault("persistence.max_conns", DefaultMaxConns)
 	vip.SetDefault("persistence.min_conns", DefaultMinConns)
@@ -68,7 +70,11 @@ func Load(opts Options) (Config, error) {
 	vip.SetDefault("persistence.max_conn_lifetime", time.Hour)
 	vip.SetDefault("persistence.max_conn_idle_time", DefaultMaxConnIdleTime)
 	vip.SetDefault("persistence.ping_timeout", DefaultPingTimeout)
+
+	// History.
 	vip.SetDefault("history.max_page_size", DefaultHistoryMaxPageSize)
+
+	// Metrics.
 	vip.SetDefault("metrics.prefix", "")
 	vip.SetDefault("metrics.tags", map[string]string{})
 	vip.SetDefault("metrics.excluded_tags", []string{})
@@ -79,30 +85,41 @@ func Load(opts Options) (Config, error) {
 	vip.SetDefault("metrics.statsd.flush_bytes", DefaultStatsdFlushBytes)
 	vip.SetDefault("metrics.prometheus.framework", PrometheusFrameworkTally)
 	vip.SetDefault("metrics.prometheus.listen_addr", "")
+
+	// Logging.
 	vip.SetDefault("logging.level", "info")
 	vip.SetDefault("logging.output_file", "")
-	for _, section := range []string{
-		"internode",
-		"gateway",
-	} {
-		vip.SetDefault("tls."+section+".cert_file", "")
-		vip.SetDefault("tls."+section+".key_file", "")
-		vip.SetDefault("tls."+section+".require_client_auth", false)
-		vip.SetDefault("tls."+section+".client_ca_files", []string{})
-	}
+
+	// TLS.
+	vip.SetDefault("tls.internode.cert_file", "")
+	vip.SetDefault("tls.internode.key_file", "")
+	vip.SetDefault("tls.internode.require_client_authentication", false)
+	vip.SetDefault("tls.internode.client_ca_files", []string{})
+	vip.SetDefault("tls.gateway.cert_file", "")
+	vip.SetDefault("tls.gateway.key_file", "")
+	vip.SetDefault("tls.gateway.require_client_authentication", false)
+	vip.SetDefault("tls.gateway.client_ca_files", []string{})
 	vip.SetDefault("tls.client.server_name", "")
 	vip.SetDefault("tls.client.root_ca_files", []string{})
-	vip.SetDefault("auth.audience", "")
-	vip.SetDefault("auth.header_name", "authorization")
-	vip.SetDefault("auth.key_source_uris", []string{})
-	vip.SetDefault("auth.key_refresh_interval", time.Duration(0))
-	vip.SetDefault("auth.require_remote_cluster_auth", false)
+
+	// Authentication.
+	vip.SetDefault("authentication.audience", "")
+	vip.SetDefault("authentication.header_name", "authorization")
+	vip.SetDefault("authentication.key_source_uris", []string{})
+	vip.SetDefault("authentication.key_refresh_interval", time.Duration(0))
+	vip.SetDefault("authentication.require_remote_cluster_authentication", false)
+
+	// Cluster.
 	vip.SetDefault("cluster.name", "active")
 	vip.SetDefault("cluster.failover_version_increment", int64(1))
 	vip.SetDefault("cluster.global_namespaces_enabled", false)
 	vip.SetDefault("cluster.endpoints", []string{})
+
+	// Archival.
 	vip.SetDefault("archival.provider", "")
 	vip.SetDefault("archival.uri", "")
+
+	// Dynamic.
 	vip.SetDefault("dynamic.poll_interval", DefaultPollInterval)
 	vip.SetEnvPrefix("CHRONOS")
 	vip.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
@@ -116,7 +133,17 @@ func Load(opts Options) (Config, error) {
 	for key, value := range opts.Overrides {
 		vip.Set(key, value)
 	}
-	for _, key := range vip.AllKeys() {
+	// Reject shard/membership topology keys (section 7.22) in both
+	// the decoded key space and the CHRONOS_* environment. The single
+	// accepted shard key is numHistoryShards (T22).
+	keys := vip.AllKeys()
+	for _, entry := range os.Environ() {
+		key, _, _ := strings.Cut(entry, "=")
+		if strings.HasPrefix(key, "CHRONOS_") {
+			keys = append(keys, key)
+		}
+	}
+	for _, key := range keys {
 		lower := strings.ToLower(key)
 		leaf := lower
 		if _, after, found := strings.CutLast(lower, "."); found {
@@ -124,16 +151,6 @@ func Load(opts Options) (Config, error) {
 		}
 		if strings.Contains(lower, "membership") ||
 			(strings.Contains(lower, "shard") && leaf != "numhistoryshards" && !strings.Contains(lower, "numhistoryshards")) {
-			return Config{}, fmt.Errorf("%w: %s", ErrUnsupportedTopologyKey, key)
-		}
-	}
-	for _, entry := range os.Environ() {
-		key, _, _ := strings.Cut(entry, "=")
-		if !strings.HasPrefix(key, "CHRONOS_") {
-			continue
-		}
-		lower := strings.ToLower(key)
-		if strings.Contains(lower, "membership") || strings.Contains(lower, "shard") && !strings.Contains(lower, "numhistoryshards") {
 			return Config{}, fmt.Errorf("%w: %s", ErrUnsupportedTopologyKey, key)
 		}
 	}

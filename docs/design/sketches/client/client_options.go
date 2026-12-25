@@ -23,7 +23,7 @@ type Options struct {
 	// Identity is the client/worker identity sent on calls.
 	Identity string
 	// APIKey is the bearer credential. Empty sends no credential
-	// (the server then rejects per its auth policy).
+	// (the server then rejects per its authentication policy).
 	APIKey string
 	// Headers are extra headers sent on every call.
 	Headers map[string]string

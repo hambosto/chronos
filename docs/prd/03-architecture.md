@@ -7,7 +7,7 @@
 +--------------------------------------------------------------------+
 |                           chronos server                            |
 |  Gateway         Engine             Dispatcher      Background      |
-|  auth, routing,  state machine,     task queues,    timers, outbox, |
+|  authentication, routing,  state machine,     task queues,    timers, outbox, |
 |  rate limits,    event append,      pollers,        retention,      |
 |  validation      CAS, outbox        affinity        schedules, jobs |
 +---------------------------------+-----------------------------------+

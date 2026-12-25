@@ -58,7 +58,7 @@ chronos/
 │   ├── administration/             # cluster/namespace operations (consumer ports; wired by bootstrap)
 │   ├── diagnostics/                # T37: read-mostly operator tooling, PostgreSQL schema lifecycle
 │   ├── persistence/                  # contracts only (persistence.go doc + sentinels at top, claim.go queue vocabulary); sql/ authored, query/ sqlc-generated (pgx), migrations/ DDL; repository/ per-domain repos + single Transact site; pool/ pool+wakeup only
-│   ├── gateway/                    # transport ONLY (auth, rate limiting, UI adapter, health; files per section 18.1 naming)
+│   ├── gateway/                    # transport ONLY (authentication, rate limiting, UI adapter, health; files per section 18.1 naming)
 │   ├── command/                # transport ONLY: command tree, flags, formatting, completion (consumer interfaces)
 │   └── wire/          # T10-only wire translation (reference names allowed only here; no state machines)
 ├── sdk/                          # module github.com/hambosto/chronos/sdk; public API only

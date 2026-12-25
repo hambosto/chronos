@@ -18,7 +18,7 @@ type NamespaceResolver interface {
 // RequireKey extracts and authorizes the verified identity for
 // namespace+permission, returning Unauthenticated when absent.
 // Shared prologue for every handler method (one spelling of the
-// auth gate, never copy-pasted).
+// authentication gate, never copy-pasted).
 func RequireKey(ctx context.Context, namespace, permission string) (VerifiedKey, error) {
 	key, ok := VerifiedKeyFromContext(ctx)
 	if !ok {
@@ -33,7 +33,7 @@ func RequireKey(ctx context.Context, namespace, permission string) (VerifiedKey,
 // RequireSystemKey extracts the verified identity and authorizes it
 // for a cluster-scoped system role, returning Unauthenticated when
 // absent. Shared gate for cluster-scoped handlers (one spelling of
-// the system auth gate, never copy-pasted); operation labels the
+// the system authentication gate, never copy-pasted); operation labels the
 // unauthenticated error per RPC.
 func RequireSystemKey(ctx context.Context, role, operation string) error {
 	key, ok := VerifiedKeyFromContext(ctx)

@@ -140,7 +140,7 @@ Canonical: `internal/configuration/configuration.go` (the whole tree: `Config`, 
 
 - There is no `Clock` type: engine transitions read the database timestamp from the transaction surface (`Tx.Now()`, fetched once per transaction by `Bundle.Transact` — section 18.6, DECISIONS section 62/63); no `now` parameter exists on any port or service signature. Background loops use `time.Timer` in the owning package, and tests use `synctest` bubbles or real DB timers.
 - `Config` is the one configuration tree, loaded once in `internal/configuration` (`viper.New()`; flags > env > file, section 12), wired by `internal/bootstrap`, and passed to constructors; nothing reads globals. `Validate` is pure — the loader substitutes environment-specific values (the dev DSN) before calling it, never the other way round. The DSN is a secret supplied via env/file only and never logged.
-- Logging is `zap` with an injected logger (built once in bootstrap via `zap.Config.Build()`; `NewProductionOrDie` only in `main`) and fixed keys: `component`, `namespace`, `workflow_id`, `run_id` on the logger; `event_id`, `task_queue` on the event. Never log payload bytes, credentials, `auth_context` values, or full DSNs.
+- Logging is `zap` with an injected logger (built once in bootstrap via `zap.Config.Build()`; `NewProductionOrDie` only in `main`) and fixed keys: `component`, `namespace`, `workflow_id`, `run_id` on the logger; `event_id`, `task_queue` on the event. Never log payload bytes, credentials, `authentication_context` values, or full DSNs.
 
 ### 18a.8 Generic typed facade over the dynamic core (SDK)
 

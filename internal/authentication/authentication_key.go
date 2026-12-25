@@ -103,7 +103,7 @@ func (s *Service) Verify(ctx context.Context, plaintext string) (Key, error) {
 	if ctx == nil {
 		return Key{}, ErrNilContext
 	}
-	// Auth schemes are case-insensitive (RFC 9110): strip "Bearer "
+	// Authentication schemes are case-insensitive (RFC 9110): strip "Bearer "
 	// in any case before hashing.
 	plaintext = strings.TrimSpace(plaintext)
 	if len(plaintext) > 7 && strings.EqualFold(plaintext[:7], "bearer ") {

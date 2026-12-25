@@ -262,7 +262,7 @@ func TestNamespaceAndAdminHandlerContracts(t *testing.T) {
 	if _, err := nsHandler.RegisterNamespace(plainCtx, &chronos.RegisterNamespaceRequest{Name: "team-y"}); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("non-system register code = %v, want PermissionDenied", connect.CodeOf(err))
 	}
-	admin := gateway.AdminHandler{Auth: FakeAPIKeys{}}
+	admin := gateway.AdminHandler{Authentication: FakeAPIKeys{}}
 	created, err := admin.CreateApiKey(sysCtx, &chronos.CreateApiKeyRequest{
 		Name:       "k1",
 		Role:       authentication.RoleReader,
@@ -325,7 +325,7 @@ func TestNamespaceAndAdminHandlerContracts(t *testing.T) {
 
 // TestUnimplementedHandlerContracts proves every not-yet-implemented
 // RPC honestly returns CodeUnimplemented (never a fake success), and
-// the AuthError/AdminError sentinel mappings land on the wire codes.
+// the AuthenticationError/AdminError sentinel mappings land on the wire codes.
 func TestUnimplementedHandlerContracts(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -430,7 +430,7 @@ func TestUnimplementedHandlerContracts(t *testing.T) {
 	if _, err := workerHandler.GetSystemInfo(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("GetSystemInfo code = %v, want Unimplemented", connect.CodeOf(err))
 	}
-	adminHandler := gateway.AdminHandler{Auth: FakeAPIKeys{}}
+	adminHandler := gateway.AdminHandler{Authentication: FakeAPIKeys{}}
 	if _, err := adminHandler.AddIndexedAttributes(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("AddIndexedAttributes code = %v, want Unimplemented", connect.CodeOf(err))
 	}
@@ -486,15 +486,15 @@ func TestUnimplementedHandlerContracts(t *testing.T) {
 	if _, err := nsHandler.DescribeNamespaceRestore(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("DescribeNamespaceRestore code = %v, want Unimplemented", connect.CodeOf(err))
 	}
-	// AuthError/AdminError sentinel mappings (section 7.13).
-	if code := connect.CodeOf(gateway.AuthError(authentication.ErrInvalidRole)); code != connect.CodeInvalidArgument {
-		t.Errorf("AuthError(ErrInvalidRole) code = %v, want InvalidArgument", code)
+	// AuthenticationError/AdminError sentinel mappings (section 7.13).
+	if code := connect.CodeOf(gateway.AuthenticationError(authentication.ErrInvalidRole)); code != connect.CodeInvalidArgument {
+		t.Errorf("AuthenticationError(ErrInvalidRole) code = %v, want InvalidArgument", code)
 	}
-	if code := connect.CodeOf(gateway.AuthError(authentication.ErrForbidden)); code != connect.CodePermissionDenied {
-		t.Errorf("AuthError(ErrForbidden) code = %v, want PermissionDenied", code)
+	if code := connect.CodeOf(gateway.AuthenticationError(authentication.ErrForbidden)); code != connect.CodePermissionDenied {
+		t.Errorf("AuthenticationError(ErrForbidden) code = %v, want PermissionDenied", code)
 	}
-	if code := connect.CodeOf(gateway.AuthError(persistence.ErrNoRows)); code != connect.CodeInternal {
-		t.Errorf("AuthError(other) code = %v, want Internal", code)
+	if code := connect.CodeOf(gateway.AuthenticationError(persistence.ErrNoRows)); code != connect.CodeInternal {
+		t.Errorf("AuthenticationError(other) code = %v, want Internal", code)
 	}
 	if code := connect.CodeOf(gateway.AdminError(administration.ErrNamespaceNotFound)); code != connect.CodeNotFound {
 		t.Errorf("AdminError(ErrNamespaceNotFound) code = %v, want NotFound", code)

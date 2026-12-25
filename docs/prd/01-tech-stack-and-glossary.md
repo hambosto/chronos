@@ -52,7 +52,7 @@ Use the Chronos name everywhere in code, APIs, UI and docs. The Temporal name is
 | Nexus completion callbacks for a Standalone Nexus operation | Direct bridge call callbacks (HTTP `bridge` kind or worker `bridgeHandler` kind) |
 | Nexus endpoint access policy | Bridge access policy |
 | Nexus serialization context | Bridge serialization context |
-| Principal `auth_context` opaque authorization attributes | **Principal auth context** (`auth_context`) |
+| Principal `authentication_context` opaque authorization attributes | **Principal authentication context** (`authentication_context`) |
 | Worker Deployment, Deployment Version | **Release**, **Build** |
 | Pinned, Auto-Upgrade behaviors | `pinned`, `following` |
 | Versioning override | Build override |
