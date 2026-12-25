@@ -19,7 +19,7 @@ import (
 // (terminal append, possibly buffered), false when it requeued.
 func (s *Service) ResolveActivityFailure(
 	ctx context.Context,
-	txn Transaction,
+	txn *Transaction,
 	row *Execution,
 	mutable *MutableState,
 	act *ActivityState,

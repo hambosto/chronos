@@ -66,11 +66,11 @@ func (s *Service) SignalWorkflow(ctx context.Context, req *SignalRequest) error 
 		return err
 	}
 	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Transaction) error {
-		row, err := s.SignalTarget(ctx, tx, req)
+		row, err := s.SignalTarget(ctx, &tx, req)
 		if err != nil {
 			return err
 		}
-		_, err = s.SignalInTx(ctx, tx, &row, req)
+		_, err = s.SignalInTx(ctx, &tx, &row, req)
 		return err
 	}); err != nil {
 		return fmt.Errorf("signal workflow: %w", err)
@@ -95,7 +95,7 @@ func (s *Service) SignalOrStartWorkflow(ctx context.Context, req *SignalOrStartR
 	}
 	var result uuid.UUID
 	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
-		runID, err := s.StartInTx(ctx, txn, &req.Start)
+		runID, err := s.StartInTx(ctx, &txn, &req.Start)
 		if err != nil {
 			return err
 		}
@@ -111,7 +111,7 @@ func (s *Service) SignalOrStartWorkflow(ctx context.Context, req *SignalOrStartR
 			}
 			return fmt.Errorf("execution: lock signal target: %w", err)
 		}
-		_, err = s.SignalInTx(ctx, txn, &row, &req.Signal)
+		_, err = s.SignalInTx(ctx, &txn, &row, &req.Signal)
 		return err
 	})
 	if err != nil {
@@ -145,7 +145,7 @@ func (s *Service) ValidateSignal(req *SignalRequest) error {
 // SignalTarget resolves and locks the execution a signal
 // addresses inside the caller's transaction: the named run, or
 // the current pointer's run when RunID is zero.
-func (s *Service) SignalTarget(ctx context.Context, txn Transaction, req *SignalRequest) (Execution, error) {
+func (s *Service) SignalTarget(ctx context.Context, txn *Transaction, req *SignalRequest) (Execution, error) {
 	var runID uuid.UUID
 	if req.RunID != (uuid.UUID{}) {
 		runID = req.RunID
@@ -182,7 +182,7 @@ func (s *Service) SignalTarget(ctx context.Context, txn Transaction, req *Signal
 // nothing. A signal buffered during the closing-retry task is
 // rejected BusyWorkflow. The execution must be locked by the
 // caller; the returned row carries the updated state.
-func (s *Service) SignalInTx(ctx context.Context, txn Transaction, row *Execution, req *SignalRequest) (Execution, error) {
+func (s *Service) SignalInTx(ctx context.Context, txn *Transaction, row *Execution, req *SignalRequest) (Execution, error) {
 	if row.State != StateRunning {
 		return *row, ErrExecutionClosed
 	}

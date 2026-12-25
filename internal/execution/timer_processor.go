@@ -17,7 +17,7 @@ import (
 // timer is open, and already consumed the timer row.
 func (s *Service) ApplyTimerFired(
 	ctx context.Context,
-	txn Transaction,
+	txn *Transaction,
 	row *Execution,
 	mutable *MutableState,
 	timer *TimerState,

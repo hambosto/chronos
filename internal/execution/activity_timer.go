@@ -114,7 +114,7 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 			return nil
 		}
 		if timer.Kind == TimerExecutionTimeout || timer.Kind == TimerRunTimeout {
-			return s.ApplyExecutionTimeout(ctx, txn, &row, timer.Kind)
+			return s.ApplyExecutionTimeout(ctx, &txn, &row, timer.Kind)
 		}
 		if timer.EventID == nil {
 			return nil
@@ -128,13 +128,13 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 			if !found {
 				return nil
 			}
-			return s.ApplyTimerFired(ctx, txn, &row, &mutable, open, timerKey)
+			return s.ApplyTimerFired(ctx, &txn, &row, &mutable, open, timerKey)
 		}
 		act, actKey, found := mutable.ActivityByScheduled(*timer.EventID)
 		if !found {
 			return nil
 		}
-		return s.ApplyActivityTimer(ctx, txn, &row, &mutable, act, actKey, &timer)
+		return s.ApplyActivityTimer(ctx, &txn, &row, &mutable, act, actKey, &timer)
 	})
 	if err != nil {
 		return false, 0, fmt.Errorf("process due timer: %w", err)
@@ -149,7 +149,7 @@ func (s *Service) ProcessDueTimer(ctx context.Context) (bool, time.Duration, err
 // already consumed by the caller.
 func (s *Service) ApplyActivityTimer(
 	ctx context.Context,
-	txn Transaction,
+	txn *Transaction,
 	row *Execution,
 	mutable *MutableState,
 	act *ActivityState,

@@ -51,7 +51,7 @@ func (s *Service) RecordHeartbeat(ctx context.Context, req HeartbeatRequest) (He
 		if err != nil {
 			return err
 		}
-		response, err = s.ApplyHeartbeat(ctx, tx, &row, &mutable, act, req.Details)
+		response, err = s.ApplyHeartbeat(ctx, &tx, &row, &mutable, act, req.Details)
 		return err
 	})
 	if err != nil {
@@ -101,7 +101,7 @@ func (s *Service) RecordHeartbeatByID(ctx context.Context, req HeartbeatByIDRequ
 		if !open || act.Status != ActivityStatusRunning {
 			return ErrStaleActivityToken
 		}
-		response, err = s.ApplyHeartbeat(ctx, txn, &row, &mutable, act, req.Details)
+		response, err = s.ApplyHeartbeat(ctx, &txn, &row, &mutable, act, req.Details)
 		return err
 	})
 	if err != nil {
@@ -116,7 +116,7 @@ func (s *Service) RecordHeartbeatByID(ctx context.Context, req HeartbeatByIDRequ
 // next count version (superseded rows no-op in the processor).
 func (s *Service) ApplyHeartbeat(
 	ctx context.Context,
-	txn Transaction,
+	txn *Transaction,
 	row *Execution,
 	mutable *MutableState,
 	act *ActivityState,

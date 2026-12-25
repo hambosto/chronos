@@ -43,7 +43,7 @@ func (s *Service) CompleteActivityByID(ctx context.Context, req *ActivityComplet
 		return persistence.ErrNilContext
 	}
 	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
-		row, act, mutable, actKey, err := s.LockedActivityByID(ctx, txn, req.NamespaceID, req.WorkflowID, req.ActivityID, req.RunID)
+		row, act, mutable, actKey, err := s.LockedActivityByID(ctx, &txn, req.NamespaceID, req.WorkflowID, req.ActivityID, req.RunID)
 		if err != nil {
 			return err
 		}
@@ -51,7 +51,7 @@ func (s *Service) CompleteActivityByID(ctx context.Context, req *ActivityComplet
 		if len(result) == 0 {
 			result = []byte("null")
 		}
-		return s.AppendActivityTerminal(ctx, txn, &row, &mutable, act, actKey, EventActivityCompleted, jsontext.Value(result), "", "")
+		return s.AppendActivityTerminal(ctx, &txn, &row, &mutable, act, actKey, EventActivityCompleted, jsontext.Value(result), "", "")
 	}); err != nil {
 		return fmt.Errorf("complete activity by id: %w", err)
 	}
@@ -65,7 +65,7 @@ func (s *Service) FailActivityByID(ctx context.Context, req *ActivityFailByIDReq
 		return persistence.ErrNilContext
 	}
 	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
-		row, act, mutable, actKey, err := s.LockedActivityByID(ctx, txn, req.NamespaceID, req.WorkflowID, req.ActivityID, req.RunID)
+		row, act, mutable, actKey, err := s.LockedActivityByID(ctx, &txn, req.NamespaceID, req.WorkflowID, req.ActivityID, req.RunID)
 		if err != nil {
 			return err
 		}
@@ -83,7 +83,7 @@ func (s *Service) FailActivityByID(ctx context.Context, req *ActivityFailByIDReq
 		if len(failure) == 0 {
 			failure = []byte("null")
 		}
-		_, resolveErr := s.ResolveActivityFailure(ctx, txn, &row, &mutable, act, actKey, jsontext.Value(failure), failureType, "")
+		_, resolveErr := s.ResolveActivityFailure(ctx, &txn, &row, &mutable, act, actKey, jsontext.Value(failure), failureType, "")
 		return resolveErr
 	}); err != nil {
 		return fmt.Errorf("fail activity by id: %w", err)
@@ -98,7 +98,7 @@ func (s *Service) FailActivityByID(ctx context.Context, req *ActivityFailByIDReq
 // ErrStaleActivityToken (first-terminal-wins, §69).
 func (s *Service) LockedActivityByID(
 	ctx context.Context,
-	txn Transaction,
+	txn *Transaction,
 	namespaceID uuid.UUID,
 	workflowID string,
 	activityID string,

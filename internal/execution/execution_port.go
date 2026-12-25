@@ -219,9 +219,9 @@ type CurrentPointerStore interface {
 	UpsertCurrent(ctx context.Context, in *Current) error
 }
 
-// ExecutionRowStore is the execution-row surface: lock, read,
+// RowStore is the execution-row surface: lock, read,
 // insert, and CAS-update one execution row.
-type ExecutionRowStore interface {
+type RowStore interface {
 	// LockExecution locks one execution row for update.
 	LockExecution(ctx context.Context, in Key) (Execution, error)
 	// LockClosedExecutions locks retained closed executions, newest first.
@@ -345,7 +345,7 @@ type HistoryStore interface {
 type Transaction struct {
 	Clock         TxClock
 	Current       CurrentPointerStore
-	Rows          ExecutionRowStore
+	Rows          RowStore
 	Catalog       CatalogStore
 	WorkflowTasks WorkflowQueueStore
 	ActivityTasks ActivityQueueStore

@@ -19,7 +19,7 @@ import (
 // already done by the caller; the whole transaction completes
 // here — events append, mutable state folds, catalog syncs and
 // pollers notify.
-func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn Transaction, row *Execution, mutable *MutableState, decoded WorkflowTaskToken, state WorkflowTaskState, now time.Time) error {
+func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn *Transaction, row *Execution, mutable *MutableState, decoded WorkflowTaskToken, state WorkflowTaskState, now time.Time) error {
 	failedData, err := json.Marshal(map[string]any{
 		ScheduledEventIDKey:  decoded.ScheduledEventID,
 		StartedEventIDKey:    state.StartedEventID,
@@ -161,7 +161,7 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn Transaction, ro
 // timer blocks the workflow on its future unless a cancel in
 // this batch must be delivered (section 7.5). Called inside the
 // caller's transaction after commands apply.
-func (s *Service) ScheduleNextTask(ctx context.Context, txn Transaction, row *Execution, mutable *MutableState, decoded WorkflowTaskToken, state WorkflowTaskState, validated *ValidatedCommands, flushedCount, commandCount int, now time.Time, batch []persistence.Event, nextID, historyLen, historyBytes int64) (outBatch []persistence.Event, outNextID, outHistoryLen, outHistoryBytes int64, err error) {
+func (s *Service) ScheduleNextTask(ctx context.Context, txn *Transaction, row *Execution, mutable *MutableState, decoded WorkflowTaskToken, state WorkflowTaskState, validated *ValidatedCommands, flushedCount, commandCount int, now time.Time, batch []persistence.Event, nextID, historyLen, historyBytes int64) (outBatch []persistence.Event, outNextID, outHistoryLen, outHistoryBytes int64, err error) {
 	terminal := validated.Terminal
 	scheduledAny := len(validated.Schedules) > 0
 	startedTimer := len(validated.Timers) > 0
@@ -237,7 +237,7 @@ func (s *Service) ScheduleNextTask(ctx context.Context, txn Transaction, row *Ex
 // resolve not-found. Called inside the caller's transaction
 // after the execution row is written; wakes fire after commit
 // (DECISIONS section 74).
-func (s *Service) ResolveAfterComplete(ctx context.Context, txn Transaction, _ *Execution, mutable *MutableState, decoded WorkflowTaskToken, closeStatus string, wakeIDs *[]string, wakeOutcomes *[]UpdateOutcome) error {
+func (s *Service) ResolveAfterComplete(ctx context.Context, txn *Transaction, _ *Execution, mutable *MutableState, decoded WorkflowTaskToken, closeStatus string, wakeIDs *[]string, wakeOutcomes *[]UpdateOutcome) error {
 	key := Key{
 		NamespaceID: decoded.NamespaceID,
 		WorkflowID:  decoded.WorkflowID,

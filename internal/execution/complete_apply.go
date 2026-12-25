@@ -23,7 +23,7 @@ import (
 // activity queues to notify. The caller holds the execution lock
 // and validated the batch (ValidateCommands); queue/timer rows
 // insert in the same transaction.
-func (s *Service) ApplyCommands(ctx context.Context, txn Transaction, row *Execution, mutable *MutableState, commands []Command, validated *ValidatedCommands, batch []persistence.Event, nextID, historyLen, historyBytes int64, now time.Time, completedEventID int64) ([]persistence.Event, int64, int64, int64, map[string]bool, error) { //nolint:gocritic // batch-threading carrier: batch+counters+notify set thread through completion steps (§18a.6); a result struct would churn every caller for no behavior gain
+func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Execution, mutable *MutableState, commands []Command, validated *ValidatedCommands, batch []persistence.Event, nextID, historyLen, historyBytes int64, now time.Time, completedEventID int64) ([]persistence.Event, int64, int64, int64, map[string]bool, error) { //nolint:gocritic // batch-threading carrier: batch+counters+notify set thread through completion steps (§18a.6); a result struct would churn every caller for no behavior gain
 	notifyQueues := map[string]bool{}
 	for index, command := range commands {
 		switch command.Kind {

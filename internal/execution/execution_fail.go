@@ -66,7 +66,7 @@ func (s *Service) FailWorkflowTask(ctx context.Context, req FailRequest) error {
 		if state.Attempt > 1 && req.Cause != UnhandledCommandCause {
 			return ErrWorkflowTaskAttemptDropped
 		}
-		return s.RescheduleWorkflowTask(ctx, txn, &row, state, "WorkflowTaskFailed", req.Cause)
+		return s.RescheduleWorkflowTask(ctx, &txn, &row, state, "WorkflowTaskFailed", req.Cause)
 	}); err != nil {
 		return fmt.Errorf("fail workflow task: %w", err)
 	}
@@ -103,7 +103,7 @@ func (s *Service) TimeoutWorkflowTask(ctx context.Context, in TimeoutRequest) er
 			state.Attempt != decoded.Attempt || row.State != StateRunning {
 			return ErrStaleToken
 		}
-		return s.RescheduleWorkflowTask(ctx, txn, &row, state, "WorkflowTaskTimedOut", "")
+		return s.RescheduleWorkflowTask(ctx, &txn, &row, state, "WorkflowTaskTimedOut", "")
 	}); err != nil {
 		return fmt.Errorf("timeout workflow task: %w", err)
 	}
@@ -128,7 +128,7 @@ func (s *Service) LockedWorkflowTask(row *Execution) (WorkflowTaskState, error) 
 // recorded when present), schedules the next task at attempt+1,
 // clears the in-flight record, and notifies pollers — all inside
 // the caller's transaction (section 7.2.6).
-func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn Transaction, row *Execution, state WorkflowTaskState, eventType, cause string) error {
+func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn *Transaction, row *Execution, state WorkflowTaskState, eventType, cause string) error {
 	now := txn.Clock.Now()
 	mutable, err := DecodeMutableState(row.MutableState)
 	if err != nil {

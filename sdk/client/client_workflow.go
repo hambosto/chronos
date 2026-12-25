@@ -224,9 +224,9 @@ func (h *WorkflowHandle) QueryWorkflow(
 // the shared transport dedupe key for start and signal.
 type SignalOrStartOptions struct {
 	SignalInput              any
+	Headers                  map[string]string
 	SignalName               string
 	Workflow                 WorkflowOptions
-	Headers                  map[string]string
 	SkipGenerateWorkflowTask bool
 }
 

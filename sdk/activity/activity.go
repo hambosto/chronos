@@ -94,7 +94,7 @@ func (c *Context) Deadline() (time.Time, bool) { return c.ctx.Deadline() }
 func (c *Context) Done() <-chan struct{} { return c.ctx.Done() }
 
 // Err delegates to the wrapped context.
-func (c *Context) Err() error { return c.ctx.Err() }
+func (c *Context) Err() error { return c.ctx.Err() } //nolint:wrapcheck // context delegation: the wrapped Err() is the contract value callers errors.Is against; wrapping would break identity
 
 // Value delegates to the wrapped context.
 func (c *Context) Value(key any) any { return c.ctx.Value(key) }

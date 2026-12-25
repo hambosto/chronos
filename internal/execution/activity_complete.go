@@ -47,7 +47,7 @@ func (s *Service) CompleteActivity(ctx context.Context, req ActivityCompleteRequ
 		if len(result) == 0 {
 			result = []byte("null")
 		}
-		return s.AppendActivityTerminal(ctx, txn, &row, &mutable, act, key, EventActivityCompleted, jsontext.Value(result), "", "")
+		return s.AppendActivityTerminal(ctx, &txn, &row, &mutable, act, key, EventActivityCompleted, jsontext.Value(result), "", "")
 	}); err != nil {
 		return fmt.Errorf("complete activity: %w", err)
 	}
@@ -84,7 +84,7 @@ func (s *Service) FailActivity(ctx context.Context, req ActivityFailRequest) err
 		if len(failure) == 0 {
 			failure = []byte("null")
 		}
-		_, resolveErr := s.ResolveActivityFailure(ctx, txn, &row, &mutable, act, key, jsontext.Value(failure), failureType, "")
+		_, resolveErr := s.ResolveActivityFailure(ctx, &txn, &row, &mutable, act, key, jsontext.Value(failure), failureType, "")
 		return resolveErr
 	}); err != nil {
 		return fmt.Errorf("fail activity: %w", err)
@@ -97,7 +97,7 @@ func (s *Service) FailActivity(ctx context.Context, req ActivityFailRequest) err
 // unknown activity, superseded attempt, already-terminal — is
 // ErrStaleActivityToken; a closed workflow rejects late
 // completions the same way (§69 first-terminal-wins).
-func (s *Service) LockedActivity(ctx context.Context, tx ExecutionRowStore, decoded ActivityTaskToken) (Execution, *ActivityState, MutableState, string, error) {
+func (s *Service) LockedActivity(ctx context.Context, tx RowStore, decoded ActivityTaskToken) (Execution, *ActivityState, MutableState, string, error) {
 	row, err := tx.LockExecution(ctx, Key{
 		NamespaceID: decoded.NamespaceID,
 		WorkflowID:  decoded.WorkflowID,
@@ -132,7 +132,7 @@ func (s *Service) LockedActivity(ctx context.Context, tx ExecutionRowStore, deco
 // caller holds the execution lock and validated the outcome.
 func (s *Service) AppendActivityTerminal(
 	ctx context.Context,
-	txn Transaction,
+	txn *Transaction,
 	row *Execution,
 	mutable *MutableState,
 	act *ActivityState,

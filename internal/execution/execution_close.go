@@ -38,7 +38,7 @@ type CloseRequest struct {
 // current pointer closed when it still references this run (I7 across
 // all stores). Callers: StartWorkflow (policy replacement) and
 // CloseExecution.
-func (s *Service) Terminate(ctx context.Context, txn Transaction, req *TerminateRequest) error {
+func (s *Service) Terminate(ctx context.Context, txn *Transaction, req *TerminateRequest) error {
 	if req.Execution.State == StateClosed {
 		return ErrExecutionClosed
 	}
@@ -168,7 +168,7 @@ func (s *Service) CloseExecution(ctx context.Context, req CloseRequest) error {
 			}
 			return fmt.Errorf("execution: lock execution: %w", err)
 		}
-		return s.Terminate(ctx, txn, &TerminateRequest{
+		return s.Terminate(ctx, &txn, &TerminateRequest{
 			Execution: row,
 			Status:    req.Status,
 			Reason:    "closed",

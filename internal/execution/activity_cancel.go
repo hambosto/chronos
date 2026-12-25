@@ -41,7 +41,7 @@ type CancelActivityByIDRequest struct {
 // (external requests pass the next event ID).
 func (s *Service) RequestCancelActivityState(
 	ctx context.Context,
-	txn Transaction,
+	txn *Transaction,
 	row *Execution,
 	mutable *MutableState,
 	act *ActivityState,
@@ -204,7 +204,7 @@ func (s *Service) CancelActivity(ctx context.Context, in CancelActivityRequest) 
 		if err != nil {
 			return err
 		}
-		_, err = s.RequestCancelActivityState(ctx, tx, &row, &mutable, act, row.NextEventID)
+		_, err = s.RequestCancelActivityState(ctx, &tx, &row, &mutable, act, row.NextEventID)
 		return err
 	}); err != nil {
 		return fmt.Errorf("cancel activity: %w", err)
@@ -220,11 +220,11 @@ func (s *Service) CancelActivityByID(ctx context.Context, in CancelActivityByIDR
 		return persistence.ErrNilContext
 	}
 	if err := s.persistence.Transact(ctx, func(ctx context.Context, tx Transaction) error {
-		row, act, mutable, _, err := s.LockedActivityByID(ctx, tx, in.NamespaceID, in.WorkflowID, in.ActivityID, in.RunID)
+		row, act, mutable, _, err := s.LockedActivityByID(ctx, &tx, in.NamespaceID, in.WorkflowID, in.ActivityID, in.RunID)
 		if err != nil {
 			return err
 		}
-		_, err = s.RequestCancelActivityState(ctx, tx, &row, &mutable, act, row.NextEventID)
+		_, err = s.RequestCancelActivityState(ctx, &tx, &row, &mutable, act, row.NextEventID)
 		return err
 	}); err != nil {
 		return fmt.Errorf("cancel activity by id: %w", err)

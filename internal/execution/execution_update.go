@@ -142,7 +142,7 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 	defer s.UnregisterUpdateWaiter(req.UpdateID)
 	alreadyAccepted := &UpdateResponse{}
 	err = s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
-		row, err := s.SignalTarget(ctx, txn, &SignalRequest{
+		row, err := s.SignalTarget(ctx, &txn, &SignalRequest{
 			NamespaceID: req.NamespaceID,
 			WorkflowID:  req.WorkflowID,
 			RunID:       req.RunID,
@@ -244,7 +244,7 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 			row.HistoryLength++
 			row.HistoryBytes += 2
 		}
-		if err := s.PersistQueryBuffer(ctx, txn, &row, &mutable); err != nil {
+		if err := s.PersistQueryBuffer(ctx, &txn, &row, &mutable); err != nil {
 			return err
 		}
 		if scheduledEvent {
@@ -321,7 +321,7 @@ func (s *Service) PollUpdate(ctx context.Context, req *UpdateRequest) (UpdateRes
 	}
 	resp := UpdateResponse{UpdateID: req.UpdateID}
 	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
-		row, err := s.SignalTarget(ctx, txn, &SignalRequest{
+		row, err := s.SignalTarget(ctx, &txn, &SignalRequest{
 			NamespaceID: req.NamespaceID,
 			WorkflowID:  req.WorkflowID,
 			RunID:       req.RunID,

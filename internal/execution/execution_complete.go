@@ -113,7 +113,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 		}
 		// Validate the full command batch before appending any
 		// event, so a bad command aborts with no partial history.
-		validated, err := s.ValidateCommands(ctx, txn, decoded.NamespaceID, req.Commands, &mutable)
+		validated, err := s.ValidateCommands(ctx, &txn, decoded.NamespaceID, req.Commands, &mutable)
 		if err != nil {
 			return err
 		}
@@ -127,7 +127,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 			return e.Type == EventSignaled
 		})
 		if terminal != "" && bufferedSignal {
-			return s.ApplyUnhandledClosing(ctx, txn, &row, &mutable, decoded, state, now)
+			return s.ApplyUnhandledClosing(ctx, &txn, &row, &mutable, decoded, state, now)
 		}
 		completedEventID := row.NextEventID
 		completedData, err := json.Marshal(struct {
@@ -183,7 +183,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 			historyBytes += int64(len(data))
 		}
 		var notifyQueues map[string]bool
-		batch, nextID, historyLen, historyBytes, notifyQueues, err = s.ApplyCommands(ctx, txn, &row, &mutable, req.Commands, &validated, batch, nextID, historyLen, historyBytes, now, completedEventID)
+		batch, nextID, historyLen, historyBytes, notifyQueues, err = s.ApplyCommands(ctx, &txn, &row, &mutable, req.Commands, &validated, batch, nextID, historyLen, historyBytes, now, completedEventID)
 		if err != nil {
 			return err
 		}
@@ -196,7 +196,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 			return err
 		}
 		closeStatus := terminal
-		batch, nextID, historyLen, historyBytes, err = s.ScheduleNextTask(ctx, txn, &row, &mutable, decoded, state, &validated, flushedCount, len(req.Commands), now, batch, nextID, historyLen, historyBytes)
+		batch, nextID, historyLen, historyBytes, err = s.ScheduleNextTask(ctx, &txn, &row, &mutable, decoded, state, &validated, flushedCount, len(req.Commands), now, batch, nextID, historyLen, historyBytes)
 		if err != nil {
 			return err
 		}
@@ -252,7 +252,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 			// Terminal cleanup queues close outcomes for
 			// accepted-but-open and pending updates
 			// (section 7.6); wakes fire after commit.
-			return s.ResolveAfterComplete(ctx, txn, &row, &mutable, decoded, closeStatus, &wakeIDs, &wakeOutcomes)
+			return s.ResolveAfterComplete(ctx, &txn, &row, &mutable, decoded, closeStatus, &wakeIDs, &wakeOutcomes)
 		}
 		if err := txn.History.NotifyTasks(ctx, row.TaskQueue); err != nil {
 			return fmt.Errorf("complete workflow task: %w", err)

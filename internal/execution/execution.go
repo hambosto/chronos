@@ -175,7 +175,7 @@ func (s *Service) StartWorkflow(ctx context.Context, req *StartRequest) (uuid.UU
 	}
 	var result uuid.UUID
 	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Transaction) error {
-		started, startErr := s.StartInTx(ctx, tx, req)
+		started, startErr := s.StartInTx(ctx, &tx, req)
 		if startErr != nil {
 			return startErr
 		}
@@ -199,7 +199,7 @@ func (s *Service) StartWorkflow(ctx context.Context, req *StartRequest) (uuid.UU
 // in-transaction pg_notify wakeup delivered at commit. Shared
 // by StartWorkflow and SignalOrStartWorkflow (DECISIONS
 // section 73(3): one transaction start-if-absent + signal).
-func (s *Service) StartInTx(ctx context.Context, txn Transaction, req *StartRequest) (uuid.UUID, error) {
+func (s *Service) StartInTx(ctx context.Context, txn *Transaction, req *StartRequest) (uuid.UUID, error) {
 	var result uuid.UUID
 	normalized, err := s.NormalizeStart(req)
 	if err != nil {
