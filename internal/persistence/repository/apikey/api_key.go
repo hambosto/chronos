@@ -1,5 +1,6 @@
-// Package apikey is the api_keys repository: insert, lookup by hash,
-// list, and revoke inside the caller's transaction (section 18.1).
+// Package apikey is the api_keys repository: insert, lookup by
+// public prefix, list, and revoke inside the caller's transaction
+// (section 18.1).
 package apikey
 
 import (
@@ -36,15 +37,15 @@ func (r Repository) Insert(ctx context.Context, params *query.InsertAPIKeyParams
 	return nil
 }
 
-// GetByHash returns the key row for a stored hash; driver not-found
-// translates to persistence.ErrNoRows at this boundary.
-func (r Repository) GetByHash(ctx context.Context, hash string) (query.ApiKey, error) {
-	row, err := r.q.GetAPIKeyByHash(ctx, hash)
+// GetByPrefix returns the key row for a public handle; driver
+// not-found translates to persistence.ErrNoRows at this boundary.
+func (r Repository) GetByPrefix(ctx context.Context, prefix string) (query.ApiKey, error) {
+	row, err := r.q.GetAPIKeyByPrefix(ctx, prefix)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return query.ApiKey{}, persistence.ErrNoRows
 		}
-		return query.ApiKey{}, fmt.Errorf("apikey: get by hash: %w", err)
+		return query.ApiKey{}, fmt.Errorf("apikey: get by prefix: %w", err)
 	}
 	return row, nil
 }

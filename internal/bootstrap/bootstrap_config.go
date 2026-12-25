@@ -48,10 +48,10 @@ type Server struct {
 
 // NewServer wires the composition root: validates configuration and
 // roles, builds the logger and metrics registry, opens the PostgreSQL
-// pool, applies pending migrations, and handles the bootstrap admin key
-// (CHRONOS_BOOTSTRAP_ADMIN_KEY when set, otherwise minted and printed
-// once to stderr). Both stores are PostgreSQL in the same database
-// (DECISIONS section 21/56/57); the pool below is the only datastore.
+// pool, applies pending migrations, and handles the bootstrap admin
+// key (minted on first start, printed once to stderr). Both stores
+// are PostgreSQL in the same database (DECISIONS section 21/56/57);
+// the pool below is the only datastore.
 func NewServer(ctx context.Context, cfg *configuration.Config) (srv *Server, err error) {
 	if ctx == nil {
 		return nil, ErrNilContext
@@ -92,9 +92,8 @@ func NewServer(ctx context.Context, cfg *configuration.Config) (srv *Server, err
 	bundle := repository.New(dbPool.PGX())
 	authenticationService := authentication.New(AuthenticationTransactor{Bundle: bundle})
 	// Seed the bootstrap admin key on first start (section 8): when no
-	// keys exist, mint one admin key scoped to every namespace. The
-	// plaintext comes from CHRONOS_BOOTSTRAP_ADMIN_KEY when set,
-	// otherwise it is minted and printed once to stderr.
+	// keys exist, mint one admin key scoped to every namespace and
+	// print it once to stderr.
 	if err := SeedBootstrapAdminKey(ctx, authenticationService); err != nil {
 		return nil, fmt.Errorf("bootstrap: admin key: %w", err)
 	}

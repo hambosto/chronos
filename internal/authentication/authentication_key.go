@@ -11,9 +11,11 @@ import (
 	"uuid"
 )
 
-// Mint creates a new API key: 32 random bytes, base64url-encoded,
-// stored only as its SHA-256 hash + short prefix. The plaintext is
-// returned once.
+// Mint creates a new API key in the standard shape
+// `chr_<public-id>.<secret>`: an 8-byte random public handle plus a
+// 32-byte (256-bit) random secret suffix, both base64url-encoded
+// (DECISIONS section 91). Only the SHA-256 hash of the whole key and
+// the public handle are stored; the plaintext is returned once.
 func (s *Service) Mint(ctx context.Context, req MintRequest) (Key, string, error) {
 	if ctx == nil {
 		return Key{}, "", ErrNilContext
@@ -21,64 +23,46 @@ func (s *Service) Mint(ctx context.Context, req MintRequest) (Key, string, error
 	if err := s.RequireValidRole(req.Role); err != nil {
 		return Key{}, "", err
 	}
-	raw := make([]byte, KeyBytes)
-	if _, err := rand.Read(raw); err != nil {
+	handleRaw := make([]byte, PublicIDBytes)
+	if _, err := rand.Read(handleRaw); err != nil {
 		return Key{}, "", fmt.Errorf("authentication: mint key: %w", err)
 	}
-	plaintext := base64.RawURLEncoding.EncodeToString(raw)
-	key, err := s.Store(ctx, &MintPlaintextRequest{
-		Name:       req.Name,
-		Role:       req.Role,
-		Namespaces: req.Namespaces,
-		Plaintext:  plaintext,
-		TTLSeconds: req.TTLSeconds,
-	})
+	secretRaw := make([]byte, KeyBytes)
+	if _, err := rand.Read(secretRaw); err != nil {
+		return Key{}, "", fmt.Errorf("authentication: mint key: %w", err)
+	}
+	plaintext := KeyPrefix + base64.RawURLEncoding.EncodeToString(handleRaw) + "." +
+		base64.RawURLEncoding.EncodeToString(secretRaw)
+	key, err := s.Store(ctx, plaintext, req.Name, req.Role, req.Namespaces, req.TTLSeconds)
 	if err != nil {
 		return Key{}, "", err
 	}
 	return key, plaintext, nil
 }
 
-// MintWithPlaintext stores a caller-supplied plaintext key. The
-// plaintext is hashed immediately and never stored.
-func (s *Service) MintWithPlaintext(ctx context.Context, req *MintPlaintextRequest) (Key, string, error) {
-	if ctx == nil {
-		return Key{}, "", ErrNilContext
-	}
-	if err := s.RequireValidRole(req.Role); err != nil {
-		return Key{}, "", err
-	}
-	if len(req.Plaintext) < MinPlaintextLength {
-		return Key{}, "", ErrInvalidKey
-	}
-	key, err := s.Store(ctx, req)
-	if err != nil {
-		return Key{}, "", err
-	}
-	return key, req.Plaintext, nil
-}
-
-// Store hashes the request plaintext and inserts the row; expiry
-// derives from the transaction timestamp (section 18.6).
-func (s *Service) Store(ctx context.Context, req *MintPlaintextRequest) (Key, error) {
-	prefix := req.Plaintext
-	if len(prefix) > MaxPrefixLen {
-		prefix = prefix[:8]
+// Store hashes one minted plaintext and inserts the row; expiry
+// derives from the transaction timestamp (section 18.6). The stored
+// prefix is the key's public handle — the lookup key and the only
+// log-safe identifier.
+func (s *Service) Store(ctx context.Context, plaintext, name, role string, namespaces []string, ttlSeconds int64) (Key, error) {
+	handle, _, found := strings.Cut(plaintext, ".")
+	if !found || !strings.HasPrefix(handle, KeyPrefix) {
+		return Key{}, ErrInvalidKey
 	}
 	newID := uuid.NewV7()
 	var expiresAt *time.Time
 	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
-		if req.TTLSeconds != 0 {
-			at := txn.Now().Add(time.Duration(req.TTLSeconds) * time.Second)
+		if ttlSeconds != 0 {
+			at := txn.Now().Add(time.Duration(ttlSeconds) * time.Second)
 			expiresAt = &at
 		}
 		return txn.InsertKey(ctx, &StoredKey{
 			ID:         newID,
-			Name:       req.Name,
-			KeyHash:    HashKey(req.Plaintext),
-			Prefix:     prefix,
-			Role:       req.Role,
-			Namespaces: req.Namespaces,
+			Name:       name,
+			KeyHash:    HashKey(plaintext),
+			Prefix:     handle,
+			Role:       role,
+			Namespaces: namespaces,
 			ExpiresAt:  expiresAt,
 			CreatedAt:  txn.Now(),
 		})
@@ -88,17 +72,19 @@ func (s *Service) Store(ctx context.Context, req *MintPlaintextRequest) (Key, er
 	}
 	return Key{
 		ID:         newID,
-		Name:       req.Name,
-		Role:       req.Role,
-		Namespaces: req.Namespaces,
-		Prefix:     prefix,
+		Name:       name,
+		Role:       role,
+		Namespaces: namespaces,
+		Prefix:     handle,
 		ExpiresAt:  expiresAt,
 	}, nil
 }
 
-// Verify checks a presented Bearer plaintext in constant time against
-// the stored hash. Revoked and expired keys are rejected; expiry is
-// judged in transaction time (section 18.6).
+// Verify checks a presented Bearer credential against the stored
+// verifier. Only the standard shape is accepted: the public handle
+// selects the row, the SHA-256 of the whole presented key must match
+// the stored hash in constant time, and revoked/expired rows are
+// rejected (expiry judged in transaction time, section 18.6).
 func (s *Service) Verify(ctx context.Context, plaintext string) (Key, error) {
 	if ctx == nil {
 		return Key{}, ErrNilContext
@@ -109,24 +95,25 @@ func (s *Service) Verify(ctx context.Context, plaintext string) (Key, error) {
 	if len(plaintext) > 7 && strings.EqualFold(plaintext[:7], "bearer ") {
 		plaintext = strings.TrimSpace(plaintext[7:])
 	}
-	if plaintext == "" {
+	handle, _, found := strings.Cut(plaintext, ".")
+	if !found || !strings.HasPrefix(handle, KeyPrefix) {
 		return Key{}, ErrInvalidKey
 	}
 	hash := HashKey(plaintext)
 	var out Key
 	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
-		row, err := txn.KeyByHash(ctx, hash)
+		row, err := txn.KeyByPrefix(ctx, handle)
 		if err != nil {
-			return fmt.Errorf("authentication: key by hash: %w", err)
+			return fmt.Errorf("authentication: key by prefix: %w", err)
+		}
+		if subtle.ConstantTimeCompare([]byte(row.KeyHash), []byte(hash)) != 1 {
+			return ErrInvalidKey
 		}
 		if row.RevokedAt != nil {
 			return ErrKeyRevoked
 		}
 		if row.ExpiresAt != nil && !txn.Now().Before(*row.ExpiresAt) {
 			return ErrKeyExpired
-		}
-		if subtle.ConstantTimeCompare([]byte(row.KeyHash), []byte(hash)) != 1 {
-			return ErrInvalidKey
 		}
 		out = Key{
 			ID:         row.ID,

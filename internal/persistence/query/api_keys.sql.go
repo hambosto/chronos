@@ -12,12 +12,12 @@ import (
 	"uuid"
 )
 
-const getAPIKeyByHash = `-- name: GetAPIKeyByHash :one
-SELECT id, name, key_hash, prefix, role, namespaces, expires_at, created_at, revoked_at FROM api_keys WHERE key_hash = $1
+const getAPIKeyByName = `-- name: GetAPIKeyByName :one
+SELECT id, name, key_hash, prefix, role, namespaces, expires_at, created_at, revoked_at FROM api_keys WHERE name = $1
 `
 
-func (q *Queries) GetAPIKeyByHash(ctx context.Context, keyHash string) (ApiKey, error) {
-	row := q.db.QueryRow(ctx, getAPIKeyByHash, keyHash)
+func (q *Queries) GetAPIKeyByName(ctx context.Context, name string) (ApiKey, error) {
+	row := q.db.QueryRow(ctx, getAPIKeyByName, name)
 	var i ApiKey
 	err := row.Scan(
 		&i.ID,
@@ -33,12 +33,12 @@ func (q *Queries) GetAPIKeyByHash(ctx context.Context, keyHash string) (ApiKey, 
 	return i, err
 }
 
-const getAPIKeyByName = `-- name: GetAPIKeyByName :one
-SELECT id, name, key_hash, prefix, role, namespaces, expires_at, created_at, revoked_at FROM api_keys WHERE name = $1
+const getAPIKeyByPrefix = `-- name: GetAPIKeyByPrefix :one
+SELECT id, name, key_hash, prefix, role, namespaces, expires_at, created_at, revoked_at FROM api_keys WHERE prefix = $1
 `
 
-func (q *Queries) GetAPIKeyByName(ctx context.Context, name string) (ApiKey, error) {
-	row := q.db.QueryRow(ctx, getAPIKeyByName, name)
+func (q *Queries) GetAPIKeyByPrefix(ctx context.Context, prefix string) (ApiKey, error) {
+	row := q.db.QueryRow(ctx, getAPIKeyByPrefix, prefix)
 	var i ApiKey
 	err := row.Scan(
 		&i.ID,

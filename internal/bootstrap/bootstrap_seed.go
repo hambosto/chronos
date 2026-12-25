@@ -2,18 +2,12 @@ package bootstrap
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
 	"fmt"
 	"os"
 
 	"github.com/hambosto/chronos/internal/authentication"
 	"github.com/hambosto/chronos/internal/gateway"
 )
-
-// SeedKeyBytes is the bootstrap admin key entropy size (matches
-// authentication's minted-key size).
-const SeedKeyBytes = 32
 
 // VerifierAdapter adapts authentication.Service to the gateway's
 // consumer-declared Verifier port (section 17.1: bootstrap is the
@@ -35,10 +29,10 @@ func (a VerifierAdapter) Verify(ctx context.Context, plaintext string) (gateway.
 	}, nil
 }
 
-// SeedBootstrapAdminKey mints the system admin key on first start when
-// no keys exist (section 8). Plaintext comes from
-// CHRONOS_BOOTSTRAP_ADMIN_KEY when set, otherwise it is minted and
-// printed once to stderr.
+// SeedBootstrapAdminKey mints the system admin key on first start
+// when no keys exist (section 8). The key is minted in the standard
+// shape and printed once to stderr; there is no caller-supplied
+// plaintext path.
 func SeedBootstrapAdminKey(ctx context.Context, service *authentication.Service) error {
 	if ctx == nil {
 		return ErrNilContext
@@ -50,30 +44,21 @@ func SeedBootstrapAdminKey(ctx context.Context, service *authentication.Service)
 	if len(keys) > 0 {
 		return nil
 	}
-	envKey := os.Getenv("CHRONOS_BOOTSTRAP_ADMIN_KEY")
-	if envKey == "" {
-		raw := make([]byte, SeedKeyBytes)
-		if _, err := rand.Read(raw); err != nil {
-			return fmt.Errorf("bootstrap: admin key: %w", err)
-		}
-		envKey = base64.RawURLEncoding.EncodeToString(raw)
-		fmt.Fprintln(os.Stderr, "chronos bootstrap admin key (print once):", envKey)
-	}
-	_, _, err = service.MintWithPlaintext(ctx, &authentication.MintPlaintextRequest{
+	_, plaintext, err := service.Mint(ctx, authentication.MintRequest{
 		Name:       "bootstrap-admin",
 		Role:       authentication.RoleAdmin,
 		Namespaces: []string{authentication.SystemNamespace},
-		Plaintext:  envKey,
 	})
-	if err == nil {
-		return nil
+	if err != nil {
+		// Multi-process first boot: a peer may have seeded between
+		// List and Mint (unique name constraint). Re-list: if a key
+		// exists now, seeding succeeded elsewhere and we are done.
+		keys, keysErr := service.List(ctx)
+		if keysErr == nil && len(keys) > 0 {
+			return nil
+		}
+		return fmt.Errorf("bootstrap: seed admin key: %w", err)
 	}
-	// Multi-process first boot: a peer may have seeded between
-	// List and Mint (unique name constraint). Re-list: if a key
-	// exists now, seeding succeeded elsewhere and we are done.
-	keys, keysErr := service.List(ctx)
-	if keysErr == nil && len(keys) > 0 {
-		return nil
-	}
-	return fmt.Errorf("bootstrap: seed admin key: %w", err)
+	fmt.Fprintln(os.Stderr, "chronos bootstrap admin key (print once):", plaintext)
+	return nil
 }

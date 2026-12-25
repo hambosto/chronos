@@ -38,9 +38,9 @@ func (r Repositories) InsertKey(ctx context.Context, storedKey *authentication.S
 	return nil
 }
 
-// KeyByHash returns the key row for a stored hash.
-func (r Repositories) KeyByHash(ctx context.Context, hash string) (authentication.StoredKey, error) {
-	row, err := r.APIKeys.GetByHash(ctx, hash)
+// KeyByPrefix returns the key row for a public handle.
+func (r Repositories) KeyByPrefix(ctx context.Context, prefix string) (authentication.StoredKey, error) {
+	row, err := r.APIKeys.GetByPrefix(ctx, prefix)
 	if err != nil {
 		if errors.Is(err, persistence.ErrNoRows) {
 			return authentication.StoredKey{}, authentication.ErrInvalidKey
@@ -48,7 +48,7 @@ func (r Repositories) KeyByHash(ctx context.Context, hash string) (authenticatio
 		if errors.Is(err, pgx.ErrNoRows) {
 			return authentication.StoredKey{}, authentication.ErrInvalidKey
 		}
-		return authentication.StoredKey{}, fmt.Errorf("repository: key by hash: %w", err)
+		return authentication.StoredKey{}, fmt.Errorf("repository: key by prefix: %w", err)
 	}
 	return r.StoredKey(&row), nil
 }

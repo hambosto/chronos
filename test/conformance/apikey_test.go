@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -210,13 +211,17 @@ func TestConformance_N02_apikeys(t *testing.T) {
 	}); !errors.Is(err, authentication.ErrInvalidRole) {
 		t.Errorf("invalid role err = %v, want ErrInvalidRole", err)
 	}
-	// Short caller-supplied plaintext is rejected at mint.
-	if _, _, err := authenticationService.MintWithPlaintext(ctx, &authentication.MintPlaintextRequest{
-		Name:      "short-" + suffix,
-		Role:      authentication.RoleAdmin,
-		Plaintext: "short",
-	}); !errors.Is(err, authentication.ErrInvalidKey) {
-		t.Errorf("short plaintext err = %v, want ErrInvalidKey", err)
+	// Minted keys carry the standard shape: an identifiable stem,
+	// a public handle, and a 256-bit secret suffix (section 91).
+	if !strings.HasPrefix(readerPlain, authentication.KeyPrefix) || !strings.Contains(readerPlain, ".") {
+		t.Errorf("minted key = %q, want %s<public-id>.<secret> shape", readerPlain, authentication.KeyPrefix)
+	}
+	if handle, _, found := strings.Cut(readerPlain, "."); !found || handle != readerKey.Prefix {
+		t.Errorf("minted key handle = %q, want stored prefix %q", handle, readerKey.Prefix)
+	}
+	// Malformed credentials are rejected before any lookup.
+	if _, err := authenticationService.Verify(ctx, "chr_missing-dot-secret"); !errors.Is(err, authentication.ErrInvalidKey) {
+		t.Errorf("malformed err = %v, want ErrInvalidKey", err)
 	}
 	// Bootstrap admin key exists on first start (section 8).
 	keys, err := authenticationService.List(ctx)

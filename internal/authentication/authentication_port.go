@@ -23,8 +23,8 @@ type Transaction interface {
 	Now() time.Time
 	// InsertKey stores one API key row (hash + prefix only).
 	InsertKey(ctx context.Context, in *StoredKey) error
-	// KeyByHash returns the key row for a stored hash.
-	KeyByHash(ctx context.Context, hash string) (StoredKey, error)
+	// KeyByPrefix returns the key row for a public handle.
+	KeyByPrefix(ctx context.Context, prefix string) (StoredKey, error)
 	// KeysByName returns key rows newest-first, capped at limit.
 	Keys(ctx context.Context, limit int32) ([]StoredKey, error)
 	// RevokeKey marks the named key revoked.

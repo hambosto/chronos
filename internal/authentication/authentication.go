@@ -44,16 +44,21 @@ const (
 // role (section 7.13).
 const SystemNamespace = "chronos-system"
 
-// MinPlaintextLength is the minimum accepted length for a
-// caller-supplied plaintext key (bootstrap keys); minted keys are
-// 43 base64url characters from 32 random bytes.
-const MinPlaintextLength = 16
+// KeyPrefix is the identifiable vendor stem every key carries, so a
+// leaked key is recognizable to secret scanners and logs
+// (DECISIONS section 91).
+const KeyPrefix = "chr_"
 
-// KeyBytes is the minted-key entropy size; MaxPrefixLen bound;
+// PublicIDBytes is the public-handle entropy: 8 random bytes,
+// base64url-encoded to 11 characters. The handle
+// (`chr_<public-id>`) is not a secret; it is the lookup key and the
+// log-safe identifier.
+const PublicIDBytes = 8
+
+// KeyBytes is the secret-suffix entropy size (256-bit);
 // ListKeysLimit caps one List page (section 7.13).
 const (
 	KeyBytes      = 32
-	MaxPrefixLen  = 8
 	ListKeysLimit = 100
 )
 
@@ -122,17 +127,6 @@ func (k *Key) Allows(namespace, role string) bool {
 type MintRequest struct {
 	Name       string
 	Role       string
-	Namespaces []string
-	//exhaustruct:optional
-	TTLSeconds int64
-}
-
-// MintPlaintextRequest carries one caller-supplied plaintext key
-// (bootstrap admin key from CHRONOS_BOOTSTRAP_ADMIN_KEY, section 8).
-type MintPlaintextRequest struct {
-	Name       string
-	Role       string
-	Plaintext  string
 	Namespaces []string
 	//exhaustruct:optional
 	TTLSeconds int64
