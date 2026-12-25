@@ -139,8 +139,8 @@ func (s *Service) NormalizeStart(req StartRequest) (StartRequest, error) {
 	if execTimeout < 0 || runTimeout < 0 || taskTimeout < 0 {
 		return StartRequest{}, fmt.Errorf("execution: negative timeout: %w", ErrInvalidPolicy)
 	}
-	taskTimeout = cmp.Or(taskTimeout, 10)
-	if taskTimeout > 120 {
+	taskTimeout = cmp.Or(taskTimeout, DefaultWorkflowTaskTimeoutS)
+	if taskTimeout > MaxWorkflowTaskTimeoutS {
 		return StartRequest{}, fmt.Errorf("execution: task timeout exceeds 120 seconds: %w", ErrInvalidPolicy)
 	}
 	// Run timeout defaults to the execution timeout
@@ -353,8 +353,8 @@ func (s *Service) StartInTx(ctx context.Context, tx Tx, req StartRequest) (uuid.
 			Headers:     req.Headers,
 			Annotations: startAnnotations,
 			Events: []MutableEventRef{
-				{ID: 1, Type: EventExecutionStarted},
-				{ID: 2, Type: EventWorkflowTaskScheduled},
+				{ID: StartedEventID, Type: EventExecutionStarted},
+				{ID: ScheduledEventID, Type: EventWorkflowTaskScheduled},
 			},
 		}.Encode()
 		if err != nil {
@@ -373,11 +373,11 @@ func (s *Service) StartInTx(ctx context.Context, tx Tx, req StartRequest) (uuid.
 			NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
 			Kind: KindWorkflow, WorkflowType: req.WorkflowType, TaskQueue: req.TaskQueue,
 			State: StateRunning, Status: StatusRunning, Paused: false,
-			NextEventID: 3, DBVersion: 1,
+			NextEventID: NextEventID, DBVersion: InitialDBVersion,
 			ExecutionTimeoutS: execTimeoutPtr, RunTimeoutS: runTimeoutPtr, TaskTimeoutS: taskTimeout,
 			Attempt: 1, FirstRunID: req.RunID, Annotations: annotationsJSON,
-			IndexedAttributes: indexedJSON, PriorityKey: 3,
-			MutableState: mutableJSON, HistoryLength: 2, HistoryBytes: historyBytes,
+			IndexedAttributes: indexedJSON, PriorityKey: DefaultTaskPriority,
+			MutableState: mutableJSON, HistoryLength: ScheduledHistoryLength, HistoryBytes: historyBytes,
 			Version: 0, StartTime: now,
 		}); err != nil {
 			return err
@@ -391,19 +391,19 @@ func (s *Service) StartInTx(ctx context.Context, tx Tx, req StartRequest) (uuid.
 		if err := tx.AppendEvents(ctx, []persistence.Event{
 			{
 				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
-				EventID: 1, Type: EventExecutionStarted, Timestamp: now, Data: startedData,
+				EventID: StartedEventID, Type: EventExecutionStarted, Timestamp: now, Data: startedData,
 			},
 			{
 				NamespaceID: req.NamespaceID, WorkflowID: req.WorkflowID, RunID: req.RunID,
-				EventID: 2, Type: EventWorkflowTaskScheduled, Timestamp: now, Data: []byte("{}"),
+				EventID: ScheduledEventID, Type: EventWorkflowTaskScheduled, Timestamp: now, Data: []byte("{}"),
 			},
 		}); err != nil {
 			return err
 		}
 		if err := tx.InsertQueueTask(ctx, QueueTask{
 			NamespaceID: req.NamespaceID, Queue: req.TaskQueue, Kind: KindWorkflow,
-			WorkflowID: req.WorkflowID, RunID: req.RunID, ScheduledEventID: 2,
-			Attempt: 1, Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+			WorkflowID: req.WorkflowID, RunID: req.RunID, ScheduledEventID: ScheduledEventID,
+			Attempt: 1, Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
 		}); err != nil {
 			return err
 		}
@@ -431,7 +431,7 @@ func (s *Service) StartInTx(ctx context.Context, tx Tx, req StartRequest) (uuid.
 				return err
 			}
 		}
-		historyLength := int64(2)
+		historyLength := int64(ScheduledHistoryLength)
 		historySize := historyBytes
 		transitions := int64(1)
 		if err := tx.InsertCatalog(ctx, Catalog{

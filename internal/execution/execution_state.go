@@ -108,13 +108,13 @@ func (s *Service) LoadHistory(ctx context.Context, tx Tx, key Key) ([]persistenc
 	for {
 		page, err := tx.HistoryEvents(ctx, HistoryQuery{
 			NamespaceID: key.NamespaceID, WorkflowID: key.WorkflowID, RunID: key.RunID,
-			FromEventID: from, Limit: 1000,
+			FromEventID: from, Limit: HistoryPageSize,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("execution: load history: %w", err)
 		}
 		events = append(events, page...)
-		if len(page) < 1000 {
+		if len(page) < HistoryPageSize {
 			break
 		}
 		from = page[len(page)-1].EventID + 1

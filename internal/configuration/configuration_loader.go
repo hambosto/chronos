@@ -25,6 +25,26 @@ type Options struct {
 // accepted shard key is numHistoryShards, whose stored value wins from
 // first run, T22), expands the "all" role set, and validates. Errors
 // never contain secret values (section 18a.7).
+// Section 7.22 default values registered in Load.
+const (
+	DefaultRPCReadHeaderTimeout = 10 * time.Second
+	DefaultRPCIdleTimeout       = 2 * time.Minute
+	DefaultMaxMessageBytes      = 16 << 20
+	DefaultMaxStreamBytes       = int64(64 << 20)
+	DefaultShutdownGrace        = 30 * time.Second
+	DefaultMaxConns             = int32(20)
+	DefaultMinConns             = int32(2)
+	DefaultMaxConnIdleTime      = 30 * time.Minute
+	DefaultPingTimeout          = 5 * time.Second
+	DefaultHistoryMaxPageSize   = 1000
+	DefaultStatsdPort           = 8125
+	DefaultStatsdFlushInterval  = 300 * time.Millisecond
+	DefaultStatsdFlushBytes     = 1432
+	DefaultPollInterval         = 10 * time.Second
+)
+
+// Load builds the configuration from options (overrides, file,
+// environment), applying section 7.22 defaults.
 func Load(opts Options) (Config, error) {
 	v := viper.New()
 	// Register every default key so environment values bind through
@@ -34,27 +54,27 @@ func Load(opts Options) (Config, error) {
 	v.SetDefault("server.addr", ":8080")
 	v.SetDefault("server.admin_addr", "")
 	v.SetDefault("server.services", AllRoles())
-	v.SetDefault("server.rpc_read_header_timeout", 10*time.Second)
-	v.SetDefault("server.rpc_idle_timeout", 2*time.Minute)
-	v.SetDefault("server.max_message_bytes", 16<<20)
-	v.SetDefault("server.max_stream_bytes", int64(64<<20))
-	v.SetDefault("server.shutdown_grace", 30*time.Second)
+	v.SetDefault("server.rpc_read_header_timeout", DefaultRPCReadHeaderTimeout)
+	v.SetDefault("server.rpc_idle_timeout", DefaultRPCIdleTimeout)
+	v.SetDefault("server.max_message_bytes", DefaultMaxMessageBytes)
+	v.SetDefault("server.max_stream_bytes", DefaultMaxStreamBytes)
+	v.SetDefault("server.shutdown_grace", DefaultShutdownGrace)
 	v.SetDefault("persistence.dsn", "")
-	v.SetDefault("persistence.max_conns", int32(20))
-	v.SetDefault("persistence.min_conns", int32(2))
+	v.SetDefault("persistence.max_conns", DefaultMaxConns)
+	v.SetDefault("persistence.min_conns", DefaultMinConns)
 	v.SetDefault("persistence.min_idle_conns", int32(0))
 	v.SetDefault("persistence.max_conn_lifetime", time.Hour)
-	v.SetDefault("persistence.max_conn_idle_time", 30*time.Minute)
-	v.SetDefault("persistence.ping_timeout", 5*time.Second)
-	v.SetDefault("history.max_page_size", 1000)
+	v.SetDefault("persistence.max_conn_idle_time", DefaultMaxConnIdleTime)
+	v.SetDefault("persistence.ping_timeout", DefaultPingTimeout)
+	v.SetDefault("history.max_page_size", DefaultHistoryMaxPageSize)
 	v.SetDefault("metrics.prefix", "")
 	v.SetDefault("metrics.tags", map[string]string{})
 	v.SetDefault("metrics.excluded_tags", []string{})
 	v.SetDefault("metrics.statsd.host", "")
-	v.SetDefault("metrics.statsd.port", 8125)
+	v.SetDefault("metrics.statsd.port", DefaultStatsdPort)
 	v.SetDefault("metrics.statsd.prefix", "")
-	v.SetDefault("metrics.statsd.flush_interval", 300*time.Millisecond)
-	v.SetDefault("metrics.statsd.flush_bytes", 1432)
+	v.SetDefault("metrics.statsd.flush_interval", DefaultStatsdFlushInterval)
+	v.SetDefault("metrics.statsd.flush_bytes", DefaultStatsdFlushBytes)
 	v.SetDefault("metrics.prometheus.framework", PrometheusFrameworkTally)
 	v.SetDefault("metrics.prometheus.listen_addr", "")
 	v.SetDefault("metrics.prometheus.handler_path", "/metrics")
@@ -79,7 +99,7 @@ func Load(opts Options) (Config, error) {
 	v.SetDefault("cluster.endpoints", []string{})
 	v.SetDefault("archival.provider", "")
 	v.SetDefault("archival.uri", "")
-	v.SetDefault("dynamic.poll_interval", 10*time.Second)
+	v.SetDefault("dynamic.poll_interval", DefaultPollInterval)
 	v.SetEnvPrefix("CHRONOS")
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	v.AutomaticEnv()

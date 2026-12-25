@@ -41,7 +41,7 @@ func (w *Worker) RunActivityLoop(ctx context.Context) error {
 		}
 		pollTimeout := w.opts.PollTimeout
 		if pollTimeout <= 0 {
-			pollTimeout = 60 * time.Second
+			pollTimeout = DefaultPollTimeout
 		}
 		task, err := w.client.PollActivityTask(ctx, w.taskQueue, w.Identity(), pollTimeout)
 		if err != nil {
@@ -84,6 +84,9 @@ func (w *Worker) RunActivityLoop(ctx context.Context) error {
 		})
 	}
 }
+
+// DefaultPollTimeout bounds one long-poll wait.
+const DefaultPollTimeout = 60 * time.Second
 
 // ExecuteActivityTask runs one delivered activity task
 // (section 7.4): decode input, invoke the registered function

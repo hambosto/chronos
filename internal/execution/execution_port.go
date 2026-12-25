@@ -111,6 +111,41 @@ const (
 	RetryStateCancelRequested     = "cancel_requested"
 )
 
+// Dense seed event IDs for a fresh execution history.
+const (
+	StartedEventID   = 1
+	ScheduledEventID = 2
+	NextEventID      = 3
+	InitialDBVersion = 1
+	// ScheduledHistoryLength counts started+scheduled seed events.
+	ScheduledHistoryLength = 2
+)
+
+// Task priority scale (section 7.15): higher runs first; internal
+// requeues invert around maxPriority.
+const (
+	DefaultTaskPriority = 3
+	MaxTaskPriority     = 6
+)
+
+// MaxFailedAttempts bounds query buffering after repeated failures.
+const MaxFailedAttempts = 3
+
+// EmptyEventBytes is the byte length of the "{}" scheduled event.
+const EmptyEventBytes = 2
+
+// Workflow-task timeout bounds in seconds (section 7.2).
+const (
+	DefaultWorkflowTaskTimeoutS = 10
+	MaxWorkflowTaskTimeoutS     = 120
+)
+
+// HistoryPageSize bounds one fold page read (section 7.15).
+const HistoryPageSize = 1000
+
+// RateWindowSeconds is the queue-rate measurement window (30s).
+const RateWindowSeconds = 30
+
 // Persistence is the execution slice's one-method transaction port
 // (section 18.2: consumer-declared, narrow). The composition root
 // wires it over the repository bundle; execution imports no driver,
@@ -171,7 +206,7 @@ type Tx interface { //nolint:interfacebloat // section 18a.3: Tx is the transact
 	DeleteQueueTasksForRun(ctx context.Context, in Key) error
 	// DeleteQueueTaskByScheduled deletes one scheduled workflow task
 	// row (fail/timeout reschedule replaces it).
-	DeleteQueueTaskByScheduled(ctx context.Context, in Key, scheduledEventID int64) error
+	DeleteQueueTaskByScheduled(ctx context.Context, in Key, ScheduledEventID int64) error
 	// ClaimActivityTask claims one due activity queue row lock-first
 	// (FOR UPDATE SKIP LOCKED) inside the caller's transaction.
 	ClaimActivityTask(ctx context.Context, req persistence.ClaimRequest) (persistence.ClaimedTask, error)
@@ -180,7 +215,7 @@ type Tx interface { //nolint:interfacebloat // section 18a.3: Tx is the transact
 	LeaseActivityTask(ctx context.Context, id int64, attempt int32, visibleAt time.Time) error
 	// DeleteActivityQueueTaskByScheduled deletes one activity queue
 	// row by scheduled event (terminal/retry replaces the lease row).
-	DeleteActivityQueueTaskByScheduled(ctx context.Context, in Key, scheduledEventID int64) error
+	DeleteActivityQueueTaskByScheduled(ctx context.Context, in Key, ScheduledEventID int64) error
 	// RecordPoller upserts one poller's liveness stamps (Q02).
 	RecordPoller(ctx context.Context, in PollerKey) error
 	// RecordQueueEvent appends one add/dispatch/delete queue-stats
@@ -205,13 +240,13 @@ type Tx interface { //nolint:interfacebloat // section 18a.3: Tx is the transact
 	DeleteTimerTask(ctx context.Context, id int64) error
 	// DeleteTimerByScheduledKind deletes pending timers of
 	// one kind for one scheduled event (user-timer cancel).
-	DeleteTimerByScheduledKind(ctx context.Context, in Key, scheduledEventID int64, kind string) error
+	DeleteTimerByScheduledKind(ctx context.Context, in Key, ScheduledEventID int64, kind string) error
 	// DeleteActivityTimers deletes all pending activity timers
 	// for one scheduled activity.
-	DeleteActivityTimers(ctx context.Context, in Key, scheduledEventID int64) error
+	DeleteActivityTimers(ctx context.Context, in Key, ScheduledEventID int64) error
 	// DeleteActivityTimerByKind deletes pending timers of one
 	// kind for one scheduled activity.
-	DeleteActivityTimerByKind(ctx context.Context, in Key, scheduledEventID int64, kind string) error
+	DeleteActivityTimerByKind(ctx context.Context, in Key, ScheduledEventID int64, kind string) error
 	// DeleteTimersForRun deletes timer tasks for one run.
 	DeleteTimersForRun(ctx context.Context, in Key) error
 	// NotifyTasks issues the in-transaction chronos_tasks wakeup.

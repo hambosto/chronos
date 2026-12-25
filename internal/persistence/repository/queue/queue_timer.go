@@ -51,10 +51,10 @@ func (r Repository) NextWait(ctx context.Context) (time.Duration, error) {
 
 // DeleteTimerForScheduledKind deletes pending timers of one
 // kind for one scheduled event (user-timer cancel cleanup).
-func (r Repository) DeleteTimerForScheduledKind(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, scheduledEventID int64, kind string) error {
+func (r Repository) DeleteTimerForScheduledKind(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, ScheduledEventID int64, kind string) error {
 	if _, err := r.q.DeleteTimerByScheduledKind(ctx, query.DeleteTimerByScheduledKindParams{
 		NamespaceID: namespaceID, WorkflowID: workflowID, RunID: runID,
-		EventID: &scheduledEventID, Kind: kind,
+		EventID: &ScheduledEventID, Kind: kind,
 	}); err != nil {
 		return fmt.Errorf("queue: delete timer by scheduled kind: %w", err)
 	}
@@ -72,10 +72,10 @@ func (r Repository) DeleteTimerRow(ctx context.Context, id int64) error {
 
 // DeleteTimersForActivity deletes all pending activity timers
 // for one scheduled activity (terminal cleanup).
-func (r Repository) DeleteTimersForActivity(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, scheduledEventID int64) error {
+func (r Repository) DeleteTimersForActivity(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, ScheduledEventID int64) error {
 	if _, err := r.q.DeleteActivityTimers(ctx, query.DeleteActivityTimersParams{
 		NamespaceID: namespaceID, WorkflowID: workflowID, RunID: runID,
-		EventID: &scheduledEventID,
+		EventID: &ScheduledEventID,
 	}); err != nil {
 		return fmt.Errorf("queue: delete activity timers: %w", err)
 	}
@@ -85,10 +85,10 @@ func (r Repository) DeleteTimersForActivity(ctx context.Context, namespaceID uui
 // DeleteTimerForActivityKind deletes pending timers of one
 // kind for one scheduled activity (per-attempt cleanup on
 // dispatch and retry).
-func (r Repository) DeleteTimerForActivityKind(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, scheduledEventID int64, kind string) error {
+func (r Repository) DeleteTimerForActivityKind(ctx context.Context, namespaceID uuid.UUID, workflowID string, runID uuid.UUID, ScheduledEventID int64, kind string) error {
 	if _, err := r.q.DeleteActivityTimerByKind(ctx, query.DeleteActivityTimerByKindParams{
 		NamespaceID: namespaceID, WorkflowID: workflowID, RunID: runID,
-		EventID: &scheduledEventID, Kind: kind,
+		EventID: &ScheduledEventID, Kind: kind,
 	}); err != nil {
 		return fmt.Errorf("queue: delete activity timer by kind: %w", err)
 	}

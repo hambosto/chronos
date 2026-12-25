@@ -17,6 +17,9 @@ import (
 	"github.com/hambosto/chronos/sdk/workflow"
 )
 
+// DecimalBase is the radix for epoch-ns metadata parsing.
+const DecimalBase = 10
+
 // ExecuteTask runs one delivered workflow task (M2.4 fresh
 // execution; replay lands M2.5/M2.6).
 func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
@@ -74,7 +77,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task client.Task) error {
 					if ch < '0' || ch > '9' {
 						break
 					}
-					nanos = nanos*10 + int64(ch-'0')
+					nanos = nanos*DecimalBase + int64(ch-'0')
 				}
 				now = time.Unix(0, nanos).UTC()
 			}

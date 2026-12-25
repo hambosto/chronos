@@ -95,9 +95,9 @@ func (s *Service) DescribeTaskQueue(ctx context.Context, in DescribeQueueRequest
 			Pollers:              infos,
 			BacklogCount:         count,
 			OldestTaskAgeSeconds: ageSeconds,
-			AddRatePerSec:        addRate / 30,
-			DispatchRatePerSec:   dispatchRate / 30,
-			BacklogIncreaseRate:  (addRate - dispatchRate) / 30,
+			AddRatePerSec:        addRate / RateWindowSeconds,
+			DispatchRatePerSec:   dispatchRate / RateWindowSeconds,
+			BacklogIncreaseRate:  (addRate - dispatchRate) / RateWindowSeconds,
 		}
 		return nil
 	})

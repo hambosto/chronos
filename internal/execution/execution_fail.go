@@ -173,7 +173,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: scheduledID, Attempt: state.Attempt + 1,
-		Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+		Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
 	}); err != nil {
 		return err
 	}
@@ -187,7 +187,7 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, tx Tx, row Executi
 	row.DBVersion++
 	row.NextEventID = scheduledID + 1
 	row.HistoryLength += 2
-	row.HistoryBytes += int64(len(data)) + 2
+	row.HistoryBytes += int64(len(data)) + EmptyEventBytes
 	mutable.WorkflowTask = nil
 	if eventType == EventWorkflowTaskFailed && cause == "UnhandledCommand" {
 		mutable.ClosingRetry = true

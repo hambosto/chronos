@@ -66,6 +66,13 @@ type ActivityState struct {
 // deferral keys on presence, not on materialized values).
 func (a *ActivityState) HasRetryPolicy() bool { return a.RetryPolicy != nil }
 
+// Activity retry/lease defaults (Appendix B).
+const (
+	DefaultLeaseTimeout       = 10 * time.Second
+	DefaultBackoffCoefficient = 2.0
+	MaxIntervalMultiple       = 100
+)
+
 // Lease returns the crash-redelivery lease for one dispatch: the
 // start-to-close timeout (which defaults from schedule-to-close
 // at schedule time, so it is always set on a valid activity).
@@ -75,7 +82,7 @@ func (a *ActivityState) Lease() time.Duration {
 		ns = a.ScheduleToCloseNs
 	}
 	if ns <= 0 {
-		return 10 * time.Second
+		return DefaultLeaseTimeout
 	}
 	return time.Duration(ns)
 }
@@ -92,9 +99,9 @@ func (a *ActivityState) TimerPayload() []byte {
 
 // ActivityByScheduled finds the open activity answering one
 // scheduled event, returning its map key for fold updates.
-func (s *MutableState) ActivityByScheduled(scheduledEventID int64) (*ActivityState, string, bool) {
+func (s *MutableState) ActivityByScheduled(ScheduledEventID int64) (*ActivityState, string, bool) {
 	for id, act := range s.Activities {
-		if act.ScheduledEventID == scheduledEventID {
+		if act.ScheduledEventID == ScheduledEventID {
 			return act, id, true
 		}
 	}
@@ -166,12 +173,12 @@ func (c Command) CancelAttributes() (CancelAttributes, error) {
 // server is the authority; zero wire fields mean unset).
 func (a *ActivityAttributes) Normalize() {
 	a.StartToCloseNs = cmp.Or(a.StartToCloseNs, a.ScheduleToCloseNs)
-	a.Priority = cmp.Or(a.Priority, 3)
+	a.Priority = cmp.Or(a.Priority, DefaultTaskPriority)
 	if a.RetryPolicy != nil {
 		policy := a.RetryPolicy
 		policy.InitialIntervalNs = cmp.Or(policy.InitialIntervalNs, int64(time.Second))
-		policy.BackoffCoefficient = cmp.Or(policy.BackoffCoefficient, 2.0)
-		policy.MaximumIntervalNs = cmp.Or(policy.MaximumIntervalNs, 100*policy.InitialIntervalNs)
+		policy.BackoffCoefficient = cmp.Or(policy.BackoffCoefficient, DefaultBackoffCoefficient)
+		policy.MaximumIntervalNs = cmp.Or(policy.MaximumIntervalNs, MaxIntervalMultiple*policy.InitialIntervalNs)
 	}
 }
 

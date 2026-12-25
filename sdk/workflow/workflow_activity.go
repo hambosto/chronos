@@ -207,6 +207,9 @@ func RequestCancelActivity(ctx Context, activityID string, wait bool) error {
 	return nil
 }
 
+// DefaultTaskPriority is the default activity task priority.
+const DefaultTaskPriority = 3
+
 // ExecuteActivity schedules an activity by type name (or
 // function value, named after the function) and returns its
 // future (section 9.2). The single arg is the activity input.
@@ -386,7 +389,7 @@ func ExecuteActivityAs[T any](ctx Context, activity any, args ...any) *Future[T]
 		StartToCloseTimeoutNs:    int64(opts.StartToCloseTimeout),
 		ScheduleToCloseTimeoutNs: int64(opts.ScheduleToCloseTimeout),
 		HeartbeatTimeoutNs:       int64(opts.HeartbeatTimeout),
-		RetryPolicy:              retryPolicy, Priority: 3,
+		RetryPolicy:              retryPolicy, Priority: DefaultTaskPriority,
 	}, json.Deterministic(true))
 	if err != nil {
 		settable.ResolveFirst(nil, NewApplicationError("activity attrs encode failed", "PayloadsTooLarge", true))

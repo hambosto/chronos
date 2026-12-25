@@ -12,6 +12,10 @@ import (
 
 // NamespaceAdmin is the gateway's consumer-declared administration
 // port (section 18.2): the namespace operations the handler serves.
+// SecondsPerDay converts retention days to seconds.
+const SecondsPerDay = 24 * 60 * 60
+
+// NamespaceAdmin is the gateway's consumer-declared namespace port (section 18.2).
 type NamespaceAdmin interface {
 	RegisterNamespace(ctx context.Context, in administration.RegisterRequest) (uuid.UUID, error)
 	DescribeNamespace(ctx context.Context, name string) (administration.Namespace, error)
@@ -38,7 +42,7 @@ func (h NamespaceHandler) RegisterNamespace(ctx context.Context, req *chronos.Re
 	}
 	retentionSeconds := req.GetRetentionSeconds()
 	if retentionSeconds == 0 && req.GetRetentionDays() > 0 {
-		retentionSeconds = req.GetRetentionDays() * 24 * 60 * 60
+		retentionSeconds = req.GetRetentionDays() * SecondsPerDay
 	}
 	id, err := h.Admin.RegisterNamespace(ctx, administration.RegisterRequest{
 		Name:             req.GetName(),
@@ -169,7 +173,7 @@ func (h NamespaceHandler) DescribeNamespaceRestore(_ context.Context, _ *chronos
 func (h NamespaceHandler) Info(ns administration.Namespace) *chronos.NamespaceInfo {
 	return &chronos.NamespaceInfo{
 		Id: ns.ID.String(), Name: ns.Name, State: ns.State,
-		RetentionDays:    ns.RetentionSeconds / (24 * 60 * 60),
+		RetentionDays:    ns.RetentionSeconds / SecondsPerDay,
 		RetentionSeconds: ns.RetentionSeconds,
 		Description:      ns.Description, IsGlobal: ns.IsGlobal,
 		ActiveCluster: ns.ActiveCluster, Data: ns.Data,

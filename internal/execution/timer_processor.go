@@ -67,13 +67,13 @@ func (s *Service) ApplyTimerFired(
 	mutable.AppendEventRef(firedID, EventTimerFired)
 	mutable.AppendEventRef(workflowScheduledID, EventWorkflowTaskScheduled)
 	row.HistoryLength += 2
-	row.HistoryBytes += int64(len(data)) + 2
+	row.HistoryBytes += int64(len(data)) + EmptyEventBytes
 	nextID := workflowScheduledID + 1
 	if err := tx.InsertQueueTask(ctx, QueueTask{
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: workflowScheduledID, Attempt: 1,
-		Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+		Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
 	}); err != nil {
 		return err
 	}

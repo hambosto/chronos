@@ -140,7 +140,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, in QueryRequest) (QueryOutc
 				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 				WorkflowID: row.WorkflowID, RunID: row.RunID,
 				ScheduledEventID: row.NextEventID, Attempt: 1,
-				Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+				Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
 			}); err != nil {
 				return err
 			}
@@ -155,7 +155,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, in QueryRequest) (QueryOutc
 			}
 			return tx.NotifyTasks(ctx, row.TaskQueue)
 		}
-		if mutable.FailedAttempt >= 3 {
+		if mutable.FailedAttempt >= MaxFailedAttempts {
 			return fmt.Errorf("execution: query rejected: not_completed_cleanly: %w", ErrQueryRejected)
 		}
 		mutable.BufferedQuery = buffered
@@ -175,7 +175,7 @@ func (s *Service) QueryWorkflow(ctx context.Context, in QueryRequest) (QueryOutc
 				NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 				WorkflowID: row.WorkflowID, RunID: row.RunID,
 				ScheduledEventID: row.NextEventID, Attempt: 1,
-				Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+				Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
 			}); err != nil {
 				return err
 			}

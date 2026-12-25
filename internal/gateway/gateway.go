@@ -28,6 +28,21 @@ var ErrServerSettingsInvalid = errors.New("gateway: server timeouts and message 
 // ErrLoggerRequired reports a missing injected logger.
 var ErrLoggerRequired = errors.New("gateway: logger is required")
 
+// Permission ranks (section 7.13): read < write < worker < operator < admin.
+const (
+	RankRead     = 0
+	RankWrite    = 1
+	RankWorker   = 2
+	RankOperator = 3
+	RankAdmin    = 4
+)
+
+// grpchealth serving status codes (wire int32).
+const (
+	ServingReady    = 1
+	ServingNotReady = 2
+)
+
 // HealthHandler implements the generated HealthServiceHandler interface
 // (section 8): SERVING for the process and known services, NOT_SERVING
 // until Ready reports true.
@@ -43,9 +58,9 @@ func (h HealthHandler) Check(_ context.Context, req *chronos.CheckRequest) (*chr
 		return nil, connect.NewError(connect.CodeNotFound, "unknown service")
 	}
 	if h.Ready != nil && !h.Ready() {
-		return &chronos.CheckResponse{Status: 2}, nil // NOT_SERVING
+		return &chronos.CheckResponse{Status: ServingNotReady}, nil
 	}
-	return &chronos.CheckResponse{Status: 1}, nil // SERVING
+	return &chronos.CheckResponse{Status: ServingReady}, nil
 }
 
 // Verifier is the consumer-declared credential port (section 18.2):
@@ -74,11 +89,11 @@ func (k VerifiedKey) HasSystemRole() bool {
 // operator ranks between writer and admin.
 func (k VerifiedKey) Allows(namespace, permission string) bool {
 	rank := map[string]int{
-		"reader": 0, "read": 0,
-		"writer": 1, "write": 1,
-		"worker":   2,
-		"operator": 3,
-		"admin":    4,
+		"reader": RankRead, "read": RankRead,
+		"writer": RankWrite, "write": RankWrite,
+		"worker":   RankWorker,
+		"operator": RankOperator,
+		"admin":    RankAdmin,
 	}
 	got, isRanked := rank[k.Role]
 	want, wantRanked := rank[permission]

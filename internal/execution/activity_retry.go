@@ -83,7 +83,7 @@ func (s *Service) ResolveActivityFailure(
 		NamespaceID: row.NamespaceID, Queue: act.TaskQueue, Kind: KindActivity,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: act.ScheduledEventID, Attempt: act.Attempt,
-		Priority: 6 - act.Priority, FairnessWeight: 1, Vtime: 0,
+		Priority: MaxTaskPriority - act.Priority, FairnessWeight: 1, Vtime: 0,
 		VisibleAt: now.Add(delay),
 	}); err != nil {
 		return false, err

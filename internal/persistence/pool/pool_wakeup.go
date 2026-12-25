@@ -28,6 +28,10 @@ var ErrWakeupUnavailable = errors.New("persistence: wakeup pool is required")
 //
 // pool_wakeup.go owns only the wakeup surface; pool wiring lives in
 // pool.go (section 18.1).
+// WakeupPollInterval is the wakeup poll cadence.
+const WakeupPollInterval = 100 * time.Millisecond
+
+// Wakeup coalesces LISTEN/NOTIFY plus poll fallback into one wake signal.
 type Wakeup struct {
 	pool    *pgxpool.Pool
 	waiters map[chan struct{}]struct{}
@@ -75,7 +79,7 @@ func NewWakeup(ctx context.Context, pool *pgxpool.Pool) (*Wakeup, error) {
 			if ctx.Err() != nil {
 				return
 			}
-			timer := time.NewTimer(100 * time.Millisecond)
+			timer := time.NewTimer(WakeupPollInterval)
 			select {
 			case <-ctx.Done():
 				timer.Stop()

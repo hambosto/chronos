@@ -18,7 +18,7 @@ const (
 func (c ClaimedTask) StartedTimeout() time.Duration {
 	base := time.Duration(c.TaskTimeoutSeconds) * time.Second
 	if base <= 0 {
-		base = 10 * time.Second
+		base = DefaultLeaseTimeout
 	}
 	extension := time.Duration(0)
 	step := taskTimeoutExtensionBase

@@ -13,6 +13,10 @@ import (
 	"github.com/hambosto/chronos/internal/persistence/repository"
 )
 
+// SeedKeyBytes is the bootstrap admin key entropy size (matches
+// authentication's minted-key size).
+const SeedKeyBytes = 32
+
 // VerifierAdapter adapts authentication.Service to the gateway's
 // consumer-declared Verifier port (section 17.1: bootstrap is the
 // only concrete-wiring site).
@@ -64,7 +68,7 @@ func SeedBootstrapAdminKey(ctx context.Context, svc *authentication.Service) err
 	}
 	envKey := os.Getenv("CHRONOS_BOOTSTRAP_ADMIN_KEY")
 	if envKey == "" {
-		raw := make([]byte, 32)
+		raw := make([]byte, SeedKeyBytes)
 		if _, err := rand.Read(raw); err != nil {
 			return fmt.Errorf("bootstrap: admin key: %w", err)
 		}

@@ -80,7 +80,7 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, tx Tx, row Executio
 		NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
 		ScheduledEventID: scheduledID, Attempt: state.Attempt + 1,
-		Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+		Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
 	}); err != nil {
 		return err
 	}
@@ -174,7 +174,7 @@ func (s *Service) ScheduleNextTask(ctx context.Context, tx Tx, row Execution, mu
 		NamespaceID: decoded.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: decoded.WorkflowID, RunID: decoded.RunID,
 		ScheduledEventID: scheduledID, Attempt: attempt,
-		Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+		Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
 	}); err != nil {
 		return nil, 0, 0, 0, err
 	}

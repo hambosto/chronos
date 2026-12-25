@@ -19,6 +19,13 @@ import (
 
 // WorkflowEngine is the gateway's consumer-declared engine port
 // (section 18.2): the M1 operations the workflow handler serves.
+// FirstEventID is the dense history start; HistoryLimit bounds one page.
+const (
+	FirstEventID = 1
+	HistoryLimit = 1000
+)
+
+// WorkflowEngine is the gateway's consumer-declared engine port (section 18.2).
 type WorkflowEngine interface {
 	StartWorkflow(ctx context.Context, req execution.StartRequest) (uuid.UUID, error)
 	SignalWorkflow(ctx context.Context, in execution.SignalRequest) error
@@ -305,7 +312,7 @@ func (h WorkflowHandler) GetHistory(ctx context.Context, req *chronos.GetHistory
 	}
 	events, err := h.Engine.GetHistory(ctx, execution.HistoryRequest{
 		NamespaceID: ns.ID, WorkflowID: req.GetWorkflowId(), RunID: runID,
-		FromEventID: 1, Limit: 1000,
+		FromEventID: FirstEventID, Limit: HistoryLimit,
 	})
 	if err != nil {
 		return nil, ExecutionError(err)

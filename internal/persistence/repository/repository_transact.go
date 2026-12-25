@@ -16,6 +16,9 @@ import (
 	"github.com/hambosto/chronos/internal/persistence/repository/queue"
 )
 
+// RollbackTimeout bounds the post-commit rollback attempt.
+const RollbackTimeout = 10 * time.Second
+
 // Transact runs fn in one PostgreSQL transaction, binding the generated
 // queries once with WithTx. This is the ONLY place a transaction is
 // opened; domain repositories never open their own. The transaction
@@ -35,7 +38,7 @@ func (b *Bundle) Transact(ctx context.Context, fn func(context.Context, persiste
 		// Bounded rollback: WithoutCancel strips the deadline,
 		// so re-bound it — a wedged connection must not hold the
 		// handler (and shutdown drain) forever.
-		rollbackCtx, cancelRollback := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		rollbackCtx, cancelRollback := context.WithTimeout(context.WithoutCancel(ctx), RollbackTimeout)
 		defer cancelRollback()
 		_ = tx.Rollback(rollbackCtx) //nolint:errcheck // no-op after Commit; covers panic unwinding
 	}()

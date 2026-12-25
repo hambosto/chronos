@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"go.uber.org/zap"
 )
@@ -77,7 +76,7 @@ func (w *Worker) Run(ctx context.Context) error {
 		}
 		pollTimeout := w.opts.PollTimeout
 		if pollTimeout <= 0 {
-			pollTimeout = 60 * time.Second
+			pollTimeout = DefaultPollTimeout
 		}
 		task, err := w.client.PollWorkflowTask(runCtx, w.taskQueue, w.Identity(), pollTimeout)
 		if err != nil {

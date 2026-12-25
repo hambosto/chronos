@@ -55,6 +55,14 @@ const SystemNamespace = "chronos-system"
 // 43 base64url characters from 32 random bytes.
 const MinPlaintextLength = 16
 
+// KeyBytes is the minted-key entropy size; MaxPrefixLen bound;
+// ListKeysLimit caps one List page (section 7.13).
+const (
+	KeyBytes      = 32
+	MaxPrefixLen  = 8
+	ListKeysLimit = 100
+)
+
 // Key is a verified API key identity.
 type Key struct {
 	ExpiresAt  *time.Time
@@ -84,13 +92,21 @@ func (k Key) HasSystemRole() bool {
 	return slices.Contains(k.Namespaces, SystemNamespace)
 }
 
+// Role hierarchy ranks (section 7.13): reader < writer < operator < admin.
+const (
+	RankReader   = 0
+	RankWriter   = 1
+	RankOperator = 2
+	RankAdmin    = 3
+)
+
 // Allows reports whether the key may act in namespace for role.
 // System-scoped keys allow every namespace; empty scope means all
 // namespaces (section 6 api_keys.namespaces default). Role hierarchy:
 // admin > operator > writer > reader; worker matches only worker.
 func (k Key) Allows(namespace, role string) bool {
 	rank := map[string]int{
-		RoleReader: 0, RoleWriter: 1, RoleOperator: 2, RoleAdmin: 3,
+		RoleReader: RankReader, RoleWriter: RankWriter, RoleOperator: RankOperator, RoleAdmin: RankAdmin,
 	}
 	got, isRanked := rank[k.Role]
 	want, wantRanked := rank[role]
@@ -162,7 +178,7 @@ func (s *Service) Mint(ctx context.Context, in MintRequest) (Key, string, error)
 	if err := s.RequireValidRole(in.Role); err != nil {
 		return Key{}, "", err
 	}
-	raw := make([]byte, 32)
+	raw := make([]byte, KeyBytes)
 	if _, err := rand.Read(raw); err != nil {
 		return Key{}, "", fmt.Errorf("authentication: mint key: %w", err)
 	}
@@ -200,7 +216,7 @@ func (s *Service) MintWithPlaintext(ctx context.Context, in MintPlaintextRequest
 // derives from the transaction timestamp (section 18.6).
 func (s *Service) Store(ctx context.Context, in MintPlaintextRequest) (Key, error) {
 	prefix := in.Plaintext
-	if len(prefix) > 8 {
+	if len(prefix) > MaxPrefixLen {
 		prefix = prefix[:8]
 	}
 	id := uuid.NewV7()
@@ -286,7 +302,7 @@ func (s *Service) List(ctx context.Context) ([]Key, error) {
 	}
 	var out []Key
 	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Tx) error {
-		rows, err := tx.Keys(ctx, 100)
+		rows, err := tx.Keys(ctx, ListKeysLimit)
 		if err != nil {
 			return err
 		}

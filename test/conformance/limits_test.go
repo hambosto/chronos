@@ -64,7 +64,7 @@ func TestConformance_L02_limits(t *testing.T) {
 			}
 		})
 	}
-	// Identifier boundaries (Appendix A maxIDLength = 1000).
+	// Identifier boundaries (Appendix A MaxIDLength = 1000).
 	if got := lim.CheckIdentifier(1000); got.Level != settings.LevelOK {
 		t.Errorf("1000 chars: level = %v, want ok", got.Level)
 	}
@@ -75,7 +75,7 @@ func TestConformance_L02_limits(t *testing.T) {
 		t.Errorf("cause = %q, want IdentifierTooLong", got.Cause)
 	}
 	if lim.MaxIDLength != 1000 {
-		t.Errorf("maxIDLength = %d, want 1000 (Appendix A)", lim.MaxIDLength)
+		t.Errorf("MaxIDLength = %d, want 1000 (Appendix A)", lim.MaxIDLength)
 	}
 	// Defaults match Appendix A.
 	if lim.PayloadWarnBytes != 512<<10 || lim.PayloadErrorBytes != 2<<20 {

@@ -14,6 +14,14 @@ import (
 	"github.com/testcontainers/testcontainers-go/wait"
 )
 
+// Container lifecycle timeouts for the test database.
+const (
+	ContainerStartTimeout = 2 * time.Minute
+	ContainerReadyTimeout = 90 * time.Second
+	ContainerStopTimeout  = 30 * time.Second
+	ReadyOccurrences      = 2 // postgres readiness log lines before accepting
+)
+
 // EnsureDSN makes CHRONOS_TEST_DATABASE_URL usable for integration
 // tests (DECISIONS section 58 A5): when the compose fast path is set
 // it is kept; otherwise one postgres:17-alpine container is started
@@ -28,15 +36,15 @@ func EnsureDSN() func() {
 	if os.Getenv("CHRONOS_TEST_DATABASE_URL") != "" {
 		return func() {}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), ContainerStartTimeout)
 	container, err := postgres.Run(ctx, "postgres:17-alpine",
 		postgres.WithDatabase("chronos"),
 		postgres.WithUsername("chronos"),
 		postgres.WithPassword("chronos"),
 		testcontainers.WithWaitStrategy(
 			wait.ForLog("database system is ready to accept connections").
-				WithOccurrence(2).
-				WithStartupTimeout(90*time.Second),
+				WithOccurrence(ReadyOccurrences).
+				WithStartupTimeout(ContainerReadyTimeout),
 		),
 	)
 	if err != nil {
@@ -57,7 +65,7 @@ func EnsureDSN() func() {
 	}
 	cancel()
 	return func() {
-		terminateCtx, terminateCancel := context.WithTimeout(context.Background(), 30*time.Second)
+		terminateCtx, terminateCancel := context.WithTimeout(context.Background(), ContainerStopTimeout)
 		defer terminateCancel()
 		if err := container.Terminate(terminateCtx); err != nil {
 			fmt.Fprintln(os.Stderr, "testdb: terminate container:", err)

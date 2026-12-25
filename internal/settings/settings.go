@@ -50,28 +50,47 @@ type Limits struct {
 	CatalogPageMax        int
 }
 
+// Appendix A limit values (single source; Defaults copies them).
+const (
+	PayloadWarnBytesValue      = 512 << 10
+	PayloadErrorBytesValue     = 2 << 20
+	APIMessageBytesValue       = 4 << 20
+	TransactionBytesValue      = 4 << 20
+	HistorySizeWarnValue       = 10 << 20
+	HistorySizeErrorValue      = 50 << 20
+	HistoryCountWarnValue      = 10240
+	HistoryCountErrorValue     = 51200
+	MaxPendingActivitiesValue  = 2000
+	MaxPendingBridgeCallsValue = 30
+	MaxIDLengthValue           = 1000
+	IndexedValueBytesValue     = 2 << 10
+	IndexedStringCharsValue    = 255
+	IndexedTotalBytesValue     = 40 << 10
+	CatalogPageMaxValue        = 1000
+)
+
 // Defaults returns the one Appendix A snapshot.
 func Defaults() Limits {
 	return Limits{
-		PayloadWarnBytes:      512 << 10,
-		PayloadErrorBytes:     2 << 20,
-		APIMessageBytes:       4 << 20,
-		TransactionBytes:      4 << 20,
-		HistorySizeWarn:       10 << 20,
-		HistorySizeError:      50 << 20,
-		HistoryCountWarn:      10240,
-		HistoryCountError:     51200,
-		MaxPendingActivities:  2000,
-		MaxPendingBridgeCalls: 30,
-		MaxIDLength:           1000,
-		IndexedValueBytes:     2 << 10,
-		IndexedStringChars:    255,
-		IndexedTotalBytes:     40 << 10,
-		CatalogPageMax:        1000,
+		PayloadWarnBytes:      PayloadWarnBytesValue,
+		PayloadErrorBytes:     PayloadErrorBytesValue,
+		APIMessageBytes:       APIMessageBytesValue,
+		TransactionBytes:      TransactionBytesValue,
+		HistorySizeWarn:       HistorySizeWarnValue,
+		HistorySizeError:      HistorySizeErrorValue,
+		HistoryCountWarn:      HistoryCountWarnValue,
+		HistoryCountError:     HistoryCountErrorValue,
+		MaxPendingActivities:  MaxPendingActivitiesValue,
+		MaxPendingBridgeCalls: MaxPendingBridgeCallsValue,
+		MaxIDLength:           MaxIDLengthValue,
+		IndexedValueBytes:     IndexedValueBytesValue,
+		IndexedStringChars:    IndexedStringCharsValue,
+		IndexedTotalBytes:     IndexedTotalBytesValue,
+		CatalogPageMax:        CatalogPageMaxValue,
 	}
 }
 
-// CheckIdentifier evaluates an identifier length (limit.maxIDLength).
+// CheckIdentifier evaluates an identifier length (limit.MaxIDLength).
 // Namespace names are identifiers (Appendix A: namespace included).
 func (l Limits) CheckIdentifier(length int) Verdict {
 	if int64(length) > int64(l.MaxIDLength) {
@@ -98,7 +117,7 @@ func (l Limits) CheckHistoryCount(count int64) Verdict {
 		return Verdict{Level: LevelError, Warn: true, Cause: "HistoryCountLimitExceeded"}
 	}
 	if count >= l.HistoryCountWarn {
-		return Verdict{Level: LevelWarn, Warn: true, Cause: "HistoryCountWarn"}
+		return Verdict{Level: LevelWarn, Warn: true, Cause: "HistoryCountWarnValue"}
 	}
 	return Verdict{Level: LevelOK}
 }

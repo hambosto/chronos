@@ -199,9 +199,9 @@ func (h *WorkflowHandle) QueryWorkflow(
 // SignalName/SignalInput describe the signal. RequestID is
 // the shared transport dedupe key for start and signal.
 type SignalOrStartOptions struct {
-	SignalInput              any
-	Headers                  map[string]string
-	SignalName               string
+	SignalInput any
+	Headers     map[string]string
+	SignalName  string
 	WorkflowOptions
 	SkipGenerateWorkflowTask bool
 }

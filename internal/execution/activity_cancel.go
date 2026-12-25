@@ -106,7 +106,7 @@ func (s *Service) RequestCancelActivityState(
 		NamespaceID: row.NamespaceID, Queue: row.TaskQueue, Kind: KindWorkflow,
 		WorkflowID: row.WorkflowID, RunID: row.RunID,
 		ScheduledEventID: scheduledID, Attempt: 1,
-		Priority: 3, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+		Priority: DefaultTaskPriority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
 	}); err != nil {
 		return false, err
 	}

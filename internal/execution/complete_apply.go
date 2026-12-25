@@ -68,7 +68,7 @@ func (s *Service) ApplyCommands(ctx context.Context, tx Tx, row Execution, mutab
 				NamespaceID: row.NamespaceID, Queue: attrs.TaskQueue, Kind: KindActivity,
 				WorkflowID: row.WorkflowID, RunID: row.RunID,
 				ScheduledEventID: scheduledID, Attempt: 1,
-				Priority: 6 - attrs.Priority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
+				Priority: MaxTaskPriority - attrs.Priority, FairnessWeight: 1, Vtime: 0, VisibleAt: now,
 			}); err != nil {
 				return nil, 0, 0, 0, nil, err
 			}

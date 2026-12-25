@@ -33,6 +33,9 @@ type Client struct {
 	closed bool
 }
 
+// PollInterval is the handle Get poll cadence.
+const PollInterval = 100 * time.Millisecond
+
 // New constructs a Client over opts. It performs no network I/O.
 func New(opts Options) (*Client, error) {
 	if err := opts.Validate(); err != nil {
@@ -181,7 +184,7 @@ func (h *WorkflowHandle) Get(ctx context.Context, out any) error {
 	}
 	// Poll describe until closed or ctx ends. M2.4 polls at a
 	// bounded cadence; SSE live updates land with the UI (M9).
-	ticker := time.NewTicker(100 * time.Millisecond)
+	ticker := time.NewTicker(PollInterval)
 	defer ticker.Stop()
 	for {
 		desc, err := h.client.DescribeWorkflow(ctx, h.id)

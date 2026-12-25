@@ -17,13 +17,16 @@ import (
 	"time"
 )
 
+// DecimalBase is the radix for Duration nanosecond encoding.
+const DecimalBase = 10
+
 // DurationMarshaler returns the duration marshaler preserving
 // the v1 wire form (nanoseconds as a JSON number): json/v2
 // (unlike v1) refuses to encode time.Duration, so user payloads
 // carrying Duration fields would otherwise fail to convert.
 func (JSONConverter) DurationMarshaler() *json.Marshalers {
 	return json.MarshalFunc[time.Duration](func(duration time.Duration) ([]byte, error) {
-		return strconv.AppendInt(nil, int64(duration), 10), nil
+		return strconv.AppendInt(nil, int64(duration), DecimalBase), nil
 	})
 }
 
@@ -31,7 +34,7 @@ func (JSONConverter) DurationMarshaler() *json.Marshalers {
 // the v1 wire form (nanoseconds as a JSON number).
 func (JSONConverter) DurationUnmarshaler() *json.Unmarshalers {
 	return json.UnmarshalFunc[*time.Duration](func(data []byte, duration *time.Duration) error {
-		ns, err := strconv.ParseInt(string(bytes.TrimSpace(data)), 10, 64)
+		ns, err := strconv.ParseInt(string(bytes.TrimSpace(data)), DecimalBase, 64)
 		if err != nil {
 			return err
 		}

@@ -146,7 +146,7 @@ func (s *Service) VerifyMutableState(ctx context.Context, in VerifyRequest) erro
 		for {
 			page, pageErr := tx.HistoryEvents(ctx, HistoryQuery{
 				NamespaceID: in.NamespaceID, WorkflowID: in.WorkflowID, RunID: in.RunID,
-				FromEventID: from, Limit: 1000,
+				FromEventID: from, Limit: HistoryPageSize,
 			})
 			if pageErr != nil {
 				return fmt.Errorf("execution: history: %w", pageErr)
@@ -264,7 +264,7 @@ func (s *Service) VerifyMutableState(ctx context.Context, in VerifyRequest) erro
 				}
 				rebuilt.AppendEventRef(event.EventID, event.Type)
 			}
-			if len(page) < 1000 {
+			if len(page) < HistoryPageSize {
 				break
 			}
 			from = page[len(page)-1].EventID + 1
