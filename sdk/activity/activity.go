@@ -60,8 +60,8 @@ type Context struct {
 	heartbeat       HeartbeatFunc
 	logger          *zap.Logger
 	cancel          context.CancelCauseFunc
-	info            AttemptInfo
 	resumeDetails   []byte
+	info            AttemptInfo
 	mu              sync.Mutex
 	cancelRequested atomic.Bool
 	paused          atomic.Bool

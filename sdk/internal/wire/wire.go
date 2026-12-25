@@ -75,9 +75,9 @@ func (t *HeaderTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 // eager building avoids sync.Once panic-poisoning: a panic in
 // the Once closure would leave nil interfaces for every call.
 type Wire struct {
-	opts     Options
 	workflow chronosconnect.WorkflowServiceClient
 	worker   chronosconnect.WorkerServiceClient
+	opts     Options
 }
 
 // New constructs a Wire. It performs no network I/O. Headers
