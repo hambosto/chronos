@@ -14,9 +14,12 @@ import (
 // TerminateRequest carries one in-transaction termination. Execution
 // must already be locked by the caller in this transaction.
 type TerminateRequest struct {
-	Status    string
-	Reason    string
+	Status string
+	//exhaustruct:optional
+	Reason string
+	//exhaustruct:optional
 	EventType string
+	//exhaustruct:optional
 	EventData []byte
 	Execution Execution
 }

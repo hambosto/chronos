@@ -26,7 +26,10 @@ func AllRoles() []string {
 }
 
 // ServerConfig holds listener, message-size, timeout and service-role
-// settings (section 8, section 18.8).
+// settings (section 8, section 18.8). Zero values are meaningful
+// pre-validation states: Load materializes defaults for every field.
+//
+//exhaustruct:optional
 type ServerConfig struct {
 	Addr                 string        `mapstructure:"addr"`
 	AdminAddr            string        `mapstructure:"admin_addr"`

@@ -14,6 +14,8 @@ import (
 // (empty means defaults + environment only, until CLI flags land at M11.1);
 // Overrides carry flag values under dotted keys (server.addr) and win over
 // environment and file. Precedence: flag > env > file > default.
+//
+//exhaustruct:optional
 type Options struct {
 	Overrides map[string]any
 	File      string

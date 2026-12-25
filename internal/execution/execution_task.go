@@ -24,7 +24,8 @@ var ErrStaleToken = errors.New("execution: stale workflow task token")
 // ClaimRequest selects one task queue claim (section 7.2
 // workflow tasks; section 7.4 activity tasks share the shape).
 type ClaimRequest struct {
-	Queue       string
+	Queue string
+	//exhaustruct:optional
 	Identity    string
 	NamespaceID uuid.UUID
 }

@@ -252,18 +252,20 @@ func (w *Wire) SignalWorkflow(ctx context.Context, req *SignalRequest) error {
 // SignalOrStartRequest carries one signal-or-start (plain
 // values; Start fields apply only when a run is created).
 type SignalOrStartRequest struct {
-	StartInputMetadata       map[string]string
-	IndexedAttributes        map[string]string
-	Annotations              map[string]string
-	InputMetadata            map[string]string
-	Headers                  map[string]string
-	Identity                 string
-	ReusePolicy              string
-	TaskQueue                string
-	RequestID                string
-	Namespace                string
-	WorkflowID               string
-	Name                     string
+	StartInputMetadata map[string]string
+	IndexedAttributes  map[string]string
+	Annotations        map[string]string
+	InputMetadata      map[string]string
+	Headers            map[string]string
+	Identity           string
+	//exhaustruct:optional
+	ReusePolicy string
+	TaskQueue   string
+	RequestID   string
+	Namespace   string
+	WorkflowID  string
+	Name        string
+	//exhaustruct:optional
 	ConflictPolicy           string
 	WorkflowType             string
 	StartInputData           []byte
@@ -279,12 +281,13 @@ type UpdateRequest struct {
 	InputMetadata map[string]string
 	Namespace     string
 	WorkflowID    string
-	RunID         string
-	Name          string
-	Identity      string
-	RequestID     string
-	WaitStage     string
-	InputData     []byte
+	//exhaustruct:optional
+	RunID     string
+	Name      string
+	Identity  string
+	RequestID string
+	WaitStage string
+	InputData []byte
 }
 
 // UpdateResponse carries one update outcome (plain values).

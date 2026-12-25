@@ -65,6 +65,23 @@ linters:
           yaml: snake
     importas:
       no-extra-aliases: true # aliases must be allowlisted under alias: (none yet)
+    exhaustruct_v5:
+      explicit-mode: true # opt-in: only enforced types below are checked (DECISIONS §84)
+      enforce-patterns:
+        - 'github\.com/hambosto/chronos/internal/execution\..*Request'
+        - 'github\.com/hambosto/chronos/internal/administration\..*Request'
+        - 'github\.com/hambosto/chronos/internal/authentication\..*Request'
+        - 'github\.com/hambosto/chronos/internal/dispatch\..*Request'
+        - 'github\.com/hambosto/chronos/internal/configuration\.Options'
+        - 'github\.com/hambosto/chronos/internal/configuration\.ServerConfig'
+        - 'github\.com/hambosto/chronos/sdk/client\..*Request'
+        - 'github\.com/hambosto/chronos/sdk/internal/wire\..*Request'
+      optional-patterns:
+        - 'github\.com/hambosto/chronos/internal/persistence\.Event#EventGroupMarkers'
+        - 'github\.com/hambosto/chronos/internal/persistence\.Event#Principal'
+        - 'github\.com/hambosto/chronos/internal/persistence\.Event#Version'
+        - 'github\.com/hambosto/chronos/internal/settings\.Verdict#Cause'
+        - 'github\.com/hambosto/chronos/internal/settings\.Verdict#Warn'
   exclusions:
     generated: lax # generated files (sqlc, protoc) excluded even if header wording drifts
     paths:

@@ -129,6 +129,7 @@ type MintRequest struct {
 	Name       string
 	Role       string
 	Namespaces []string
+	//exhaustruct:optional
 	TTLSeconds int64
 }
 
@@ -139,6 +140,7 @@ type MintPlaintextRequest struct {
 	Role       string
 	Plaintext  string
 	Namespaces []string
+	//exhaustruct:optional
 	TTLSeconds int64
 }
 

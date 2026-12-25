@@ -244,8 +244,10 @@ type ActivityByIDRequest struct {
 	WorkflowID string
 	ActivityID string
 	RunID      string
-	Result     []byte
-	Failure    []byte
+	//exhaustruct:optional
+	Result []byte
+	//exhaustruct:optional
+	Failure []byte
 }
 
 // CompleteActivityByID completes one activity by ID.

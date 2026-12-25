@@ -45,8 +45,9 @@ type BufferedQueryState struct {
 // QueryRequest carries one client query (section 7.6).
 // QueryID is minted at the edge (gateway) like run IDs.
 type QueryRequest struct {
-	WorkflowID  string
-	Type        string
+	WorkflowID string
+	Type       string
+	//exhaustruct:optional
 	Identity    string
 	QueryID     string
 	Input       []byte

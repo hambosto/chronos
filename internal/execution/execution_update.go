@@ -65,13 +65,18 @@ type UpdateOutcome struct {
 // dedupe is by update ID within the run (not across
 // rollover).
 type UpdateRequest struct {
-	Headers     map[string]string
-	WorkflowID  string
-	Name        string
-	Identity    string
-	RequestID   string
-	UpdateID    string
-	WaitStage   string
+	//exhaustruct:optional
+	Headers    map[string]string
+	WorkflowID string
+	//exhaustruct:optional
+	Name string
+	//exhaustruct:optional
+	Identity  string
+	RequestID string
+	UpdateID  string
+	//exhaustruct:optional
+	WaitStage string
+	//exhaustruct:optional
 	Input       []byte
 	NamespaceID uuid.UUID
 	RunID       uuid.UUID

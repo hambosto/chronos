@@ -27,14 +27,21 @@ var ErrInvalidSignal = errors.New("execution: invalid signal request")
 // dedupe key: retries with the same ID append nothing; there
 // is no application-key dedupe.
 type SignalRequest struct {
-	Headers                  map[string]string
-	WorkflowID               string
-	Name                     string
-	Identity                 string
-	RequestID                string
-	Input                    []byte
-	NamespaceID              uuid.UUID
-	RunID                    uuid.UUID
+	//exhaustruct:optional
+	Headers    map[string]string
+	WorkflowID string
+	//exhaustruct:optional
+	Name string
+	//exhaustruct:optional
+	Identity string
+	//exhaustruct:optional
+	RequestID string
+	//exhaustruct:optional
+	Input       []byte
+	NamespaceID uuid.UUID
+	//exhaustruct:optional
+	RunID uuid.UUID
+	//exhaustruct:optional
 	SkipGenerateWorkflowTask bool
 }
 
