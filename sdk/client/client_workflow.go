@@ -223,10 +223,10 @@ func (h *WorkflowHandle) QueryWorkflow(
 // SignalName/SignalInput describe the signal. RequestID is
 // the shared transport dedupe key for start and signal.
 type SignalOrStartOptions struct {
-	SignalInput any
-	Headers     map[string]string
-	SignalName  string
-	WorkflowOptions
+	SignalInput              any
+	SignalName               string
+	Workflow                 WorkflowOptions
+	Headers                  map[string]string
 	SkipGenerateWorkflowTask bool
 }
 
@@ -239,17 +239,17 @@ func (c *Client) SignalOrStartWorkflow(ctx context.Context, opts *SignalOrStartO
 		return nil, err
 	}
 	defer cancel()
-	if opts.ID == "" || opts.TaskQueue == "" || opts.SignalName == "" {
+	if opts.Workflow.ID == "" || opts.Workflow.TaskQueue == "" || opts.SignalName == "" {
 		return nil, fmt.Errorf("client: workflow id, task queue and signal name are required: %w", ErrServer)
 	}
 	var startInput converter.Payload
-	switch len(opts.Args) {
+	switch len(opts.Workflow.Args) {
 	case 0:
 		startInput, err = c.opts.PayloadConverter.ToPayload(nil)
 	case 1:
-		startInput, err = c.opts.PayloadConverter.ToPayload(opts.Args[0])
+		startInput, err = c.opts.PayloadConverter.ToPayload(opts.Workflow.Args[0])
 	default:
-		startInput, err = c.opts.PayloadConverter.ToPayload(opts.Args)
+		startInput, err = c.opts.PayloadConverter.ToPayload(opts.Workflow.Args)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("signal or start workflow: %w", err)
@@ -260,30 +260,30 @@ func (c *Client) SignalOrStartWorkflow(ctx context.Context, opts *SignalOrStartO
 	}
 	runID, err := c.wire.SignalOrStartWorkflow(callCtx, &wire.SignalOrStartRequest{
 		Namespace:                c.opts.Namespace,
-		WorkflowID:               opts.ID,
+		WorkflowID:               opts.Workflow.ID,
 		Name:                     opts.SignalName,
 		InputMetadata:            signalInput.Metadata,
 		InputData:                signalInput.Data,
-		TaskQueue:                opts.TaskQueue,
-		WorkflowType:             opts.WorkflowType,
+		TaskQueue:                opts.Workflow.TaskQueue,
+		WorkflowType:             opts.Workflow.WorkflowType,
 		StartInputMetadata:       startInput.Metadata,
 		StartInputData:           startInput.Data,
-		RequestID:                opts.RequestID,
+		RequestID:                opts.Workflow.RequestID,
 		Identity:                 c.opts.Identity,
 		Headers:                  opts.Headers,
 		SkipGenerateWorkflowTask: opts.SkipGenerateWorkflowTask,
-		TaskTimeoutSeconds:       int64(opts.TaskTimeout / time.Second),
-		ExecutionTimeoutSeconds:  int64(opts.ExecutionTimeout / time.Second),
-		RunTimeoutSeconds:        int64(opts.RunTimeout / time.Second),
-		Annotations:              opts.Annotations,
-		IndexedAttributes:        opts.IndexedAttributes,
+		TaskTimeoutSeconds:       int64(opts.Workflow.TaskTimeout / time.Second),
+		ExecutionTimeoutSeconds:  int64(opts.Workflow.ExecutionTimeout / time.Second),
+		RunTimeoutSeconds:        int64(opts.Workflow.RunTimeout / time.Second),
+		Annotations:              opts.Workflow.Annotations,
+		IndexedAttributes:        opts.Workflow.IndexedAttributes,
 	})
 	if err != nil {
 		return nil, c.TranslateError(err)
 	}
 	return &WorkflowHandle{
 		client: c,
-		id:     opts.ID,
+		id:     opts.Workflow.ID,
 		runID:  runID,
 	}, nil
 }

@@ -55,8 +55,8 @@ type HeartbeatFunc func(details []byte) (cancelRequested, paused bool, err error
 // causes. A nil heartbeat func means heartbeats are not
 // available (RecordHeartbeat reports ErrActivityNotRunning).
 type Context struct {
-	lastSent time.Time
-	context.Context
+	lastSent        time.Time
+	ctx             context.Context
 	heartbeat       HeartbeatFunc
 	logger          *zap.Logger
 	cancel          context.CancelCauseFunc
@@ -78,7 +78,7 @@ func NewContext(ctx context.Context, info *AttemptInfo, heartbeat HeartbeatFunc,
 	}
 	derived, cancel := context.WithCancelCause(ctx)
 	return &Context{
-		Context:       derived,
+		ctx:           derived,
 		info:          *info,
 		heartbeat:     heartbeat,
 		logger:        logger,
@@ -86,6 +86,18 @@ func NewContext(ctx context.Context, info *AttemptInfo, heartbeat HeartbeatFunc,
 		cancel:        cancel,
 	}
 }
+
+// Deadline delegates to the wrapped context.
+func (c *Context) Deadline() (time.Time, bool) { return c.ctx.Deadline() }
+
+// Done delegates to the wrapped context.
+func (c *Context) Done() <-chan struct{} { return c.ctx.Done() }
+
+// Err delegates to the wrapped context.
+func (c *Context) Err() error { return c.ctx.Err() }
+
+// Value delegates to the wrapped context.
+func (c *Context) Value(key any) any { return c.ctx.Value(key) }
 
 // Info returns the current activity info, or the zero value
 // outside an activity context.

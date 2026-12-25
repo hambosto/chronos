@@ -34,7 +34,7 @@ type Tx interface {
 // InsertNamespace carries one namespace insert.
 type InsertNamespace struct {
 	CreatedAt time.Time
-	Namespace
+	Namespace Namespace
 }
 
 // ListNamespacesQuery selects a namespace list page.
