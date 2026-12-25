@@ -2,7 +2,6 @@ package configuration
 
 import (
 	"slices"
-	"strings"
 )
 
 // Validate reports the first invalid configuration value. It is pure:
@@ -49,8 +48,7 @@ func (c *Config) Validate() error {
 	}
 	framework := c.Metrics.Prometheus.Framework
 	if c.Metrics.StatsD.FlushInterval <= 0 || c.Metrics.StatsD.FlushBytes <= 0 ||
-		(framework != PrometheusFrameworkTally && framework != PrometheusFrameworkOpenTelemetry) ||
-		!strings.HasPrefix(c.Metrics.Prometheus.HandlerPath, "/") {
+		(framework != PrometheusFrameworkTally && framework != PrometheusFrameworkOpenTelemetry) {
 		return ErrInvalidMetrics
 	}
 	switch c.Logging.Level {

@@ -139,8 +139,9 @@ func (k VerifiedKey) RequireSystem(permission string) error {
 // Options configures NewServer. Interceptors are passed to the Connect
 // server in argument order (recovery -> logging/metrics -> authn ->
 // authz -> ratelimit; the first wraps outermost, section 18.8). Ready
-// gates /ready and the health handler. Rest (the Gin engine) serves
-// the non-RPC surface on the same mux.
+// gates /ready and the health handler. Metrics (when non-nil) is
+// mounted at /metrics with panic recovery; Rest (the stdlib mux)
+// serves any remaining non-RPC surface.
 type Options struct {
 	WorkflowHandler  WorkflowHandler
 	WorkerHandler    WorkerHandler
@@ -148,6 +149,7 @@ type Options struct {
 	NamespaceHandler NamespaceHandler
 	AdminHandler     AdminHandler
 	Rest             http.Handler
+	Metrics          http.Handler
 	Logger           *zap.Logger
 	Ready            func() bool
 	Interceptors     []connect.ServerInterceptor
@@ -208,6 +210,17 @@ func NewServer(opts *Options) (*Server, error) {
 				return
 			}
 			w.WriteHeader(http.StatusOK)
+		})
+	}
+	if opts.Metrics != nil {
+		mux.HandleFunc("/metrics", func(writer http.ResponseWriter, request *http.Request) {
+			defer func() {
+				if recovered := recover(); recovered != nil {
+					opts.Logger.Error("http panic recovered", zap.Any("panic", recovered), zap.String("path", request.URL.Path))
+					http.Error(writer, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+				}
+			}()
+			opts.Metrics.ServeHTTP(writer, request)
 		})
 	}
 	if opts.Rest != nil {

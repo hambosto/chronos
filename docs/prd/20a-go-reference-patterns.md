@@ -165,7 +165,7 @@ Pattern text — no sketch fake yet; the first slice test lands its fake with th
 
 ### 18a.11 Connect server + mux setup
 
-One stdlib `http.Server` serves everything: Connect RPCs (h2c via `http.Protocols` for cleartext gRPC clients) mounted on the mux, plus a Gin engine at `/` for the embedded UI, SSE and admin handlers — the Connect-native shape (connectrpc.com/docs/go/deployment) with Gin deleting hand-written JSON boilerplate on the non-RPC surface only. Long-poll and SSE handlers own deadlines via request context. The only second listener is loopback `pprof` (§13).
+One stdlib `http.Server` serves everything: Connect RPCs (h2c via `http.Protocols` for cleartext gRPC clients) mounted on the mux, plus the stdlib non-RPC surface at `/` (embedded UI, SSE, admin, `/metrics`) — the Connect-native shape (connectrpc.com/docs/go/deployment), DECISIONS §89 (Gin removed; the mux alone owns routing). Long-poll and SSE handlers own deadlines via request context. The only second listener is loopback `pprof` (§13).
 
 Source: pattern text per §18.8 — no gateway sketch yet (lands with M2), so this snippet is the only copy until then; when the sketch lands it becomes canonical and this section turns into an index entry like the others.
 
@@ -193,7 +193,7 @@ type Options struct {
 	Interceptors []connect.Interceptor
 	Register     func(*http.ServeMux)
 	Ready        http.Handler
-	Rest         http.Handler // Gin engine
+	Rest         http.Handler // stdlib non-RPC surface (UI/SSE/admin)
 }
 
 // NewConnectServer builds the single HTTP server: Connect RPCs, UI, SSE,
@@ -212,7 +212,7 @@ func NewConnectServer(opts Options) (*http.Server, error) {
 	opts.Register(mux)
 	mux.Handle("GET /health", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
 	mux.Handle("GET /ready", opts.Ready) // readiness probe (DB ping), 503 until ready
-	mux.Handle("/", otelhttp.NewMiddleware("chronos.http")(opts.Rest)) // Gin engine behind otelhttp; Connect mounts outside it
+	mux.Handle("/", otelhttp.NewMiddleware("chronos.http")(opts.Rest)) // stdlib surface behind otelhttp; Connect mounts outside it
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
 	protocols.SetUnencryptedHTTP2(true)

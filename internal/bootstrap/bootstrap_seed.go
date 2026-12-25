@@ -9,7 +9,6 @@ import (
 
 	"github.com/hambosto/chronos/internal/authentication"
 	"github.com/hambosto/chronos/internal/gateway"
-	"github.com/hambosto/chronos/internal/persistence/repository"
 )
 
 // SeedKeyBytes is the bootstrap admin key entropy size (matches
@@ -34,24 +33,6 @@ func (a VerifierAdapter) Verify(ctx context.Context, plaintext string) (gateway.
 		Role:       key.Role,
 		Namespaces: key.Namespaces,
 	}, nil
-}
-
-// AuthenticationTransactor adapts the repository bundle to the
-// authentication slice's one-method Persistence port.
-type AuthenticationTransactor struct {
-	Bundle *repository.Bundle
-}
-
-// Transact runs fn inside one bundle transaction, handing it the
-// authentication Transaction surface the bundle implements.
-func (a AuthenticationTransactor) Transact(ctx context.Context, apply func(context.Context, authentication.Transaction) error) error {
-	err := a.Bundle.Transact(ctx, func(ctx context.Context, repos repository.Repositories) error {
-		return apply(ctx, repos)
-	})
-	if err != nil {
-		return fmt.Errorf("bootstrap: authentication transact: %w", err)
-	}
-	return nil
 }
 
 // SeedBootstrapAdminKey mints the system admin key on first start when

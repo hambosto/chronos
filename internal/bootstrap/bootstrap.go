@@ -24,11 +24,6 @@ var ErrNilContext = errors.New("bootstrap: context must not be nil")
 // ErrNilService reports a nil service in the service list.
 var ErrNilService = errors.New("bootstrap: service must not be nil")
 
-// DefaultShutdownGrace is the single drain bound used until configuration
-// lands (M0.3 switches the source to ServerConfig.ShutdownGrace, whose
-// default is this value).
-const DefaultShutdownGrace = 30 * time.Second
-
 // Service is a long-running component supervised by Run.
 type Service interface {
 	// Name returns the service name used in diagnostics.
@@ -42,10 +37,9 @@ type Service interface {
 // fixed: grace first, then the empty/nil list returns nil immediately and
 // deterministically even on a cancelled context, then nil entries, then a
 // nil context. Non-empty runs derive the signal context internally
-// (signal.NotifyContext, buffer 1, section 18.5 ownership) and bound the
-// drain by grace: expiry stops signals and returns a drain error while
-// the errgroup goroutine still owns the join (promoted sketch section
-// 18a.4, RunAll renamed to Run per section 22).
+// (signal.NotifyContext, section 18.5 ownership) and bound the drain by
+// grace once cancellation begins — never at boot (promoted sketch
+// section 18a.4, RunAll renamed to Run per section 22).
 func Run(ctx context.Context, services []Service, grace time.Duration) error {
 	if grace <= 0 {
 		return ErrGraceMustBePositive
@@ -87,8 +81,6 @@ func Run(ctx context.Context, services []Service, grace time.Duration) error {
 		}
 		return nil
 	case <-groupCtx.Done():
-		// Shutdown began (or a service failed and cancelled the
-		// group context): fall through to the bounded drain.
 	}
 	timer := time.NewTimer(grace)
 	defer timer.Stop()

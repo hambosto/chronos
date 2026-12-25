@@ -53,7 +53,7 @@ func (a WorkerAdapter) FailActivity(ctx context.Context, in execution.ActivityFa
 	return nil
 }
 
-// RecordHeartbeat txn heartbeat details through the engine.
+// RecordHeartbeat stores heartbeat details through the engine.
 func (a WorkerAdapter) RecordHeartbeat(ctx context.Context, in execution.HeartbeatRequest) (execution.HeartbeatResponse, error) {
 	resp, err := a.Engine.RecordHeartbeat(ctx, in)
 	if err != nil {
@@ -62,7 +62,7 @@ func (a WorkerAdapter) RecordHeartbeat(ctx context.Context, in execution.Heartbe
 	return resp, nil
 }
 
-// RecordHeartbeatByID txn heartbeat details by ID through
+// RecordHeartbeatByID stores heartbeat details by ID through
 // the engine.
 func (a WorkerAdapter) RecordHeartbeatByID(ctx context.Context, in execution.HeartbeatByIDRequest) (execution.HeartbeatResponse, error) {
 	resp, err := a.Engine.RecordHeartbeatByID(ctx, in)

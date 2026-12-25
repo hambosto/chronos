@@ -58,9 +58,6 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.Dynamic.PollInterval != 10*time.Second {
 		t.Errorf("dynamic poll = %v, want 10s", cfg.Dynamic.PollInterval)
 	}
-	if cfg.Metrics.Prometheus.HandlerPath != "/metrics" {
-		t.Errorf("prometheus handler path = %q, want /metrics", cfg.Metrics.Prometheus.HandlerPath)
-	}
 	if cfg.Metrics.StatsD.FlushInterval != 300*time.Millisecond || cfg.Metrics.StatsD.FlushBytes != 1432 {
 		t.Errorf("statsd defaults = %v/%d, want 300ms/1432", cfg.Metrics.StatsD.FlushInterval, cfg.Metrics.StatsD.FlushBytes)
 	}

@@ -48,76 +48,75 @@ const (
 // Load builds the configuration from options (overrides, file,
 // environment), applying section 7.22 defaults.
 func Load(opts Options) (Config, error) {
-	viperCfg := viper.New()
+	vip := viper.New()
 	// Register every default key so environment values bind through
 	// UnmarshalExact. Defaults follow section 7.22. The DSN carries a
 	// secret: it has no default and must come from env or file
 	// (section 18.9) — an empty DSN fails validation at startup.
-	viperCfg.SetDefault("server.addr", ":8080")
-	viperCfg.SetDefault("server.admin_addr", "")
-	viperCfg.SetDefault("server.services", AllRoles())
-	viperCfg.SetDefault("server.rpc_read_header_timeout", DefaultRPCReadHeaderTimeout)
-	viperCfg.SetDefault("server.rpc_idle_timeout", DefaultRPCIdleTimeout)
-	viperCfg.SetDefault("server.max_message_bytes", DefaultMaxMessageBytes)
-	viperCfg.SetDefault("server.max_stream_bytes", DefaultMaxStreamBytes)
-	viperCfg.SetDefault("server.shutdown_grace", DefaultShutdownGrace)
-	viperCfg.SetDefault("persistence.dsn", "")
-	viperCfg.SetDefault("persistence.max_conns", DefaultMaxConns)
-	viperCfg.SetDefault("persistence.min_conns", DefaultMinConns)
-	viperCfg.SetDefault("persistence.min_idle_conns", int32(0))
-	viperCfg.SetDefault("persistence.max_conn_lifetime", time.Hour)
-	viperCfg.SetDefault("persistence.max_conn_idle_time", DefaultMaxConnIdleTime)
-	viperCfg.SetDefault("persistence.ping_timeout", DefaultPingTimeout)
-	viperCfg.SetDefault("history.max_page_size", DefaultHistoryMaxPageSize)
-	viperCfg.SetDefault("metrics.prefix", "")
-	viperCfg.SetDefault("metrics.tags", map[string]string{})
-	viperCfg.SetDefault("metrics.excluded_tags", []string{})
-	viperCfg.SetDefault("metrics.statsd.host", "")
-	viperCfg.SetDefault("metrics.statsd.port", DefaultStatsdPort)
-	viperCfg.SetDefault("metrics.statsd.prefix", "")
-	viperCfg.SetDefault("metrics.statsd.flush_interval", DefaultStatsdFlushInterval)
-	viperCfg.SetDefault("metrics.statsd.flush_bytes", DefaultStatsdFlushBytes)
-	viperCfg.SetDefault("metrics.prometheus.framework", PrometheusFrameworkTally)
-	viperCfg.SetDefault("metrics.prometheus.listen_addr", "")
-	viperCfg.SetDefault("metrics.prometheus.handler_path", "/metrics")
-	viperCfg.SetDefault("logging.level", "info")
-	viperCfg.SetDefault("logging.output_file", "")
+	vip.SetDefault("server.addr", ":8080")
+	vip.SetDefault("server.admin_addr", "")
+	vip.SetDefault("server.services", AllRoles())
+	vip.SetDefault("server.rpc_read_header_timeout", DefaultRPCReadHeaderTimeout)
+	vip.SetDefault("server.rpc_idle_timeout", DefaultRPCIdleTimeout)
+	vip.SetDefault("server.max_message_bytes", DefaultMaxMessageBytes)
+	vip.SetDefault("server.max_stream_bytes", DefaultMaxStreamBytes)
+	vip.SetDefault("server.shutdown_grace", DefaultShutdownGrace)
+	vip.SetDefault("persistence.dsn", "")
+	vip.SetDefault("persistence.max_conns", DefaultMaxConns)
+	vip.SetDefault("persistence.min_conns", DefaultMinConns)
+	vip.SetDefault("persistence.min_idle_conns", int32(0))
+	vip.SetDefault("persistence.max_conn_lifetime", time.Hour)
+	vip.SetDefault("persistence.max_conn_idle_time", DefaultMaxConnIdleTime)
+	vip.SetDefault("persistence.ping_timeout", DefaultPingTimeout)
+	vip.SetDefault("history.max_page_size", DefaultHistoryMaxPageSize)
+	vip.SetDefault("metrics.prefix", "")
+	vip.SetDefault("metrics.tags", map[string]string{})
+	vip.SetDefault("metrics.excluded_tags", []string{})
+	vip.SetDefault("metrics.statsd.host", "")
+	vip.SetDefault("metrics.statsd.port", DefaultStatsdPort)
+	vip.SetDefault("metrics.statsd.prefix", "")
+	vip.SetDefault("metrics.statsd.flush_interval", DefaultStatsdFlushInterval)
+	vip.SetDefault("metrics.statsd.flush_bytes", DefaultStatsdFlushBytes)
+	vip.SetDefault("metrics.prometheus.framework", PrometheusFrameworkTally)
+	vip.SetDefault("metrics.prometheus.listen_addr", "")
+	vip.SetDefault("logging.level", "info")
+	vip.SetDefault("logging.output_file", "")
 	for _, section := range []string{
 		"internode",
 		"gateway",
 	} {
-		viperCfg.SetDefault("tls."+section+".cert_file", "")
-		viperCfg.SetDefault("tls."+section+".key_file", "")
-		viperCfg.SetDefault("tls."+section+".require_client_auth", false)
-		viperCfg.SetDefault("tls."+section+".client_ca_files", []string{})
+		vip.SetDefault("tls."+section+".cert_file", "")
+		vip.SetDefault("tls."+section+".key_file", "")
+		vip.SetDefault("tls."+section+".require_client_auth", false)
+		vip.SetDefault("tls."+section+".client_ca_files", []string{})
 	}
-	viperCfg.SetDefault("tls.client.server_name", "")
-	viperCfg.SetDefault("tls.client.root_ca_files", []string{})
-	viperCfg.SetDefault("auth.audience", "")
-	viperCfg.SetDefault("auth.header_name", "authorization")
-	viperCfg.SetDefault("auth.key_source_uris", []string{})
-	viperCfg.SetDefault("auth.key_refresh_interval", time.Duration(0))
-	viperCfg.SetDefault("auth.require_remote_cluster_auth", false)
-	viperCfg.SetDefault("cluster.name", "active")
-	viperCfg.SetDefault("cluster.failover_version_increment", int64(1))
-	viperCfg.SetDefault("cluster.global_namespaces_enabled", false)
-	viperCfg.SetDefault("cluster.endpoints", []string{})
-	viperCfg.SetDefault("archival.provider", "")
-	viperCfg.SetDefault("archival.uri", "")
-	viperCfg.SetDefault("dynamic.poll_interval", DefaultPollInterval)
-	viperCfg.SetEnvPrefix("CHRONOS")
-	viperCfg.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
-	viperCfg.AutomaticEnv()
+	vip.SetDefault("tls.client.server_name", "")
+	vip.SetDefault("tls.client.root_ca_files", []string{})
+	vip.SetDefault("auth.audience", "")
+	vip.SetDefault("auth.header_name", "authorization")
+	vip.SetDefault("auth.key_source_uris", []string{})
+	vip.SetDefault("auth.key_refresh_interval", time.Duration(0))
+	vip.SetDefault("auth.require_remote_cluster_auth", false)
+	vip.SetDefault("cluster.name", "active")
+	vip.SetDefault("cluster.failover_version_increment", int64(1))
+	vip.SetDefault("cluster.global_namespaces_enabled", false)
+	vip.SetDefault("cluster.endpoints", []string{})
+	vip.SetDefault("archival.provider", "")
+	vip.SetDefault("archival.uri", "")
+	vip.SetDefault("dynamic.poll_interval", DefaultPollInterval)
+	vip.SetEnvPrefix("CHRONOS")
+	vip.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	vip.AutomaticEnv()
 	if opts.File != "" {
-		viperCfg.SetConfigFile(opts.File)
-		if err := viperCfg.ReadInConfig(); err != nil {
+		vip.SetConfigFile(opts.File)
+		if err := vip.ReadInConfig(); err != nil {
 			return Config{}, fmt.Errorf("config: read file: %w", err)
 		}
 	}
 	for key, value := range opts.Overrides {
-		viperCfg.Set(key, value)
+		vip.Set(key, value)
 	}
-	for _, key := range viperCfg.AllKeys() {
+	for _, key := range vip.AllKeys() {
 		lower := strings.ToLower(key)
 		leaf := lower
 		if _, after, found := strings.CutLast(lower, "."); found {
@@ -139,7 +138,7 @@ func Load(opts Options) (Config, error) {
 		}
 	}
 	var cfg Config
-	if err := viperCfg.UnmarshalExact(&cfg); err != nil {
+	if err := vip.UnmarshalExact(&cfg); err != nil {
 		return Config{}, fmt.Errorf("config: decode: %w", err)
 	}
 	if slices.Contains(cfg.Server.Services, RoleAllServices) {

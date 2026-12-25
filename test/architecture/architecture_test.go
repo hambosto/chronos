@@ -188,6 +188,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 			ModulePath + "/internal/persistence/query",
 		},
 		RepoHistoryPath: {
+			ModulePath + "/internal/execution",
 			ModulePath + "/internal/persistence",
 			ModulePath + "/internal/persistence/query",
 		},
@@ -208,7 +209,6 @@ func TestArchitectureBoundaries(t *testing.T) {
 			PrometheusPath,
 			ZapPath,
 			ConnectPath,
-			"github.com/gin-gonic/gin",
 			SafecastPath,
 		},
 		"internal/configuration": {"github.com/spf13/viper"},

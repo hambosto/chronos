@@ -28,11 +28,12 @@ type StatsDConfig struct {
 	FlushBytes    int           `mapstructure:"flush_bytes"`
 }
 
-// PrometheusConfig holds Prometheus exposition settings.
+// PrometheusConfig holds Prometheus exposition settings. The
+// exposition path is the conventional /metrics, mounted by the
+// gateway (DECISIONS section 89); it is not configurable.
 type PrometheusConfig struct {
-	Framework   string `mapstructure:"framework"`
-	ListenAddr  string `mapstructure:"listen_addr"`
-	HandlerPath string `mapstructure:"handler_path"`
+	Framework  string `mapstructure:"framework"`
+	ListenAddr string `mapstructure:"listen_addr"`
 }
 
 // LoggingConfig holds structured-logging settings (section 7.22): stdout
