@@ -193,6 +193,12 @@ func (s *Service) SignalInTransaction(ctx context.Context, txn *Transaction, row
 	if req.RequestID != "" && s.SignalDeduped(&mutable, req.RequestID) {
 		return *row, nil
 	}
+	// Received-signal cap (§7.9): beyond 10,000 signals the
+	// NEW signal is rejected (invalid-argument at the wire);
+	// the execution continues — neither terminates.
+	if int64(len(mutable.Signals)) >= settings.Defaults().MaxSignalsReceived {
+		return *row, fmt.Errorf("execution: %s: %w", "SignalCountLimitExceeded", ErrLimitExceeded)
+	}
 	if mutable.ClosingRetry {
 		return *row, ErrBusyWorkflow
 	}

@@ -16,6 +16,7 @@ const (
 	StatusCanceled   = "canceled"
 	StatusTerminated = "terminated"
 	StatusTimedOut   = "timed_out"
+	StatusRolledOver = "rolled_over"
 
 	KindWorkflow = "workflow"
 	KindActivity = "activity"
@@ -68,6 +69,7 @@ const (
 	EventExternalCancelInitiated     = "ExternalCancelInitiated"
 	EventExternalCancelFailed        = "ExternalCancelFailed"
 	EventExternalCancelRequested     = "ExternalCancelRequested"
+	EventExecutionRolledOver         = "ExecutionRolledOver"
 )
 
 // Activity statuses in mutable state (section 7.4): scheduled
@@ -172,6 +174,8 @@ const (
 	NewRunIDKey                     = "new_run_id"
 	CauseKey                        = "cause"
 	ReasonKey                       = "reason"
+	DetailsKey                      = "details"
+	LatestCancelRequestedIDKey      = "latest_cancel_requested_event_id"
 )
 
 // NanosecondsPerSecond converts nanosecond wire durations to
@@ -201,6 +205,7 @@ const (
 	CommandRequestCancelChild      = "RequestCancelChildWorkflow"
 	CommandSignalExternal          = "SignalExternal"
 	CommandRequestCancelExternal   = "RequestCancelExternal"
+	CommandRollover                = "Rollover"
 )
 
 // UnhandledCommandCause marks a workflow-task failure cause (section 7.2.6).

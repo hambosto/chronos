@@ -17,6 +17,13 @@ import (
 	"github.com/hambosto/chronos/sdk/workflow"
 )
 
+// SuggestRolloverKey is the WorkflowTaskStarted attribute key
+// carrying the suggest stamp (section 7.9).
+const SuggestRolloverKey = "suggest_rollover"
+
+// EventWorkflowTaskStarted is the started-task event type.
+const EventWorkflowTaskStarted = "WorkflowTaskStarted"
+
 // History event type strings matched during execution (section 5).
 const (
 	EventExecutionStarted            = "ExecutionStarted"
@@ -102,7 +109,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task *client.Task) error {
 	// time is event-carried, never the wall clock (section 18.6).
 	now := time.Time{}
 	for _, event := range task.History {
-		if event.Type == "WorkflowTaskStarted" {
+		if event.Type == EventWorkflowTaskStarted {
 			if text, timeOK := event.Data.Metadata["event_time_ns"]; timeOK {
 				nanos := int64(0)
 				for _, ch := range text {
@@ -125,10 +132,25 @@ func (w *Worker) ExecuteTask(ctx context.Context, task *client.Task) error {
 	// Run through the deterministic scheduler (M2.5): primitives
 	// park on the dispatcher; a panic becomes a task failure,
 	// never a worker crash (section 7.2.6).
+	// Suggest stamp (section 7.9): read from the latest
+	// WorkflowTaskStarted attrs in delivered history.
+	suggested := false
+	for _, event := range task.History {
+		if event.Type != EventWorkflowTaskStarted {
+			continue
+		}
+		var attrs struct {
+			SuggestRollover bool `json:"suggest_rollover"`
+		}
+		if err := json.Unmarshal(event.Data.Data, &attrs); err == nil {
+			suggested = attrs.SuggestRollover
+		}
+	}
 	sched := workflow.NewScheduler(workflow.ExecutionInfo{
-		WorkflowID:   task.WorkflowID,
-		WorkflowType: wfType,
-		TaskQueue:    w.taskQueue,
+		WorkflowID:          task.WorkflowID,
+		WorkflowType:        wfType,
+		TaskQueue:           w.taskQueue,
+		IsRolloverSuggested: suggested,
 	}, now)
 	replayer := NewWorkflowReplayer()
 	sched.SetRecordedActivities(replayer.RecordedActivitiesFromHistory(task.History))
@@ -322,7 +344,24 @@ func (w *Worker) ExecuteTask(ctx context.Context, task *client.Task) error {
 			Result:   resultPayload,
 		})
 	}
-	if runErr != nil {
+	switch {
+	case runErr != nil && workflow.IsRolloverError(runErr):
+		// Rollover (section 7.9): a returned RolloverError
+		// emits the Rollover command instead of failing the
+		// workflow; the new run's input is the workflow's
+		// returned value when present (nil result here).
+		attrs, err := workflow.EncodeRolloverAttrs(wfType, w.taskQueue, result, "")
+		if err != nil {
+			return fmt.Errorf("worker: encode rollover: %w", err)
+		}
+		commands = append(commands, client.Command{
+			Kind: "Rollover",
+			Result: converter.Payload{
+				Metadata: map[string]string{converter.EncodingKey: converter.EncodingJSON},
+				Data:     attrs,
+			},
+		})
+	case runErr != nil:
 		failureConv, convOK := w.client.Converter().(interface {
 			ToFailure(v any) (converter.Payload, error)
 		})
@@ -337,7 +376,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task *client.Task) error {
 			Kind:    "FailWorkflow",
 			Failure: failure,
 		})
-	} else if completed {
+	case completed:
 		resultPayload, err := w.client.Converter().ToPayload(result)
 		if err != nil {
 			return fmt.Errorf("worker: encode result: %w", err)

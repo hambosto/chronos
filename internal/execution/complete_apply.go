@@ -454,6 +454,13 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 			nextID++
 			historyLen++
 			historyBytes += int64(len(data))
+		case CommandRollover:
+			attrs := validated.Rollovers[index]
+			var err error
+			batch, nextID, historyLen, historyBytes, err = s.ApplyRollover(ctx, txn, row, mutable, &attrs, batch, nextID, historyLen, historyBytes, now)
+			if err != nil {
+				return nil, 0, 0, 0, nil, err
+			}
 		case CommandUpdateResponse:
 			// Applied after the command loop by
 			// ApplyUpdateResponses (acceptance and

@@ -2,6 +2,7 @@ package execution
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"github.com/ccoveille/go-safecast/v2"
 
 	"github.com/hambosto/chronos/internal/persistence"
+	"github.com/hambosto/chronos/internal/settings"
 )
 
 // ErrTaskNotAvailable reports a claim attempt that found no due,
@@ -27,20 +29,21 @@ var ErrStaleToken = errors.New("execution: stale workflow task token")
 // WorkflowTaskStarted (full history; affinity partial delivery
 // is Q03, Tier 2).
 type ClaimedTask struct {
-	QueryID            string
-	WorkflowID         string
-	QueryType          string
-	Updates            []UpdateDelivery
-	QueryInput         []byte
-	Token              []byte
-	History            []Event
-	ScheduledEventID   int64
-	StartedEventID     int64
-	Attempt            int32
-	TaskTimeoutSeconds int32
-	RunID              uuid.UUID
-	NamespaceID        uuid.UUID
-	QueryOnly          bool
+	QueryID             string
+	WorkflowID          string
+	QueryType           string
+	Updates             []UpdateDelivery
+	QueryInput          []byte
+	Token               []byte
+	History             []Event
+	ScheduledEventID    int64
+	StartedEventID      int64
+	Attempt             int32
+	TaskTimeoutSeconds  int32
+	RunID               uuid.UUID
+	NamespaceID         uuid.UUID
+	IsRolloverSuggested bool
+	QueryOnly           bool
 }
 
 // ClaimWorkflowTask runs claim attempts until one valid task is
@@ -170,9 +173,63 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req persistence.ClaimRe
 			}
 			now := txn.Clock.Now()
 			startedID := row.NextEventID
+			// Suggest stamp (§93(7)(a)): evaluated at claim
+			// delivery against stored counters; the checkpoint
+			// closes before delivery is handled by the growth
+			// path (§93(7)(b)) — a claimed run already past the
+			// checkpoint closes here instead of delivering.
+			limits := settings.Defaults()
+			suggested := limits.RolloverSuggested(row.HistoryLength, row.HistoryBytes)
+			if limits.HistoryErrorCheckpoint(row.HistoryLength, row.HistoryBytes) {
+				failedData, merr := json.Marshal(map[string]any{
+					FailureKey:    jsontext.Value([]byte(`{"type":"HistoryError","message":"history limit exceeded"}`)),
+					RetryStateKey: HistoryErrorRetryState,
+					NewRunIDKey:   nil,
+				}, json.Deterministic(true))
+				if merr != nil {
+					return fmt.Errorf("execution: history error data: %w", merr)
+				}
+				if err := txn.History.AppendEvents(ctx, []Event{{
+					NamespaceID: claimed.NamespaceID,
+					WorkflowID:  claimed.WorkflowID,
+					RunID:       claimed.RunID,
+					EventID:     startedID,
+					Type:        EventWorkflowExecutionFailed,
+					Timestamp:   now,
+					Data:        failedData,
+				}}); err != nil {
+					return fmt.Errorf("claim workflow task: %w", err)
+				}
+				row.State = StateClosed
+				row.Status = StatusFailed
+				row.CloseTime = &now
+				row.NextEventID++
+				row.HistoryLength++
+				row.HistoryBytes += int64(len(failedData))
+				row.DBVersion++
+				encoded, merr := mutable.Encode()
+				if merr != nil {
+					return merr
+				}
+				row.MutableState = encoded
+				if err := txn.Rows.UpdateExecution(ctx, &Write{Row: &row, ExpectedDBVersion: row.DBVersion - 1}); err != nil {
+					return fmt.Errorf("claim workflow task: %w", err)
+				}
+				if err := txn.WorkflowTasks.DeleteQueueTask(ctx, claimed.ID); err != nil {
+					return fmt.Errorf("execution: delete claimed task: %w", err)
+				}
+				if err := s.SyncCatalog(ctx, txn.Catalog, CatalogKey{
+					NamespaceID: claimed.NamespaceID,
+					RunID:       claimed.RunID,
+				}, row.HistoryLength, row.HistoryBytes, StatusFailed, &now); err != nil {
+					return err
+				}
+				continue
+			}
 			startedData, err := json.Marshal(map[string]any{
 				ScheduledEventIDKey: claimed.ScheduledEventID,
 				AttemptKey:          attempt,
+				"suggest_rollover":  suggested,
 			}, json.Deterministic(true))
 			if err != nil {
 				return fmt.Errorf("execution: started data: %w", err)
@@ -253,15 +310,16 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req persistence.ClaimRe
 				return err
 			}
 			out = ClaimedTask{
-				Token:              token,
-				NamespaceID:        claimed.NamespaceID,
-				WorkflowID:         claimed.WorkflowID,
-				RunID:              claimed.RunID,
-				ScheduledEventID:   claimed.ScheduledEventID,
-				StartedEventID:     startedID,
-				Attempt:            attempt,
-				TaskTimeoutSeconds: row.TaskTimeoutS,
-				History:            history,
+				Token:               token,
+				NamespaceID:         claimed.NamespaceID,
+				WorkflowID:          claimed.WorkflowID,
+				RunID:               claimed.RunID,
+				ScheduledEventID:    claimed.ScheduledEventID,
+				StartedEventID:      startedID,
+				Attempt:             attempt,
+				TaskTimeoutSeconds:  row.TaskTimeoutS,
+				History:             history,
+				IsRolloverSuggested: suggested,
 			}
 			if mutable.BufferedQuery != nil {
 				out.QueryID = mutable.BufferedQuery.QueryID

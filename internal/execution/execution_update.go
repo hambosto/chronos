@@ -189,6 +189,21 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 			}
 			return nil
 		}
+		// Recorded-update cap (§7.9): beyond 2,000 recorded
+		// updates the NEW update is rejected
+		// (FailedPrecondition at the wire); the execution
+		// continues. Count = completed + accepted + pending.
+		recordedUpdates := int64(len(mutable.CompletedUpdates) + len(mutable.AcceptedUpdates) + len(mutable.PendingUpdates))
+		if recordedUpdates >= limits.MaxTotalUpdates {
+			if req.WaitStage == UpdateStageAccepted {
+				*alreadyAccepted = UpdateResponse{
+					UpdateID:     req.UpdateID,
+					Stage:        UpdateStageRejected,
+					RejectReason: "execution: update limit exceeded",
+				}
+			}
+			return fmt.Errorf("execution: recorded update limit exceeded: %w", ErrInvalidUpdate)
+		}
 		if row.State != StateRunning {
 			if row.Status == StatusCompleted {
 				*alreadyAccepted = UpdateResponse{

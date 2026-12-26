@@ -215,11 +215,11 @@ func (a *ActivityState) TerminalData(
 		}, json.Deterministic(true))
 	case EventActivityCanceled:
 		data, err = json.Marshal(map[string]any{
-			"details":                          payload,
-			"latest_cancel_requested_event_id": a.LatestCancelRequestedID,
-			ScheduledEventIDKey:                a.ScheduledEventID,
-			StartedEventIDKey:                  a.StartedEventID,
-			IdentityKey:                        a.Identity,
+			DetailsKey:                 payload,
+			LatestCancelRequestedIDKey: a.LatestCancelRequestedID,
+			ScheduledEventIDKey:        a.ScheduledEventID,
+			StartedEventIDKey:          a.StartedEventID,
+			IdentityKey:                a.Identity,
 		}, json.Deterministic(true))
 	default:
 		attrs := map[string]any{

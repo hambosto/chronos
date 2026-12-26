@@ -30,14 +30,20 @@ const PayloadsTooLargeCause = "PayloadsTooLarge"
 
 // Appendix A limit values (single source; Defaults copies them).
 const (
-	PayloadWarnBytesValue      = 512 << 10
-	PayloadErrorBytesValue     = 2 << 20
-	APIMessageBytesValue       = 4 << 20
-	TransactionBytesValue      = 4 << 20
-	HistorySizeWarnValue       = 10 << 20
-	HistorySizeErrorValue      = 50 << 20
-	HistoryCountWarnValue      = 10240
-	HistoryCountErrorValue     = 51200
+	PayloadWarnBytesValue  = 512 << 10
+	PayloadErrorBytesValue = 2 << 20
+	APIMessageBytesValue   = 4 << 20
+	TransactionBytesValue  = 4 << 20
+	HistorySizeWarnValue   = 10 << 20
+	HistorySizeErrorValue  = 50 << 20
+	HistoryCountWarnValue  = 10240
+	HistoryCountErrorValue = 51200
+	// SuggestRollover thresholds (Appendix A canonical keys
+	// limit.history*.suggestContinueAsNew; suggestRollover
+	// spellings are deprecated aliases — DECISIONS §93(11)).
+	HistoryCountSuggestValue   = 4096
+	HistorySizeSuggestValue    = 4 << 20
+	MaxTotalUpdatesValue       = 2000
 	MaxPendingActivitiesValue  = 2000
 	MaxPendingChildrenValue    = 2000
 	MaxPendingSignalsValue     = 2000
@@ -64,6 +70,9 @@ type Limits struct {
 	HistorySizeError      int64
 	HistoryCountWarn      int64
 	HistoryCountError     int64
+	HistoryCountSuggest   int64
+	HistorySizeSuggest    int64
+	MaxTotalUpdates       int64
 	MaxPendingActivities  int64
 	MaxPendingChildren    int64
 	MaxPendingSignals     int64
@@ -88,6 +97,9 @@ func Defaults() Limits {
 		HistorySizeError:      HistorySizeErrorValue,
 		HistoryCountWarn:      HistoryCountWarnValue,
 		HistoryCountError:     HistoryCountErrorValue,
+		HistoryCountSuggest:   HistoryCountSuggestValue,
+		HistorySizeSuggest:    HistorySizeSuggestValue,
+		MaxTotalUpdates:       MaxTotalUpdatesValue,
 		MaxPendingActivities:  MaxPendingActivitiesValue,
 		MaxPendingChildren:    MaxPendingChildrenValue,
 		MaxPendingSignals:     MaxPendingSignalsValue,
@@ -132,6 +144,21 @@ func (l *Limits) CheckPayload(size int64) Verdict {
 		}
 	}
 	return Verdict{Level: LevelOK}
+}
+
+// RolloverSuggested reports whether history crossed the
+// suggest-rollover thresholds (section 7.9): count
+// 4,096 or size 4 MiB against the canonical
+// limit.history*.suggestContinueAsNew keys (§93(11)).
+func (l *Limits) RolloverSuggested(count, size int64) bool {
+	return count >= l.HistoryCountSuggest || size >= l.HistorySizeSuggest
+}
+
+// HistoryErrorCheckpoint reports whether history reached the
+// error checkpoint (51,200 events / 50 MiB — the run closes
+// with ExecutionFailed{retry_state=history_error}, §92).
+func (l *Limits) HistoryErrorCheckpoint(count, size int64) bool {
+	return count >= l.HistoryCountError || size >= l.HistorySizeError
 }
 
 // CheckHistoryCount evaluates accumulated event count.

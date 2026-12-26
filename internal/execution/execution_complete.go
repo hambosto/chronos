@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hambosto/chronos/internal/persistence"
+	"github.com/hambosto/chronos/internal/settings"
 )
 
 // ErrNoWorkflowTask reports a buffered-event append with no
@@ -196,6 +197,36 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 			return err
 		}
 		closeStatus := terminal
+		// History-error checkpoint (section 7.9/§93(7)): at the
+		// end of a growth transaction that crossed 51,200
+		// events / 50 MiB, a still-open run closes with
+		// ExecutionFailed{retry_state=history_error} in this
+		// transaction; no new task schedules past it.
+		checkpointLimits := settings.Defaults()
+		if closeStatus == "" && checkpointLimits.HistoryErrorCheckpoint(historyLen, historyBytes) {
+			failedData, merr := json.Marshal(map[string]any{
+				FailureKey:    jsontext.Value([]byte(`{"type":"HistoryError","message":"history limit exceeded"}`)),
+				RetryStateKey: HistoryErrorRetryState,
+				NewRunIDKey:   nil,
+			}, json.Deterministic(true))
+			if merr != nil {
+				return fmt.Errorf("execution: history error data: %w", merr)
+			}
+			batch = append(batch, Event{
+				NamespaceID: decoded.NamespaceID,
+				WorkflowID:  decoded.WorkflowID,
+				RunID:       decoded.RunID,
+				EventID:     nextID,
+				Type:        EventWorkflowExecutionFailed,
+				Timestamp:   now,
+				Data:        failedData,
+			})
+			nextID++
+			historyLen++
+			historyBytes += int64(len(failedData))
+			closeStatus = StatusFailed
+			validated.Terminal = StatusFailed
+		}
 		batch, nextID, historyLen, historyBytes, err = s.ScheduleNextTask(ctx, &txn, &row, &mutable, decoded, state, &validated, flushedCount, len(req.Commands), now, batch, nextID, historyLen, historyBytes)
 		if err != nil {
 			return err

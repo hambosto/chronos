@@ -23,6 +23,7 @@ type ValidatedCommands struct {
 	IndexedUpserts    map[int]map[string]any
 	ChildStarts       map[int]ChildAttributes
 	ExternalSignals   map[int]ExternalSignalAttributes
+	Rollovers         map[int]RolloverAttributes
 	ChildCancels      map[int]ChildCancelAttributes
 	BatchActivities   map[string]bool
 	UpdateResponses   map[string][]CommandResponse
@@ -56,6 +57,7 @@ func (s *Service) ValidateCommands(ctx context.Context, txn *Transaction, namesp
 		ChildCancels:      map[int]ChildCancelAttributes{},
 		ExternalSignals:   map[int]ExternalSignalAttributes{},
 		ExternalCancels:   map[int]ExternalCancelAttributes{},
+		Rollovers:         map[int]RolloverAttributes{},
 		UpdateResponses:   map[string][]CommandResponse{},
 		BatchActivities:   map[string]bool{},
 		BatchTimers:       map[string]bool{},
@@ -201,6 +203,24 @@ func (s *Service) ValidateCommands(ctx context.Context, txn *Transaction, namesp
 			}
 			validated.BatchExtCancels++
 			validated.ExternalCancels[index] = attrs
+		case CommandRollover:
+			attrs, err := command.RolloverAttributes()
+			if err != nil {
+				return ValidatedCommands{}, err
+			}
+			attrs.Normalize()
+			if err := s.ValidateRollover(&attrs); err != nil {
+				return ValidatedCommands{}, err
+			}
+			if err := s.ValidateRolloverIndexed(ctx, txn, namespaceID, &attrs); err != nil {
+				return ValidatedCommands{}, err
+			}
+			validated.Rollovers[index] = attrs
+			// A rollover closes the run like a terminal command
+			// for signal-while-closing purposes (section 7.2.6):
+			// buffered signals during a rolling-over task fail
+			// it UnhandledCommand instead of applying.
+			validated.Terminal = StatusRolledOver
 		case CommandRecordMarker:
 			attrs, err := command.MarkerAttributes()
 			if err != nil {
