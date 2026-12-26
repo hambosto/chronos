@@ -132,6 +132,14 @@ func (s *Service) ApplyRow(ctx context.Context, txn *execution.Transaction, row 
 		if err := s.applier.DeliverParentNotification(ctx, txn, row); err != nil {
 			return fmt.Errorf("delivery: parent notification: %w", err)
 		}
+	case execution.OutboxKindExternalSignal:
+		if err := s.applier.DeliverExternalSignal(ctx, txn, row); err != nil {
+			return fmt.Errorf("delivery: external signal: %w", err)
+		}
+	case execution.OutboxKindExternalCancel:
+		if err := s.applier.DeliverExternalCancel(ctx, txn, row); err != nil {
+			return fmt.Errorf("delivery: external cancel: %w", err)
+		}
 	default:
 		return nil
 	}

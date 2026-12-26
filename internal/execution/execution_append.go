@@ -315,6 +315,17 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 		// event index and conformance assertions.
 		rebuilt.Children = nil
 		persisted.Children = nil
+		// External pending counters/outcome maps are delivery
+		// state keyed on outbox rows (section 7.7), cleared the
+		// same way; outcome events are covered by the index.
+		rebuilt.ExternalSignalOutcomes = nil
+		persisted.ExternalSignalOutcomes = nil
+		rebuilt.ExternalCancelOutcomes = nil
+		persisted.ExternalCancelOutcomes = nil
+		rebuilt.PendingExternalSignals = 0
+		persisted.PendingExternalSignals = 0
+		rebuilt.PendingExternalCancels = 0
+		persisted.PendingExternalCancels = 0
 		// BufferedQuery is delivery state for an unanswered
 		// query (section 7.6), not history-derived state.
 		rebuilt.BufferedQuery = nil

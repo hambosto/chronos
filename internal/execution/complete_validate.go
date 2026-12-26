@@ -14,7 +14,7 @@ import (
 // per-command attribute maps are keyed by command position; the
 // apply phase (ApplyCommands) consumes them in command order.
 type ValidatedCommands struct {
-	AnnotationMods    map[int]map[string]string
+	ExternalCancels   map[int]ExternalCancelAttributes
 	Schedules         map[int]ActivityAttributes
 	Cancels           map[int]CancelAttributes
 	Timers            map[int]TimerAttributes
@@ -22,14 +22,18 @@ type ValidatedCommands struct {
 	Markers           map[int]MarkerAttributes
 	IndexedUpserts    map[int]map[string]any
 	ChildStarts       map[int]ChildAttributes
+	ExternalSignals   map[int]ExternalSignalAttributes
 	ChildCancels      map[int]ChildCancelAttributes
-	UpdateResponses   map[string][]CommandResponse
 	BatchActivities   map[string]bool
+	UpdateResponses   map[string][]CommandResponse
+	AnnotationMods    map[int]map[string]string
 	BatchTimers       map[string]bool
 	BatchTimerCancels map[string]bool
 	BatchChildren     map[string]bool
 	Terminal          string
 	UpdateOrder       []string
+	BatchExtSignals   int64
+	BatchExtCancels   int64
 }
 
 // ValidateCommands decodes and validates one completion batch
@@ -50,6 +54,8 @@ func (s *Service) ValidateCommands(ctx context.Context, txn *Transaction, namesp
 		IndexedUpserts:    map[int]map[string]any{},
 		ChildStarts:       map[int]ChildAttributes{},
 		ChildCancels:      map[int]ChildCancelAttributes{},
+		ExternalSignals:   map[int]ExternalSignalAttributes{},
+		ExternalCancels:   map[int]ExternalCancelAttributes{},
 		UpdateResponses:   map[string][]CommandResponse{},
 		BatchActivities:   map[string]bool{},
 		BatchTimers:       map[string]bool{},
@@ -169,6 +175,32 @@ func (s *Service) ValidateCommands(ctx context.Context, txn *Transaction, namesp
 				return ValidatedCommands{}, err
 			}
 			validated.ChildCancels[index] = attrs
+		case CommandSignalExternal:
+			attrs, err := command.SignalExternalAttributes()
+			if err != nil {
+				return ValidatedCommands{}, err
+			}
+			if err := s.CheckCrossNamespace(ctx, txn, attrs.Namespace, namespaceID, "BadSignalExternalAttributes"); err != nil {
+				return ValidatedCommands{}, err
+			}
+			if err := s.ValidateSignalExternal(&attrs, mutable, validated.BatchExtSignals); err != nil {
+				return ValidatedCommands{}, err
+			}
+			validated.BatchExtSignals++
+			validated.ExternalSignals[index] = attrs
+		case CommandRequestCancelExternal:
+			attrs, err := command.CancelExternalAttributes()
+			if err != nil {
+				return ValidatedCommands{}, err
+			}
+			if err := s.CheckCrossNamespace(ctx, txn, attrs.Namespace, namespaceID, "BadRequestCancelExternalAttributes"); err != nil {
+				return ValidatedCommands{}, err
+			}
+			if err := s.ValidateCancelExternal(&attrs, mutable, validated.BatchExtCancels); err != nil {
+				return ValidatedCommands{}, err
+			}
+			validated.BatchExtCancels++
+			validated.ExternalCancels[index] = attrs
 		case CommandRecordMarker:
 			attrs, err := command.MarkerAttributes()
 			if err != nil {

@@ -62,6 +62,12 @@ const (
 	EventChildWorkflowTimedOut       = "ChildWorkflowTimedOut"
 	EventChildWorkflowTerminated     = "ChildWorkflowTerminated"
 	EventExecutionCancelRequested    = "ExecutionCancelRequested"
+	EventExternalSignalInitiated     = "ExternalSignalInitiated"
+	EventExternalSignalFailed        = "ExternalSignalFailed"
+	EventExternalSignaled            = "ExternalSignaled"
+	EventExternalCancelInitiated     = "ExternalCancelInitiated"
+	EventExternalCancelFailed        = "ExternalCancelFailed"
+	EventExternalCancelRequested     = "ExternalCancelRequested"
 )
 
 // Activity statuses in mutable state (section 7.4): scheduled
@@ -193,6 +199,8 @@ const (
 	CommandUpdateResponse          = "UpdateResponse"
 	CommandStartChildWorkflow      = "StartChildWorkflow"
 	CommandRequestCancelChild      = "RequestCancelChildWorkflow"
+	CommandSignalExternal          = "SignalExternal"
+	CommandRequestCancelExternal   = "RequestCancelExternal"
 )
 
 // UnhandledCommandCause marks a workflow-task failure cause (section 7.2.6).

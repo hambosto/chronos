@@ -136,6 +136,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task *client.Task) error {
 	sched.SetRecordedSignals(replayer.RecordedSignalsFromHistory(task.History))
 	sched.SetRecordedMarkers(replayer.RecordedMarkersFromHistory(task.History))
 	sched.SetRecordedChildren(replayer.RecordedChildrenFromHistory(task.History))
+	sched.SetRecordedExternals(replayer.RecordedExternalsFromHistory(task.History))
 	var result any
 	var runErr error
 	completed := false

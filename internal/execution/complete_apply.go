@@ -418,6 +418,42 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 			if err := s.ApplyChildCancel(ctx, txn, row, mutable, attrs.WorkflowID, ""); err != nil {
 				return nil, 0, 0, 0, nil, err
 			}
+		case CommandSignalExternal:
+			attrs := validated.ExternalSignals[index]
+			data, err := s.ApplySignalExternal(ctx, txn, row, mutable, &attrs, nextID, now)
+			if err != nil {
+				return nil, 0, 0, 0, nil, err
+			}
+			batch = append(batch, Event{
+				NamespaceID: row.NamespaceID,
+				WorkflowID:  row.WorkflowID,
+				RunID:       row.RunID,
+				EventID:     nextID,
+				Type:        EventExternalSignalInitiated,
+				Timestamp:   now,
+				Data:        data,
+			})
+			nextID++
+			historyLen++
+			historyBytes += int64(len(data))
+		case CommandRequestCancelExternal:
+			attrs := validated.ExternalCancels[index]
+			data, err := s.ApplyCancelExternal(ctx, txn, row, mutable, &attrs, nextID, now)
+			if err != nil {
+				return nil, 0, 0, 0, nil, err
+			}
+			batch = append(batch, Event{
+				NamespaceID: row.NamespaceID,
+				WorkflowID:  row.WorkflowID,
+				RunID:       row.RunID,
+				EventID:     nextID,
+				Type:        EventExternalCancelInitiated,
+				Timestamp:   now,
+				Data:        data,
+			})
+			nextID++
+			historyLen++
+			historyBytes += int64(len(data))
 		case CommandUpdateResponse:
 			// Applied after the command loop by
 			// ApplyUpdateResponses (acceptance and

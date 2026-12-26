@@ -22,6 +22,7 @@ type SchedulerScope struct {
 	sched           *Scheduler
 	activityOptions *ActivityOptions
 	childOptions    *ChildWorkflowOptions
+	externalOptions *ExternalOptions
 	info            ExecutionInfo
 }
 
@@ -61,6 +62,7 @@ func Go(ctx Context, task func(Context)) {
 			sched:           parent.sched,
 			activityOptions: parent.activityOptions,
 			childOptions:    parent.childOptions,
+			externalOptions: parent.externalOptions,
 		})
 	})
 }
@@ -122,6 +124,7 @@ type Scheduler struct {
 	recordedMarkers   []RecordedMarker
 	recordedSignals   []RecordedSignal
 	recordedChildren  []RecordedChild
+	recordedExternals []RecordedExternal
 	commands          []Command
 	timerIndex        int
 	markerIndex       int
@@ -131,24 +134,26 @@ type Scheduler struct {
 	timerSeq          int
 	recordedIndex     int
 	childIndex        int
+	externalIndex     int
 }
 
 // NewScheduler constructs a scheduler for one task execution.
 func NewScheduler(info ExecutionInfo, now time.Time) *Scheduler {
 	return &Scheduler{
-		sched:            coroutine.New(),
-		info:             info,
-		now:              now,
-		recorded:         []RecordedActivity{},
-		recordedTimers:   []RecordedTimer{},
-		recordedSignals:  []RecordedSignal{},
-		recordedChildren: []RecordedChild{},
-		signalChannels:   map[string]*SignalChannel{},
-		recordedMarkers:  []RecordedMarker{},
-		queryHandlers:    map[string]QueryHandlerFunc{},
-		updateHandlers:   map[string]UpdateHandlerEntry{},
-		commands:         []Command{},
-		pendingCancels:   map[string]bool{},
+		sched:             coroutine.New(),
+		info:              info,
+		now:               now,
+		recorded:          []RecordedActivity{},
+		recordedTimers:    []RecordedTimer{},
+		recordedSignals:   []RecordedSignal{},
+		recordedChildren:  []RecordedChild{},
+		recordedExternals: []RecordedExternal{},
+		signalChannels:    map[string]*SignalChannel{},
+		recordedMarkers:   []RecordedMarker{},
+		queryHandlers:     map[string]QueryHandlerFunc{},
+		updateHandlers:    map[string]UpdateHandlerEntry{},
+		commands:          []Command{},
+		pendingCancels:    map[string]bool{},
 	}
 }
 
@@ -221,6 +226,23 @@ func (s *Scheduler) SetRecordedChildren(recorded []RecordedChild) {
 // never reached (replay mismatch detection, section 7.3).
 func (s *Scheduler) UnconsumedChildren() int {
 	return len(s.recordedChildren) - s.childIndex
+}
+
+// SetRecordedExternals installs the recorded-external feeding
+// list built from delivered history (section 7.3). Defensive
+// copy.
+func (s *Scheduler) SetRecordedExternals(recorded []RecordedExternal) {
+	s.recordedExternals = slices.Clone(recorded)
+	if s.recordedExternals == nil {
+		s.recordedExternals = []RecordedExternal{}
+	}
+	s.externalIndex = 0
+}
+
+// UnconsumedExternals reports recorded externals workflow
+// code never reached (replay mismatch detection, section 7.3).
+func (s *Scheduler) UnconsumedExternals() int {
+	return len(s.recordedExternals) - s.externalIndex
 }
 
 // NextRecordedMarker consumes the next recorded marker when

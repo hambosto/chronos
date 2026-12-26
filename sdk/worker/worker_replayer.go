@@ -145,6 +145,7 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 	sched.SetRecordedSignals(r.RecordedSignalsFromHistory(recordedEvents))
 	sched.SetRecordedMarkers(r.RecordedMarkersFromHistory(recordedEvents))
 	sched.SetRecordedChildren(r.RecordedChildrenFromHistory(recordedEvents))
+	sched.SetRecordedExternals(r.RecordedExternalsFromHistory(recordedEvents))
 	var result any
 	var runErr error
 	returned := false
@@ -424,6 +425,43 @@ func (r *WorkflowReplayer) RecordedChildrenFromHistory(events []client.HistoryEv
 					out[index].Terminated = true
 				}
 			}
+		}
+	}
+	return out
+}
+
+// RecordedExternalsFromHistory folds external initiated
+// events into the recorded-external feeding list (section
+// 7.3): initiations in order; outcomes ride the sender's
+// later events and are not consumed positionally. Shared by
+// live task execution and replay.
+func (r *WorkflowReplayer) RecordedExternalsFromHistory(events []client.HistoryEvent) []workflow.RecordedExternal {
+	out := []workflow.RecordedExternal{}
+	for _, event := range events {
+		switch event.Type {
+		case "ExternalSignalInitiated":
+			var attrs struct {
+				WorkflowID string `json:"workflow_id"`
+				SignalName string `json:"signal_name"`
+			}
+			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+				continue
+			}
+			out = append(out, workflow.RecordedExternal{
+				WorkflowID: attrs.WorkflowID, SignalName: attrs.SignalName,
+				InitiatedEventID: event.EventID, Signal: true,
+			})
+		case "ExternalCancelInitiated":
+			var attrs struct {
+				WorkflowID string `json:"workflow_id"`
+			}
+			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+				continue
+			}
+			out = append(out, workflow.RecordedExternal{
+				WorkflowID:       attrs.WorkflowID,
+				InitiatedEventID: event.EventID, Signal: false,
+			})
 		}
 	}
 	return out

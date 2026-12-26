@@ -33,6 +33,10 @@ type Applier interface {
 	// DeliverParentNotification applies one parent-
 	// notification outbox row.
 	DeliverParentNotification(ctx context.Context, txn *execution.Transaction, row *execution.OutboxRow) error
+	// DeliverExternalSignal applies one external-signal row.
+	DeliverExternalSignal(ctx context.Context, txn *execution.Transaction, row *execution.OutboxRow) error
+	// DeliverExternalCancel applies one external-cancel row.
+	DeliverExternalCancel(ctx context.Context, txn *execution.Transaction, row *execution.OutboxRow) error
 }
 
 // Service is the delivery slice (section 17.1): it owns the
