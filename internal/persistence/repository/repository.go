@@ -56,6 +56,6 @@ type Bundle struct {
 func New(p *pool.Pool) *Bundle {
 	return &Bundle{
 		pool:    p,
-		queries: query.New(p.PGX()),
+		queries: query.New(p.Pool()),
 	}
 }

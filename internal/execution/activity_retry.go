@@ -9,6 +9,23 @@ import (
 	"time"
 )
 
+// ActivityTimeoutFailure builds the recorded TimeoutError
+// failure payload for one timeout kind (Appendix B).
+func ActivityTimeoutFailure(kind string) []byte {
+	message := "activity timeout"
+	switch kind {
+	case TimeoutKindScheduleToStart:
+		message = "schedule-to-start timeout"
+	case TimeoutKindStartToClose:
+		message = "start-to-close timeout"
+	case TimeoutKindScheduleToClose:
+		message = "schedule-to-close timeout"
+	case TimeoutKindHeartbeat:
+		message = "heartbeat timeout"
+	}
+	return fmt.Appendf(nil, `{"type":"TimeoutError","kind":%q,"message":%q}`, kind, message)
+}
+
 // ResolveActivityFailure applies the retry policy to one
 // failed attempt inside the caller's transaction (section 7.4,
 // A01): non-retryable types and exhausted attempts append the

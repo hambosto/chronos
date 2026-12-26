@@ -25,9 +25,10 @@ var ErrMigrationFailed = errors.New("persistence: migration failed")
 // (section 18a.6). Migration execution is a separate concern
 // (pool_migrate.go); pool wiring here stays pure pgxpool.
 type Pool struct {
-	pgx    *pgxpool.Pool
+	pool   *pgxpool.Pool
 	wakeup *Wakeup
 	dsn    string
+	size   int32
 }
 
 // Options carries the pool construction inputs (section 18.1: exported
@@ -78,7 +79,8 @@ func Open(ctx context.Context, opts Options) (*Pool, error) {
 		wakeup = nil
 	}
 	return &Pool{
-		pgx:    pool,
+		size:   opts.MaxConns,
+		pool:   pool,
 		dsn:    opts.DSN,
 		wakeup: wakeup,
 	}, nil
@@ -91,11 +93,17 @@ func (p *Pool) Wakeup() *Wakeup {
 	return p.wakeup
 }
 
-// PGX returns the underlying pgxpool for generated queries and the
+// Pool returns the underlying pgxpool for generated queries and the
 // repository bundle. Callers must not open transactions on it directly
 // (Bundle.Transact is the only transaction site, section 18a.6).
-func (p *Pool) PGX() *pgxpool.Pool {
-	return p.pgx
+func (p *Pool) Pool() *pgxpool.Pool {
+	return p.pool
+}
+
+// Size returns the configured pool ceiling (section 18 pool
+// budget: background claim loops size against it).
+func (p *Pool) Size() int32 {
+	return p.size
 }
 
 // Close releases the pool. It returns nil today (pgxpool.Close has no
@@ -105,13 +113,13 @@ func (p *Pool) Close() error {
 	if p.wakeup != nil {
 		p.wakeup.Close()
 	}
-	p.pgx.Close()
+	p.pool.Close()
 	return nil
 }
 
 // Ping verifies the pool answers queries.
 func (p *Pool) Ping(ctx context.Context) error {
-	if err := p.pgx.Ping(ctx); err != nil {
+	if err := p.pool.Ping(ctx); err != nil {
 		return fmt.Errorf("%w: %w", ErrPingFailed, err)
 	}
 	return nil

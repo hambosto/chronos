@@ -3,7 +3,17 @@ SELECT id, namespace_id, workflow_id, run_id, kind, fire_at, event_id, attempt, 
 FROM timer_tasks
 WHERE (kind LIKE 'activity_%' OR kind = 'user_timer'
        OR kind = 'execution_timeout' OR kind = 'run_timeout')
-  AND fire_at <= sqlc.arg(now)
+  AND timer_tasks.fire_at <= sqlc.arg(now)
+  -- When run and execution timeouts are both due (run defaults
+  -- to execution), execution wins deterministically: parallel
+  -- claimers must not race the timeout_type outcome (§7.2).
+  AND NOT (timer_tasks.kind = 'run_timeout' AND EXISTS (
+        SELECT 1 FROM timer_tasks e
+        WHERE e.namespace_id = timer_tasks.namespace_id
+          AND e.workflow_id = timer_tasks.workflow_id
+          AND e.run_id = timer_tasks.run_id
+          AND e.kind = 'execution_timeout'
+          AND e.fire_at <= sqlc.arg(now)))
 ORDER BY fire_at, id
 FOR UPDATE SKIP LOCKED
 LIMIT 1;

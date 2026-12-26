@@ -166,6 +166,58 @@ func (s *Service) Terminate(ctx context.Context, txn *Transaction, req *Terminat
 	return nil
 }
 
+// ApplyExecutionTimeout closes the chain on a fired
+// execution/run timeout row (Appendix B; DECISIONS section
+// 70(4)): ExecutionTimedOut with timeout_type recorded,
+// catalog/current closed as timed_out, pending tasks and
+// timers deleted — all in the processor's transaction. The
+// caller holds the execution lock, the row is still running,
+// and the timer row is already consumed.
+func (s *Service) ApplyExecutionTimeout(ctx context.Context, txn *Transaction, row *Execution, kind string) error {
+	timeoutType := TimeoutTypeExecution
+	if kind == TimerRunTimeout {
+		timeoutType = TimeoutTypeRun
+	}
+	// Workflow retry (§93(1)): a timeout retries like a
+	// failure when a policy is set and attempts remain; the
+	// successor mints here and new_run_id rides the event.
+	mutable, err := DecodeMutableState(row.MutableState)
+	if err != nil {
+		return err
+	}
+	policy := RetryPolicyForRow(row)
+	newRunID, decision, rerr := s.MaybeRetrySuccessor(ctx, txn, row, &mutable, policy, "TimeoutError", false, 0, txn.Clock.Now())
+	if rerr != nil {
+		return rerr
+	}
+	retryState := decision.RetryState
+	// A no-policy timeout close records `timeout` (the M4.2
+	// verified spelling): retry_policy_not_set is the
+	// failure-path state, timeout is the timeout-path one.
+	if retryState == "" || retryState == RetryStatePolicyNotSet {
+		retryState = RetryStateTimeout
+	}
+	var newRunPtr *string
+	if decision.Continue {
+		text := newRunID.String()
+		newRunPtr = &text
+	}
+	data, err := json.Marshal(map[string]any{
+		"timeout_type": timeoutType,
+		RetryStateKey:  retryState,
+		NewRunIDKey:    newRunPtr,
+	}, json.Deterministic(true))
+	if err != nil {
+		return fmt.Errorf("execution: execution timed out data: %w", err)
+	}
+	return s.Terminate(ctx, txn, &TerminateRequest{
+		Execution: *row,
+		Status:    StatusTimedOut,
+		EventType: EventExecutionTimedOut,
+		EventData: data,
+	})
+}
+
 // CloseExecution closes a run req one transaction (I7 immutability):
 // terminal event, execution/current/catalog closed together, pending
 // tasks and timers deleted.

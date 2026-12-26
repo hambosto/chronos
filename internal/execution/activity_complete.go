@@ -148,7 +148,6 @@ func (s *Service) AppendActivityTerminal(
 	retryState string,
 ) error {
 	now := txn.Clock.Now()
-	nextID := row.NextEventID
 	var events []Event
 	if act.HasRetryPolicy() && act.StartedEventID == 0 {
 		startedData, err := json.Marshal(map[string]any{
@@ -164,13 +163,13 @@ func (s *Service) AppendActivityTerminal(
 			NamespaceID: row.NamespaceID,
 			WorkflowID:  row.WorkflowID,
 			RunID:       row.RunID,
-			EventID:     nextID,
 			Type:        EventActivityStarted,
 			Timestamp:   now,
 			Data:        startedData,
 		})
-		act.StartedEventID = nextID
-		nextID++
+		// First delivered event: DeliverEvents stamps it at
+		// row.NextEventID.
+		act.StartedEventID = row.NextEventID
 	}
 	terminalData, err := act.TerminalData(terminalType, payload, failureType, retryState)
 	if err != nil {
@@ -180,12 +179,10 @@ func (s *Service) AppendActivityTerminal(
 		NamespaceID: row.NamespaceID,
 		WorkflowID:  row.WorkflowID,
 		RunID:       row.RunID,
-		EventID:     nextID,
 		Type:        terminalType,
 		Timestamp:   now,
 		Data:        terminalData,
 	})
-	nextID++
 	delete(mutable.Activities, key)
 	if err := txn.ActivityTasks.DeleteActivityQueueTaskByScheduled(ctx, Key{
 		NamespaceID: row.NamespaceID,
@@ -201,97 +198,5 @@ func (s *Service) AppendActivityTerminal(
 	}, act.ScheduledEventID); err != nil {
 		return fmt.Errorf("execution: delete activity timers: %w", err)
 	}
-	previousVersion := row.DBVersion
-	row.DBVersion++
-	if mutable.WorkflowTask != nil {
-		for i := range events {
-			mutable.BufferedEvents = append(mutable.BufferedEvents, BufferedEvent{
-				Type: events[i].Type,
-				Data: events[i].Data,
-			})
-		}
-		mutable.WorkflowTask.DBVersion = row.DBVersion
-		encoded, err := mutable.Encode()
-		if err != nil {
-			return err
-		}
-		row.MutableState = encoded
-		if err := txn.Rows.UpdateExecution(ctx, &Write{
-			Row:               row,
-			ExpectedDBVersion: previousVersion,
-		}); err != nil {
-			return fmt.Errorf("append activity terminal: %w", err)
-		}
-		return nil
-	}
-	if err := txn.History.AppendEvents(ctx, events); err != nil {
-		return fmt.Errorf("append activity terminal: %w", err)
-	}
-	for i := range events {
-		mutable.AppendEventRef(events[i].EventID, events[i].Type)
-		row.HistoryLength++
-		row.HistoryBytes += int64(len(events[i].Data))
-	}
-	workflowScheduledID := nextID
-	if err := txn.History.AppendEvents(ctx, []Event{{
-		NamespaceID: row.NamespaceID,
-		WorkflowID:  row.WorkflowID,
-		RunID:       row.RunID,
-		EventID:     workflowScheduledID,
-		Type:        EventWorkflowTaskScheduled,
-		Timestamp:   now,
-		Data:        []byte("{}"),
-	}}); err != nil {
-		return fmt.Errorf("append activity terminal: %w", err)
-	}
-	mutable.AppendEventRef(workflowScheduledID, EventWorkflowTaskScheduled)
-	row.HistoryLength++
-	row.HistoryBytes += 2
-	nextID++
-	if err := txn.WorkflowTasks.InsertQueueTask(ctx, &QueueTask{
-		NamespaceID:      row.NamespaceID,
-		Queue:            row.TaskQueue,
-		Kind:             KindWorkflow,
-		WorkflowID:       row.WorkflowID,
-		RunID:            row.RunID,
-		ScheduledEventID: workflowScheduledID,
-		Attempt:          1,
-		Priority:         DefaultTaskPriority,
-		FairnessWeight:   1,
-		Vtime:            0,
-		VisibleAt:        now,
-	}); err != nil {
-		return fmt.Errorf("append activity terminal: %w", err)
-	}
-	if err := txn.Observer.RecordQueueEvent(ctx, &QueueEvent{
-		NamespaceID: row.NamespaceID,
-		Queue:       row.TaskQueue,
-		Kind:        KindWorkflow,
-		Event:       QueueEventAdd,
-		At:          now,
-	}); err != nil {
-		return fmt.Errorf("append activity terminal: %w", err)
-	}
-	encoded, err := mutable.Encode()
-	if err != nil {
-		return err
-	}
-	row.NextEventID = nextID
-	row.MutableState = encoded
-	if err := txn.Rows.UpdateExecution(ctx, &Write{
-		Row:               row,
-		ExpectedDBVersion: previousVersion,
-	}); err != nil {
-		return fmt.Errorf("append activity terminal: %w", err)
-	}
-	if err := s.SyncCatalog(ctx, txn.Catalog, CatalogKey{
-		NamespaceID: row.NamespaceID,
-		RunID:       row.RunID,
-	}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
-		return err
-	}
-	if err := txn.History.NotifyTasks(ctx, row.TaskQueue); err != nil {
-		return fmt.Errorf("execution: notify tasks: %w", err)
-	}
-	return nil
+	return s.DeliverEvents(ctx, txn, row, mutable, events)
 }

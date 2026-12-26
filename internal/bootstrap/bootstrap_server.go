@@ -85,7 +85,7 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 	if s.server.HasRole("background") {
 		group.Go(func() error {
-			if err := s.engine.RunTimerProcessor(groupCtx); err != nil && !errors.Is(err, context.Canceled) {
+			if err := s.engine.RunTimerProcessor(groupCtx, s.pool.Size()); err != nil && !errors.Is(err, context.Canceled) {
 				return fmt.Errorf("bootstrap: timer processor: %w", err)
 			}
 			return nil
