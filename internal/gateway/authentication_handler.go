@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"fmt"
+	"uuid"
 
 	"connectrpc.com/connect/v2"
 
@@ -13,6 +14,7 @@ import (
 // handlers resolve through (section 18.2).
 type NamespaceResolver interface {
 	DescribeNamespace(ctx context.Context, name string) (administration.Namespace, error)
+	DescribeNamespaceByID(ctx context.Context, id uuid.UUID) (administration.Namespace, error)
 }
 
 // RequireKey extracts and authorizes the verified identity for

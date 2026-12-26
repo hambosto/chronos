@@ -66,27 +66,37 @@ func (s *Server) Run(ctx context.Context) error {
 			s.logger.Error("close pool", zap.Error(err))
 		}
 	}()
-	s.logger.Info("chronos server listening", zap.String("addr", s.server.Addr))
+	// Service roles (§4): gateway governs the HTTP listener,
+	// background governs timer/outbox loops, engine+dispatcher
+	// are always wired (poll claims need them); a role subset
+	// starts only its loops and still serves every RPC.
+	if s.server.HasRole("gateway") {
+		s.logger.Info("chronos server listening", zap.String("addr", s.server.Addr))
+	}
 	group, groupCtx := errgroup.WithContext(ctx)
-	group.Go(func() error {
-		err := s.http.ListenAndServe()
-		if errors.Is(err, http.ErrServerClosed) {
+	if s.server.HasRole("gateway") {
+		group.Go(func() error {
+			err := s.http.ListenAndServe()
+			if errors.Is(err, http.ErrServerClosed) {
+				return nil
+			}
+			return err
+		})
+	}
+	if s.server.HasRole("background") {
+		group.Go(func() error {
+			if err := s.engine.RunTimerProcessor(groupCtx); err != nil && !errors.Is(err, context.Canceled) {
+				return fmt.Errorf("bootstrap: timer processor: %w", err)
+			}
 			return nil
-		}
-		return err
-	})
-	group.Go(func() error {
-		if err := s.engine.RunTimerProcessor(groupCtx); err != nil && !errors.Is(err, context.Canceled) {
-			return fmt.Errorf("bootstrap: timer processor: %w", err)
-		}
-		return nil
-	})
-	group.Go(func() error {
-		if err := s.delivery.RunOutboxProcessor(groupCtx); err != nil && !errors.Is(err, context.Canceled) {
-			return fmt.Errorf("bootstrap: outbox processor: %w", err)
-		}
-		return nil
-	})
+		})
+		group.Go(func() error {
+			if err := s.delivery.RunOutboxProcessor(groupCtx); err != nil && !errors.Is(err, context.Canceled) {
+				return fmt.Errorf("bootstrap: outbox processor: %w", err)
+			}
+			return nil
+		})
+	}
 	<-groupCtx.Done()
 	shutdownErr := s.http.Shutdown(ctx, s.server.ShutdownGrace)
 	if shutdownErr != nil {

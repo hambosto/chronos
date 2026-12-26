@@ -52,20 +52,31 @@ func LoggingInterceptor(logger *zap.Logger) connect.ServerInterceptor {
 	}
 }
 
-// AuthenticationInterceptorWithVerifier verifies the Bearer credential through
-// the consumer-declared Verifier port before the handler runs.
-// The verified identity is attached to the request context for
-// downstream authorization (section 17.2 inward dependencies).
-func AuthenticationInterceptorWithVerifier(verifier Verifier) connect.ServerInterceptor {
+// AuthenticationInterceptorWithVerifierAndHeader verifies the
+// Bearer credential through the consumer-declared Verifier port
+// before the handler runs, reading the configured credential
+// header name (§7.22 authentication.header_name; default
+// Authorization). The verified identity is attached to the
+// request context for downstream authorization (§17.2).
+func AuthenticationInterceptorWithVerifierAndHeader(verifier Verifier, headerName string) connect.ServerInterceptor {
+	if headerName == "" {
+		headerName = "Authorization"
+	}
 	return func(next connect.ServerFunc) connect.ServerFunc {
 		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
-			info, ok := connect.CallInfoForServerContext(ctx)
-			if !ok {
+			// Health procedures are exempt (liveness probes carry
+			// no credential); every other RPC fails closed when
+			// call info is absent (never passes through).
+			if spec.Procedure == "/grpc.health.v1.Health/Check" || spec.Procedure == "/chronos.HealthService/Check" {
 				return next(ctx, spec, stream)
 			}
-			header := info.RequestHeader().Get("Authorization")
+			info, ok := connect.CallInfoForServerContext(ctx)
+			if !ok {
+				return connect.NewError(connect.CodeUnauthenticated, "missing call information")
+			}
+			header := info.RequestHeader().Get(headerName)
 			if header == "" {
-				return connect.NewError(connect.CodeUnauthenticated, "missing Authorization header")
+				return connect.NewError(connect.CodeUnauthenticated, "missing credential header")
 			}
 			verified, err := verifier.Verify(ctx, header)
 			if err != nil {

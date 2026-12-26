@@ -16,12 +16,12 @@ import (
 	"github.com/hambosto/chronos/sdk/workflow"
 )
 
-// TestConformance_T05_sdk_core proves the Go SDK module core
+// TestConformance_M24_sdk_core proves the Go SDK module core
 // (M2.4): client.New lazy construction, ExecuteWorkflow start,
 // worker poll + fresh execution, CompleteWorkflow result via
 // the handle, and typed error translation. Full deterministic
 // replay/commands land M2.5/M2.6.
-func TestConformance_T05_sdk_core(t *testing.T) {
+func TestConformance_M24_sdk_core(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +65,7 @@ func TestConformance_T05_sdk_core(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	cl, err := sdkclient.New(&sdkclient.Options{
+	cl, err := sdkclient.New(sdkclient.Options{
 		Host:      addr,
 		Namespace: nsName,
 		APIKey:    plaintext,

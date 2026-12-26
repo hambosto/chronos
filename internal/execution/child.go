@@ -1,9 +1,11 @@
 package execution
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"time"
 )
 
 // Child state kinds in mutable state (section 7.7): one open
@@ -106,10 +108,24 @@ func (c *Command) ChildCancelAttributes() (ChildCancelAttributes, error) {
 	return attrs, nil
 }
 
+// MaterializeRetryPolicy applies the documented Appendix B
+// defaults to a present policy (1s initial, coeff 2.0, max
+// 100x initial); zero fields mean unset at the wire boundary.
+func MaterializeRetryPolicy(policy *RetryPolicyState) *RetryPolicyState {
+	if policy == nil {
+		return nil
+	}
+	policy.InitialIntervalNs = cmp.Or(policy.InitialIntervalNs, int64(time.Second))
+	policy.BackoffCoefficient = cmp.Or(policy.BackoffCoefficient, DefaultBackoffCoefficient)
+	policy.MaximumIntervalNs = cmp.Or(policy.MaximumIntervalNs, MaxIntervalMultiple*policy.InitialIntervalNs)
+	return policy
+}
+
 // Normalize applies the section 7.7 defaults in place:
 // parent-close terminate, reuse allow_duplicate, priority 3,
 // task timeout 10s (zero means unset at the wire boundary).
 func (a *ChildAttributes) Normalize() {
+	a.RetryPolicy = MaterializeRetryPolicy(a.RetryPolicy)
 	if a.ParentClosePolicy == "" {
 		a.ParentClosePolicy = ParentCloseTerminate
 	}

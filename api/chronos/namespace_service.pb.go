@@ -904,6 +904,7 @@ func (*FailoverNamespaceResponse) Descriptor() ([]byte, []int) {
 type SoftDeleteNamespaceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -941,6 +942,13 @@ func (*SoftDeleteNamespaceRequest) Descriptor() ([]byte, []int) {
 func (x *SoftDeleteNamespaceRequest) GetName() string {
 	if x != nil {
 		return x.Name
+	}
+	return ""
+}
+
+func (x *SoftDeleteNamespaceRequest) GetId() string {
+	if x != nil {
+		return x.Id
 	}
 	return ""
 }
@@ -984,6 +992,7 @@ func (*SoftDeleteNamespaceResponse) Descriptor() ([]byte, []int) {
 type RestoreNamespaceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1021,6 +1030,13 @@ func (*RestoreNamespaceRequest) Descriptor() ([]byte, []int) {
 func (x *RestoreNamespaceRequest) GetName() string {
 	if x != nil {
 		return x.Name
+	}
+	return ""
+}
+
+func (x *RestoreNamespaceRequest) GetId() string {
+	if x != nil {
+		return x.Id
 	}
 	return ""
 }
@@ -1064,6 +1080,7 @@ func (*RestoreNamespaceResponse) Descriptor() ([]byte, []int) {
 type DescribeNamespaceRestoreRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1101,6 +1118,13 @@ func (*DescribeNamespaceRestoreRequest) Descriptor() ([]byte, []int) {
 func (x *DescribeNamespaceRestoreRequest) GetName() string {
 	if x != nil {
 		return x.Name
+	}
+	return ""
+}
+
+func (x *DescribeNamespaceRestoreRequest) GetId() string {
+	if x != nil {
+		return x.Id
 	}
 	return ""
 }
@@ -1219,15 +1243,18 @@ const file_chronos_namespace_service_proto_rawDesc = "" +
 	"\x18FailoverNamespaceRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12%\n" +
 	"\x0etarget_cluster\x18\x02 \x01(\tR\rtargetCluster\"\x1b\n" +
-	"\x19FailoverNamespaceResponse\"0\n" +
+	"\x19FailoverNamespaceResponse\"@\n" +
 	"\x1aSoftDeleteNamespaceRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"\x1d\n" +
-	"\x1bSoftDeleteNamespaceResponse\"-\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"\x1d\n" +
+	"\x1bSoftDeleteNamespaceResponse\"=\n" +
 	"\x17RestoreNamespaceRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"\x1a\n" +
-	"\x18RestoreNamespaceResponse\"5\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"\x1a\n" +
+	"\x18RestoreNamespaceResponse\"E\n" +
 	"\x1fDescribeNamespaceRestoreRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"\"\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"\"\n" +
 	" DescribeNamespaceRestoreResponse2\xb0\a\n" +
 	"\x10NamespaceService\x12Z\n" +
 	"\x11RegisterNamespace\x12!.chronos.RegisterNamespaceRequest\x1a\".chronos.RegisterNamespaceResponse\x12Z\n" +

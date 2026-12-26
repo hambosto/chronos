@@ -95,12 +95,17 @@ func (e *CanceledError) Error() string { return "canceled: " + e.Details }
 
 // TimeoutError reports a workflow/activity timeout.
 type TimeoutError struct {
+	// Cause is the underlying timeout cause when present.
+	Cause error
 	// TimeoutType is the timeout kind (execution/run/activity...).
 	TimeoutType string
 }
 
 // Error returns the timeout summary.
 func (e *TimeoutError) Error() string { return "timeout: " + e.TimeoutType }
+
+// Unwrap returns the timeout cause.
+func (e *TimeoutError) Unwrap() error { return e.Cause }
 
 // ActivityError wraps an activity failure with its identity.
 type ActivityError struct {

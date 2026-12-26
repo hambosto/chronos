@@ -330,39 +330,21 @@ func (s *Service) CompleteQueryTask(ctx context.Context, req *CompleteQueryReque
 // RegisterQueryWaiter installs the one-shot waiter for a
 // query ID (duplicate IDs are invalid).
 func (s *Service) RegisterQueryWaiter(queryID string) (chan QueryOutcome, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.queryWaiters == nil {
-		s.queryWaiters = map[string]chan QueryOutcome{}
-	}
-	if _, exists := s.queryWaiters[queryID]; exists {
+	waiter, err := s.waiters.RegisterQuery(queryID)
+	if err != nil {
 		return nil, ErrInvalidQuery
 	}
-	waiter := make(chan QueryOutcome, 1)
-	s.queryWaiters[queryID] = waiter
 	return waiter, nil
 }
 
 // UnregisterQueryWaiter drops a query waiter.
 func (s *Service) UnregisterQueryWaiter(queryID string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.queryWaiters, queryID)
+	s.waiters.UnregisterQuery(queryID)
 }
 
 // WakeQuery delivers one outcome to the registered waiter.
 func (s *Service) WakeQuery(queryID string, outcome QueryOutcome) {
-	s.mu.Lock()
-	waiter, exists := s.queryWaiters[queryID]
-	delete(s.queryWaiters, queryID)
-	s.mu.Unlock()
-	if !exists {
-		return
-	}
-	select {
-	case waiter <- outcome:
-	default:
-	}
+	s.waiters.WakeQuery(queryID, outcome)
 }
 
 // PersistQueryBuffer CAS-writes mutable state after a query

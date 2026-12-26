@@ -18,6 +18,14 @@ const (
 // ErrNamespaceNotFound reports an unknown namespace name or id.
 var ErrNamespaceNotFound = errors.New("administration: namespace not found")
 
+// Namespace lifecycle states beyond registered/deleted
+// (section 7.13/7.30 CHECK values carried through updates).
+const (
+	StateDeprecated  = "deprecated"
+	StateHandover    = "handover"
+	StateSoftDeleted = "soft_deleted"
+)
+
 // ErrNamespaceExists reports a duplicate namespace name.
 var ErrNamespaceExists = errors.New("administration: namespace already exists")
 
@@ -40,16 +48,29 @@ const (
 	MinRetentionGlobalSeconds = 24 * 60 * 60
 )
 
+// DefaultListLimit / MaxListLimit bound one namespace list
+// page (§8 pagination cap 1,000).
+const (
+	DefaultListLimit = 100
+	MaxListLimit     = 1000
+)
+
 // Namespace is the administration view of a namespace row.
+//
+//nolint:govet // fieldalignment: identity-first field order is the documented view shape; 8 bytes is allocator padding, not a hot-path cost
 type Namespace struct {
-	Data             map[string]string
-	Name             string
-	State            string
-	Description      string
-	ActiveCluster    string
-	RetentionSeconds int64
-	ID               uuid.UUID
-	IsGlobal         bool
+	Data                          map[string]string
+	Archival                      []byte
+	CapabilityOverrides           []byte
+	RestoreRecord                 []byte
+	CustomIndexedAttributeAliases []byte
+	Name                          string
+	State                         string
+	Description                   string
+	ActiveCluster                 string
+	ID                            uuid.UUID
+	RetentionSeconds              int64
+	IsGlobal                      bool
 }
 
 // RegisterRequest carries one namespace registration. RetentionSeconds

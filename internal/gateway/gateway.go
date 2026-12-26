@@ -143,9 +143,12 @@ func (k VerifiedKey) RequireSystem(permission string) error {
 // mounted at /metrics with panic recovery; Rest (the stdlib mux)
 // serves any remaining non-RPC surface.
 type Options struct {
-	WorkflowHandler  WorkflowHandler
-	WorkerHandler    WorkerHandler
-	Verifier         Verifier
+	WorkflowHandler WorkflowHandler
+	WorkerHandler   WorkerHandler
+	Verifier        Verifier
+	// AuthHeaderName is the configured credential header
+	// (authentication.header_name, default Authorization).
+	AuthHeaderName   string
 	NamespaceHandler NamespaceHandler
 	AdminHandler     AdminHandler
 	Rest             http.Handler
@@ -181,7 +184,7 @@ func NewServer(opts *Options) (*Server, error) {
 	mux := http.NewServeMux()
 	interceptors := append([]connect.ServerInterceptor(nil), opts.Interceptors...)
 	if opts.Verifier != nil {
-		interceptors = append(interceptors, AuthenticationInterceptorWithVerifier(opts.Verifier))
+		interceptors = append(interceptors, AuthenticationInterceptorWithVerifierAndHeader(opts.Verifier, opts.AuthHeaderName))
 	}
 	connectServer := connect.NewServer(interceptors...)
 	chronosconnect.RegisterHealthServiceHandler(connectServer, HealthHandler{Ready: opts.Ready})

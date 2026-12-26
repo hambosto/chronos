@@ -3,6 +3,7 @@ package administration
 import (
 	"context"
 	"time"
+	"uuid"
 )
 
 // Persistence is the administration slice's one-method transaction
@@ -25,6 +26,8 @@ type Transaction interface {
 	InsertNamespace(ctx context.Context, in *InsertNamespace) error
 	// NamespaceByName returns one namespace by name.
 	NamespaceByName(ctx context.Context, name string) (Namespace, error)
+	// NamespaceByID returns one namespace by ID.
+	NamespaceByID(ctx context.Context, id uuid.UUID) (Namespace, error)
 	// ListNamespaces returns namespaces in name order.
 	ListNamespaces(ctx context.Context, in ListNamespacesQuery) ([]Namespace, error)
 	// UpdateNamespace updates one namespace row.
@@ -39,7 +42,8 @@ type InsertNamespace struct {
 
 // ListNamespacesQuery selects a namespace list page.
 type ListNamespacesQuery struct {
-	Prefix string
-	Offset int32
-	Limit  int32
+	Prefix    string
+	NameAfter string
+	Offset    int32
+	Limit     int32
 }

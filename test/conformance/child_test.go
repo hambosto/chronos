@@ -107,7 +107,10 @@ func TestConformance_W08_children(t *testing.T) {
 			// not the fan-out contract.
 			futures := make([]*workflow.ChildWorkflowFuture, 0, count)
 			for index := range count {
-				futures = append(futures, workflow.ExecuteChildWorkflow(wctx, "EchoChild", index))
+				childCtx := workflow.WithChildOptions(wctx, &workflow.ChildWorkflowOptions{
+					WorkflowID: fmt.Sprintf("fanout-child-%d", index),
+				})
+				futures = append(futures, workflow.ExecuteChildWorkflow(childCtx, "EchoChild", index))
 			}
 			results := make([]any, 0, count)
 			for _, future := range futures {
@@ -122,7 +125,8 @@ func TestConformance_W08_children(t *testing.T) {
 			return err
 		}
 		if err := w.RegisterWorkflow("FailParent", func(wctx workflow.Context, _ any) (any, error) {
-			future := workflow.ExecuteChildWorkflow(wctx, "FailChild")
+			ctx := workflow.WithChildOptions(wctx, &workflow.ChildWorkflowOptions{WorkflowID: "fail-child"})
+			future := workflow.ExecuteChildWorkflow(ctx, "FailChild")
 			_, err := future.Get(wctx)
 			return nil, err
 		}); err != nil {
@@ -141,7 +145,8 @@ func TestConformance_W08_children(t *testing.T) {
 		// the duplicate-delivery subtest can redeliver its
 		// child-start row against a still-running parent.
 		if err := w.RegisterWorkflow("DupParent", func(wctx workflow.Context, _ any) (any, error) {
-			future := workflow.ExecuteChildWorkflow(wctx, "EchoChild", 0)
+			ctx := workflow.WithChildOptions(wctx, &workflow.ChildWorkflowOptions{WorkflowID: "dup-child"})
+			future := workflow.ExecuteChildWorkflow(ctx, "EchoChild", 0)
 			if _, err := future.Get(wctx); err != nil {
 				return nil, err
 			}

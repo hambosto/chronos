@@ -42,7 +42,13 @@ func (h WorkflowHandler) DescribeWorkflow(ctx context.Context, req *chronos.Desc
 	if err != nil {
 		return nil, ExecutionError(err)
 	}
-	return &chronos.DescribeWorkflowResponse{Status: desc.Status}, nil
+	return &chronos.DescribeWorkflowResponse{
+		Status:              desc.Status,
+		RunId:               desc.RunID.String(),
+		WorkflowId:          desc.WorkflowID,
+		WorkflowType:        desc.WorkflowType,
+		FirstExecutionRunId: desc.FirstExecutionRunID.String(),
+	}, nil
 }
 
 // GetHistory returns dense history events (I1).

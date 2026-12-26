@@ -62,7 +62,7 @@ func TestConformance_M22_complete(t *testing.T) {
 		NamespaceID: nsID,
 		WorkflowID:  "wf-a",
 		RunID:       runA,
-		EventType:   "Signaled",
+		EventType:   "ExecutionSignaled",
 		Data:        []byte(`{"name":"first"}`),
 	}); err != nil {
 		t.Fatalf("buffer first: %v", err)
@@ -71,7 +71,7 @@ func TestConformance_M22_complete(t *testing.T) {
 		NamespaceID: nsID,
 		WorkflowID:  "wf-a",
 		RunID:       runA,
-		EventType:   "Signaled",
+		EventType:   "ExecutionSignaled",
 		Data:        []byte(`{"name":"second"}`),
 	}); err != nil {
 		t.Fatalf("buffer second: %v", err)
@@ -111,8 +111,8 @@ func TestConformance_M22_complete(t *testing.T) {
 		"WorkflowTaskScheduled",
 		"WorkflowTaskStarted",
 		"WorkflowTaskFailed",
-		"Signaled",
-		"Signaled",
+		"ExecutionSignaled",
+		"ExecutionSignaled",
 		"WorkflowTaskScheduled",
 	}
 	if len(gotA1) != len(wantA1) {
@@ -174,12 +174,12 @@ func TestConformance_M22_complete(t *testing.T) {
 		"WorkflowTaskScheduled",
 		"WorkflowTaskStarted",
 		"WorkflowTaskFailed",
-		"Signaled",
-		"Signaled",
+		"ExecutionSignaled",
+		"ExecutionSignaled",
 		"WorkflowTaskScheduled",
 		"WorkflowTaskStarted",
 		"WorkflowTaskCompleted",
-		"WorkflowExecutionCompleted",
+		"ExecutionCompleted",
 	}
 	eventsA, err := engine.GetHistory(ctx, execution.HistoryRequest{
 		NamespaceID: nsID,
@@ -328,7 +328,7 @@ func TestConformance_M22_complete(t *testing.T) {
 		"WorkflowTaskScheduled",
 		"WorkflowTaskStarted",
 		"WorkflowTaskCompleted",
-		"Signaled",
+		"ExecutionSignaled",
 		"WorkflowTaskScheduled",
 		"WorkflowTaskStarted",
 		"WorkflowTaskFailed",
@@ -469,7 +469,7 @@ func TestConformance_M22_complete(t *testing.T) {
 		NamespaceID: nsID,
 		WorkflowID:  "wf-c",
 		RunID:       runC,
-		EventType:   "Signaled",
+		EventType:   "ExecutionSignaled",
 		Data:        []byte(`{}`),
 	}); !errors.Is(err, execution.ErrNoWorkflowTask) {
 		t.Errorf("buffer without task err = %v, want ErrNoWorkflowTask", err)

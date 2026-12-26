@@ -62,7 +62,7 @@ func TestConformance_A05_cancel(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	cl, err := sdkclient.New(&sdkclient.Options{
+	cl, err := sdkclient.New(sdkclient.Options{
 		Host:      addr,
 		Namespace: h.Namespace(),
 		APIKey:    h.Plaintext(),

@@ -29,8 +29,6 @@ linters:
     - interfacebloat   # interfaces split at >10 methods
     - unconvert        # redundant conversions removed
     - err113           # dynamic errors become sentinels
-    - modernize        # Go-version idioms (go fix gate is primary)
-    - importas         # no unapproved aliases (unnecessary aliases removed)
     - tagliatelle      # struct tag naming (json/yaml snake_case)
   settings:
     govet:
@@ -63,8 +61,6 @@ linters:
         rules:
           json: snake
           yaml: snake
-    importas:
-      no-extra-aliases: true # no import aliases anywhere; name clashes are solved by file splits, not aliases
     wrapcheck:
       # extra-ignore-sigs extends the built-in defaults (fmt.Errorf, errors.New, ...)
       # instead of replacing them (wrapcheck README best practice).
@@ -90,18 +86,11 @@ linters:
         - 'github\.com/hambosto/chronos/internal/settings\.Verdict#Cause'
         - 'github\.com/hambosto/chronos/internal/settings\.Verdict#Warn'
   exclusions:
-    generated: lax # generated files (sqlc, protoc) excluded even if header wording drifts
-    paths:
-      - '.*\.pb\.go$' # protobuf output (api module)
-      - 'internal/persistence/query/.*\.go$' # sqlc output
+    generated: strict # generated files (sqlc, protoc) excluded by header
 formatters:
   enable:
     - gofumpt
     - goimports
-    - gci # import grouping: stdlib | third-party | own module
-  settings:
-    gci:
-      sections: [standard, default, "prefix(github.com/hambosto/chronos)"]
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0

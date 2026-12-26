@@ -10,6 +10,11 @@ import (
 	"uuid"
 )
 
+// ErrExternalNotChild reports a child_workflow_only delivery
+// to a target that is not a child of the sender (section 7.7;
+// maps to ExternalWorkflowExecutionNotFound at the fold).
+var ErrExternalNotChild = errors.New("execution: external target is not a child of the sender")
+
 // ApplySignalExternal appends ExternalSignalInitiated and the
 // external-signal outbox row (section 7.7): control copies
 // verbatim into both (DECISIONS §92(6)); the initiated event
@@ -174,8 +179,3 @@ func (s *Service) ResolveExternalTarget(ctx context.Context, txn *Transaction, n
 	}
 	return row, nil
 }
-
-// ErrExternalNotChild reports a child_workflow_only delivery
-// to a target that is not a child of the sender (section 7.7;
-// maps to ExternalWorkflowExecutionNotFound at the fold).
-var ErrExternalNotChild = errors.New("execution: external target is not a child of the sender")

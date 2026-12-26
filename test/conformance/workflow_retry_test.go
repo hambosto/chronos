@@ -137,7 +137,7 @@ func TestConformance_W13_workflow_retry(t *testing.T) {
 			seen++
 			var next *string
 			for _, event := range history {
-				if event.Type != execution.EventWorkflowExecutionFailed {
+				if event.Type != execution.EventExecutionFailed {
 					continue
 				}
 				var attrs struct {
@@ -198,7 +198,7 @@ func TestConformance_W13_workflow_retry(t *testing.T) {
 		}
 		found := false
 		for _, event := range history {
-			if event.Type != execution.EventWorkflowExecutionFailed {
+			if event.Type != execution.EventExecutionFailed {
 				continue
 			}
 			found = true

@@ -43,7 +43,11 @@ const (
 const PollInterval = 100 * time.Millisecond
 
 // New constructs a Client over opts. It performs no network I/O.
-func New(opts *Options) (*Client, error) {
+// Options ride by value (§9.3): caller mutation after New
+// cannot race the client.
+//
+//nolint:gocritic // hugeParam: by-value is the §9.3 contract (pointer form was reverted deliberately)
+func New(opts Options) (*Client, error) {
 	if err := opts.Validate(); err != nil {
 		return nil, fmt.Errorf("client options: %w", err)
 	}
@@ -66,13 +70,14 @@ func New(opts *Options) (*Client, error) {
 	// (section 9: no I/O at New); constructing the Wire value
 	// here is allocation only.
 	return &Client{
-		opts:   *opts,
+		opts:   opts,
 		logger: logger,
 		wire: wire.New(wire.Options{
 			Host:     opts.Host,
 			APIKey:   opts.APIKey,
 			Identity: opts.Identity,
 			Headers:  opts.Headers,
+			UseTLS:   opts.UseTLS,
 		}),
 	}, nil
 }
@@ -213,9 +218,10 @@ func RetryPolicyWire(policy *RetryPolicy) *wire.RetryPolicy {
 
 // WorkflowHandle identifies one started execution.
 type WorkflowHandle struct {
-	client *Client
-	id     string
-	runID  string
+	client              *Client
+	firstExecutionRunID string
+	id                  string
+	runID               string
 }
 
 // ID returns the workflow ID.
@@ -223,6 +229,10 @@ func (h *WorkflowHandle) ID() string { return h.id }
 
 // RunID returns the run ID (empty until the start completes).
 func (h *WorkflowHandle) RunID() string { return h.runID }
+
+// FirstExecutionRunID returns the chain head run ID when known
+// (populated from describe; empty for fresh handles).
+func (h *WorkflowHandle) FirstExecutionRunID() string { return h.firstExecutionRunID }
 
 // Get completes when the workflow closes and decodes its result
 // into out (M2.4 core: result rides the terminal event's data;
@@ -247,7 +257,7 @@ func (h *WorkflowHandle) Get(ctx context.Context, out any) error {
 				return err
 			}
 			for _, event := range history {
-				if event.Type != "WorkflowExecutionCompleted" {
+				if event.Type != "ExecutionCompleted" {
 					continue
 				}
 				// The completion event stores {"result": <payload>};
@@ -277,7 +287,9 @@ func (h *WorkflowHandle) Get(ctx context.Context, out any) error {
 				Type:    "WorkflowFailed",
 				Message: "workflow execution failed",
 			}
-		case StatusCanceled, "terminated", "timed_out":
+		case "timed_out":
+			return &TimeoutError{TimeoutType: desc.Status}
+		case StatusCanceled, "terminated":
 			return &CanceledError{Details: desc.Status}
 		}
 		select {
@@ -340,8 +352,8 @@ func (c *Client) ExecuteWorkflow(ctx context.Context, opts *WorkflowOptions) (*W
 	}, nil
 }
 
-// Workflow returns a handle for an existing execution by ID (no
-// network I/O; the run ID resolves on first use).
+// Workflow returns a handle for an existing execution by ID
+// (no network I/O; the run ID resolves on first use).
 func (c *Client) Workflow(_ context.Context, workflowID string) *WorkflowHandle {
 	return &WorkflowHandle{
 		client: c,
@@ -359,14 +371,16 @@ func (c *Client) DescribeWorkflow(ctx context.Context, workflowID string) (Workf
 	// Run ID is unknown here; describe by workflow ID resolves
 	// the current run server-side via the empty run_id handling
 	// in the gateway (M2.4: current-run lookup).
-	status, err := c.wire.DescribeWorkflow(callCtx, c.opts.Namespace, workflowID)
+	result, err := c.wire.DescribeWorkflowFull(callCtx, c.opts.Namespace, workflowID)
 	if err != nil {
 		return WorkflowExecutionDescription{}, c.TranslateError(err)
 	}
 	return WorkflowExecutionDescription{
-		ID:          workflowID,
-		Status:      status,
-		RawResponse: []byte(status),
+		ID:                  result.WorkflowID,
+		RunID:               result.RunID,
+		FirstExecutionRunID: result.FirstExecutionRunID,
+		Status:              result.Status,
+		RawResponse:         result.Raw,
 	}, nil
 }
 

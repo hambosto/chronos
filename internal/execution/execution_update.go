@@ -17,6 +17,18 @@ import (
 // name or update ID; section 7.6).
 var ErrInvalidUpdate = errors.New("execution: invalid update request")
 
+// UpdateLimitExceededReason is the wire reject reason for the
+// recorded/in-flight update caps (§7.9).
+const UpdateLimitExceededReason = "execution: update limit exceeded"
+
+// ErrRecordedUpdateLimit reports the 2,000 recorded-update cap
+// (Appendix A; §7.9 wire code FailedPrecondition).
+var ErrRecordedUpdateLimit = errors.New("execution: recorded update limit exceeded")
+
+// ErrSignalLimit reports the 10,000-signals cap (Appendix A;
+// §7.9 wire code InvalidArgument).
+var ErrSignalLimit = errors.New("execution: signal limit exceeded")
+
 // ErrBusyWorkflowUpdate reports an update arriving before
 // acceptance while the workflow continues as new (§7.6,
 // retryable) — reachable once rollover lands (M6.4).
@@ -199,10 +211,23 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 				*alreadyAccepted = UpdateResponse{
 					UpdateID:     req.UpdateID,
 					Stage:        UpdateStageRejected,
-					RejectReason: "execution: update limit exceeded",
+					RejectReason: UpdateLimitExceededReason,
 				}
 			}
-			return fmt.Errorf("execution: recorded update limit exceeded: %w", ErrInvalidUpdate)
+			return fmt.Errorf("execution: recorded update limit exceeded: %w", ErrRecordedUpdateLimit)
+		}
+		// In-flight cap (Appendix A: 10 pending+accepted): the
+		// NEW update is rejected the same way.
+		inFlight := int64(len(mutable.PendingUpdates) + len(mutable.AcceptedUpdates))
+		if verdict := limits.CheckInFlightUpdates(inFlight); verdict.Level == settings.LevelError {
+			if req.WaitStage == UpdateStageAccepted {
+				*alreadyAccepted = UpdateResponse{
+					UpdateID:     req.UpdateID,
+					Stage:        UpdateStageRejected,
+					RejectReason: UpdateLimitExceededReason,
+				}
+			}
+			return fmt.Errorf("execution: %s: %w", verdict.Cause, ErrRecordedUpdateLimit)
 		}
 		if row.State != StateRunning {
 			if row.Status == StatusCompleted {
@@ -280,6 +305,30 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 		return *alreadyAccepted, nil
 	}
 	for {
+		// Drain buffered outcomes before parking: a wake that
+		// raced registration landed in the buffer (and deleted
+		// its waiter), so parking without this check deadlocks.
+		if buffered := s.TakeBufferedOutcomes(req.UpdateID); len(buffered) > 0 {
+			last := buffered[len(buffered)-1]
+			if last.Stage != UpdateStageAccepted || req.WaitStage == UpdateStageAccepted {
+				return UpdateResponse{
+					UpdateID:     req.UpdateID,
+					Stage:        last.Stage,
+					OutcomeData:  last.OutcomeData,
+					FailureData:  last.FailureData,
+					RejectReason: last.RejectReason,
+				}, nil
+			}
+			// Accepted only, waiting for completed: re-register
+			// (the wake above consumed the old registration).
+			s.UnregisterUpdateWaiter(req.UpdateID)
+			fresh, regErr := s.RegisterUpdateWaiter(req.UpdateID)
+			if regErr != nil {
+				return UpdateResponse{UpdateID: req.UpdateID, Stage: last.Stage}, nil
+			}
+			waiter = fresh
+			continue
+		}
 		select {
 		case outcome := <-waiter:
 			resp := UpdateResponse{
@@ -291,22 +340,8 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 			}
 			if outcome.Stage == UpdateStageAccepted && req.WaitStage == UpdateStageCompleted {
 				// Accepted observed; keep waiting for the
-				// terminal outcome (buffered outcomes cover
-				// wakes racing this re-registration).
-				if buffered := s.TakeBufferedOutcomes(req.UpdateID); len(buffered) > 0 {
-					last := buffered[len(buffered)-1]
-					resp.Stage = last.Stage
-					resp.OutcomeData = last.OutcomeData
-					resp.FailureData = last.FailureData
-					resp.RejectReason = last.RejectReason
-					if last.Stage != UpdateStageAccepted {
-						return resp, nil
-					}
-				}
-				// Replace the consumed waiter registration: the old
-				// channel already delivered an accepted outcome, so
-				// unregister it before registering the fresh waiter
-				// (re-registering the same ID otherwise conflicts).
+				// terminal outcome (buffered outcomes are
+				// drained at the top of the loop).
 				s.UnregisterUpdateWaiter(req.UpdateID)
 				fresh, regErr := s.RegisterUpdateWaiter(req.UpdateID)
 				if regErr != nil {
@@ -319,6 +354,57 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 		case <-ctx.Done():
 			return UpdateResponse{}, fmt.Errorf("update workflow: %w", ctx.Err())
 		}
+	}
+}
+
+// PollUpdateLongPoll blocks until the update is accepted or
+// completed, bounded by the caller's context (§7.6/§8: update
+// polls are server-capped at 60s by the gateway deadline).
+func (s *Service) PollUpdateLongPoll(ctx context.Context, req *UpdateRequest) (UpdateResponse, error) {
+	if ctx == nil {
+		return UpdateResponse{}, persistence.ErrNilContext
+	}
+	if req.UpdateID == "" {
+		return UpdateResponse{}, ErrInvalidUpdate
+	}
+	waiter, err := s.RegisterUpdateWaiter(req.UpdateID)
+	if err != nil {
+		// Duplicate registration: fall back to an immediate read.
+		return s.PollUpdate(ctx, req)
+	}
+	defer s.UnregisterUpdateWaiter(req.UpdateID)
+	// Fast path: already completed/not-found returns now;
+	// accepted keeps waiting for the terminal outcome. A
+	// not-found read is terminal — parking would block until
+	// the caller deadline (no wake will ever arrive).
+	resp, err := s.PollUpdate(ctx, req)
+	if err != nil {
+		return UpdateResponse{}, err
+	}
+	if resp.Stage == UpdateStageCompleted {
+		return resp, nil
+	}
+	if buffered := s.TakeBufferedOutcomes(req.UpdateID); len(buffered) > 0 {
+		last := buffered[len(buffered)-1]
+		return UpdateResponse{
+			UpdateID:     req.UpdateID,
+			Stage:        last.Stage,
+			OutcomeData:  last.OutcomeData,
+			FailureData:  last.FailureData,
+			RejectReason: last.RejectReason,
+		}, nil
+	}
+	select {
+	case outcome := <-waiter:
+		return UpdateResponse{
+			UpdateID:     req.UpdateID,
+			Stage:        outcome.Stage,
+			OutcomeData:  outcome.OutcomeData,
+			FailureData:  outcome.FailureData,
+			RejectReason: outcome.RejectReason,
+		}, nil
+	case <-ctx.Done():
+		return UpdateResponse{}, fmt.Errorf("poll update: %w", ctx.Err())
 	}
 }
 
@@ -390,58 +476,4 @@ func (s *Service) PollUpdate(ctx context.Context, req *UpdateRequest) (UpdateRes
 		return UpdateResponse{}, fmt.Errorf("poll update: %w", err)
 	}
 	return resp, nil
-}
-
-// RegisterUpdateWaiter installs the one-shot waiter for an
-// update ID (duplicate registration is invalid).
-func (s *Service) RegisterUpdateWaiter(updateID string) (chan UpdateOutcome, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.updateWaiters == nil {
-		s.updateWaiters = map[string]chan UpdateOutcome{}
-	}
-	if _, exists := s.updateWaiters[updateID]; exists {
-		return nil, ErrInvalidUpdate
-	}
-	waiter := make(chan UpdateOutcome, 1)
-	s.updateWaiters[updateID] = waiter
-	return waiter, nil
-}
-
-// UnregisterUpdateWaiter drops an update waiter.
-func (s *Service) UnregisterUpdateWaiter(updateID string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.updateWaiters, updateID)
-}
-
-// WakeUpdate delivers one outcome to the registered waiter,
-// or buffers it when the caller is between stages (accepted
-// re-wait): a confirmed stage is never lost.
-func (s *Service) WakeUpdate(updateID string, outcome *UpdateOutcome) {
-	s.mu.Lock()
-	if s.bufferedOutcomes == nil {
-		s.bufferedOutcomes = map[string][]UpdateOutcome{}
-	}
-	s.bufferedOutcomes[updateID] = append(s.bufferedOutcomes[updateID], *outcome)
-	waiter, exists := s.updateWaiters[updateID]
-	delete(s.updateWaiters, updateID)
-	s.mu.Unlock()
-	if !exists {
-		return
-	}
-	select {
-	case waiter <- *outcome:
-	default:
-	}
-}
-
-// TakeBufferedOutcomes drains buffered outcomes for one
-// update ID (stage re-wait consumption).
-func (s *Service) TakeBufferedOutcomes(updateID string) []UpdateOutcome {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	outcomes := s.bufferedOutcomes[updateID]
-	delete(s.bufferedOutcomes, updateID)
-	return outcomes
 }

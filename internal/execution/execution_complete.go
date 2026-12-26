@@ -125,7 +125,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 		// its commands. ApplyUnhandledClosing reports handled
 		// when it took that path (transaction complete).
 		bufferedSignal := slices.ContainsFunc(mutable.BufferedEvents, func(e BufferedEvent) bool {
-			return e.Type == EventSignaled
+			return e.Type == EventExecutionSignaled
 		})
 		if terminal != "" && bufferedSignal {
 			return s.ApplyUnhandledClosing(ctx, &txn, &row, &mutable, decoded, state, now)
@@ -159,7 +159,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 			if len(data) == 0 {
 				data = []byte("null")
 			}
-			if eventType == EventSignaled {
+			if eventType == EventExecutionSignaled {
 				var signalData map[string]any
 				if jsonErr := json.Unmarshal(data, &signalData); jsonErr == nil {
 					if name, nameOK := signalData["name"].(string); nameOK {
@@ -217,7 +217,7 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 				WorkflowID:  decoded.WorkflowID,
 				RunID:       decoded.RunID,
 				EventID:     nextID,
-				Type:        EventWorkflowExecutionFailed,
+				Type:        EventExecutionFailed,
 				Timestamp:   now,
 				Data:        failedData,
 			})

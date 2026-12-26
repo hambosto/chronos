@@ -174,12 +174,7 @@ func (c *Command) CancelAttributes() (CancelAttributes, error) {
 func (a *ActivityAttributes) Normalize() {
 	a.StartToCloseNs = cmp.Or(a.StartToCloseNs, a.ScheduleToCloseNs)
 	a.Priority = cmp.Or(a.Priority, DefaultTaskPriority)
-	if a.RetryPolicy != nil {
-		policy := a.RetryPolicy
-		policy.InitialIntervalNs = cmp.Or(policy.InitialIntervalNs, int64(time.Second))
-		policy.BackoffCoefficient = cmp.Or(policy.BackoffCoefficient, DefaultBackoffCoefficient)
-		policy.MaximumIntervalNs = cmp.Or(policy.MaximumIntervalNs, MaxIntervalMultiple*policy.InitialIntervalNs)
-	}
+	a.RetryPolicy = MaterializeRetryPolicy(a.RetryPolicy)
 }
 
 // NextInterval computes the exact retry delay after the given

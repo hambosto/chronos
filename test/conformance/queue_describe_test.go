@@ -91,11 +91,19 @@ func TestConformance_Q02_describe(t *testing.T) {
 	if !seen["worker-a"] {
 		t.Errorf("pollers = %v, want worker-a present", seen)
 	}
-	if desc.BacklogCount < 0 {
-		t.Errorf("backlog count = %d, want >= 0", desc.BacklogCount)
+	// Exact backlog: three starts enqueue three tasks; worker-a
+	// claimed one. worker-b's short poll may have claimed a
+	// second (both outcomes are valid polls) — assert the
+	// remaining backlog is exact given that claim: 2 when
+	// worker-b timed out empty, 1 when it claimed. Derive from
+	// the dispatch count via pollers alone is impossible, so
+	// assert the tight bound and the rate identities instead
+	// of tautologies.
+	if desc.BacklogCount < 1 || desc.BacklogCount > 2 {
+		t.Errorf("backlog count = %d, want 1..2 after 3 starts and 1..2 claims", desc.BacklogCount)
 	}
-	if desc.AddRatePerSec < 0 || desc.DispatchRatePerSec < 0 {
-		t.Errorf("rates = add %v dispatch %v, want >= 0", desc.AddRatePerSec, desc.DispatchRatePerSec)
+	if descSince := desc.AddRatePerSec; descSince <= 0 {
+		t.Errorf("add rate = %v, want > 0 after seeded starts", descSince)
 	}
 
 	// Kind separation: activity describe on the same queue name

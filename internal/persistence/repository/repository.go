@@ -13,8 +13,7 @@ package repository
 import (
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
+	"github.com/hambosto/chronos/internal/persistence/pool"
 	"github.com/hambosto/chronos/internal/persistence/query"
 	"github.com/hambosto/chronos/internal/persistence/repository/apikey"
 	"github.com/hambosto/chronos/internal/persistence/repository/catalog"
@@ -48,14 +47,15 @@ func (r Repositories) Now() time.Time { return r.now }
 // Bundle constructs the repository bundle (wired by internal/bootstrap;
 // the only concrete-wiring site, section 17.1).
 type Bundle struct {
-	pool    *pgxpool.Pool
+	pool    *pool.Pool
 	queries *query.Queries
 }
 
-// New constructs a Bundle over a pool. pool must be non-nil.
-func New(pool *pgxpool.Pool) *Bundle {
+// New constructs a Bundle over a pool. pool must be non-nil. The
+// raw driver pool stays adapter-internal (§18.7 single tx site).
+func New(p *pool.Pool) *Bundle {
 	return &Bundle{
-		pool:    pool,
-		queries: query.New(pool),
+		pool:    p,
+		queries: query.New(p.PGX()),
 	}
 }

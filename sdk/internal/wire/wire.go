@@ -54,6 +54,7 @@ type Options struct {
 	Host     string
 	APIKey   string
 	Identity string
+	UseTLS   bool
 }
 
 // RoundTrip clones the request and stamps the configured headers.
@@ -94,7 +95,11 @@ func New(opts Options) *Wire {
 		Opts: opts,
 	}
 	httpClient := &http.Client{Transport: transport}
-	transport2 := connecthttp.NewTransport(httpClient, "http://"+opts.Host)
+	scheme := "http"
+	if opts.UseTLS {
+		scheme = "https"
+	}
+	transport2 := connecthttp.NewTransport(httpClient, scheme+"://"+opts.Host)
 	connectClient := connect.NewClient(transport2)
 	return &Wire{
 		opts:     opts,
@@ -194,19 +199,6 @@ func (w *Wire) StartWorkflow(ctx context.Context, req *StartRequest) (string, er
 		return "", w.Translate(err)
 	}
 	return resp.GetRunId(), nil
-}
-
-// DescribeWorkflow returns the execution status string.
-func (w *Wire) DescribeWorkflow(ctx context.Context, namespace, workflowID string) (string, error) {
-	workflowClient, _ := w.Clients()
-	resp, err := workflowClient.DescribeWorkflow(ctx, &chronos.DescribeWorkflowRequest{
-		Namespace:  namespace,
-		WorkflowId: workflowID,
-	})
-	if err != nil {
-		return "", w.Translate(err)
-	}
-	return resp.GetStatus(), nil
 }
 
 // Event is one plain history event.

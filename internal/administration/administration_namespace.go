@@ -87,19 +87,54 @@ func (s *Service) DescribeNamespace(ctx context.Context, name string) (Namespace
 	return out, nil
 }
 
+// DescribeNamespaceByID returns one namespace by ID; deleted
+// namespaces do not describe.
+func (s *Service) DescribeNamespaceByID(ctx context.Context, namespaceID uuid.UUID) (Namespace, error) {
+	if ctx == nil {
+		return Namespace{}, ErrNilContext
+	}
+	var out Namespace
+	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Transaction) error {
+		row, err := tx.NamespaceByID(ctx, namespaceID)
+		if err != nil {
+			return fmt.Errorf("administration: namespace by id: %w", err)
+		}
+		if row.State == StateDeleted {
+			return ErrNamespaceNotFound
+		}
+		out = row
+		return nil
+	})
+	if err != nil {
+		return Namespace{}, fmt.Errorf("administration: describe namespace by id: %w", err)
+	}
+	return out, nil
+}
+
 // ListNamespaces returns namespaces in name order.
 func (s *Service) ListNamespaces(ctx context.Context, prefix string, limit int32) ([]Namespace, error) {
+	return s.ListNamespacesAfter(ctx, prefix, limit, "")
+}
+
+// ListNamespacesAfter returns one keyset page of namespaces
+// strictly after afterName (opaque cursor is the name itself;
+// §8 pagination capped at 1,000).
+func (s *Service) ListNamespacesAfter(ctx context.Context, prefix string, limit int32, afterName string) ([]Namespace, error) {
 	if ctx == nil {
 		return nil, ErrNilContext
 	}
 	if limit <= 0 {
-		limit = 100
+		limit = DefaultListLimit
+	}
+	if limit > MaxListLimit {
+		limit = MaxListLimit
 	}
 	var out []Namespace
 	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Transaction) error {
 		rows, err := tx.ListNamespaces(ctx, ListNamespacesQuery{
-			Prefix: prefix,
-			Limit:  limit,
+			Prefix:    prefix,
+			Limit:     limit,
+			NameAfter: afterName,
 		})
 		if err != nil {
 			return fmt.Errorf("administration: list namespaces: %w", err)

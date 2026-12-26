@@ -98,6 +98,15 @@ func (s *Service) ApplyRollover(ctx context.Context, txn *Transaction, row *Exec
 	if err := s.ApplyParentClose(ctx, txn, row, mutable); err != nil {
 		return nil, 0, 0, 0, err
 	}
+	// Rollover strands no update waiter (§7.6): pending
+	// updates resolve not-found; the successor starts clean.
+	for _, pending := range mutable.PendingUpdates {
+		s.WakeUpdate(pending.UpdateID, &UpdateOutcome{
+			Stage:        UpdateStageRejected,
+			RejectReason: fmt.Sprintf("execution: %s", ErrUpdateNotFound),
+		})
+	}
+	mutable.PendingUpdates = nil
 	// Successor run ID minted at the edge of this transaction
 	// (section 18.6: UUIDv7 minted in-process, carried on the
 	// row — server transactions mint at initiation points).

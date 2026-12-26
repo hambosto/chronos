@@ -26,6 +26,9 @@ const EncodingJSON = "json"
 // DecimalBase is the radix for Duration nanosecond encoding.
 const DecimalBase = 10
 
+// ErrPayloadValidation reports a payload conversion failure.
+var ErrPayloadValidation = errors.New("converter: payload validation failed")
+
 // JSONConverter is the default PayloadConverter: values marshal
 // as JSON; []byte and jsontext.Value pass through unwrapped.
 // Metadata always carries encoding=json so stored payloads stay
@@ -54,9 +57,6 @@ func (JSONConverter) DurationUnmarshaler() *json.Unmarshalers {
 		return nil
 	})
 }
-
-// ErrPayloadValidation reports a payload conversion failure.
-var ErrPayloadValidation = errors.New("converter: payload validation failed")
 
 // Payload is one encoded value: metadata plus opaque bytes
 // (section 5 envelope; wire Payload.metadata/data map 1:1).
@@ -165,6 +165,9 @@ func (c JSONConverter) ToFailure(value any) (Payload, error) {
 		if delay, delayOK := err.(interface{ NextRetryDelay() time.Duration }); delayOK && delay.NextRetryDelay() > 0 {
 			attrs["next_retry_delay_ns"] = int64(delay.NextRetryDelay())
 		}
+		if category, catOK := err.(interface{ Category() any }); catOK {
+			attrs["category"] = fmt.Sprint(category.Category())
+		}
 		data, marshalErr := json.Marshal(attrs, json.Deterministic(true), json.WithMarshalers(c.DurationMarshaler()))
 		if marshalErr != nil {
 			return Payload{}, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, marshalErr)
@@ -186,24 +189,69 @@ func (c JSONConverter) ToFailure(value any) (Payload, error) {
 
 // FailureError is a decoded recorded failure (section 9):
 // callers match it with errors.As instead of string compares.
+// Every recorded attribute survives the round-trip.
 type FailureError struct {
+	// Attributes carries any other recorded keys verbatim.
+	Attributes map[string]any
 	// Message is the recorded failure message.
 	Message string
+	// Type is the recorded failure type name.
+	Type string
+	// Category is the recorded category name when present.
+	Category string
+	// NonRetryable mirrors the recorded non_retryable flag.
+	NonRetryable bool
+	// NextRetryDelayNs is the recorded next-retry-delay
+	// override in nanoseconds (0 = policy-computed).
+	NextRetryDelayNs int64
 }
 
 // Error returns the recorded failure message.
-func (e *FailureError) Error() string { return e.Message }
+func (e *FailureError) Error() string {
+	if e.Type != "" {
+		return e.Type + ": " + e.Message
+	}
+	return e.Message
+}
+
+// TypeName returns the recorded type.
+func (e *FailureError) TypeName() string { return e.Type }
+
+// IsNonRetryable reports whether the recorded failure forbids retry.
+func (e *FailureError) IsNonRetryable() bool { return e.NonRetryable }
+
+// NextRetryDelay returns the recorded override as a Duration.
+func (e *FailureError) NextRetryDelay() time.Duration {
+	return time.Duration(e.NextRetryDelayNs)
+}
 
 // FromFailure decodes a failure Payload into a *FailureError
-// carrying the recorded message (or the raw attributes when no
-// message was recorded).
+// preserving message/type/non-retryable/delay/category (or the
+// raw attributes when no message was recorded).
 func (c JSONConverter) FromFailure(p Payload) (any, error) {
 	var attrs map[string]any
 	if err := json.Unmarshal(p.Data, &attrs, json.WithUnmarshalers(c.DurationUnmarshaler())); err != nil {
 		return nil, fmt.Errorf("converter: %w: %w", ErrPayloadValidation, err)
 	}
-	if message, ok := attrs["message"].(string); ok {
-		return &FailureError{Message: message}, nil
+	message, hasMessage := attrs["message"].(string)
+	if !hasMessage {
+		return attrs, nil
 	}
-	return attrs, nil
+	out := &FailureError{Message: message, Attributes: attrs}
+	if v, ok := attrs["type"].(string); ok {
+		out.Type = v
+	}
+	if v, ok := attrs["non_retryable"].(bool); ok {
+		out.NonRetryable = v
+	}
+	if v, ok := attrs["category"].(string); ok {
+		out.Category = v
+	}
+	switch delay := attrs["next_retry_delay_ns"].(type) {
+	case float64:
+		out.NextRetryDelayNs = int64(delay)
+	case int64:
+		out.NextRetryDelayNs = delay
+	}
+	return out, nil
 }

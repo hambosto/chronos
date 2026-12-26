@@ -11,6 +11,14 @@ import (
 	"github.com/hambosto/chronos/internal/execution"
 )
 
+// QueryIDOrMint returns the caller query ID when set, else mints one.
+func QueryIDOrMint(queryID string) string {
+	if queryID != "" {
+		return queryID
+	}
+	return uuid.NewV7().String()
+}
+
 // QueryWorkflow answers one query from workflow state
 // (section 7.6); the engine blocks until a worker answers
 // or a reject condition fires.
@@ -36,7 +44,7 @@ func (h WorkflowHandler) QueryWorkflow(ctx context.Context, req *chronos.QueryWo
 		RunID:       runID,
 		Type:        req.GetQueryType(),
 		Input:       req.GetInput().GetData(),
-		QueryID:     uuid.NewV7().String(),
+		QueryID:     QueryIDOrMint(req.GetQueryId()),
 	})
 	if err != nil {
 		return nil, ExecutionError(err)
@@ -110,7 +118,7 @@ func (h WorkflowHandler) PollUpdate(ctx context.Context, req *chronos.PollUpdate
 		}
 		runID = parsed
 	}
-	resp, err := h.Engine.PollUpdate(ctx, &execution.UpdateRequest{
+	resp, err := h.Engine.PollUpdateLongPoll(ctx, &execution.UpdateRequest{
 		NamespaceID: namespace.ID,
 		WorkflowID:  req.GetWorkflowId(),
 		RunID:       runID,

@@ -9,6 +9,7 @@ import (
 	"fmt"
 
 	"github.com/hambosto/chronos/internal/persistence"
+	"github.com/hambosto/chronos/internal/settings"
 )
 
 // ActivityCompleteRequest carries one activity completion by
@@ -33,6 +34,10 @@ type ActivityFailRequest struct {
 func (s *Service) CompleteActivity(ctx context.Context, req ActivityCompleteRequest) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
+	}
+	limits := settings.Defaults()
+	if verdict := limits.CheckPayload(int64(len(req.Result))); verdict.Level == settings.LevelError {
+		return fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 	}
 	decoded, err := DecodeActivityTaskToken(req.Token)
 	if err != nil {

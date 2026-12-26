@@ -31,17 +31,8 @@ jobs:
       matrix:
         include:
           - path: .
-            go-version: "1.27"
-          - path: .
-            go-version: "stable"
           - path: api
-            go-version: "1.27"
-          - path: api
-            go-version: "stable"
           - path: sdk
-            go-version: "1.27"
-          - path: sdk
-            go-version: "stable"
     services:
       postgres:
         image: postgres:17-alpine
@@ -61,7 +52,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          go-version: ${{ matrix.go-version }}
+          go-version: stable
           cache: true
           cache-dependency-path: |
             go.sum
@@ -81,10 +72,6 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        go-version: ["1.27", "stable"]
     services:
       postgres:
         image: postgres:17-alpine
@@ -104,7 +91,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          go-version: ${{ matrix.go-version }}
+          go-version: stable
           cache: true
           cache-dependency-path: |
             go.sum
@@ -141,7 +128,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version: stable
           cache: true
           cache-dependency-path: |
             go.sum
@@ -160,3 +147,80 @@ jobs:
           total=$(go tool cover -func=coverage.out | tail -n 1 | awk '{print $3}' | tr -d '%')
           echo "core coverage: $total%"
           awk -v t="$total" 'BEGIN{ if (t < 75.0) { print "FAIL: coverage below floor"; exit 1 } }'
+
+  timerlatency:
+    name: TimerLatency
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: chronos
+          POSTGRES_PASSWORD: chronos
+          POSTGRES_DB: chronos
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U chronos -d chronos"
+          --health-interval 2s --health-timeout 2s --health-retries 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: true
+          cache-dependency-path: |
+            go.sum
+            api/go.sum
+            sdk/go.sum
+      - name: Timer latency (no-race)
+        env:
+          GOWORK: "off"
+          CHRONOS_TEST_DATABASE_URL: postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable
+          CHRONOS_TIMER_LATENCY: "1"
+        run: go test -tags=integration -count=1 -run "^TestConformance_W07_latency$" ./test/conformance/
+
+  parity:
+    name: Parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: chronos
+          POSTGRES_PASSWORD: chronos
+          POSTGRES_DB: chronos
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U chronos -d chronos"
+          --health-interval 2s --health-timeout 2s --health-retries 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: true
+          cache-dependency-path: |
+            go.sum
+            api/go.sum
+            sdk/go.sum
+      - name: Regenerate parity and diff
+        env:
+          GOWORK: "off"
+          CHRONOS_TEST_DATABASE_URL: postgres://chronos:chronos@localhost:5432/chronos?sslmode=disable
+        run: |
+          python scripts/generate_parity.py
+          git diff --exit-code docs/PARITY.md

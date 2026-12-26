@@ -11,9 +11,11 @@ generate:
 
 test:
 	go test -shuffle=on -race -count=1 ./...
+	cd sdk && go test -shuffle=on -race -count=1 ./...
 
 conformance:
 	go test -tags=integration -shuffle=on -race -count=1 ./...
+	cd sdk && go test -shuffle=on -race -count=1 ./...
 
 timerlatency: export CHRONOS_TIMER_LATENCY = 1
 timerlatency:
@@ -45,7 +47,7 @@ explode:
 	go run scripts/explode.go
 
 deadcode:
-	deadcode -test ./...
+	deadcode ./cmd/chronos
 
 tools:
 	python scripts/setup.py

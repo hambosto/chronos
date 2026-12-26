@@ -48,7 +48,7 @@ CREATE TABLE executions (
   parent jsonb,
   first_run_id uuid NOT NULL, rolled_from_run_id uuid, reset_from_run_id uuid,
   annotations jsonb, indexed_attributes jsonb, user_metadata jsonb,
-  release_name text, behavior text CHECK (behavior IN ('pinned', 'following')), pinned_build text,
+  release_name text, behavior text CHECK (behavior IN ('pinned', 'following', 'unspecified')), pinned_build text,
   build_override jsonb,
   activity_id text, activity_type text,
   affinity_queue text, affinity_worker text,

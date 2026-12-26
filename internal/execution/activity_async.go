@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/hambosto/chronos/internal/persistence"
+	"github.com/hambosto/chronos/internal/settings"
 )
 
 // ActivityCompleteByIDRequest carries one completion addressed
@@ -41,6 +42,10 @@ type ActivityFailByIDRequest struct {
 func (s *Service) CompleteActivityByID(ctx context.Context, req *ActivityCompleteByIDRequest) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
+	}
+	limits := settings.Defaults()
+	if verdict := limits.CheckPayload(int64(len(req.Result))); verdict.Level == settings.LevelError {
+		return fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 	}
 	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
 		row, act, mutable, actKey, err := s.LockedActivityByID(ctx, &txn, req.NamespaceID, req.WorkflowID, req.ActivityID, req.RunID)
@@ -136,7 +141,7 @@ func (s *Service) LockedActivityByID(
 		return Execution{}, nil, MutableState{}, "", err
 	}
 	act, open := mutable.Activities[activityID]
-	if !open {
+	if !open || act.Status != ActivityStatusRunning {
 		return Execution{}, nil, MutableState{}, "", ErrStaleActivityToken
 	}
 	return row, act, mutable, activityID, nil

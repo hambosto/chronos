@@ -197,7 +197,7 @@ func (s *Service) SignalInTransaction(ctx context.Context, txn *Transaction, row
 	// NEW signal is rejected (invalid-argument at the wire);
 	// the execution continues — neither terminates.
 	if int64(len(mutable.Signals)) >= settings.Defaults().MaxSignalsReceived {
-		return *row, fmt.Errorf("execution: %s: %w", "SignalCountLimitExceeded", ErrLimitExceeded)
+		return *row, fmt.Errorf("execution: %s: %w", "SignalCountLimitExceeded", ErrSignalLimit)
 	}
 	if mutable.ClosingRetry {
 		return *row, ErrBusyWorkflow
@@ -231,7 +231,7 @@ func (s *Service) SignalInTransaction(ctx context.Context, txn *Transaction, row
 		// WorkflowTaskCompleted (or fails UnhandledCommand
 		// when the task was closing).
 		mutable.BufferedEvents = append(mutable.BufferedEvents, BufferedEvent{
-			Type: EventSignaled,
+			Type: EventExecutionSignaled,
 			Data: data,
 		})
 		previousVersion := row.DBVersion
@@ -258,7 +258,7 @@ func (s *Service) SignalInTransaction(ctx context.Context, txn *Transaction, row
 		WorkflowID:  row.WorkflowID,
 		RunID:       row.RunID,
 		EventID:     row.NextEventID,
-		Type:        EventSignaled,
+		Type:        EventExecutionSignaled,
 		Timestamp:   now,
 		Data:        data,
 	}}
@@ -269,7 +269,7 @@ func (s *Service) SignalInTransaction(ctx context.Context, txn *Transaction, row
 	if req.RequestID != "" {
 		mutable.SignalRequestIDs = append(mutable.SignalRequestIDs, req.RequestID)
 	}
-	mutable.AppendEventRef(row.NextEventID, EventSignaled)
+	mutable.AppendEventRef(row.NextEventID, EventExecutionSignaled)
 	scheduled := false
 	if !req.SkipGenerateWorkflowTask && mutable.PendingScheduledID() == 0 {
 		batch = append(batch, Event{
@@ -352,7 +352,7 @@ func (s *Service) SignalDeduped(mutable *MutableState, requestID string) bool {
 		return true
 	}
 	return slices.ContainsFunc(mutable.BufferedEvents, func(entry BufferedEvent) bool {
-		if entry.Type != EventSignaled {
+		if entry.Type != EventExecutionSignaled {
 			return false
 		}
 		var attrs struct {

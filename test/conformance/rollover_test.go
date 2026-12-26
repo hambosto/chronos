@@ -166,7 +166,7 @@ func TestConformance_W09_rollover(t *testing.T) {
 			batch := make([]execution.AppendEvent, 0, 500)
 			for len(batch) < 500 && nextID < target {
 				batch = append(batch, execution.AppendEvent{
-					Type:    execution.EventSignaled,
+					Type:    execution.EventExecutionSignaled,
 					EventID: nextID,
 					Data:    []byte(`{"name":"seed"}`),
 				})
@@ -267,5 +267,3 @@ func (h *Harness) MustRunID(text string) uuid.UUID {
 	}
 	return parsed
 }
-
-

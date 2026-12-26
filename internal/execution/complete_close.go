@@ -51,7 +51,7 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn *Transaction, r
 		if len(data) == 0 {
 			data = []byte("null")
 		}
-		if entry.Type == EventSignaled {
+		if entry.Type == EventExecutionSignaled {
 			var signalData map[string]any
 			if jsonErr := json.Unmarshal(data, &signalData); jsonErr == nil {
 				if name, nameOK := signalData["name"].(string); nameOK {

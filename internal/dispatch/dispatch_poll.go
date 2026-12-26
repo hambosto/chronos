@@ -19,6 +19,10 @@ var ErrPollTimeout = errors.New("dispatch: poll timed out with no task")
 // MaxPollTimeout caps one long-poll (section 7.2 step 1).
 const MaxPollTimeout = 60 * time.Second
 
+// MinPollTimeout floors one long-poll (section 8: caller
+// deadline honoured within [2s, 60s]).
+const MinPollTimeout = 2 * time.Second
+
 // SweepInterval bounds wakeup latency when a notification is
 // missed: the claim sweep re-attempts at this cadence regardless
 // of LISTEN availability (section 3 fallback).
@@ -44,7 +48,13 @@ func (s *Service) Poll(ctx context.Context, req PollRequest) (execution.ClaimedT
 		return execution.ClaimedTask{}, persistence.ErrNilContext
 	}
 	timeout := req.Timeout
-	if timeout <= 0 || timeout > MaxPollTimeout {
+	if timeout <= 0 {
+		timeout = MaxPollTimeout
+	}
+	if timeout < MinPollTimeout {
+		timeout = MinPollTimeout
+	}
+	if timeout > MaxPollTimeout {
 		timeout = MaxPollTimeout
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)

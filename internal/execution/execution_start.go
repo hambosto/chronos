@@ -26,6 +26,9 @@ func (s *Service) NormalizeStart(req *StartRequest) (StartRequest, error) {
 	if req.RunID == (uuid.UUID{}) {
 		return StartRequest{}, ErrRunIDRequired
 	}
+	if req.WorkflowID == "" || req.WorkflowType == "" || req.TaskQueue == "" {
+		return StartRequest{}, fmt.Errorf("execution: workflow_id, workflow_type and task_queue are required: %w", ErrInvalidPolicy)
+	}
 	req.ReusePolicy = cmp.Or(req.ReusePolicy, ReuseAllowDuplicate)
 	req.ConflictPolicy = cmp.Or(req.ConflictPolicy, ConflictFail)
 	// Workflow retry policy materialization (Appendix B):
@@ -33,10 +36,7 @@ func (s *Service) NormalizeStart(req *StartRequest) (StartRequest, error) {
 	// coeff 2.0, max 100x initial); absent stays absent
 	// (no retry unless set).
 	if req.RetryPolicy != nil {
-		policy := req.RetryPolicy
-		policy.InitialIntervalNs = cmp.Or(policy.InitialIntervalNs, int64(time.Second))
-		policy.BackoffCoefficient = cmp.Or(policy.BackoffCoefficient, DefaultBackoffCoefficient)
-		policy.MaximumIntervalNs = cmp.Or(policy.MaximumIntervalNs, MaxIntervalMultiple*policy.InitialIntervalNs)
+		policy := MaterializeRetryPolicy(req.RetryPolicy)
 		if policy.InitialIntervalNs < 0 || policy.BackoffCoefficient < 0 ||
 			policy.MaximumIntervalNs < 0 || policy.MaximumAttempts < 0 {
 			return StartRequest{}, ErrInvalidPolicy

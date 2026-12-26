@@ -22,9 +22,15 @@ func (h WorkflowHandler) CancelWorkflow(ctx context.Context, req *chronos.Cancel
 	if err != nil {
 		return nil, AdminError(err)
 	}
+	// Chain targeting (§7.8): first_execution_run_id wins over
+	// run_id when both are named (engine resolves membership).
+	runIDText := req.GetRunId()
+	if req.GetFirstExecutionRunId() != "" {
+		runIDText = req.GetFirstExecutionRunId()
+	}
 	var runID uuid.UUID
-	if req.GetRunId() != "" {
-		parsed, parseErr := uuid.Parse(req.GetRunId())
+	if runIDText != "" {
+		parsed, parseErr := uuid.Parse(runIDText)
 		if parseErr != nil {
 			return nil, fmt.Errorf("cancel workflow: %w", connect.NewError(connect.CodeInvalidArgument, "invalid run_id"))
 		}
@@ -55,9 +61,13 @@ func (h WorkflowHandler) TerminateWorkflow(ctx context.Context, req *chronos.Ter
 	if err != nil {
 		return nil, AdminError(err)
 	}
+	runIDText := req.GetRunId()
+	if req.GetFirstExecutionRunId() != "" {
+		runIDText = req.GetFirstExecutionRunId()
+	}
 	var runID uuid.UUID
-	if req.GetRunId() != "" {
-		parsed, parseErr := uuid.Parse(req.GetRunId())
+	if runIDText != "" {
+		parsed, parseErr := uuid.Parse(runIDText)
 		if parseErr != nil {
 			return nil, fmt.Errorf("terminate workflow: %w", connect.NewError(connect.CodeInvalidArgument, "invalid run_id"))
 		}

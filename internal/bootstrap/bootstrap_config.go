@@ -80,6 +80,21 @@ func NewServer(ctx context.Context, cfg *configuration.Config) (srv *Server, err
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrDatabaseUnavailable, err)
 	}
+	// Honest startup notice (§7.22 validated-but-inert
+	// sections): TLS/archival/cluster consumption lands with
+	// their milestones; warn once instead of silently ignoring.
+	for _, section := range []struct {
+		name string
+		set  bool
+	}{
+		{"tls", cfg.TLS.Gateway.CertFile != "" || cfg.TLS.Internode.CertFile != ""},
+		{"archival", cfg.Archival.Provider != "" || cfg.Archival.URI != ""},
+		{"cluster", len(cfg.Cluster.Endpoints) > 0},
+	} {
+		if section.set {
+			logger.Warn("bootstrap: config section validated but not yet consumed (lands with its milestone)", zap.String("section", section.name))
+		}
+	}
 	// Any startup failure after the pool opens closes it exactly
 	// once here; success disarms via srv != nil.
 	defer func() {
@@ -90,8 +105,8 @@ func NewServer(ctx context.Context, cfg *configuration.Config) (srv *Server, err
 	if _, _, err := dbPool.Migrate(ctx); err != nil {
 		return nil, fmt.Errorf("bootstrap: migrate: %w", err)
 	}
-	metricsHandler := promhttp.HandlerFor(registry, promhttp.HandlerOpts{})
-	bundle := repository.New(dbPool.PGX())
+	metricsHandler := promhttp.HandlerFor(registry, promhttp.HandlerOpts{EnableOpenMetrics: true})
+	bundle := repository.New(dbPool)
 	authenticationService := authentication.New(AuthenticationTransactor{Bundle: bundle})
 	// Seed the bootstrap admin key on first start (section 8): when no
 	// keys exist, mint one admin key scoped to every namespace and
@@ -128,7 +143,8 @@ func NewServer(ctx context.Context, cfg *configuration.Config) (srv *Server, err
 			gateway.RecoveryInterceptor(logger),
 			gateway.LoggingInterceptor(logger),
 		},
-		Verifier: VerifierAdapter{Service: authenticationService},
+		Verifier:       VerifierAdapter{Service: authenticationService},
+		AuthHeaderName: cfg.Authentication.HeaderName,
 		WorkflowHandler: gateway.WorkflowHandler{
 			Engine: engineService,
 			Admin:  adminService,

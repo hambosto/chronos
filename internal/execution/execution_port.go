@@ -2,6 +2,7 @@ package execution
 
 import (
 	"context"
+	"uuid"
 )
 
 // Execution states/statuses (section 6 CHECK enums; one spelling
@@ -32,12 +33,12 @@ const (
 	EventWorkflowTaskCompleted       = "WorkflowTaskCompleted"
 	EventWorkflowTaskFailed          = "WorkflowTaskFailed"
 	EventWorkflowTaskTimedOut        = "WorkflowTaskTimedOut"
-	EventWorkflowExecutionCompleted  = "WorkflowExecutionCompleted"
-	EventWorkflowExecutionFailed     = "WorkflowExecutionFailed"
-	EventWorkflowExecutionCanceled   = "WorkflowExecutionCanceled"
+	EventExecutionCompleted          = "ExecutionCompleted"
+	EventExecutionFailed             = "ExecutionFailed"
+	EventExecutionCanceled           = "ExecutionCanceled"
 	EventExecutionTimedOut           = "ExecutionTimedOut"
 	EventExecutionTerminated         = "ExecutionTerminated"
-	EventSignaled                    = "Signaled"
+	EventExecutionSignaled           = "ExecutionSignaled"
 	EventActivityScheduled           = "ActivityScheduled"
 	EventActivityStarted             = "ActivityStarted"
 	EventActivityCompleted           = "ActivityCompleted"
@@ -221,10 +222,14 @@ type Persistence interface {
 	Transact(ctx context.Context, fn func(context.Context, Transaction) error) error
 }
 
-// Description is the describe summary (history length + next id).
+// Description is the describe summary (identity + status).
 type Description struct {
-	State         string
-	Status        string
-	HistoryLength int64
-	NextEventID   int64
+	WorkflowID          string
+	WorkflowType        string
+	State               string
+	Status              string
+	RunID               uuid.UUID
+	FirstExecutionRunID uuid.UUID
+	HistoryLength       int64
+	NextEventID         int64
 }

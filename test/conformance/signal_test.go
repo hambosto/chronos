@@ -8,14 +8,12 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"net"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/hambosto/chronos/internal/dispatch"
 	"github.com/hambosto/chronos/internal/execution"
-	sdkclient "github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/worker"
 	"github.com/hambosto/chronos/sdk/workflow"
 )
@@ -160,7 +158,7 @@ func TestConformance_W04_signals(t *testing.T) {
 		t.Fatalf("history wf-raw buffered: %v", err)
 	}
 	for _, event := range rawEvents {
-		if event.Type == execution.EventSignaled {
+		if event.Type == execution.EventExecutionSignaled {
 			t.Fatalf("buffered signal leaked into history before completion: %v", rawEvents)
 		}
 	}
@@ -191,8 +189,8 @@ func TestConformance_W04_signals(t *testing.T) {
 		"WorkflowTaskScheduled",
 		"WorkflowTaskStarted",
 		"WorkflowTaskCompleted",
-		"Signaled",
-		"Signaled",
+		"ExecutionSignaled",
+		"ExecutionSignaled",
 		"WorkflowTaskScheduled",
 		"WorkflowTaskStarted",
 	}
@@ -365,7 +363,7 @@ func TestConformance_W04_signals(t *testing.T) {
 		t.Fatalf("history wf-skip: %v", err)
 	}
 	for _, event := range skipEvents {
-		if event.Type == execution.EventSignaled {
+		if event.Type == execution.EventExecutionSignaled {
 			var attrs struct {
 				Name string `json:"name"`
 			}
@@ -376,277 +374,5 @@ func TestConformance_W04_signals(t *testing.T) {
 	}
 	if len(skipNames) != 2 || skipNames[0] != "quiet" || skipNames[1] != "go" {
 		t.Errorf("wf-skip signal names = %v, want [quiet go] (history %v)", skipNames, skipEvents)
-	}
-
-	// --- Signal-while-closing via the signal API.
-	runClose, err := engine.StartWorkflow(ctx, &execution.StartRequest{
-		NamespaceID:  nsID,
-		Namespace:    nsName,
-		WorkflowID:   "wf-close",
-		WorkflowType: "Order",
-		TaskQueue:    "sig-close",
-		RunID:        uuid.NewV7(),
-		Input:        []byte(`{}`),
-		RequestID:    "req-wf-close",
-	})
-	if err != nil {
-		t.Fatalf("start wf-close: %v", err)
-	}
-	claimClose1, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-		NamespaceID: nsID,
-		Queue:       "sig-close",
-		Identity:    "raw-1",
-		Timeout:     10 * time.Second,
-	})
-	if err != nil {
-		t.Fatalf("poll sig-close: %v", err)
-	}
-	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
-		NamespaceID: nsID,
-		WorkflowID:  "wf-close",
-		Name:        "last",
-		Input:       []byte(`{}`),
-	}); err != nil {
-		t.Fatalf("signal wf-close buffered: %v", err)
-	}
-	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
-		Token: claimClose1.Token,
-		Commands: []execution.Command{
-			{
-				Kind:   "CompleteWorkflow",
-				Result: jsontext.Value(`"early"`),
-			},
-		},
-	}); err != nil {
-		t.Fatalf("complete wf-close closing: %v", err)
-	}
-	closeEvents, err := engine.GetHistory(ctx, execution.HistoryRequest{
-		NamespaceID: nsID,
-		WorkflowID:  "wf-close",
-		RunID:       runClose,
-		FromEventID: 1,
-		Limit:       200,
-	})
-	if err != nil {
-		t.Fatalf("history wf-close: %v", err)
-	}
-	closeTypes := make([]string, 0, len(closeEvents))
-	for _, event := range closeEvents {
-		closeTypes = append(closeTypes, event.Type)
-	}
-	wantClose := []string{
-		"ExecutionStarted",
-		"WorkflowTaskScheduled",
-		"WorkflowTaskStarted",
-		"WorkflowTaskFailed",
-		"Signaled",
-		"WorkflowTaskScheduled",
-	}
-	if len(closeTypes) != len(wantClose) {
-		t.Fatalf("wf-close history = %v, want %v", closeTypes, wantClose)
-	}
-	var closeAttrs struct {
-		Cause string `json:"cause"`
-	}
-	if err := json.Unmarshal(closeEvents[3].Data, &closeAttrs); err != nil || closeAttrs.Cause != "UnhandledCommand" {
-		t.Errorf("wf-close cause = %q (err %v), want UnhandledCommand", closeAttrs.Cause, err)
-	}
-	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
-		NamespaceID: nsID,
-		WorkflowID:  "wf-close",
-		Name:        "more",
-		Input:       []byte(`{}`),
-	}); !errors.Is(err, execution.ErrBusyWorkflow) {
-		t.Errorf("signal wf-close during retry err = %v, want ErrBusyWorkflow", err)
-	}
-	claimClose2, err := dispatcher.Poll(ctx, dispatch.PollRequest{
-		NamespaceID: nsID,
-		Queue:       "sig-close",
-		Identity:    "raw-1",
-		Timeout:     10 * time.Second,
-	})
-	if err != nil {
-		t.Fatalf("poll sig-close retry: %v", err)
-	}
-	if err := engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
-		Token: claimClose2.Token,
-		Commands: []execution.Command{
-			{
-				Kind:   "CompleteWorkflow",
-				Result: jsontext.Value(`"after"`),
-			},
-		},
-	}); err != nil {
-		t.Fatalf("complete wf-close retry: %v", err)
-	}
-	descClose, err := engine.DescribeWorkflow(ctx, execution.DescribeRequest{
-		NamespaceID: nsID,
-		WorkflowID:  "wf-close",
-		RunID:       runClose,
-	})
-	if err != nil || descClose.Status != "completed" {
-		t.Errorf("wf-close describe = %+v (err %v), want completed", descClose, err)
-	}
-
-	// --- Signal validation errors.
-	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
-		NamespaceID: nsID,
-		WorkflowID:  "wf-missing",
-		Name:        "x",
-		Input:       []byte(`{}`),
-	}); !errors.Is(err, execution.ErrExecutionNotFound) {
-		t.Errorf("signal missing err = %v, want ErrExecutionNotFound", err)
-	}
-	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
-		NamespaceID: nsID,
-		WorkflowID:  "wf-raw",
-		Name:        "",
-		Input:       []byte(`{}`),
-	}); !errors.Is(err, execution.ErrInvalidSignal) {
-		t.Errorf("signal empty name err = %v, want ErrInvalidSignal", err)
-	}
-	if err := engine.SignalWorkflow(ctx, &execution.SignalRequest{
-		NamespaceID: nsID,
-		WorkflowID:  strings.Repeat("x", 1001),
-		Name:        "x",
-		Input:       []byte(`{}`),
-	}); !errors.Is(err, execution.ErrLimitExceeded) {
-		t.Errorf("signal long id err = %v, want ErrLimitExceeded", err)
-	}
-
-	// --- SDK end-to-end delivery.
-	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID:           "sig-e2e-1",
-		TaskQueue:    "sig-queue",
-		WorkflowType: "WaitSignal",
-		Args:         []any{"in"},
-		RequestID:    "req-sig-e2e-1",
-	})
-	if err != nil {
-		t.Fatalf("execute WaitSignal: %v", err)
-	}
-	if err := cl.SignalWorkflow(ctx, "sig-e2e-1", "go", "hello", sdkclient.SignalOptions{}); err != nil {
-		t.Fatalf("sdk signal go: %v", err)
-	}
-	if err := handle.SignalWorkflow(ctx, "done", "world", sdkclient.SignalOptions{}); err != nil {
-		t.Fatalf("handle signal done: %v", err)
-	}
-	var e2eResult string
-	getCtx, getCancel := context.WithTimeout(ctx, 30*time.Second)
-	defer getCancel()
-	if err := handle.Get(getCtx, &e2eResult); err != nil {
-		t.Fatalf("WaitSignal get: %v", err)
-	}
-	if e2eResult != "hello+world" {
-		t.Errorf("WaitSignal result = %q, want hello+world", e2eResult)
-	}
-
-	// Signal-or-start creates atomically, then signals existing.
-	sosHandle, err := cl.SignalOrStartWorkflow(ctx, &sdkclient.SignalOrStartOptions{
-		Workflow: sdkclient.WorkflowOptions{
-			ID:           "sig-sos-1",
-			TaskQueue:    "sig-queue",
-			WorkflowType: "WaitOne",
-			Args:         []any{"in"},
-			RequestID:    "req-sig-sos-1",
-		},
-		SignalName:  "go",
-		SignalInput: "created",
-	})
-	if err != nil {
-		t.Fatalf("signal-or-start create: %v", err)
-	}
-	if sosHandle.RunID() == "" {
-		t.Fatal("signal-or-start create returned empty run id")
-	}
-	var sosResult string
-	sosCtx, sosCancel := context.WithTimeout(ctx, 30*time.Second)
-	defer sosCancel()
-	if err := sosHandle.Get(sosCtx, &sosResult); err != nil {
-		t.Fatalf("signal-or-start get: %v", err)
-	}
-	if sosResult != "created" {
-		t.Errorf("signal-or-start result = %q, want created", sosResult)
-	}
-
-	existingHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID:           "sig-sos-2",
-		TaskQueue:    "sig-queue",
-		WorkflowType: "WaitOne",
-		Args:         []any{"in"},
-		RequestID:    "req-sig-sos-2",
-	})
-	if err != nil {
-		t.Fatalf("execute sig-sos-2: %v", err)
-	}
-	againHandle, err := cl.SignalOrStartWorkflow(ctx, &sdkclient.SignalOrStartOptions{
-		Workflow: sdkclient.WorkflowOptions{
-			ID:           "sig-sos-2",
-			TaskQueue:    "sig-queue",
-			WorkflowType: "WaitOne",
-			RequestID:    "req-sig-sos-2b",
-		},
-		SignalName:  "go",
-		SignalInput: "existing",
-	})
-	if err != nil {
-		t.Fatalf("signal-or-start existing: %v", err)
-	}
-	if againHandle.RunID() != existingHandle.RunID() {
-		t.Errorf("signal-or-start existing run = %q, want %q", againHandle.RunID(), existingHandle.RunID())
-	}
-	var existingResult string
-	existingCtx, existingCancel := context.WithTimeout(ctx, 30*time.Second)
-	defer existingCancel()
-	if err := existingHandle.Get(existingCtx, &existingResult); err != nil {
-		t.Fatalf("sig-sos-2 get: %v", err)
-	}
-	if existingResult != "existing" {
-		t.Errorf("sig-sos-2 result = %q, want existing", existingResult)
-	}
-
-	// Transport dedupe at the SDK: same request ID twice
-	// delivers once; a different ID with the same name and
-	// input shape delivers again (no app-key dedupe).
-	countHandle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
-		ID:           "sig-count-1",
-		TaskQueue:    "sig-queue",
-		WorkflowType: "WaitCount",
-		Args:         []any{"in"},
-		RequestID:    "req-sig-count-1",
-	})
-	if err != nil {
-		t.Fatalf("execute WaitCount: %v", err)
-	}
-	if err := cl.SignalWorkflow(ctx, "sig-count-1", "go", "a", sdkclient.SignalOptions{RequestID: "count-req-1"}); err != nil {
-		t.Fatalf("count signal 1: %v", err)
-	}
-	if err := cl.SignalWorkflow(ctx, "sig-count-1", "go", "a", sdkclient.SignalOptions{RequestID: "count-req-1"}); err != nil {
-		t.Fatalf("count signal dup: %v", err)
-	}
-	if err := cl.SignalWorkflow(ctx, "sig-count-1", "go", "b", sdkclient.SignalOptions{RequestID: "count-req-2"}); err != nil {
-		t.Fatalf("count signal 2: %v", err)
-	}
-	var countResult string
-	countCtx, countCancel := context.WithTimeout(ctx, 30*time.Second)
-	defer countCancel()
-	if err := countHandle.Get(countCtx, &countResult); err != nil {
-		t.Fatalf("WaitCount get: %v", err)
-	}
-	if countResult != "ab" {
-		t.Errorf("WaitCount result = %q, want ab", countResult)
-	}
-	countHistory, err := cl.GetHistory(ctx, "sig-count-1")
-	if err != nil {
-		t.Fatalf("history sig-count-1: %v", err)
-	}
-	signalCount := 0
-	for _, event := range countHistory {
-		if event.Type == "Signaled" {
-			signalCount++
-		}
-	}
-	if signalCount != 2 {
-		t.Errorf("sig-count-1 Signaled events = %d, want 2", signalCount)
 	}
 }

@@ -61,7 +61,10 @@ func (r Repositories) UpsertCurrent(ctx context.Context, in *execution.Current) 
 	return nil
 }
 
-// NamespaceID resolves a namespace name to its UUID.
+// NamespaceID resolves a namespace name to its UUID. Deleted
+// and soft-deleted namespaces do not resolve (§7.13/§7.30: a
+// confirmed-deleted namespace immediately stops accepting
+// new workflows); deprecated namespaces still resolve.
 func (r Repositories) NamespaceID(ctx context.Context, name string) (uuid.UUID, error) {
 	row, err := r.Namespaces.GetByName(ctx, name)
 	if err != nil {
@@ -69,6 +72,22 @@ func (r Repositories) NamespaceID(ctx context.Context, name string) (uuid.UUID, 
 			return uuid.UUID{}, persistence.ErrNoRows
 		}
 		return uuid.UUID{}, fmt.Errorf("repository: namespace id: %w", err)
+	}
+	if row.State == "deleted" || row.State == "soft_deleted" {
+		return uuid.UUID{}, persistence.ErrNoRows
+	}
+	return row.ID, nil
+}
+
+// NamespaceIDByName resolves any namespace state (including
+// deleted) for existence checks in delivery paths.
+func (r Repositories) NamespaceIDByName(ctx context.Context, name string) (uuid.UUID, error) {
+	row, err := r.Namespaces.GetByName(ctx, name)
+	if err != nil {
+		if errors.Is(err, persistence.ErrNoRows) {
+			return uuid.UUID{}, persistence.ErrNoRows
+		}
+		return uuid.UUID{}, fmt.Errorf("repository: namespace id by name: %w", err)
 	}
 	return row.ID, nil
 }

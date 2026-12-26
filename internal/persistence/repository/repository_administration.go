@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -65,15 +66,39 @@ func (r Repositories) NamespaceByName(ctx context.Context, name string) (adminis
 	return r.Namespace(&row), nil
 }
 
+// NamespaceByID returns one namespace by ID.
+func (r Repositories) NamespaceByID(ctx context.Context, id uuid.UUID) (administration.Namespace, error) {
+	row, err := r.Namespaces.GetByID(ctx, id)
+	if err != nil {
+		if errors.Is(err, persistence.ErrNoRows) {
+			return administration.Namespace{}, administration.ErrNamespaceNotFound
+		}
+		if errors.Is(err, pgx.ErrNoRows) {
+			return administration.Namespace{}, administration.ErrNamespaceNotFound
+		}
+		return administration.Namespace{}, fmt.Errorf("repository: namespace by id: %w", err)
+	}
+	return r.Namespace(&row), nil
+}
+
 // ListNamespaces returns namespaces in name order.
-func (r Repositories) ListNamespaces(ctx context.Context, in administration.ListNamespacesQuery) ([]administration.Namespace, error) {
-	rows, err := r.Namespaces.List(ctx, in.Prefix, in.Offset, in.Limit)
+func (r Repositories) ListNamespaces(ctx context.Context, listQuery administration.ListNamespacesQuery) ([]administration.Namespace, error) {
+	rows, err := r.Namespaces.List(ctx, listQuery.Prefix, listQuery.Offset, listQuery.Limit)
 	if err != nil {
 		return nil, fmt.Errorf("list namespaces: %w", err)
 	}
 	out := make([]administration.Namespace, 0, len(rows))
 	for i := range rows {
 		out = append(out, r.Namespace(&rows[i]))
+	}
+	if listQuery.NameAfter != "" {
+		filtered := out[:0]
+		for idx := range out {
+			if out[idx].Name > listQuery.NameAfter {
+				filtered = append(filtered, out[idx])
+			}
+		}
+		out = filtered
 	}
 	return out, nil
 }
@@ -88,14 +113,17 @@ func (r Repositories) UpdateNamespace(ctx context.Context, req *administration.N
 		dataJSON = nil
 	}
 	err = r.Namespaces.Update(ctx, &query.UpdateNamespaceParams{
-		ID:               req.ID,
-		RetentionSeconds: req.RetentionSeconds,
-		Description:      &req.Description,
-		IsGlobal:         req.IsGlobal,
-		ActiveCluster:    &req.ActiveCluster,
-		Archival:         nil,
-		Data:             dataJSON,
-		State:            req.State,
+		ID:                            req.ID,
+		RetentionSeconds:              req.RetentionSeconds,
+		Description:                   &req.Description,
+		IsGlobal:                      req.IsGlobal,
+		ActiveCluster:                 &req.ActiveCluster,
+		Archival:                      req.Archival,
+		Data:                          dataJSON,
+		State:                         req.State,
+		RestoreRecord:                 req.RestoreRecord,
+		CapabilityOverrides:           req.CapabilityOverrides,
+		CustomIndexedAttributeAliases: req.CustomIndexedAttributeAliases,
 	})
 	if err != nil {
 		if errors.Is(err, persistence.ErrNoRows) {
@@ -109,11 +137,15 @@ func (r Repositories) UpdateNamespace(ctx context.Context, req *administration.N
 // Namespace converts one generated namespace row at the adapter boundary.
 func (r Repositories) Namespace(row *query.Namespace) administration.Namespace {
 	out := administration.Namespace{
-		ID:               row.ID,
-		Name:             row.Name,
-		State:            row.State,
-		RetentionSeconds: row.RetentionSeconds,
-		IsGlobal:         row.IsGlobal,
+		ID:                            row.ID,
+		Name:                          row.Name,
+		State:                         row.State,
+		RetentionSeconds:              row.RetentionSeconds,
+		IsGlobal:                      row.IsGlobal,
+		Archival:                      row.Archival,
+		RestoreRecord:                 row.RestoreRecord,
+		CapabilityOverrides:           row.CapabilityOverrides,
+		CustomIndexedAttributeAliases: row.CustomIndexedAttributeAliases,
 	}
 	if row.Description != nil {
 		out.Description = *row.Description

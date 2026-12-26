@@ -89,6 +89,13 @@ func WithCancelCause(ctx Context, cause error) (Context, CancelFunc) {
 	if scope.cancelState == nil {
 		return ctx, NoopCancel
 	}
+	// Derived scope owns its own cause cell, seeded from the
+	// parent's current cause at derive time (§93(8)): child
+	// cancellation never cancels the parent scope.
+	childState := NewCancelCauseState()
+	if parentCause := scope.cancelState.Cause(); parentCause != nil {
+		childState.Set(parentCause)
+	}
 	child := &SchedulerScope{
 		scope:           scope.scope,
 		now:             scope.now,
@@ -97,10 +104,10 @@ func WithCancelCause(ctx Context, cause error) (Context, CancelFunc) {
 		activityOptions: scope.activityOptions,
 		childOptions:    scope.childOptions,
 		externalOptions: scope.externalOptions,
-		cancelState:     scope.cancelState,
+		cancelState:     childState,
 		cancelCause:     cause,
 	}
-	return child, scope.cancelState.ForCause(cause)
+	return child, childState.ForCause(cause)
 }
 
 // NoopCancel is a CancelFunc that does nothing (used when
@@ -119,10 +126,7 @@ func Cause(ctx Context) error {
 	if !ok || scope == nil || scope.cancelState == nil {
 		return nil
 	}
-	if stateCause := scope.cancelState.Cause(); stateCause != nil {
-		return stateCause
-	}
-	return scope.cancelCause
+	return scope.cancelState.Cause()
 }
 
 // SeedCancelCause installs the delivered-history cancel

@@ -16,7 +16,13 @@ import (
 	"github.com/hambosto/chronos/internal/settings"
 )
 
-// WorkflowEngine is the gateway's consumer-declared engine port (section 18.2).
+// WorkflowEngine is the gateway's consumer-declared engine port
+// (section 18.2). It exceeds ten methods because the gateway is
+// the single WorkflowService translation facade over one engine;
+// splitting it would force every handler onto two concretes for
+// no behavior gain (interfacebloat: §18.2 watch-item).
+//
+//nolint:interfacebloat // single-facade translation port; see above
 type WorkflowEngine interface {
 	CancelWorkflow(ctx context.Context, in *execution.CancelRequest) error
 	TerminateWorkflow(ctx context.Context, in *execution.ClientTerminateRequest) error
@@ -26,6 +32,7 @@ type WorkflowEngine interface {
 	QueryWorkflow(ctx context.Context, in *execution.QueryRequest) (execution.QueryOutcome, error)
 	UpdateWorkflow(ctx context.Context, in *execution.UpdateRequest) (execution.UpdateResponse, error)
 	PollUpdate(ctx context.Context, in *execution.UpdateRequest) (execution.UpdateResponse, error)
+	PollUpdateLongPoll(ctx context.Context, in *execution.UpdateRequest) (execution.UpdateResponse, error)
 	DescribeWorkflow(ctx context.Context, in execution.DescribeRequest) (execution.Description, error)
 	GetHistory(ctx context.Context, in execution.HistoryRequest) ([]execution.Event, error)
 }
@@ -186,13 +193,15 @@ func (h WorkflowHandler) SignalOrStartWorkflow(ctx context.Context, req *chronos
 }
 
 // ExecutionError translates engine sentinels to wire codes at the
-// gateway boundary (section 18.4).
+// gateway boundary (section 18.4). Typed details ride the wire
+// (Appendix D.6): AlreadyStarted / NamespaceNotFound /
+// QueryFailed carry their failure messages.
 func ExecutionError(err error) error {
 	switch {
 	case errors.Is(err, execution.ErrWorkflowAlreadyStarted):
-		return connect.NewError(connect.CodeAlreadyExists, "workflow already started")
+		return WithDetail(connect.NewError(connect.CodeAlreadyExists, "workflow already started"), &chronos.WorkflowExecutionAlreadyStartedFailure{Message: err.Error()})
 	case errors.Is(err, execution.ErrNamespaceNotFound), errors.Is(err, administration.ErrNamespaceNotFound):
-		return connect.NewError(connect.CodeNotFound, "namespace not found")
+		return WithDetail(connect.NewError(connect.CodeNotFound, "namespace not found"), &chronos.NamespaceNotFoundFailure{Namespace: ""})
 	case errors.Is(err, execution.ErrExecutionNotFound), errors.Is(err, execution.ErrExecutionClosed):
 		return connect.NewError(connect.CodeNotFound, "execution not found")
 	case errors.Is(err, execution.ErrBusyWorkflow):
@@ -202,8 +211,12 @@ func ExecutionError(err error) error {
 	case errors.Is(err, execution.ErrQueryBufferOverflow):
 		return Exhausted("engine.maxBufferedQueries", err.Error())
 	case errors.Is(err, execution.ErrQueryRejected), errors.Is(err, execution.ErrQueryFailed):
-		return connect.NewError(connect.CodeFailedPrecondition, err.Error())
+		return WithDetail(connect.NewError(connect.CodeFailedPrecondition, err.Error()), &chronos.QueryFailedFailure{Message: err.Error()})
 	case errors.Is(err, execution.ErrInvalidUpdate):
+		return connect.NewError(connect.CodeInvalidArgument, err.Error())
+	case errors.Is(err, execution.ErrRecordedUpdateLimit):
+		return connect.NewError(connect.CodeFailedPrecondition, err.Error())
+	case errors.Is(err, execution.ErrSignalLimit):
 		return connect.NewError(connect.CodeInvalidArgument, err.Error())
 	case errors.Is(err, execution.ErrUpdateNotFound):
 		return connect.NewError(connect.CodeNotFound, "update not found")
@@ -225,7 +238,7 @@ func ExecutionError(err error) error {
 func AdminError(err error) error {
 	switch {
 	case errors.Is(err, administration.ErrNamespaceNotFound):
-		return connect.NewError(connect.CodeNotFound, "namespace not found")
+		return WithDetail(connect.NewError(connect.CodeNotFound, "namespace not found"), &chronos.NamespaceNotFoundFailure{})
 	case errors.Is(err, administration.ErrNamespaceExists):
 		return connect.NewError(connect.CodeAlreadyExists, "namespace already exists")
 	case errors.Is(err, administration.ErrInvalidRetention), errors.Is(err, administration.ErrInvalidName), errors.Is(err, administration.ErrDeleteNotConfirmed):

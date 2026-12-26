@@ -18,7 +18,7 @@ func (s *Service) SyncCatalog(ctx context.Context, txn CatalogStore, key Catalog
 	catalog, err := txn.LockCatalog(ctx, key)
 	if err != nil {
 		if errors.Is(err, persistence.ErrNoRows) {
-			return nil
+			return fmt.Errorf("execution: catalog row missing for %s/%s: %w", key.NamespaceID, key.RunID.String(), persistence.ErrNoRows)
 		}
 		return fmt.Errorf("execution: lock catalog: %w", err)
 	}

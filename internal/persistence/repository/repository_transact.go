@@ -30,7 +30,7 @@ func (b *Bundle) Transact(ctx context.Context, apply func(context.Context, Repos
 	if ctx == nil {
 		return fmt.Errorf("repository: %w", persistence.ErrNilContext)
 	}
-	txn, err := b.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	txn, err := b.pool.PGX().BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return fmt.Errorf("repository: begin tx: %w", err)
 	}

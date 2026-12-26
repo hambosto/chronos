@@ -23,6 +23,9 @@ func (s *Service) ValidateRollover(attrs *RolloverAttributes) error {
 		attrs.RunTimeoutNs < 0 || attrs.TaskTimeoutNs < 0 {
 		return fmt.Errorf("execution: %w: BadRolloverAttributes: negative duration", ErrInvalidCommand)
 	}
+	if attrs.TaskTimeoutNs > MaxWorkflowTaskTimeoutS*NanosecondsPerSecond {
+		return fmt.Errorf("execution: %w: BadRolloverAttributes: task timeout exceeds 120 seconds", ErrInvalidCommand)
+	}
 	if attrs.RetryPolicy != nil {
 		policy := attrs.RetryPolicy
 		if policy.InitialIntervalNs < 0 || policy.BackoffCoefficient < 0 ||

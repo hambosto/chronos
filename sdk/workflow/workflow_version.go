@@ -60,6 +60,10 @@ func VersionGate(ctx Context, changeID string, minSupported, maxSupported int64)
 		}
 		return -1, nil
 	}
+	if maxSupported < minSupported {
+		return 0, fmt.Errorf("workflow: change %q version %d below minimum %d: %w",
+			changeID, maxSupported, minSupported, ErrVersionTooLow)
+	}
 	attrs := map[string]any{
 		MarkerNameKey:  key,
 		DetailsKey:     jsontext.Value(fmt.Sprintf("%d", maxSupported)),
@@ -74,10 +78,6 @@ func VersionGate(ctx Context, changeID string, minSupported, maxSupported int64)
 		Attrs: encoded,
 	})
 	sched.markerSeq++
-	if maxSupported < minSupported {
-		return 0, fmt.Errorf("workflow: change %q version %d below minimum %d: %w",
-			changeID, maxSupported, minSupported, ErrVersionTooLow)
-	}
 	return maxSupported, nil
 }
 
@@ -130,5 +130,5 @@ func ChangeGate(ctx Context, changeID string) (bool, error) {
 // counts as future.
 func (s *Scheduler) HasFutureEvents() bool {
 	return s.UnconsumedActivities() > 0 || s.UnconsumedTimers() > 0 ||
-		s.UnconsumedMarkers() > 0 || len(s.commands) > 0 || len(s.recordedSignals) > 0
+		s.UnconsumedMarkers() > 0 || s.UnconsumedSignals() > 0
 }

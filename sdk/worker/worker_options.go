@@ -23,6 +23,10 @@ type Options struct {
 	MaxConcurrentWorkflowTaskExecutionSize int
 	MaxConcurrentActivityExecutionSize     int
 	MaxPollers                             int
+	// Autoscaling requests server-driven poller scaling
+	// decisions (Q18, Tier 2). Combined with MaxPollers it is
+	// a conflict (ErrAutoscalingConflict).
+	Autoscaling bool
 }
 
 // Validate reports invalid option combinations. Conflicts are
@@ -31,6 +35,9 @@ func (o Options) Validate() error {
 	if o.MaxConcurrentWorkflowTaskExecutionSize < 0 || o.MaxPollers < 0 ||
 		o.MaxConcurrentActivityExecutionSize < 0 {
 		return ErrNegativeSizes
+	}
+	if o.Autoscaling && o.MaxPollers > 0 {
+		return ErrAutoscalingConflict
 	}
 	return nil
 }

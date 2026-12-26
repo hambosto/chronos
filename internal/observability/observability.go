@@ -10,6 +10,7 @@ import (
 	"runtime/debug"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 )
@@ -51,9 +52,13 @@ func NewLogger(level, outputFile string) (*zap.Logger, error) {
 }
 
 // NewRegistry builds the one custom Prometheus registry (never the
-// default registry; section 2/15).
+// default registry; section 2/15) with Go/Process collectors so
+// /metrics carries runtime series, not only build info (§13).
 func NewRegistry() *prometheus.Registry {
-	return prometheus.NewRegistry()
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(collectors.NewGoCollector())
+	reg.MustRegister(collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	return reg
 }
 
 // RegisterBuildInfo registers the build-identification gauge on reg

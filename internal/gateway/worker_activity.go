@@ -57,8 +57,8 @@ func (h WorkerHandler) PollActivityTasks(ctx context.Context, req *chronos.PollA
 // CompleteActivity applies one activity completion by token
 // (I6; stale tokens are FailedPrecondition).
 func (h WorkerHandler) CompleteActivity(ctx context.Context, req *chronos.CompleteActivityRequest) (*chronos.CompleteActivityResponse, error) {
-	if _, ok := VerifiedKeyFromContext(ctx); !ok {
-		return nil, fmt.Errorf("complete activity: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
+	if err := h.RequireWorkerForToken(ctx, req.GetTaskToken(), false); err != nil {
+		return nil, err
 	}
 	if err := h.ActivityTasks.CompleteActivity(ctx, execution.ActivityCompleteRequest{
 		Token:  req.GetTaskToken(),
@@ -71,8 +71,8 @@ func (h WorkerHandler) CompleteActivity(ctx context.Context, req *chronos.Comple
 
 // FailActivity applies one activity failure by token.
 func (h WorkerHandler) FailActivity(ctx context.Context, req *chronos.FailActivityRequest) (*chronos.FailActivityResponse, error) {
-	if _, ok := VerifiedKeyFromContext(ctx); !ok {
-		return nil, fmt.Errorf("fail activity: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
+	if err := h.RequireWorkerForToken(ctx, req.GetTaskToken(), false); err != nil {
+		return nil, err
 	}
 	if err := h.ActivityTasks.FailActivity(ctx, execution.ActivityFailRequest{
 		Token:       req.GetTaskToken(),
@@ -87,8 +87,8 @@ func (h WorkerHandler) FailActivity(ctx context.Context, req *chronos.FailActivi
 // RecordHeartbeat stores heartbeat details for the token's
 // running attempt and returns the cancel/paused flags.
 func (h WorkerHandler) RecordHeartbeat(ctx context.Context, req *chronos.RecordHeartbeatRequest) (*chronos.RecordHeartbeatResponse, error) {
-	if _, ok := VerifiedKeyFromContext(ctx); !ok {
-		return nil, fmt.Errorf("record heartbeat: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
+	if err := h.RequireWorkerForToken(ctx, req.GetTaskToken(), false); err != nil {
+		return nil, err
 	}
 	response, err := h.ActivityTasks.RecordHeartbeat(ctx, execution.HeartbeatRequest{
 		Token:   req.GetTaskToken(),
@@ -192,8 +192,8 @@ func (h WorkerHandler) FailActivityById(ctx context.Context, req *chronos.FailAc
 // CancelActivity requests cancellation for the token's open
 // activity (at most once per activity, section 7.4).
 func (h WorkerHandler) CancelActivity(ctx context.Context, req *chronos.CancelActivityRequest) (*chronos.CancelActivityResponse, error) {
-	if _, ok := VerifiedKeyFromContext(ctx); !ok {
-		return nil, fmt.Errorf("cancel activity: %w", connect.NewError(connect.CodeUnauthenticated, "missing verified identity"))
+	if err := h.RequireWorkerForToken(ctx, req.GetTaskToken(), false); err != nil {
+		return nil, err
 	}
 	if err := h.ActivityTasks.CancelActivity(ctx, execution.CancelActivityRequest{
 		Token:               req.GetTaskToken(),

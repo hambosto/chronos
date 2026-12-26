@@ -61,7 +61,7 @@ func TestConformance_W03_T05_replay(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	cl, err := sdkclient.New(&sdkclient.Options{
+	cl, err := sdkclient.New(sdkclient.Options{
 		Host:      addr,
 		Namespace: nsName,
 		APIKey:    plaintext,
@@ -163,7 +163,10 @@ func TestConformance_W03_T05_replay(t *testing.T) {
 	if err := childReplayer.RegisterWorkflow("FanoutParent", func(wctx workflow.Context, input any) (any, error) {
 		futures := make([]*workflow.ChildWorkflowFuture, 0, 2)
 		for index := 0; index < 2; index++ {
-			futures = append(futures, workflow.ExecuteChildWorkflow(wctx, "EchoChild", index))
+			childCtx := workflow.WithChildOptions(wctx, &workflow.ChildWorkflowOptions{
+				WorkflowID: fmt.Sprintf("replay-child-%d", index),
+			})
+			futures = append(futures, workflow.ExecuteChildWorkflow(childCtx, "EchoChild", index))
 		}
 		results := make([]any, 0, 2)
 		for _, future := range futures {

@@ -99,7 +99,9 @@ func Now(ctx Context) time.Time {
 	return time.Time{}
 }
 
-// GetInfo returns the current workflow info.
+// GetInfo returns the current workflow info (section 9.2
+// accessor name is Info; Info is the execution-info type
+// alias in workflow.go, so the accessor keeps GetInfo).
 func GetInfo(ctx Context) ExecutionInfo {
 	if scope, ok := ctx.(*SchedulerScope); ok {
 		return scope.info
@@ -135,51 +137,71 @@ func Yield(ctx Context) {
 // confined to the calling goroutine: Spawn before Run, never
 // concurrently, single-use (fresh scheduler per task).
 type Scheduler struct {
-	now               time.Time
-	suppressedChanges map[string]bool
-	queryHandlers     map[string]QueryHandlerFunc
-	pendingCancels    map[string]bool
-	signalChannels    map[string]*SignalChannel
-	updateHandlers    map[string]UpdateHandlerEntry
-	sched             *coroutine.Scheduler
-	cancelState       *CancelCauseState
-	info              ExecutionInfo
-	recorded          []RecordedActivity
-	recordedTimers    []RecordedTimer
-	recordedMarkers   []RecordedMarker
-	recordedSignals   []RecordedSignal
-	recordedChildren  []RecordedChild
-	recordedExternals []RecordedExternal
-	commands          []Command
-	timerIndex        int
-	markerIndex       int
-	markerSeq         int
-	activitySeq       int
-	childSeq          int
-	timerSeq          int
-	recordedIndex     int
-	childIndex        int
-	externalIndex     int
+	now                 time.Time
+	suppressedChanges   map[string]bool
+	queryHandlers       map[string]QueryHandlerFunc
+	pendingCancels      map[string]bool
+	signalChannels      map[string]*SignalChannel
+	updateHandlers      map[string]UpdateHandlerEntry
+	sched               *coroutine.Scheduler
+	cancelState         *CancelCauseState
+	info                ExecutionInfo
+	recorded            []RecordedActivity
+	recordedTimers      []RecordedTimer
+	recordedMarkers     []RecordedMarker
+	recordedSignals     []RecordedSignal
+	recordedChildren    []RecordedChild
+	recordedExternals   []RecordedExternal
+	recordedAnnotations []RecordedAnnotation
+	recordedIndexed     []RecordedIndexed
+	commands            []Command
+	timerIndex          int
+	markerIndex         int
+	markerSeq           int
+	activitySeq         int
+	childSeq            int
+	timerSeq            int
+	annotationIndex     int
+	indexedIndex        int
+	recordedIndex       int
+	childIndex          int
+	externalIndex       int
+}
+
+// RecordedAnnotation is one AnnotationsModified event already
+// in delivered history (recorded feeding, section 7.3).
+type RecordedAnnotation struct {
+	Annotations map[string]string
+	EventID     int64
+}
+
+// RecordedIndexed is one IndexedAttributesUpserted event
+// already in delivered history (recorded feeding, §7.3).
+type RecordedIndexed struct {
+	Attributes map[string]any
+	EventID    int64
 }
 
 // NewScheduler constructs a scheduler for one task execution.
 func NewScheduler(info ExecutionInfo, now time.Time) *Scheduler {
 	return &Scheduler{
-		cancelState:       NewCancelCauseState(),
-		sched:             coroutine.New(),
-		info:              info,
-		now:               now,
-		recorded:          []RecordedActivity{},
-		recordedTimers:    []RecordedTimer{},
-		recordedSignals:   []RecordedSignal{},
-		recordedChildren:  []RecordedChild{},
-		recordedExternals: []RecordedExternal{},
-		signalChannels:    map[string]*SignalChannel{},
-		recordedMarkers:   []RecordedMarker{},
-		queryHandlers:     map[string]QueryHandlerFunc{},
-		updateHandlers:    map[string]UpdateHandlerEntry{},
-		commands:          []Command{},
-		pendingCancels:    map[string]bool{},
+		cancelState:         NewCancelCauseState(),
+		sched:               coroutine.New(),
+		info:                info,
+		now:                 now,
+		recorded:            []RecordedActivity{},
+		recordedTimers:      []RecordedTimer{},
+		recordedSignals:     []RecordedSignal{},
+		recordedChildren:    []RecordedChild{},
+		recordedExternals:   []RecordedExternal{},
+		signalChannels:      map[string]*SignalChannel{},
+		recordedMarkers:     []RecordedMarker{},
+		recordedAnnotations: []RecordedAnnotation{},
+		recordedIndexed:     []RecordedIndexed{},
+		queryHandlers:       map[string]QueryHandlerFunc{},
+		updateHandlers:      map[string]UpdateHandlerEntry{},
+		commands:            []Command{},
+		pendingCancels:      map[string]bool{},
 	}
 }
 
@@ -215,6 +237,34 @@ func (s *Scheduler) SetRecordedTimers(recorded []RecordedTimer) {
 		s.recordedTimers = []RecordedTimer{}
 	}
 	s.timerIndex = 0
+}
+
+// UnconsumedSignals reports recorded signals workflow code
+// never received (replay position, section 7.10). Channels
+// preload eagerly, so buffered-but-unreceived signals still
+// count as future events for absent-in-replay detection.
+func (s *Scheduler) UnconsumedSignals() int {
+	buffered := 0
+	for _, ch := range s.signalChannels {
+		ch.channel.mu.Lock()
+		buffered += len(ch.channel.buffer) - ch.channel.head
+		ch.channel.mu.Unlock()
+	}
+	channneled := map[int64]bool{}
+	for _, ch := range s.signalChannels {
+		for _, sig := range s.recordedSignals {
+			if sig.Name == ch.name {
+				channneled[sig.EventID] = true
+			}
+		}
+	}
+	remaining := 0
+	for _, sig := range s.recordedSignals {
+		if !channneled[sig.EventID] {
+			remaining++
+		}
+	}
+	return remaining + buffered
 }
 
 // SetRecordedSignals installs the recorded-signal feeding
@@ -313,15 +363,43 @@ func (s *Scheduler) UnconsumedMarkers() int {
 	return len(s.recordedMarkers) - s.markerIndex
 }
 
+// SetRecordedAnnotations installs the recorded-annotation
+// feeding list (section 7.3). Defensive copy.
+func (s *Scheduler) SetRecordedAnnotations(recorded []RecordedAnnotation) {
+	s.recordedAnnotations = slices.Clone(recorded)
+	if s.recordedAnnotations == nil {
+		s.recordedAnnotations = []RecordedAnnotation{}
+	}
+	s.annotationIndex = 0
+}
+
+// SetRecordedIndexed installs the recorded-indexed feeding
+// list (section 7.3). Defensive copy.
+func (s *Scheduler) SetRecordedIndexed(recorded []RecordedIndexed) {
+	s.recordedIndexed = slices.Clone(recorded)
+	if s.recordedIndexed == nil {
+		s.recordedIndexed = []RecordedIndexed{}
+	}
+	s.indexedIndex = 0
+}
+
+// UnconsumedAnnotations reports recorded annotation events
+// workflow code never reached (section 7.3).
+func (s *Scheduler) UnconsumedAnnotations() int {
+	return len(s.recordedAnnotations) - s.annotationIndex
+}
+
+// UnconsumedIndexed reports recorded indexed events workflow
+// code never reached (section 7.3).
+func (s *Scheduler) UnconsumedIndexed() int {
+	return len(s.recordedIndexed) - s.indexedIndex
+}
+
 // UnconsumedTimers reports recorded timers workflow code
 // never reached (replay mismatch detection, section 7.3).
 func (s *Scheduler) UnconsumedTimers() int {
 	return len(s.recordedTimers) - s.timerIndex
 }
-
-// CoroutineScheduler returns the underlying dispatcher (wakes for
-// futures/channels/timers land here via the runtime, M2.6).
-func (s *Scheduler) CoroutineScheduler() *coroutine.Scheduler { return s.sched }
 
 // Spawn registers the workflow function as the root coroutine.
 func (s *Scheduler) Spawn(fn func(Context)) {

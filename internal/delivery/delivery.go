@@ -11,10 +11,13 @@ package delivery
 
 import (
 	"context"
+	"errors"
 
 	"github.com/hambosto/chronos/internal/execution"
-	"github.com/hambosto/chronos/internal/persistence"
 )
+
+// ErrNilContext reports a nil context (section 18.3).
+var ErrNilContext = errors.New("delivery: context must not be nil")
 
 // Persistence is the delivery slice's one-method transaction
 // port (section 18.2: consumer-declared, narrow).
@@ -51,6 +54,3 @@ type Service struct {
 func New(persist Persistence, applier Applier) *Service {
 	return &Service{persistence: persist, applier: applier}
 }
-
-// ErrNilContext reports a nil context (section 18.3).
-var ErrNilContext = persistence.ErrNilContext

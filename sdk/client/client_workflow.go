@@ -1,6 +1,7 @@
 package client
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"time"
@@ -10,13 +11,16 @@ import (
 )
 
 // WorkflowExecutionDescription is the SDK view of a workflow
-// execution. RawResponse carries the wire status bytes (never a
-// generated type, section 9.7).
+// execution. RawResponse carries the wire describe bytes
+// (protojson of the describe response, never a generated type,
+// section 9.7).
 type WorkflowExecutionDescription struct {
 	// ID is the workflow ID.
 	ID string
 	// RunID is the current run ID when known.
 	RunID string
+	// FirstExecutionRunID is the chain head run ID.
+	FirstExecutionRunID string
 	// Status is the execution status (running/closed variants).
 	Status string
 	// RawResponse is the raw describe payload bytes.
@@ -67,6 +71,7 @@ func (c *Client) SignalWorkflow(ctx context.Context, workflowID, name string, in
 type UpdateOptions struct {
 	Headers   map[string]string
 	RequestID string
+	RunID     string
 	WaitStage string
 }
 
@@ -105,6 +110,7 @@ func (c *Client) UpdateWorkflow(ctx context.Context, workflowID, name string, in
 	resp, err := c.wire.UpdateWorkflow(callCtx, &wire.UpdateRequest{
 		Namespace:     c.opts.Namespace,
 		WorkflowID:    workflowID,
+		RunID:         opts.RunID,
 		Name:          name,
 		InputMetadata: payload.Metadata,
 		InputData:     payload.Data,
@@ -137,8 +143,10 @@ func (c *Client) UpdateWorkflow(ctx context.Context, workflowID, name string, in
 	return out, nil
 }
 
-// UpdateWorkflow sends one update through this handle.
+// UpdateWorkflow sends one update through this handle,
+// threading the handle run ID (§7.6 run-targeted updates).
 func (h *WorkflowHandle) UpdateWorkflow(ctx context.Context, name string, input any, opts UpdateOptions) (UpdateResponse, error) {
+	opts.RunID = cmp.Or(opts.RunID, h.runID)
 	return h.client.UpdateWorkflow(ctx, h.id, name, input, opts)
 }
 
@@ -249,6 +257,17 @@ func (c *Client) QueryWorkflow(
 	input any,
 	out any,
 ) error {
+	return c.QueryWorkflowRun(ctx, workflowID, "", queryType, input, out)
+}
+
+// QueryWorkflowRun runs one query against a specific run
+// (empty runID resolves the current run, §7.6).
+func (c *Client) QueryWorkflowRun(
+	ctx context.Context,
+	workflowID, runID, queryType string,
+	input any,
+	out any,
+) error {
 	callCtx, cancel, err := c.CallContext(ctx)
 	if err != nil {
 		return err
@@ -261,7 +280,7 @@ func (c *Client) QueryWorkflow(
 	if err != nil {
 		return fmt.Errorf("query workflow: %w", err)
 	}
-	metadata, data, err := c.wire.QueryWorkflow(callCtx, c.opts.Namespace, workflowID, "", queryType, payload.Metadata, payload.Data)
+	metadata, data, err := c.wire.QueryWorkflow(callCtx, c.opts.Namespace, workflowID, runID, queryType, payload.Metadata, payload.Data)
 	if err != nil {
 		return c.TranslateError(err)
 	}
@@ -277,15 +296,15 @@ func (c *Client) QueryWorkflow(
 	return nil
 }
 
-// QueryWorkflow runs one query through this handle (the
-// current run is resolved server-side for closed handles).
+// QueryWorkflow runs one query through this handle,
+// threading the handle run ID (§7.6).
 func (h *WorkflowHandle) QueryWorkflow(
 	ctx context.Context,
 	queryType string,
 	input any,
 	out any,
 ) error {
-	return h.client.QueryWorkflow(ctx, h.id, queryType, input, out)
+	return h.client.QueryWorkflowRun(ctx, h.id, h.runID, queryType, input, out)
 }
 
 // SignalOrStartOptions carries one atomic signal-or-start

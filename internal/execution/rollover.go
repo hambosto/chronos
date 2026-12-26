@@ -59,7 +59,8 @@ func (c *Command) RolloverAttributes() (RolloverAttributes, error) {
 
 // Normalize applies the rollover defaults in place: workflow
 // type/task queue inherit from the closing run, initiator
-// defaults to workflow, task timeout 10s.
+// defaults to workflow, task timeout 10s. A present retry
+// policy takes the documented defaults (Appendix B).
 func (a *RolloverAttributes) Normalize() {
 	if a.Initiator == "" {
 		a.Initiator = RolloverInitiatorWorkflow
@@ -67,6 +68,7 @@ func (a *RolloverAttributes) Normalize() {
 	if a.TaskTimeoutNs == 0 {
 		a.TaskTimeoutNs = DefaultWorkflowTaskTimeoutS * NanosecondsPerSecond
 	}
+	a.RetryPolicy = MaterializeRetryPolicy(a.RetryPolicy)
 }
 
 // TimeoutSeconds derives execution/run/task seconds from the

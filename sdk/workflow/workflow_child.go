@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"reflect"
 	"runtime"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -219,8 +218,9 @@ type RecordedChild struct {
 // (or function value, named after the function) and returns
 // its future (section 9.2). The single arg is the child
 // input; options ride WithChildOptions or the defaults
-// above. Task identity (ID/type) comes from options when
-// set, else from the function value / deterministic sequence.
+// above. WorkflowID is required in options (§9.2): an empty
+// ID on a fresh start resolves ErrChildWorkflowIDRequired;
+// on replay the recorded initiation's ID is adopted (§7.3).
 func ExecuteChildWorkflow(ctx Context, workflow any, args ...any) *ChildWorkflowFuture {
 	return ExecuteChildWorkflowAs[any](ctx, workflow, args...)
 }
@@ -265,10 +265,16 @@ func ExecuteChildWorkflowAs[T any](ctx Context, workflow any, args ...any) *Chil
 		return &ChildWorkflowFuture{future: future, sched: sched}
 	}
 	childID := opts.WorkflowID
-	seq := sched.childSeq
 	sched.childSeq++
+	if childID == "" && sched.childIndex < len(sched.recordedChildren) {
+		// Replay feeding: the recorded initiation carries the
+		// ID the original run chose (§7.3 positional match).
+		childID = sched.recordedChildren[sched.childIndex].WorkflowID
+	}
 	if childID == "" {
-		childID = "child-" + strconv.Itoa(seq+1)
+		settable.ResolveFirst(nil, ErrChildWorkflowIDRequired)
+		typedSettable.ResolveFirst(nil, ErrChildWorkflowIDRequired)
+		return &ChildWorkflowFuture{future: future, sched: sched}
 	}
 	switch opts.ParentClosePolicy {
 	case "", ParentCloseTerminate, ParentCloseRequestCancel, ParentCloseAbandon:

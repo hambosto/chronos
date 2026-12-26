@@ -67,6 +67,11 @@ func (s *Service) ValidateStartChild(attrs *ChildAttributes, mutable *MutableSta
 	if batch[attrs.WorkflowID] {
 		return fmt.Errorf("execution: %w: BadStartChildAttributes: duplicate child workflow id %s", ErrInvalidCommand, attrs.WorkflowID)
 	}
+	for openID := range mutable.Children {
+		if openID == attrs.WorkflowID {
+			return fmt.Errorf("execution: %w: BadStartChildAttributes: duplicate child workflow id %s", ErrInvalidCommand, attrs.WorkflowID)
+		}
+	}
 	if int64(len(mutable.Children)+len(batch)+1) > limits.MaxPendingChildren {
 		return fmt.Errorf("execution: %w: PendingChildrenLimitExceeded", ErrInvalidCommand)
 	}

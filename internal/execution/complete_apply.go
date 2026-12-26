@@ -267,7 +267,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,
 				EventID:     nextID,
-				Type:        EventWorkflowExecutionCompleted,
+				Type:        EventExecutionCompleted,
 				Timestamp:   now,
 				Data:        data,
 			})
@@ -308,7 +308,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,
 				EventID:     nextID,
-				Type:        EventWorkflowExecutionFailed,
+				Type:        EventExecutionFailed,
 				Timestamp:   now,
 				Data:        data,
 			})
@@ -321,7 +321,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 				WorkflowID:  row.WorkflowID,
 				RunID:       row.RunID,
 				EventID:     nextID,
-				Type:        EventWorkflowExecutionCanceled,
+				Type:        EventExecutionCanceled,
 				Timestamp:   now,
 				Data:        []byte(`{}`),
 			})

@@ -51,7 +51,9 @@ func RecordHeartbeat(ctx context.Context, details any) error {
 		return err
 	}
 	act.mu.Lock()
-	act.lastSent = time.Now() //nolint:forbidigo // SDK-side throttle clock (Appendix A client throttle); server time stays DB now() (section 18.6)
+	// SDK-side throttle clock (Appendix A client throttle);
+	// server time stays DB now() (section 18.6).
+	act.lastSent = time.Now()
 	act.sent = true
 	act.mu.Unlock()
 	act.cancelRequested.Store(cancelRequested)
@@ -74,9 +76,9 @@ func HasHeartbeatDetails(ctx context.Context) bool {
 	return len(act.resumeDetails) > 0 && string(act.resumeDetails) != "null"
 }
 
-// GetHeartbeatDetails returns the resume details decoded as
-// JSON (nil when no earlier attempt left details).
-func GetHeartbeatDetails(ctx context.Context) any {
+// HeartbeatDetails returns the resume details decoded as
+// JSON, or nil when no earlier attempt left details (§9.3).
+func HeartbeatDetails(ctx context.Context) any {
 	act, ok := ctx.(*Context)
 	if !ok {
 		return nil
@@ -87,3 +89,6 @@ func GetHeartbeatDetails(ctx context.Context) any {
 	}
 	return decoded
 }
+
+// GetHeartbeatDetails is the pre-rename alias.
+func GetHeartbeatDetails(ctx context.Context) any { return HeartbeatDetails(ctx) }

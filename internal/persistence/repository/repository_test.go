@@ -76,7 +76,7 @@ func TestTransactConcurrentNoLostUpdates(t *testing.T) {
 	if _, _, err := dbPool.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	bundle := repository.New(dbPool.PGX())
+	bundle := repository.New(dbPool)
 	nsID := uuid.NewV7()
 	runID := uuid.NewV7()
 	key := execution.Key{

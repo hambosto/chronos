@@ -760,6 +760,7 @@ type QueryWorkflowRequest struct {
 	QueryType     string                 `protobuf:"bytes,3,opt,name=query_type,json=queryType,proto3" json:"query_type,omitempty"`
 	Input         *Payload               `protobuf:"bytes,4,opt,name=input,proto3" json:"input,omitempty"`
 	RunId         string                 `protobuf:"bytes,5,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	QueryId       string                 `protobuf:"bytes,6,opt,name=query_id,json=queryId,proto3" json:"query_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -825,6 +826,13 @@ func (x *QueryWorkflowRequest) GetInput() *Payload {
 func (x *QueryWorkflowRequest) GetRunId() string {
 	if x != nil {
 		return x.RunId
+	}
+	return ""
+}
+
+func (x *QueryWorkflowRequest) GetQueryId() string {
+	if x != nil {
+		return x.QueryId
 	}
 	return ""
 }
@@ -1194,13 +1202,14 @@ func (x *PollUpdateResponse) GetRejectReason() string {
 }
 
 type CancelWorkflowRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Namespace     string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
-	WorkflowId    string                 `protobuf:"bytes,2,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
-	RunId         string                 `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	Reason        string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Namespace           string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	WorkflowId          string                 `protobuf:"bytes,2,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
+	RunId               string                 `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Reason              string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	FirstExecutionRunId string                 `protobuf:"bytes,5,opt,name=first_execution_run_id,json=firstExecutionRunId,proto3" json:"first_execution_run_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *CancelWorkflowRequest) Reset() {
@@ -1261,6 +1270,13 @@ func (x *CancelWorkflowRequest) GetReason() string {
 	return ""
 }
 
+func (x *CancelWorkflowRequest) GetFirstExecutionRunId() string {
+	if x != nil {
+		return x.FirstExecutionRunId
+	}
+	return ""
+}
+
 type CancelWorkflowResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1303,10 +1319,11 @@ type TerminateWorkflowRequest struct {
 	WorkflowId string                 `protobuf:"bytes,2,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
 	RunId      string                 `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// Required (§7.8): empty reason fails validation. Details optional.
-	Reason        string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
-	Details       string `protobuf:"bytes,5,opt,name=details,proto3" json:"details,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Reason              string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	Details             string `protobuf:"bytes,5,opt,name=details,proto3" json:"details,omitempty"`
+	FirstExecutionRunId string `protobuf:"bytes,6,opt,name=first_execution_run_id,json=firstExecutionRunId,proto3" json:"first_execution_run_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *TerminateWorkflowRequest) Reset() {
@@ -1370,6 +1387,13 @@ func (x *TerminateWorkflowRequest) GetReason() string {
 func (x *TerminateWorkflowRequest) GetDetails() string {
 	if x != nil {
 		return x.Details
+	}
+	return ""
+}
+
+func (x *TerminateWorkflowRequest) GetFirstExecutionRunId() string {
+	if x != nil {
+		return x.FirstExecutionRunId
 	}
 	return ""
 }
@@ -1943,10 +1967,14 @@ func (x *DescribeWorkflowRequest) GetRunId() string {
 }
 
 type DescribeWorkflowResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Status              string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	RunId               string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	WorkflowId          string                 `protobuf:"bytes,3,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
+	WorkflowType        string                 `protobuf:"bytes,4,opt,name=workflow_type,json=workflowType,proto3" json:"workflow_type,omitempty"`
+	FirstExecutionRunId string                 `protobuf:"bytes,5,opt,name=first_execution_run_id,json=firstExecutionRunId,proto3" json:"first_execution_run_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *DescribeWorkflowResponse) Reset() {
@@ -1982,6 +2010,34 @@ func (*DescribeWorkflowResponse) Descriptor() ([]byte, []int) {
 func (x *DescribeWorkflowResponse) GetStatus() string {
 	if x != nil {
 		return x.Status
+	}
+	return ""
+}
+
+func (x *DescribeWorkflowResponse) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *DescribeWorkflowResponse) GetWorkflowId() string {
+	if x != nil {
+		return x.WorkflowId
+	}
+	return ""
+}
+
+func (x *DescribeWorkflowResponse) GetWorkflowType() string {
+	if x != nil {
+		return x.WorkflowType
+	}
+	return ""
+}
+
+func (x *DescribeWorkflowResponse) GetFirstExecutionRunId() string {
+	if x != nil {
+		return x.FirstExecutionRunId
 	}
 	return ""
 }
@@ -3452,7 +3508,7 @@ const file_chronos_workflow_service_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"6\n" +
 	"\x1dSignalOrStartWorkflowResponse\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xb3\x01\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xce\x01\n" +
 	"\x14QueryWorkflowRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
@@ -3460,7 +3516,8 @@ const file_chronos_workflow_service_proto_rawDesc = "" +
 	"\n" +
 	"query_type\x18\x03 \x01(\tR\tqueryType\x12&\n" +
 	"\x05input\x18\x04 \x01(\v2\x10.chronos.PayloadR\x05input\x12\x15\n" +
-	"\x06run_id\x18\x05 \x01(\tR\x05runId\"A\n" +
+	"\x06run_id\x18\x05 \x01(\tR\x05runId\x12\x19\n" +
+	"\bquery_id\x18\x06 \x01(\tR\aqueryId\"A\n" +
 	"\x15QueryWorkflowResponse\x12(\n" +
 	"\x06answer\x18\x01 \x01(\v2\x10.chronos.PayloadR\x06answer\"\x93\x03\n" +
 	"\x15UpdateWorkflowRequest\x12\x1c\n" +
@@ -3496,21 +3553,23 @@ const file_chronos_workflow_service_proto_rawDesc = "" +
 	"\x05stage\x18\x01 \x01(\tR\x05stage\x12*\n" +
 	"\aoutcome\x18\x02 \x01(\v2\x10.chronos.PayloadR\aoutcome\x12*\n" +
 	"\afailure\x18\x03 \x01(\v2\x10.chronos.PayloadR\afailure\x12#\n" +
-	"\rreject_reason\x18\x04 \x01(\tR\frejectReason\"\x85\x01\n" +
+	"\rreject_reason\x18\x04 \x01(\tR\frejectReason\"\xba\x01\n" +
 	"\x15CancelWorkflowRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
 	"workflowId\x12\x15\n" +
 	"\x06run_id\x18\x03 \x01(\tR\x05runId\x12\x16\n" +
-	"\x06reason\x18\x04 \x01(\tR\x06reason\"\x18\n" +
-	"\x16CancelWorkflowResponse\"\xa2\x01\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x123\n" +
+	"\x16first_execution_run_id\x18\x05 \x01(\tR\x13firstExecutionRunId\"\x18\n" +
+	"\x16CancelWorkflowResponse\"\xd7\x01\n" +
 	"\x18TerminateWorkflowRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
 	"workflowId\x12\x15\n" +
 	"\x06run_id\x18\x03 \x01(\tR\x05runId\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x18\n" +
-	"\adetails\x18\x05 \x01(\tR\adetails\"\x1b\n" +
+	"\adetails\x18\x05 \x01(\tR\adetails\x123\n" +
+	"\x16first_execution_run_id\x18\x06 \x01(\tR\x13firstExecutionRunId\"\x1b\n" +
 	"\x19TerminateWorkflowResponse\"\x92\x01\n" +
 	"\x14ResetWorkflowRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1f\n" +
@@ -3545,9 +3604,14 @@ const file_chronos_workflow_service_proto_rawDesc = "" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
 	"workflowId\x12\x15\n" +
-	"\x06run_id\x18\x03 \x01(\tR\x05runId\"2\n" +
+	"\x06run_id\x18\x03 \x01(\tR\x05runId\"\xc4\x01\n" +
 	"\x18DescribeWorkflowResponse\x12\x16\n" +
-	"\x06status\x18\x01 \x01(\tR\x06status\"\x8e\x01\n" +
+	"\x06status\x18\x01 \x01(\tR\x06status\x12\x15\n" +
+	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1f\n" +
+	"\vworkflow_id\x18\x03 \x01(\tR\n" +
+	"workflowId\x12#\n" +
+	"\rworkflow_type\x18\x04 \x01(\tR\fworkflowType\x123\n" +
+	"\x16first_execution_run_id\x18\x05 \x01(\tR\x13firstExecutionRunId\"\x8e\x01\n" +
 	"\x11GetHistoryRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +

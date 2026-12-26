@@ -199,42 +199,13 @@ func (s *Service) ApplyChildCancel(ctx context.Context, txn *Transaction, parent
 	if row.State != StateRunning {
 		return nil
 	}
-	childMutable, err := DecodeMutableState(row.MutableState)
-	if err != nil {
-		return err
-	}
+	// Cooperative cancellation (§7.8): AppendCancelRequested
+	// buffers behind an outstanding child task or appends
+	// ExecutionCancelRequested + WorkflowTaskScheduled and
+	// wakes the child — hand-appending here stranded idle
+	// children with no task to observe the cancel.
 	now := txn.Clock.Now()
-	data, err := json.Marshal(map[string]any{CauseKey: reason, ReasonKey: reason}, json.Deterministic(true))
-	if err != nil {
-		return fmt.Errorf("execution: child cancel data: %w", err)
-	}
-	firedID := row.NextEventID
-	if err := txn.History.AppendEvents(ctx, []Event{{
-		NamespaceID: row.NamespaceID,
-		WorkflowID:  row.WorkflowID,
-		RunID:       row.RunID,
-		EventID:     firedID,
-		Type:        EventExecutionCancelRequested,
-		Timestamp:   now,
-		Data:        data,
-	}}); err != nil {
-		return fmt.Errorf("apply child cancel: %w", err)
-	}
-	childMutable.AppendEventRef(firedID, EventExecutionCancelRequested)
-	previousVersion := row.DBVersion
-	row.DBVersion++
-	row.NextEventID++
-	row.HistoryLength++
-	row.HistoryBytes += int64(len(data))
-	encoded, err := childMutable.Encode()
-	if err != nil {
-		return err
-	}
-	row.MutableState = encoded
-	if err := txn.Rows.UpdateExecution(ctx, &Write{Row: &row, ExpectedDBVersion: previousVersion}); err != nil {
-		return fmt.Errorf("apply child cancel: %w", err)
-	}
-	if err := s.SyncCatalog(ctx, txn.Catalog, CatalogKey{NamespaceID: row.NamespaceID, RunID: row.RunID}, row.HistoryLength, row.HistoryBytes, "", nil); err != nil {
+	if err := s.AppendCancelRequested(ctx, txn, &row, reason, now); err != nil {
 		return err
 	}
 	child.CancelRequested = true

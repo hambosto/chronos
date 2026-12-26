@@ -97,10 +97,14 @@ func (s *Service) DescribeWorkflow(ctx context.Context, req DescribeRequest) (De
 			return fmt.Errorf("execution: describe: %w", err)
 		}
 		out = Description{
-			HistoryLength: row.HistoryLength,
-			NextEventID:   row.NextEventID,
-			State:         row.State,
-			Status:        row.Status,
+			HistoryLength:       row.HistoryLength,
+			NextEventID:         row.NextEventID,
+			State:               row.State,
+			Status:              row.Status,
+			WorkflowID:          row.WorkflowID,
+			WorkflowType:        row.WorkflowType,
+			RunID:               row.RunID,
+			FirstExecutionRunID: row.FirstRunID,
 		}
 		return nil
 	})

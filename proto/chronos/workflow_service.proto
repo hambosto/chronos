@@ -123,6 +123,7 @@ message QueryWorkflowRequest {
   string query_type = 3;
   Payload input = 4;
   string run_id = 5;
+  string query_id = 6;
 }
 
 message QueryWorkflowResponse {
@@ -168,6 +169,7 @@ message CancelWorkflowRequest {
   string workflow_id = 2;
   string run_id = 3;
   string reason = 4;
+  string first_execution_run_id = 5;
 }
 
 message CancelWorkflowResponse {}
@@ -179,6 +181,7 @@ message TerminateWorkflowRequest {
   // Required (§7.8): empty reason fails validation. Details optional.
   string reason = 4;
   string details = 5;
+  string first_execution_run_id = 6;
 }
 
 message TerminateWorkflowResponse {}
@@ -231,6 +234,10 @@ message DescribeWorkflowRequest {
 
 message DescribeWorkflowResponse {
   string status = 1;
+  string run_id = 2;
+  string workflow_id = 3;
+  string workflow_type = 4;
+  string first_execution_run_id = 5;
 }
 
 message GetHistoryRequest {

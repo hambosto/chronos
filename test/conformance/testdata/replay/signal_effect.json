@@ -8,10 +8,10 @@
     {"event_id": 4, "type": "WorkflowTaskCompleted", "event_time": "2026-12-24T00:00:00Z", "data": {"scheduled_event_id": 2}},
     {"event_id": 5, "type": "MarkerRecorded", "event_time": "2026-12-24T00:00:00Z", "data": {"marker_name": "RecordedEffect:greeting", "details": "hello-effect", "failure": null, "workflow_task_completed_event_id": 4}},
     {"event_id": 6, "type": "WorkflowTaskScheduled", "event_time": "2026-12-24T00:00:01Z", "data": {}},
-    {"event_id": 7, "type": "Signaled", "event_time": "2026-12-24T00:00:01Z", "data": {"name": "finish", "input": "now", "identity": "gate"}},
+    {"event_id": 7, "type": "ExecutionSignaled", "event_time": "2026-12-24T00:00:01Z", "data": {"name": "finish", "input": "now", "identity": "gate"}},
     {"event_id": 8, "type": "WorkflowTaskScheduled", "event_time": "2026-12-24T00:00:01Z", "data": {}},
     {"event_id": 9, "type": "WorkflowTaskStarted", "event_time": "2026-12-24T00:00:01Z", "data": {"scheduled_event_id": 8, "attempt": 1}},
     {"event_id": 10, "type": "WorkflowTaskCompleted", "event_time": "2026-12-24T00:00:01Z", "data": {"scheduled_event_id": 8}},
-    {"event_id": 11, "type": "WorkflowExecutionCompleted", "event_time": "2026-12-24T00:00:01Z", "data": {"result": "hello-effect:now"}}
+    {"event_id": 11, "type": "ExecutionCompleted", "event_time": "2026-12-24T00:00:01Z", "data": {"result": "hello-effect:now"}}
   ]
 }

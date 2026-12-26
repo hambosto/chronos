@@ -28,9 +28,9 @@ func (w *Worker) Run(ctx context.Context) error {
 	// Worker must never swallow SIGINT/SIGTERM for the process.
 	signal.Notify(w.interrupt, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(w.interrupt)
-	// Stop cancels the run context so Run returns promptly even
-	// mid long-poll or mid-execution (the 60s server timeout
-	// never blocks shutdown).
+	// Stop cancels the run context so a mid-poll Run returns
+	// promptly; in-flight execution detaches via
+	// context.WithoutCancel so Stop drains it (§7.26 grace).
 	runCtx, cancel := context.WithCancel(ctx)
 	w.mu.Lock()
 	w.cancel = cancel
@@ -95,13 +95,16 @@ func (w *Worker) Run(ctx context.Context) error {
 		if len(task.Token) == 0 {
 			continue // empty poll: loop and poll again (or exit on ctx)
 		}
-		// Execution runs under runCtx bounded by the task's
-		// start-to-close timeout, so Stop interrupts parked
-		// workflow code instead of stranding it.
-		execCtx := runCtx
+		// Execution runs detached from runCtx (§7.26 grace:
+		// Stop stops polling but lets in-flight tasks finish
+		// until their start-to-close timeout), bounded by the
+		// task's start-to-close timeout. The poll response
+		// carries the extended timeout (§7.2.6), so the bound
+		// includes the post-attempt-3 extension.
+		execCtx := context.WithoutCancel(runCtx)
 		var execCancel context.CancelFunc
 		if task.TaskTimeout > 0 {
-			execCtx, execCancel = context.WithTimeout(runCtx, task.TaskTimeout)
+			execCtx, execCancel = context.WithTimeout(execCtx, task.TaskTimeout)
 		}
 		err = w.ExecuteTask(execCtx, &task)
 		// The task blew its start-to-close bound (section
@@ -131,9 +134,10 @@ func (w *Worker) Run(ctx context.Context) error {
 	}
 }
 
-// Stop gracefully stops the worker. It is idempotent and safe to
-// call concurrently with Run; it also cancels the run context so
-// a mid-poll Run returns promptly.
+// Stop gracefully stops the worker (§7.26): polling stops at
+// once, in-flight tasks run to completion until their
+// start-to-close timeout, then Run returns. Idempotent and
+// safe to call concurrently with Run.
 func (w *Worker) Stop() {
 	w.stopOnce.Do(func() {
 		signal.Stop(w.interrupt)

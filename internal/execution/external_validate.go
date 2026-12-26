@@ -17,7 +17,7 @@ func (s *Service) CheckCrossNamespace(ctx context.Context, txn *Transaction, nam
 	if namespaceName == "" {
 		return nil
 	}
-	targetID, err := txn.Current.NamespaceID(ctx, namespaceName)
+	targetID, err := txn.Current.NamespaceIDByName(ctx, namespaceName)
 	if err != nil {
 		return fmt.Errorf("execution: %w: %s: unknown namespace %q", ErrInvalidCommand, cause, namespaceName)
 	}

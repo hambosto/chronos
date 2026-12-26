@@ -3,10 +3,12 @@ package execution
 import (
 	"bytes"
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
+	"time"
 	"uuid"
 
 	"github.com/ccoveille/go-safecast/v2"
@@ -88,11 +90,33 @@ func (s *Service) AppendEvents(ctx context.Context, req AppendRequest) error {
 			historyLen++
 			historyBytes += int64(len(event.Data))
 		}
-		if verdict := limits.CheckHistoryCount(historyLen); verdict.Level == settings.LevelError {
-			return fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
-		}
-		if verdict := limits.CheckHistorySize(historyBytes); verdict.Level == settings.LevelError {
-			return fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
+		// Checkpoint semantics: a growth path that crosses the
+		// checkpoint closes the run in this transaction
+		// (ExecutionFailed{retry_state=history_error}, §7.9) —
+		// never a silent reject. AppendEvents callers are
+		// internal growth paths (claim/complete-close); the
+		// close itself rides this transaction's batch.
+		if limits.HistoryErrorCheckpoint(historyLen, historyBytes) {
+			failedData, merr := json.Marshal(map[string]any{
+				FailureKey:    jsontext.Value([]byte(`{"type":"HistoryError","message":"history limit exceeded"}`)),
+				RetryStateKey: HistoryErrorRetryState,
+				NewRunIDKey:   nil,
+			}, json.Deterministic(true))
+			if merr != nil {
+				return fmt.Errorf("execution: history error data: %w", merr)
+			}
+			batch = append(batch, Event{
+				NamespaceID: req.NamespaceID,
+				WorkflowID:  req.WorkflowID,
+				RunID:       req.RunID,
+				EventID:     nextID,
+				Type:        EventExecutionFailed,
+				Timestamp:   now,
+				Data:        failedData,
+			})
+			nextID++
+			historyLen++
+			historyBytes += int64(len(failedData))
 		}
 		if err := txn.History.AppendEvents(ctx, batch); err != nil {
 			return fmt.Errorf("execution: append events: %w", err)
@@ -105,6 +129,16 @@ func (s *Service) AppendEvents(ctx context.Context, req AppendRequest) error {
 		}
 		for _, event := range req.Events {
 			mutable.AppendEventRef(event.EventID, event.Type)
+		}
+		closeStatus := ""
+		var closeTimePtr *time.Time
+		if limits.HistoryErrorCheckpoint(historyLen, historyBytes) {
+			mutable.AppendEventRef(nextID-1, EventExecutionFailed)
+			closeStatus = StatusFailed
+			closeTimePtr = &now
+			row.State = StateClosed
+			row.Status = StatusFailed
+			row.CloseTime = &now
 		}
 		encoded, err := mutable.Encode()
 		if err != nil {
@@ -124,7 +158,7 @@ func (s *Service) AppendEvents(ctx context.Context, req AppendRequest) error {
 		return s.SyncCatalog(ctx, txn.Catalog, CatalogKey{
 			NamespaceID: req.NamespaceID,
 			RunID:       req.RunID,
-		}, historyLen, historyBytes, "", nil)
+		}, historyLen, historyBytes, closeStatus, closeTimePtr)
 	})
 	if err != nil {
 		return fmt.Errorf("execution: append events: %w", err)
@@ -212,7 +246,7 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 				// Buffered signals fold into the signals list in
 				// arrival order (section 7.2.5), matching the fold
 				// completion persists; verify must reproduce it (I2).
-				if page[idx].Type == EventSignaled {
+				if page[idx].Type == EventExecutionSignaled {
 					if v, ok := attrs["name"].(string); ok {
 						rebuilt.Signals = append(rebuilt.Signals, v)
 					}

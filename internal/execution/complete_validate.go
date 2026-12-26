@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"uuid"
+
+	"github.com/hambosto/chronos/internal/settings"
 )
 
 // ValidatedCommands is the pre-validated command batch of one
@@ -67,10 +69,22 @@ func (s *Service) ValidateCommands(ctx context.Context, txn *Transaction, namesp
 	for index, command := range commands {
 		switch command.Kind {
 		case CommandCompleteWorkflow:
+			limits := settings.Defaults()
+			if verdict := limits.CheckPayload(int64(len(command.Result))); verdict.Level == settings.LevelError {
+				return ValidatedCommands{}, fmt.Errorf("execution: %w: PayloadsTooLarge: BadCompleteWorkflowAttributes", ErrInvalidCommand)
+			}
 			validated.Terminal = StatusCompleted
 		case CommandFailWorkflow:
+			limits := settings.Defaults()
+			if verdict := limits.CheckPayload(int64(len(command.Failure))); verdict.Level == settings.LevelError {
+				return ValidatedCommands{}, fmt.Errorf("execution: %w: PayloadsTooLarge: BadFailWorkflowAttributes", ErrInvalidCommand)
+			}
 			validated.Terminal = StatusFailed
 		case CommandCancelWorkflow:
+			limits := settings.Defaults()
+			if verdict := limits.CheckPayload(int64(len(command.Result))); verdict.Level == settings.LevelError {
+				return ValidatedCommands{}, fmt.Errorf("execution: %w: PayloadsTooLarge: BadCancelWorkflowAttributes", ErrInvalidCommand)
+			}
 			validated.Terminal = StatusCanceled
 		case CommandScheduleActivity:
 			attrs, err := command.ScheduleAttributes()
@@ -147,7 +161,7 @@ func (s *Service) ValidateCommands(ctx context.Context, txn *Transaction, namesp
 				return ValidatedCommands{}, err
 			}
 			attrs.Normalize()
-			namespaceName, nsErr := txn.Current.NamespaceID(ctx, attrs.Namespace)
+			namespaceName, nsErr := txn.Current.NamespaceIDByName(ctx, attrs.Namespace)
 			if nsErr != nil && attrs.Namespace != "" {
 				return ValidatedCommands{}, fmt.Errorf("execution: %w: BadStartChildAttributes: unknown namespace %q", ErrInvalidCommand, attrs.Namespace)
 			}

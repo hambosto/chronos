@@ -14,11 +14,20 @@ import (
 // SecondsPerDay converts retention days to seconds.
 const SecondsPerDay = 24 * 60 * 60
 
+// DefaultNamespacePageSize / MaxNamespacePageSize bound one
+// namespace list page (§8 pagination cap 1,000).
+const (
+	DefaultNamespacePageSize = 100
+	MaxNamespacePageSize     = 1000
+)
+
 // NamespaceAdmin is the gateway's consumer-declared namespace port (section 18.2).
 type NamespaceAdmin interface {
 	RegisterNamespace(ctx context.Context, in administration.RegisterRequest) (uuid.UUID, error)
 	DescribeNamespace(ctx context.Context, name string) (administration.Namespace, error)
+	DescribeNamespaceByID(ctx context.Context, id uuid.UUID) (administration.Namespace, error)
 	ListNamespaces(ctx context.Context, prefix string, limit int32) ([]administration.Namespace, error)
+	ListNamespacesAfter(ctx context.Context, prefix string, limit int32, afterName string) ([]administration.Namespace, error)
 	UpdateNamespace(ctx context.Context, name, description string) error
 	DeprecateNamespace(ctx context.Context, name string) error
 	DeleteNamespace(ctx context.Context, name string, confirm bool) error
@@ -61,11 +70,20 @@ func (h NamespaceHandler) DescribeNamespace(ctx context.Context, req *chronos.De
 	if err := RequireSystemKey(ctx, "read", "describe namespace"); err != nil {
 		return nil, err
 	}
+	if req.GetId() != "" {
+		id, parseErr := uuid.Parse(req.GetId())
+		if parseErr != nil {
+			return nil, fmt.Errorf("describe namespace: %w", connect.NewError(connect.CodeInvalidArgument, "invalid id"))
+		}
+		namespace, err := h.Admin.DescribeNamespaceByID(ctx, id)
+		if err != nil {
+			return nil, AdminError(err)
+		}
+		return &chronos.DescribeNamespaceResponse{NamespaceInfo: h.Info(&namespace)}, nil
+	}
 	name := req.GetName()
 	if name == "" {
-		// id lookup lands with the describe-by-id surface; name is
-		// the M1 path.
-		return nil, fmt.Errorf("describe namespace: %w", connect.NewError(connect.CodeInvalidArgument, "name is required"))
+		return nil, fmt.Errorf("describe namespace: %w", connect.NewError(connect.CodeInvalidArgument, "name or id is required"))
 	}
 	namespace, err := h.Admin.DescribeNamespace(ctx, name)
 	if err != nil {
@@ -74,24 +92,34 @@ func (h NamespaceHandler) DescribeNamespace(ctx context.Context, req *chronos.De
 	return &chronos.DescribeNamespaceResponse{NamespaceInfo: h.Info(&namespace)}, nil
 }
 
-// ListNamespaces lists namespaces; cluster-scoped (system role only).
+// ListNamespaces lists namespaces; cluster-scoped (system role
+// only). page_token is the opaque keyset cursor (last returned
+// name); page_size is capped at 1,000 (§8).
 func (h NamespaceHandler) ListNamespaces(ctx context.Context, req *chronos.ListNamespacesRequest) (*chronos.ListNamespacesResponse, error) {
 	if err := RequireSystemKey(ctx, "admin", "list namespaces"); err != nil {
 		return nil, err
 	}
 	limit := req.GetPageSize()
 	if limit <= 0 {
-		limit = 100
+		limit = DefaultNamespacePageSize
 	}
-	rows, err := h.Admin.ListNamespaces(ctx, "", limit)
+	if limit > MaxNamespacePageSize {
+		limit = MaxNamespacePageSize
+	}
+	rows, err := h.Admin.ListNamespacesAfter(ctx, "", limit+1, req.GetPageToken())
 	if err != nil {
 		return nil, AdminError(err)
+	}
+	nextToken := ""
+	if len(rows) > int(limit) {
+		rows = rows[:limit]
+		nextToken = rows[len(rows)-1].Name
 	}
 	out := make([]*chronos.NamespaceInfo, 0, len(rows))
 	for idx := range rows {
 		out = append(out, h.Info(&rows[idx]))
 	}
-	return &chronos.ListNamespacesResponse{Namespaces: out}, nil
+	return &chronos.ListNamespacesResponse{Namespaces: out, NextPageToken: nextToken}, nil
 }
 
 // UpdateNamespace updates a namespace description.

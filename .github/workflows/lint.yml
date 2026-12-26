@@ -33,7 +33,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version: stable
           cache: true
           cache-dependency-path: |
             go.sum
@@ -73,7 +73,11 @@ jobs:
           set -euo pipefail
           for mod in . api sdk; do
             echo "== go fix $mod =="
-            (cd "$mod" && go fix -diff ./...)
+            out=$(cd "$mod" && go fix -diff ./...)
+            if [ -n "$out" ]; then
+              echo "$out"
+              exit 1
+            fi
           done
       - name: Deadcode
-        run: deadcode -test ./...
+        run: deadcode ./cmd/chronos

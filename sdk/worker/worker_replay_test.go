@@ -64,7 +64,7 @@ func TestReplayNonDeterminism(t *testing.T) {
   "events": [
     {"event_id": 1, "type": "ExecutionStarted", "event_time": "2026-12-23T00:00:00Z", "data": {"input": "world"}},
     {"event_id": 2, "type": "WorkflowTaskScheduled", "event_time": "2026-12-23T00:00:00Z", "data": {}},
-    {"event_id": 3, "type": "WorkflowExecutionCompleted", "event_time": "2026-12-23T00:00:00Z", "data": {"result": "hello world"}}
+    {"event_id": 3, "type": "ExecutionCompleted", "event_time": "2026-12-23T00:00:00Z", "data": {"result": "hello world"}}
   ]
 }`)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -73,7 +73,7 @@ func TestReplayNonDeterminism(t *testing.T) {
 	if !errors.Is(err, worker.ErrNonDeterminism) {
 		t.Fatalf("replay err = %v, want ErrNonDeterminism", err)
 	}
-	if got := err.Error(); got == "" || !strings.Contains(got, worker.EventWorkflowExecutionCompleted) {
+	if got := err.Error(); got == "" || !strings.Contains(got, worker.EventExecutionCompleted) {
 		t.Errorf("err = %q, want named event", got)
 	}
 }
@@ -106,7 +106,7 @@ func TestReplayFailureMatch(t *testing.T) {
   "workflow_type": "Boom", "workflow_id": "boom-1",
   "events": [
     {"event_id": 1, "type": "ExecutionStarted", "event_time": "2026-12-23T00:00:00Z", "data": {}},
-    {"event_id": 2, "type": "WorkflowExecutionFailed", "event_time": "2026-12-23T00:00:01Z", "data": {"failure": {"message": "kaboom"}}}
+    {"event_id": 2, "type": "ExecutionFailed", "event_time": "2026-12-23T00:00:01Z", "data": {"failure": {"message": "kaboom"}}}
   ]
 }`)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)

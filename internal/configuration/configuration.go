@@ -64,17 +64,19 @@ var ErrUnsupportedTopologyKey = errors.New("config: unsupported topology key rej
 // Config is the whole server configuration, built once in internal/bootstrap
 // with precedence flag > env > file and passed to constructors. The DSN is a
 // secret: it is never logged and no error message includes its value.
+//
+//nolint:govet // fieldalignment: section order matches the config file layout; padding is startup-only
 type Config struct {
-	Metrics        MetricsConfig        `mapstructure:"metrics"`
-	Logging        LoggingConfig        `mapstructure:"logging"`
-	Archival       ArchivalConfig       `mapstructure:"archival"`
-	TLS            TLSConfig            `mapstructure:"tls"`
-	Cluster        ClusterConfig        `mapstructure:"cluster"`
 	Authentication AuthenticationConfig `mapstructure:"authentication"`
 	Persistence    PersistenceConfig    `mapstructure:"persistence"`
+	Cluster        ClusterConfig        `mapstructure:"cluster"`
+	Archival       ArchivalConfig       `mapstructure:"archival"`
+	TLS            TLSConfig            `mapstructure:"tls"`
+	Metrics        MetricsConfig        `mapstructure:"metrics"`
+	Logging        LoggingConfig        `mapstructure:"logging"`
 	Server         ServerConfig         `mapstructure:"server"`
-	History        HistoryConfig        `mapstructure:"history"`
 	Dynamic        DynamicConfig        `mapstructure:"dynamic"`
+	History        HistoryConfig        `mapstructure:"history"`
 }
 
 // HistoryConfig holds history paging settings.

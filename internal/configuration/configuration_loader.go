@@ -25,7 +25,7 @@ type Options struct {
 const (
 	DefaultRPCReadHeaderTimeout = 10 * time.Second
 	DefaultRPCIdleTimeout       = 2 * time.Minute
-	DefaultMaxMessageBytes      = 16 << 20
+	DefaultMaxMessageBytes      = 4 << 20
 	DefaultMaxStreamBytes       = int64(64 << 20)
 	DefaultShutdownGrace        = 30 * time.Second
 	DefaultMaxConns             = int32(20)
@@ -70,6 +70,9 @@ func Load(opts Options) (Config, error) {
 	vip.SetDefault("persistence.max_conn_lifetime", time.Hour)
 	vip.SetDefault("persistence.max_conn_idle_time", DefaultMaxConnIdleTime)
 	vip.SetDefault("persistence.ping_timeout", DefaultPingTimeout)
+	vip.SetDefault("persistence.num_history_shards", 1)
+	vip.SetDefault("persistence.redirection_policy", "noop")
+	vip.SetDefault("persistence.pprof_port", 0)
 
 	// History.
 	vip.SetDefault("history.max_page_size", DefaultHistoryMaxPageSize)
@@ -135,7 +138,7 @@ func Load(opts Options) (Config, error) {
 	}
 	// Reject shard/membership topology keys (section 7.22) in both
 	// the decoded key space and the CHRONOS_* environment. The single
-	// accepted shard key is numHistoryShards (T22).
+	// accepted shard key is num_history_shards (snake_case wire).
 	keys := vip.AllKeys()
 	for _, entry := range os.Environ() {
 		key, _, _ := strings.Cut(entry, "=")
@@ -150,7 +153,7 @@ func Load(opts Options) (Config, error) {
 			leaf = after
 		}
 		if strings.Contains(lower, "membership") ||
-			(strings.Contains(lower, "shard") && leaf != "numhistoryshards" && !strings.Contains(lower, "numhistoryshards")) {
+			(strings.Contains(lower, "shard") && leaf != "num_history_shards" && !strings.Contains(lower, "num_history_shards")) {
 			return Config{}, fmt.Errorf("%w: %s", ErrUnsupportedTopologyKey, key)
 		}
 	}

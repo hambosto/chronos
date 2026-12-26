@@ -42,7 +42,7 @@ Every value is a dynamic configuration key (D01) with this default. Warning thre
 | Indexed attribute value size | 2 KiB, with at most 255 characters for a string value |
 | Total indexed attribute size per execution | 40 KiB |
 | Custom indexed attributes per namespace (per type) | Bool 3, Datetime 3, Double 3, Int 3, Keyword 10, KeywordList 3, Text 3 (configurable, raise them freely on Postgres) |
-| Namespace retention after close | default 72 hours; minimum 1 hour for a local namespace and 24 hours for a global namespace; 0 is rejected |
+| Namespace retention after close | default 72 hours; minimum 1 hour for a local namespace and 24 hours for a global namespace; 0 selects the 72h default (DECISIONS §64) |
 | Catalog page size | capped at 1,000 per page |
 | Long-poll duration | 60 seconds |
 | Workflow task timeout | default 10 seconds, maximum 120 seconds |

@@ -43,14 +43,18 @@ func New(q *query.Queries) Repository {
 // CreatedAt is the transaction timestamp from Repositories.Now(); no
 // caller supplies a clock value (section 18.6).
 type InsertParams struct {
-	CreatedAt        time.Time
-	Name             string
-	Description      string
-	ActiveCluster    string
-	Data             []byte
-	RetentionSeconds int64
-	ID               uuid.UUID
-	IsGlobal         bool
+	CreatedAt                     time.Time
+	Name                          string
+	Description                   string
+	Archival                      []byte
+	RestoreRecord                 []byte
+	CapabilityOverrides           []byte
+	CustomIndexedAttributeAliases []byte
+	ActiveCluster                 string
+	Data                          []byte
+	RetentionSeconds              int64
+	ID                            uuid.UUID
+	IsGlobal                      bool
 }
 
 // Insert inserts one namespace row inside the caller's transaction.
@@ -59,16 +63,19 @@ type InsertParams struct {
 func (r Repository) Insert(ctx context.Context, params *InsertParams) error {
 	activeCluster := params.ActiveCluster
 	err := r.q.InsertNamespace(ctx, query.InsertNamespaceParams{
-		ID:               params.ID,
-		Name:             params.Name,
-		RetentionSeconds: params.RetentionSeconds,
-		Description:      &params.Description,
-		IsGlobal:         params.IsGlobal,
-		ActiveCluster:    &activeCluster,
-		Archival:         nil,
-		Data:             params.Data,
-		State:            StateRegistered,
-		CreatedAt:        params.CreatedAt,
+		ID:                            params.ID,
+		Name:                          params.Name,
+		RetentionSeconds:              params.RetentionSeconds,
+		Description:                   &params.Description,
+		IsGlobal:                      params.IsGlobal,
+		ActiveCluster:                 &activeCluster,
+		Archival:                      params.Archival,
+		Data:                          params.Data,
+		State:                         StateRegistered,
+		RestoreRecord:                 params.RestoreRecord,
+		CapabilityOverrides:           params.CapabilityOverrides,
+		CustomIndexedAttributeAliases: params.CustomIndexedAttributeAliases,
+		CreatedAt:                     params.CreatedAt,
 	})
 	if err != nil {
 		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
@@ -88,6 +95,19 @@ func (r Repository) GetByName(ctx context.Context, name string) (query.Namespace
 			return query.Namespace{}, persistence.ErrNoRows
 		}
 		return query.Namespace{}, fmt.Errorf("namespace: get by name: %w", err)
+	}
+	return row, nil
+}
+
+// GetByID returns one namespace by ID; not-found is
+// persistence.ErrNoRows at this boundary.
+func (r Repository) GetByID(ctx context.Context, id uuid.UUID) (query.Namespace, error) {
+	row, err := r.q.GetNamespaceByID(ctx, id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return query.Namespace{}, persistence.ErrNoRows
+		}
+		return query.Namespace{}, fmt.Errorf("namespace: get by id: %w", err)
 	}
 	return row, nil
 }

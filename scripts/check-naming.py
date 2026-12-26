@@ -14,7 +14,7 @@ from pathlib import Path
 
 pat = re.compile(
     r'(\btemporal\b|temporalio|temporal_|temporal\.io|\bnexus\b|nexus[a-z0-9_]*|'
-    r'\bsticky\b|\bmemo\b|search[ -]attribute|continue[- ]as[- ]new|'
+    r'\bsticky\b|\bmemo\b|search[ -]attribute|continue[- ]as[- ]new|continueasnew|'
     r'\bvisibility\b|deployment[ -]version|\btctl\b)',
     re.I,
 )

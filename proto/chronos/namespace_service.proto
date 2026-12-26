@@ -109,18 +109,21 @@ message FailoverNamespaceResponse {}
 
 message SoftDeleteNamespaceRequest {
   string name = 1;
+  string id = 2;
 }
 
 message SoftDeleteNamespaceResponse {}
 
 message RestoreNamespaceRequest {
   string name = 1;
+  string id = 2;
 }
 
 message RestoreNamespaceResponse {}
 
 message DescribeNamespaceRestoreRequest {
   string name = 1;
+  string id = 2;
 }
 
 message DescribeNamespaceRestoreResponse {}

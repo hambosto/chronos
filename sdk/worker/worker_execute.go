@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"go.uber.org/zap"
@@ -31,9 +32,9 @@ const (
 	EventActivityTimedOut            = "ActivityTimedOut"
 	EventTimerFired                  = "TimerFired"
 	EventTimerCanceled               = "TimerCanceled"
-	EventWorkflowExecutionCompleted  = "WorkflowExecutionCompleted"
-	EventWorkflowExecutionFailed     = "WorkflowExecutionFailed"
-	EventWorkflowExecutionCanceled   = "WorkflowExecutionCanceled"
+	EventExecutionCompleted          = "ExecutionCompleted"
+	EventExecutionFailed             = "ExecutionFailed"
+	EventExecutionCanceled           = "ExecutionCanceled"
 	EventWorkflowExecutionTerminated = "WorkflowExecutionTerminated"
 	EventWorkflowExecutionTimedOut   = "WorkflowExecutionTimedOut"
 	EventChildWorkflowFailed         = "ChildWorkflowFailed"
@@ -111,16 +112,10 @@ func (w *Worker) ExecuteTask(ctx context.Context, task *client.Task) error {
 	for _, event := range task.History {
 		if event.Type == EventWorkflowTaskStarted {
 			if text, timeOK := event.Data.Metadata["event_time_ns"]; timeOK {
-				nanos := int64(0)
-				for _, ch := range text {
-					if ch < '0' || ch > '9' {
-						break
-					}
-					nanos = nanos*DecimalBase + int64(ch-'0')
+				if nanos, parseErr := strconv.ParseInt(text, DecimalBase, 64); parseErr == nil {
+					now = time.Unix(0, nanos).UTC()
 				}
-				now = time.Unix(0, nanos).UTC()
 			}
-			break
 		}
 	}
 	var decodedInput any
@@ -159,6 +154,8 @@ func (w *Worker) ExecuteTask(ctx context.Context, task *client.Task) error {
 	sched.SetRecordedMarkers(replayer.RecordedMarkersFromHistory(task.History))
 	sched.SetRecordedChildren(replayer.RecordedChildrenFromHistory(task.History))
 	sched.SetRecordedExternals(replayer.RecordedExternalsFromHistory(task.History))
+	sched.SetRecordedAnnotations(replayer.RecordedAnnotationsFromHistory(task.History))
+	sched.SetRecordedIndexed(replayer.RecordedIndexedFromHistory(task.History))
 	// Cooperative cancellation (section 7.8): the latest
 	// ExecutionCancelRequested in delivered history seeds the
 	// scope cause; a workflow observing Done/Cause on this
@@ -350,7 +347,11 @@ func (w *Worker) ExecuteTask(ctx context.Context, task *client.Task) error {
 		// emits the Rollover command instead of failing the
 		// workflow; the new run's input is the workflow's
 		// returned value when present (nil result here).
-		attrs, err := workflow.EncodeRolloverAttrs(wfType, w.taskQueue, result, "")
+		initialBehavior := ""
+		if rolloverErr, ok := errors.AsType[*workflow.RolloverError](runErr); ok {
+			initialBehavior = rolloverErr.Options.InitialBehavior
+		}
+		attrs, err := workflow.EncodeRolloverAttrs(wfType, w.taskQueue, result, initialBehavior)
 		if err != nil {
 			return fmt.Errorf("worker: encode rollover: %w", err)
 		}

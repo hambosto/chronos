@@ -147,7 +147,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req persistence.ClaimRe
 				return nil
 			}
 			inFlight := mutable.WorkflowTask != nil
-			stale := row.State != StateRunning || row.Paused || inFlight
+			stale := row.State != StateRunning || inFlight
 			if !stale {
 				scheduled, err := txn.History.HistoryEvents(ctx, HistoryQuery{
 					NamespaceID: claimed.NamespaceID,
@@ -194,7 +194,7 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req persistence.ClaimRe
 					WorkflowID:  claimed.WorkflowID,
 					RunID:       claimed.RunID,
 					EventID:     startedID,
-					Type:        EventWorkflowExecutionFailed,
+					Type:        EventExecutionFailed,
 					Timestamp:   now,
 					Data:        failedData,
 				}}); err != nil {

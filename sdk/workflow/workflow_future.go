@@ -48,6 +48,34 @@ func NewApplicationError(message, errType string, nonRetryable bool) *Applicatio
 	}
 }
 
+// ApplicationErrorOptions carries the options form
+// (section 9.7): Cause chains, Category defaults Normal.
+type ApplicationErrorOptions struct {
+	Cause          error
+	Details        string
+	NonRetryable   bool
+	NextRetryDelay time.Duration
+	Category       ApplicationErrorCategory
+}
+
+// NewApplicationErrorWithOptions builds an ApplicationError
+// from options (section 9.7). Message/type ride the error
+// value; Details is retained for converter encoding.
+func NewApplicationErrorWithOptions(message, errType string, opts ApplicationErrorOptions) *ApplicationError {
+	category := opts.Category
+	if category == ApplicationErrorUnknown {
+		category = ApplicationErrorNormal
+	}
+	return &ApplicationError{
+		cause:          opts.Cause,
+		message:        message,
+		errType:        errType,
+		nonRetryable:   opts.NonRetryable,
+		nextRetryDelay: opts.NextRetryDelay,
+		category:       category,
+	}
+}
+
 // Error returns the application error message.
 func (e *ApplicationError) Error() string {
 	if e.errType != "" {

@@ -45,6 +45,7 @@ const (
 	PgxPath            = "github.com/jackc/pgx"
 	CmdTree            = "cmd"
 	InternalTree       = "internal"
+	SDKTree            = "sdk"
 	TestTree           = "test"
 	ProtobufPath       = "google.golang.org/protobuf"
 )
@@ -457,10 +458,10 @@ func TestArchitectureBoundaries(t *testing.T) {
 	// comment lives in the package's primary file; no hand-written
 	// doc.go anywhere in the product, SDK, test or sketch trees.
 	for _, tree := range []string{
-		"cmd",
-		"internal",
-		"test",
-		"sdk",
+		CmdTree,
+		InternalTree,
+		TestTree,
+		SDKTree,
 		filepath.Join("docs", "design", "sketches"),
 	} {
 		err := filepath.WalkDir(filepath.Join(root, tree), func(path string, entry fs.DirEntry, err error) error {
@@ -477,63 +478,8 @@ func TestArchitectureBoundaries(t *testing.T) {
 		}
 	}
 
-	// SDK scan (DECISIONS section 66(5)): sdk/ obeys the same
-	// section 18.2 helper bans as root product code — no
-	// unexported free functions or decomposition methods, no
-	// assigned helper closures, no blank discards of plain
-	// values — and the module edges: sdk/ never imports root
-	// internal/, and only sdk/internal/wire (plus the future
-	// sdk/proxy leaf) may import the api module.
-	err := filepath.WalkDir(filepath.Join(root, "sdk"), func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".go") {
-			return nil
-		}
-		funcs := token.NewFileSet()
-		parsedFile, parseErr := parser.ParseFile(funcs, path, nil, parser.SkipObjectResolution)
-		if parseErr != nil {
-			t.Fatalf("parse %s: %v", path, parseErr)
-		}
-		for _, decl := range parsedFile.Decls {
-			decl, ok := decl.(*ast.FuncDecl)
-			if !ok {
-				continue
-			}
-			if decl.Recv == nil {
-				if !decl.Name.IsExported() {
-					t.Errorf("%s: unexported free function %q (section 18.2: inline, owning-type method, or documented public API)", path, decl.Name.Name)
-				}
-			} else if !decl.Name.IsExported() {
-				t.Errorf("%s: unexported method %q (section 18.2: inline or make it exported public API)", path, decl.Name.Name)
-			}
-		}
-		CheckAssignmentClosures(t, parsedFile, path)
-		rel, relErr := filepath.Rel(root, path)
-		if relErr != nil {
-			t.Fatalf("rel %s: %v", path, relErr)
-		}
-		rel = filepath.ToSlash(rel)
-		for _, spec := range parsedFile.Imports {
-			imp, impErr := strconv.Unquote(spec.Path.Value)
-			if impErr != nil {
-				t.Fatalf("import path %s in %s: %v", spec.Path.Value, path, impErr)
-			}
-			if strings.HasPrefix(imp, ModulePath+"/internal/") {
-				t.Errorf("%s: sdk/ must not import %s (section 17.2)", path, imp)
-			}
-			if imp == ModulePath+"/api" || strings.HasPrefix(imp, ModulePath+"/api/") {
-				if !strings.HasPrefix(rel, "sdk/internal/wire/") && !strings.HasPrefix(rel, "sdk/proxy/") {
-					t.Errorf("%s: sdk/ api import %s outside sdk/internal/wire (section 17.2, DECISIONS section 66)", path, imp)
-				}
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk sdk: %v", err)
-	}
+	// SDK scan (see architecture_sdk_test.go: CheckSDKBoundaries).
+	CheckSDKBoundaries(t)
 
 	gitignore, err := os.ReadFile(filepath.Join(root, ".gitignore"))
 	if err != nil {
@@ -542,36 +488,4 @@ func TestArchitectureBoundaries(t *testing.T) {
 	if !strings.Contains(string(gitignore), "go.work") {
 		t.Error(".gitignore must contain go.work (local-dev only, never committed)")
 	}
-}
-
-// CheckAssignmentClosures scans one parsed file for assigned helper
-// closures (section 18.2: inline, owning-type method, or documented
-// public API) and blank assignments discarding a plain value
-// (section 22, DECISIONS: delete or wire the value, never silence
-// the compiler). Sanctioned blank shapes (never flagged):
-// discarding a call result (`_ = p.Close()`, `_ = tx.Rollback(...)`,
-// which carries a //nolint:errcheck justification) and the
-// map-presence / multi-return idiom (`_, ok := m[k]`,
-// `_, err := fileName()`) where the blank is one LHS of several.
-func CheckAssignmentClosures(t *testing.T, parsedFile *ast.File, fileName string) {
-	t.Helper()
-	ast.Inspect(parsedFile, func(node ast.Node) bool {
-		assign, ok := node.(*ast.AssignStmt)
-		if !ok {
-			return true
-		}
-		for _, expr := range assign.Rhs {
-			if _, isFunc := expr.(*ast.FuncLit); isFunc {
-				t.Errorf("%s: assigned helper closure (section 18.2: inline, owning-type method, or documented public API)", fileName)
-			}
-		}
-		if len(assign.Lhs) == 1 {
-			if ident, isIdent := assign.Lhs[0].(*ast.Ident); isIdent && ident.Name == "_" {
-				if _, isCall := assign.Rhs[0].(*ast.CallExpr); !isCall {
-					t.Errorf("%s: blank assignment `_ = ...` discards a value (section 22: delete or wire the value, never silence the compiler)", fileName)
-				}
-			}
-		}
-		return true
-	})
 }

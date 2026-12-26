@@ -12,7 +12,11 @@ import (
 // claim, lock, resolve, and repoint the current row per workflow ID.
 type CurrentPointerStore interface {
 	// NamespaceID resolves a namespace name to its UUIDv7 id.
+	// Deleted/soft-deleted namespaces do not resolve.
 	NamespaceID(ctx context.Context, name string) (uuid.UUID, error)
+	// NamespaceIDByName resolves any namespace state (including
+	// deleted) for existence checks in delivery paths.
+	NamespaceIDByName(ctx context.Context, name string) (uuid.UUID, error)
 	// ClaimCurrent inserts the current pointer if absent, serializing
 	// concurrent starts per workflow ID before the lock.
 	ClaimCurrent(ctx context.Context, in *Current) error

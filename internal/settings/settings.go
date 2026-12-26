@@ -39,11 +39,11 @@ const (
 	HistoryCountWarnValue  = 10240
 	HistoryCountErrorValue = 51200
 	// SuggestRollover thresholds (Appendix A canonical keys
-	// limit.history*.suggestContinueAsNew; suggestRollover
-	// spellings are deprecated aliases — DECISIONS §93(11)).
+	// limit.history*.suggest*; DECISIONS §93(11)).
 	HistoryCountSuggestValue   = 4096
 	HistorySizeSuggestValue    = 4 << 20
 	MaxTotalUpdatesValue       = 2000
+	MaxInFlightUpdatesValue    = 10
 	MaxPendingActivitiesValue  = 2000
 	MaxPendingChildrenValue    = 2000
 	MaxPendingSignalsValue     = 2000
@@ -73,6 +73,7 @@ type Limits struct {
 	HistoryCountSuggest   int64
 	HistorySizeSuggest    int64
 	MaxTotalUpdates       int64
+	MaxInFlightUpdates    int64
 	MaxPendingActivities  int64
 	MaxPendingChildren    int64
 	MaxPendingSignals     int64
@@ -100,6 +101,7 @@ func Defaults() Limits {
 		HistoryCountSuggest:   HistoryCountSuggestValue,
 		HistorySizeSuggest:    HistorySizeSuggestValue,
 		MaxTotalUpdates:       MaxTotalUpdatesValue,
+		MaxInFlightUpdates:    MaxInFlightUpdatesValue,
 		MaxPendingActivities:  MaxPendingActivitiesValue,
 		MaxPendingChildren:    MaxPendingChildrenValue,
 		MaxPendingSignals:     MaxPendingSignalsValue,
@@ -148,8 +150,7 @@ func (l *Limits) CheckPayload(size int64) Verdict {
 
 // RolloverSuggested reports whether history crossed the
 // suggest-rollover thresholds (section 7.9): count
-// 4,096 or size 4 MiB against the canonical
-// limit.history*.suggestContinueAsNew keys (§93(11)).
+// 4,096 or size 4 MiB (§93(11)).
 func (l *Limits) RolloverSuggested(count, size int64) bool {
 	return count >= l.HistoryCountSuggest || size >= l.HistorySizeSuggest
 }
@@ -197,6 +198,21 @@ func (l *Limits) CheckHistorySize(size int64) Verdict {
 		}
 	}
 	return Verdict{Level: LevelOK}
+}
+
+// CheckPending evaluates one pending-work count against its
+// Appendix A cap (activities/children/signals/cancels).
+func (l *Limits) CheckPending(count, limit int64, cause string) Verdict {
+	if count > limit {
+		return Verdict{Level: LevelError, Warn: true, Cause: cause}
+	}
+	return Verdict{Level: LevelOK}
+}
+
+// CheckInFlightUpdates evaluates the in-flight update count
+// (history.maxInFlightUpdates = 10, Appendix A).
+func (l *Limits) CheckInFlightUpdates(count int64) Verdict {
+	return l.CheckPending(count, l.MaxInFlightUpdates, "InFlightUpdatesLimitExceeded")
 }
 
 // CheckTransaction evaluates one transaction's write-set size against

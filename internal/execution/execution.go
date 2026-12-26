@@ -9,7 +9,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
 	"uuid"
 
 	"github.com/hambosto/chronos/internal/persistence"
@@ -77,20 +76,13 @@ type StartRequest struct {
 // (section 18a.6); persistence is reached only through its narrow
 // one-method port, inside the one transaction each operation opens.
 type Service struct {
-	persistence      Persistence
-	queryWaiters     map[string]chan QueryOutcome
-	updateWaiters    map[string]chan UpdateOutcome
-	bufferedOutcomes map[string][]UpdateOutcome
-	mu               sync.Mutex
+	persistence Persistence
+	waiters     Waiters
 }
 
 // New constructs the execution service over its persistence port.
 func New(persist Persistence) *Service {
-	return &Service{
-		persistence:   persist,
-		queryWaiters:  map[string]chan QueryOutcome{},
-		updateWaiters: map[string]chan UpdateOutcome{},
-	}
+	return &Service{persistence: persist}
 }
 
 // StartWorkflow runs the one-transaction start (section 7.1) by

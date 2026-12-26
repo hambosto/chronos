@@ -100,7 +100,8 @@ func TestGatewayContracts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Missing authentication must be rejected before the handler.
+	// Health is exempt from authentication (liveness probes
+	// carry no credential): unauthenticated Check succeeds.
 	req2, err := http.NewRequestWithContext(ctx, http.MethodPost, testServer.URL+"/chronos.HealthService/Check", strings.NewReader(`{}`))
 	if err != nil {
 		t.Fatal(err)
@@ -110,8 +111,8 @@ func TestGatewayContracts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resp2.StatusCode != http.StatusUnauthorized {
-		t.Errorf("unauthenticated status = %d, want 401", resp2.StatusCode)
+	if resp2.StatusCode != http.StatusOK {
+		t.Errorf("unauthenticated health status = %d, want 200 (exempt)", resp2.StatusCode)
 	}
 	if _, err := io.Copy(io.Discard, resp2.Body); err != nil {
 		t.Fatal(err)
