@@ -1,0 +1,14 @@
+{
+  "workflow_type": "SignalSender",
+  "workflow_id": "corpus-signal-sender",
+  "events": [
+    {"event_id": 1, "type": "ExecutionStarted", "event_time": "2026-12-26T00:00:00Z", "data": {"workflow_type": "SignalSender", "task_queue": "ext-queue", "input": null, "request_id": "corpus-signal-1"}},
+    {"event_id": 2, "type": "WorkflowTaskScheduled", "event_time": "2026-12-26T00:00:00Z", "data": {}},
+    {"event_id": 3, "type": "WorkflowTaskStarted", "event_time": "2026-12-26T00:00:00Z", "data": {"scheduled_event_id": 2, "attempt": 1}},
+    {"event_id": 4, "type": "WorkflowTaskCompleted", "event_time": "2026-12-26T00:00:00Z", "data": {"scheduled_event_id": 2}},
+    {"event_id": 5, "type": "ExternalSignalInitiated", "event_time": "2026-12-26T00:00:00Z", "data": {"workflow_id": "ext-target", "signal_name": "ping", "input": "hello", "child_workflow_only": false}},
+    {"event_id": 6, "type": "ExternalSignaled", "event_time": "2026-12-26T00:00:01Z", "data": {"cause": "", "initiated_event_id": 5}},
+    {"event_id": 7, "type": "Signaled", "event_time": "2026-12-26T00:00:02Z", "data": {"name": "release", "input": "rel"}},
+    {"event_id": 8, "type": "WorkflowExecutionCompleted", "event_time": "2026-12-26T00:00:02Z", "data": {"result": "rel"}}
+  ]
+}

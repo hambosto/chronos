@@ -355,7 +355,10 @@ func (s *Service) ApplyExecutionTimeout(ctx context.Context, txn *Transaction, r
 		return rerr
 	}
 	retryState := decision.RetryState
-	if retryState == "" {
+	// A no-policy timeout close records `timeout` (the M4.2
+	// verified spelling): retry_policy_not_set is the
+	// failure-path state, timeout is the timeout-path one.
+	if retryState == "" || retryState == RetryStatePolicyNotSet {
 		retryState = RetryStateTimeout
 	}
 	var newRunPtr *string

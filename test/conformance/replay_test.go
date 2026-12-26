@@ -156,6 +156,48 @@ func TestConformance_W03_T05_replay(t *testing.T) {
 	if err := replayer.ReplayWorkflowHistoryFromJSONFile(ctx, corpusPath); err != nil {
 		t.Fatalf("replay corpus hello: %v", err)
 	}
+	// M6 corpus (W08/W16): child fan-out and external-signal
+	// histories replay against matching code (recorded child
+	// and external feeding, section 7.3).
+	childReplayer := worker.NewWorkflowReplayer()
+	if err := childReplayer.RegisterWorkflow("FanoutParent", func(wctx workflow.Context, input any) (any, error) {
+		futures := make([]*workflow.ChildWorkflowFuture, 0, 2)
+		for index := 0; index < 2; index++ {
+			futures = append(futures, workflow.ExecuteChildWorkflow(wctx, "EchoChild", index))
+		}
+		results := make([]any, 0, 2)
+		for _, future := range futures {
+			value, err := future.Get(wctx)
+			if err != nil {
+				return nil, err
+			}
+			results = append(results, value)
+		}
+		return results, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	childPath := filepath.Join("testdata", "replay", "child_parent.json")
+	if err := childReplayer.ReplayWorkflowHistoryFromJSONFile(ctx, childPath); err != nil {
+		t.Fatalf("replay corpus child_parent: %v", err)
+	}
+	extReplayer := worker.NewWorkflowReplayer()
+	if err := extReplayer.RegisterWorkflow("SignalSender", func(wctx workflow.Context, _ any) (any, error) {
+		if err := workflow.SignalExternalWorkflow(wctx, "ext-target", "ping", "hello"); err != nil {
+			return nil, err
+		}
+		var release string
+		if err := workflow.NewSignalChannel(wctx, "release").Decode(wctx, &release); err != nil {
+			return nil, err
+		}
+		return release, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	extPath := filepath.Join("testdata", "replay", "external_signal.json")
+	if err := extReplayer.ReplayWorkflowHistoryFromJSONFile(ctx, extPath); err != nil {
+		t.Fatalf("replay corpus external_signal: %v", err)
+	}
 	// Changed result is non-determinism naming the event (W03).
 	changed := worker.NewWorkflowReplayer()
 	if err := changed.RegisterWorkflow("Hello", func(wctx workflow.Context, input any) (any, error) {
