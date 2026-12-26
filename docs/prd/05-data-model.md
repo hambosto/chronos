@@ -35,6 +35,7 @@ CREATE TABLE executions (
   start_delay_s int, retry_policy jsonb, attempt int NOT NULL DEFAULT 1,
   parent jsonb,                   -- {namespace, workflow_id, run_id, initiated_event_id}
   first_run_id uuid NOT NULL, rolled_from_run_id uuid, reset_from_run_id uuid,
+  -- original_execution_run_id is NOT a column (§92): it is carried in ExecutionStarted attributes only, copied from the predecessor run at every start/rollover/retry.
   annotations jsonb, indexed_attributes jsonb, user_metadata jsonb,
   release_name text, behavior text, pinned_build text,   -- 'pinned' | 'following'
   build_override jsonb,           -- {behavior: pinned|one_time|following|unspecified, build}

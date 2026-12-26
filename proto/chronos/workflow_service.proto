@@ -167,7 +167,9 @@ message TerminateWorkflowRequest {
   string namespace = 1;
   string workflow_id = 2;
   string run_id = 3;
+  // Required (§7.8): empty reason fails validation. Details optional.
   string reason = 4;
+  string details = 5;
 }
 
 message TerminateWorkflowResponse {}
