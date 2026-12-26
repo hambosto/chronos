@@ -61,3 +61,44 @@ type QueueTask struct {
 	NamespaceID      uuid.UUID
 	RunID            uuid.UUID
 }
+
+// OutboxStore is the transactional-outbox surface (section 4/7.7):
+// insert in the initiating transaction, lease-claim, apply, then
+// delete-after-commit in the delivery loop (internal/delivery).
+type OutboxStore interface {
+	// InsertOutboxTask writes one outbox row in this transaction.
+	InsertOutboxTask(ctx context.Context, in *OutboxTask) error
+	// ClaimOutboxTask leases one due outbox row lock-first
+	// (FOR UPDATE SKIP LOCKED) inside the caller's transaction.
+	ClaimOutboxTask(ctx context.Context, now time.Time) (OutboxRow, error)
+	// DeleteOutboxTask deletes one applied outbox row.
+	DeleteOutboxTask(ctx context.Context, id int64) error
+	// RescheduleOutboxTask pushes one row to its next visible
+	// time with a bumped attempt count (section 7.7 retry).
+	RescheduleOutboxTask(ctx context.Context, id int64, attempts int32, visibleAt time.Time) error
+	// NextOutboxWait returns the DB-computed wait until the
+	// nearest pending outbox row is visible.
+	NextOutboxWait(ctx context.Context, now time.Time) (time.Duration, error)
+}
+
+// OutboxTask is one outbox row inserted inside a transaction.
+type OutboxTask struct {
+	VisibleAt        time.Time
+	SourceWorkflowID *string
+	SourceRunID      *uuid.UUID
+	Kind             string
+	Payload          []byte
+	Attempts         int32
+	NamespaceID      uuid.UUID
+}
+
+// OutboxRow is one claimed outbox row (delivery processor input).
+type OutboxRow struct {
+	SourceWorkflowID *string
+	SourceRunID      *uuid.UUID
+	Kind             string
+	Payload          []byte
+	Attempts         int32
+	ID               int64
+	NamespaceID      uuid.UUID
+}

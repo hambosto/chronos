@@ -31,4 +31,5 @@ type Transaction struct {
 	Observer      QueueObserver
 	Timers        TimerStore
 	History       HistoryStore
+	Outbox        OutboxStore
 }

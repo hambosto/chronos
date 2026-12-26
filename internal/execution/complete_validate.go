@@ -21,10 +21,13 @@ type ValidatedCommands struct {
 	TimerCancels      map[int]TimerCancelAttributes
 	Markers           map[int]MarkerAttributes
 	IndexedUpserts    map[int]map[string]any
+	ChildStarts       map[int]ChildAttributes
+	ChildCancels      map[int]ChildCancelAttributes
 	UpdateResponses   map[string][]CommandResponse
 	BatchActivities   map[string]bool
 	BatchTimers       map[string]bool
 	BatchTimerCancels map[string]bool
+	BatchChildren     map[string]bool
 	Terminal          string
 	UpdateOrder       []string
 }
@@ -45,10 +48,13 @@ func (s *Service) ValidateCommands(ctx context.Context, txn *Transaction, namesp
 		Markers:           map[int]MarkerAttributes{},
 		AnnotationMods:    map[int]map[string]string{},
 		IndexedUpserts:    map[int]map[string]any{},
+		ChildStarts:       map[int]ChildAttributes{},
+		ChildCancels:      map[int]ChildCancelAttributes{},
 		UpdateResponses:   map[string][]CommandResponse{},
 		BatchActivities:   map[string]bool{},
 		BatchTimers:       map[string]bool{},
 		BatchTimerCancels: map[string]bool{},
+		BatchChildren:     map[string]bool{},
 	}
 	for index, command := range commands {
 		switch command.Kind {
@@ -127,6 +133,42 @@ func (s *Service) ValidateCommands(ctx context.Context, txn *Transaction, namesp
 				Result:  command.Result,
 				Failure: command.Failure,
 			})
+		case CommandStartChildWorkflow:
+			attrs, err := command.ChildAttributes()
+			if err != nil {
+				return ValidatedCommands{}, err
+			}
+			attrs.Normalize()
+			namespaceName, nsErr := txn.Current.NamespaceID(ctx, attrs.Namespace)
+			if nsErr != nil && attrs.Namespace != "" {
+				return ValidatedCommands{}, fmt.Errorf("execution: %w: BadStartChildAttributes: unknown namespace %q", ErrInvalidCommand, attrs.Namespace)
+			}
+			if attrs.Namespace != "" && namespaceName != namespaceID && !CrossNamespaceCommandsEnabled {
+				return ValidatedCommands{}, fmt.Errorf("execution: %w: BadStartChildAttributes: cross-namespace child start disabled", ErrInvalidCommand)
+			}
+			if err := s.ValidateStartChild(&attrs, mutable, validated.BatchChildren, ""); err != nil {
+				return ValidatedCommands{}, err
+			}
+			// Indexed attributes on the child must be registered
+			// (section 7.7/D.1: every indexed attribute appears in
+			// ChildStartInitiated; unregistered fails the task).
+			if len(attrs.IndexedAttributes) > 0 {
+				upserts := make(map[string]any, len(attrs.IndexedAttributes))
+				for key, value := range attrs.IndexedAttributes {
+					upserts[key] = value
+				}
+				if err := s.ValidateIndexedUpsert(ctx, txn.Catalog, namespaceID, upserts); err != nil {
+					return ValidatedCommands{}, err
+				}
+			}
+			validated.BatchChildren[attrs.WorkflowID] = true
+			validated.ChildStarts[index] = attrs
+		case CommandRequestCancelChild:
+			attrs, err := command.ChildCancelAttributes()
+			if err != nil {
+				return ValidatedCommands{}, err
+			}
+			validated.ChildCancels[index] = attrs
 		case CommandRecordMarker:
 			attrs, err := command.MarkerAttributes()
 			if err != nil {

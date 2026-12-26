@@ -309,6 +309,12 @@ func (s *Service) VerifyMutableState(ctx context.Context, req VerifyRequest) err
 		persisted.Activities = nil
 		rebuilt.Timers = nil
 		persisted.Timers = nil
+		// Open children are live delivery state like activities
+		// (initiated/started progress rides outbox delivery,
+		// section 7.7); terminal folds are covered by the
+		// event index and conformance assertions.
+		rebuilt.Children = nil
+		persisted.Children = nil
 		// BufferedQuery is delivery state for an unanswered
 		// query (section 7.6), not history-derived state.
 		rebuilt.BufferedQuery = nil

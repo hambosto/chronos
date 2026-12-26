@@ -21,6 +21,7 @@ type SchedulerScope struct {
 	scope           coroutine.Scope
 	sched           *Scheduler
 	activityOptions *ActivityOptions
+	childOptions    *ChildWorkflowOptions
 	info            ExecutionInfo
 }
 
@@ -59,6 +60,7 @@ func Go(ctx Context, task func(Context)) {
 			info:            parent.info,
 			sched:           parent.sched,
 			activityOptions: parent.activityOptions,
+			childOptions:    parent.childOptions,
 		})
 	})
 }
@@ -119,30 +121,34 @@ type Scheduler struct {
 	recordedTimers    []RecordedTimer
 	recordedMarkers   []RecordedMarker
 	recordedSignals   []RecordedSignal
+	recordedChildren  []RecordedChild
 	commands          []Command
 	timerIndex        int
 	markerIndex       int
 	markerSeq         int
 	activitySeq       int
+	childSeq          int
 	timerSeq          int
 	recordedIndex     int
+	childIndex        int
 }
 
 // NewScheduler constructs a scheduler for one task execution.
 func NewScheduler(info ExecutionInfo, now time.Time) *Scheduler {
 	return &Scheduler{
-		sched:           coroutine.New(),
-		info:            info,
-		now:             now,
-		recorded:        []RecordedActivity{},
-		recordedTimers:  []RecordedTimer{},
-		recordedSignals: []RecordedSignal{},
-		signalChannels:  map[string]*SignalChannel{},
-		recordedMarkers: []RecordedMarker{},
-		queryHandlers:   map[string]QueryHandlerFunc{},
-		updateHandlers:  map[string]UpdateHandlerEntry{},
-		commands:        []Command{},
-		pendingCancels:  map[string]bool{},
+		sched:            coroutine.New(),
+		info:             info,
+		now:              now,
+		recorded:         []RecordedActivity{},
+		recordedTimers:   []RecordedTimer{},
+		recordedSignals:  []RecordedSignal{},
+		recordedChildren: []RecordedChild{},
+		signalChannels:   map[string]*SignalChannel{},
+		recordedMarkers:  []RecordedMarker{},
+		queryHandlers:    map[string]QueryHandlerFunc{},
+		updateHandlers:   map[string]UpdateHandlerEntry{},
+		commands:         []Command{},
+		pendingCancels:   map[string]bool{},
 	}
 }
 
@@ -199,6 +205,22 @@ func (s *Scheduler) SetRecordedMarkers(recorded []RecordedMarker) {
 		s.recordedMarkers = []RecordedMarker{}
 	}
 	s.markerIndex = 0
+}
+
+// SetRecordedChildren installs the recorded-child feeding list
+// built from delivered history (section 7.3). Defensive copy.
+func (s *Scheduler) SetRecordedChildren(recorded []RecordedChild) {
+	s.recordedChildren = slices.Clone(recorded)
+	if s.recordedChildren == nil {
+		s.recordedChildren = []RecordedChild{}
+	}
+	s.childIndex = 0
+}
+
+// UnconsumedChildren reports recorded children workflow code
+// never reached (replay mismatch detection, section 7.3).
+func (s *Scheduler) UnconsumedChildren() int {
+	return len(s.recordedChildren) - s.childIndex
 }
 
 // NextRecordedMarker consumes the next recorded marker when

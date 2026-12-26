@@ -392,6 +392,32 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 			nextID++
 			historyLen++
 			historyBytes += int64(len(data))
+		case CommandStartChildWorkflow:
+			attrs := validated.ChildStarts[index]
+			if attrs.TaskQueue == "" {
+				attrs.TaskQueue = row.TaskQueue
+			}
+			data, _, err := s.ApplyStartChild(ctx, txn, row, mutable, &attrs, completedEventID, nextID, now)
+			if err != nil {
+				return nil, 0, 0, 0, nil, err
+			}
+			batch = append(batch, Event{
+				NamespaceID: row.NamespaceID,
+				WorkflowID:  row.WorkflowID,
+				RunID:       row.RunID,
+				EventID:     nextID,
+				Type:        EventChildWorkflowStartInitiated,
+				Timestamp:   now,
+				Data:        data,
+			})
+			nextID++
+			historyLen++
+			historyBytes += int64(len(data))
+		case CommandRequestCancelChild:
+			attrs := validated.ChildCancels[index]
+			if err := s.ApplyChildCancel(ctx, txn, row, mutable, attrs.WorkflowID, ""); err != nil {
+				return nil, 0, 0, 0, nil, err
+			}
 		case CommandUpdateResponse:
 			// Applied after the command loop by
 			// ApplyUpdateResponses (acceptance and

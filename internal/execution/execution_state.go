@@ -32,6 +32,7 @@ type MutableState struct {
 	Timers            map[string]*TimerState    `json:"timers,omitempty"`
 	WorkflowTask      *WorkflowTaskState        `json:"workflow_task,omitempty"`
 	Activities        map[string]*ActivityState `json:"activities,omitempty"`
+	Children          map[string]*ChildState    `json:"children,omitempty"`
 	IndexedAttributes map[string]any            `json:"indexed_attributes,omitempty"`
 	Annotations       map[string]string         `json:"annotations,omitempty"`
 	CompletedUpdates  map[string]bool           `json:"completed_updates,omitempty"`

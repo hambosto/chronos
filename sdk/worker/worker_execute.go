@@ -29,6 +29,10 @@ const (
 	EventWorkflowExecutionCanceled   = "WorkflowExecutionCanceled"
 	EventWorkflowExecutionTerminated = "WorkflowExecutionTerminated"
 	EventWorkflowExecutionTimedOut   = "WorkflowExecutionTimedOut"
+	EventChildWorkflowFailed         = "ChildWorkflowFailed"
+	EventChildWorkflowCanceled       = "ChildWorkflowCanceled"
+	EventChildWorkflowTimedOut       = "ChildWorkflowTimedOut"
+	EventChildWorkflowTerminated     = "ChildWorkflowTerminated"
 )
 
 // UpdateResponseKind and update outcome strings (section 7.6).
@@ -131,6 +135,7 @@ func (w *Worker) ExecuteTask(ctx context.Context, task *client.Task) error {
 	sched.SetRecordedTimers(replayer.RecordedTimersFromHistory(task.History))
 	sched.SetRecordedSignals(replayer.RecordedSignalsFromHistory(task.History))
 	sched.SetRecordedMarkers(replayer.RecordedMarkersFromHistory(task.History))
+	sched.SetRecordedChildren(replayer.RecordedChildrenFromHistory(task.History))
 	var result any
 	var runErr error
 	completed := false

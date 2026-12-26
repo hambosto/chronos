@@ -39,6 +39,10 @@ const (
 	HistoryCountWarnValue      = 10240
 	HistoryCountErrorValue     = 51200
 	MaxPendingActivitiesValue  = 2000
+	MaxPendingChildrenValue    = 2000
+	MaxPendingSignalsValue     = 2000
+	MaxPendingCancelsValue     = 2000
+	MaxSignalsPerExecution     = 10000
 	MaxPendingBridgeCallsValue = 30
 	MaxIDLengthValue           = 1000
 	IndexedValueBytesValue     = 2 << 10
@@ -61,6 +65,10 @@ type Limits struct {
 	HistoryCountWarn      int64
 	HistoryCountError     int64
 	MaxPendingActivities  int64
+	MaxPendingChildren    int64
+	MaxPendingSignals     int64
+	MaxPendingCancels     int64
+	MaxSignalsReceived    int64
 	MaxPendingBridgeCalls int64
 	MaxIDLength           int
 	IndexedValueBytes     int
@@ -81,6 +89,10 @@ func Defaults() Limits {
 		HistoryCountWarn:      HistoryCountWarnValue,
 		HistoryCountError:     HistoryCountErrorValue,
 		MaxPendingActivities:  MaxPendingActivitiesValue,
+		MaxPendingChildren:    MaxPendingChildrenValue,
+		MaxPendingSignals:     MaxPendingSignalsValue,
+		MaxPendingCancels:     MaxPendingCancelsValue,
+		MaxSignalsReceived:    MaxSignalsPerExecution,
 		MaxPendingBridgeCalls: MaxPendingBridgeCallsValue,
 		MaxIDLength:           MaxIDLengthValue,
 		IndexedValueBytes:     IndexedValueBytesValue,

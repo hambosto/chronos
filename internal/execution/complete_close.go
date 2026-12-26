@@ -24,7 +24,7 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn *Transaction, r
 		ScheduledEventIDKey:  decoded.ScheduledEventID,
 		StartedEventIDKey:    state.StartedEventID,
 		AttemptKey:           decoded.Attempt,
-		"cause":              UnhandledCommandCause,
+		CauseKey:             UnhandledCommandCause,
 		FailureKey:           nil,
 		IdentityKey:          mutable.Identity,
 		"base_run_id":        nil,
@@ -163,7 +163,7 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn *Transaction, r
 // caller's transaction after commands apply.
 func (s *Service) ScheduleNextTask(ctx context.Context, txn *Transaction, row *Execution, mutable *MutableState, decoded WorkflowTaskToken, state WorkflowTaskState, validated *ValidatedCommands, flushedCount, commandCount int, now time.Time, batch []Event, nextID, historyLen, historyBytes int64) (outBatch []Event, outNextID, outHistoryLen, outHistoryBytes int64, err error) {
 	terminal := validated.Terminal
-	scheduledAny := len(validated.Schedules) > 0
+	scheduledAny := len(validated.Schedules) > 0 || len(validated.ChildStarts) > 0
 	startedTimer := len(validated.Timers) > 0
 	canceledTimer := len(validated.TimerCancels) > 0
 	waitingCancel := false
@@ -237,11 +237,23 @@ func (s *Service) ScheduleNextTask(ctx context.Context, txn *Transaction, row *E
 // resolve not-found. Called inside the caller's transaction
 // after the execution row is written; wakes fire after commit
 // (DECISIONS section 74).
-func (s *Service) ResolveAfterComplete(ctx context.Context, txn *Transaction, _ *Execution, mutable *MutableState, decoded WorkflowTaskToken, closeStatus string, wakeIDs *[]string, wakeOutcomes *[]UpdateOutcome) error {
+func (s *Service) ResolveAfterComplete(ctx context.Context, txn *Transaction, row *Execution, mutable *MutableState, decoded WorkflowTaskToken, closeStatus string, wakeIDs *[]string, wakeOutcomes *[]UpdateOutcome) error {
 	key := Key{
 		NamespaceID: decoded.NamespaceID,
 		WorkflowID:  decoded.WorkflowID,
 		RunID:       decoded.RunID,
+	}
+	// Parent close policy (section 7.7): applied synchronously
+	// in this parent-close transaction (DECISIONS §92/§93) —
+	// open children close per their stored policy before the
+	// parent close commits. This run's own parent notification
+	// (with its terminal payload) is queued by
+	// NotifyParentOnComplete after this step (section 7.7):
+	// exactly one notification per close.
+	if row != nil {
+		if err := s.ApplyParentClose(ctx, txn, row, mutable); err != nil {
+			return err
+		}
 	}
 	if err := txn.WorkflowTasks.DeleteQueueTasksForRun(ctx, key); err != nil {
 		return fmt.Errorf("resolve after complete: %w", err)

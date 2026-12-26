@@ -71,6 +71,7 @@ func (a ExecutionTransactor) Transact(ctx context.Context, apply func(context.Co
 			Observer:      repos,
 			Timers:        repos,
 			History:       repos,
+			Outbox:        repos,
 		})
 	})
 	if err != nil {

@@ -117,11 +117,14 @@ func (e *ActivityError) Error() string {
 // Unwrap returns the underlying activity cause.
 func (e *ActivityError) Unwrap() error { return e.Cause }
 
-// ChildWorkflowError wraps a child workflow failure.
+// ChildWorkflowError wraps a child workflow failure
+// (DECISIONS §92(13): StartedEventID, WorkflowID, RunID, Cause).
 type ChildWorkflowError struct {
-	Cause        error
-	WorkflowID   string
-	WorkflowType string
+	Cause          error
+	WorkflowID     string
+	WorkflowType   string
+	RunID          string
+	StartedEventID int64
 }
 
 // Error returns the child failure summary.

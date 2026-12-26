@@ -13,6 +13,7 @@ import (
 	"github.com/hambosto/chronos/internal/administration"
 	"github.com/hambosto/chronos/internal/authentication"
 	"github.com/hambosto/chronos/internal/configuration"
+	"github.com/hambosto/chronos/internal/delivery"
 	"github.com/hambosto/chronos/internal/dispatch"
 	"github.com/hambosto/chronos/internal/execution"
 	"github.com/hambosto/chronos/internal/gateway"
@@ -41,6 +42,7 @@ type Server struct {
 	authentication *authentication.Service
 	engine         *execution.Service
 	dispatcher     *dispatch.Service
+	delivery       *delivery.Service
 	http           *gateway.Server
 	server         configuration.ServerConfig
 	ready          atomic.Bool
@@ -99,6 +101,7 @@ func NewServer(ctx context.Context, cfg *configuration.Config) (srv *Server, err
 	}
 	adminService := administration.New(AdministrationTransactor{Bundle: bundle})
 	engineService := execution.New(ExecutionTransactor{Bundle: bundle})
+	deliveryService := delivery.New(ExecutionTransactor{Bundle: bundle}, engineService)
 	var wakeup dispatch.Wakeup
 	if w := dbPool.Wakeup(); w != nil {
 		wakeup = w
@@ -111,6 +114,7 @@ func NewServer(ctx context.Context, cfg *configuration.Config) (srv *Server, err
 		authentication: authenticationService,
 		engine:         engineService,
 		dispatcher:     dispatcherService,
+		delivery:       deliveryService,
 		server:         cfg.Server,
 	}
 	worker := WorkerAdapter{

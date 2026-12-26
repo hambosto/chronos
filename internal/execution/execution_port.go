@@ -25,34 +25,43 @@ const (
 // Event types (Appendix C; produced/consumed by name here and in
 // the wire handlers — one spelling per type).
 const (
-	EventExecutionStarted           = "ExecutionStarted"
-	EventWorkflowTaskScheduled      = "WorkflowTaskScheduled"
-	EventWorkflowTaskStarted        = "WorkflowTaskStarted"
-	EventWorkflowTaskCompleted      = "WorkflowTaskCompleted"
-	EventWorkflowTaskFailed         = "WorkflowTaskFailed"
-	EventWorkflowTaskTimedOut       = "WorkflowTaskTimedOut"
-	EventWorkflowExecutionCompleted = "WorkflowExecutionCompleted"
-	EventWorkflowExecutionFailed    = "WorkflowExecutionFailed"
-	EventWorkflowExecutionCanceled  = "WorkflowExecutionCanceled"
-	EventExecutionTimedOut          = "ExecutionTimedOut"
-	EventExecutionTerminated        = "ExecutionTerminated"
-	EventSignaled                   = "Signaled"
-	EventActivityScheduled          = "ActivityScheduled"
-	EventActivityStarted            = "ActivityStarted"
-	EventActivityCompleted          = "ActivityCompleted"
-	EventActivityFailed             = "ActivityFailed"
-	EventActivityTimedOut           = "ActivityTimedOut"
-	EventActivityCancelRequested    = "ActivityCancelRequested"
-	EventActivityCanceled           = "ActivityCanceled"
-	EventTimerStarted               = "TimerStarted"
-	EventTimerFired                 = "TimerFired"
-	EventTimerCanceled              = "TimerCanceled"
-	EventUpdateAccepted             = "UpdateAccepted"
-	EventUpdateCompleted            = "UpdateCompleted"
-	EventUpdateAdmitted             = "UpdateAdmitted"
-	EventAnnotationsModified        = "AnnotationsModified"
-	EventIndexedAttributesUpserted  = "IndexedAttributesUpserted"
-	EventMarkerRecorded             = "MarkerRecorded"
+	EventExecutionStarted            = "ExecutionStarted"
+	EventWorkflowTaskScheduled       = "WorkflowTaskScheduled"
+	EventWorkflowTaskStarted         = "WorkflowTaskStarted"
+	EventWorkflowTaskCompleted       = "WorkflowTaskCompleted"
+	EventWorkflowTaskFailed          = "WorkflowTaskFailed"
+	EventWorkflowTaskTimedOut        = "WorkflowTaskTimedOut"
+	EventWorkflowExecutionCompleted  = "WorkflowExecutionCompleted"
+	EventWorkflowExecutionFailed     = "WorkflowExecutionFailed"
+	EventWorkflowExecutionCanceled   = "WorkflowExecutionCanceled"
+	EventExecutionTimedOut           = "ExecutionTimedOut"
+	EventExecutionTerminated         = "ExecutionTerminated"
+	EventSignaled                    = "Signaled"
+	EventActivityScheduled           = "ActivityScheduled"
+	EventActivityStarted             = "ActivityStarted"
+	EventActivityCompleted           = "ActivityCompleted"
+	EventActivityFailed              = "ActivityFailed"
+	EventActivityTimedOut            = "ActivityTimedOut"
+	EventActivityCancelRequested     = "ActivityCancelRequested"
+	EventActivityCanceled            = "ActivityCanceled"
+	EventTimerStarted                = "TimerStarted"
+	EventTimerFired                  = "TimerFired"
+	EventTimerCanceled               = "TimerCanceled"
+	EventUpdateAccepted              = "UpdateAccepted"
+	EventUpdateCompleted             = "UpdateCompleted"
+	EventUpdateAdmitted              = "UpdateAdmitted"
+	EventAnnotationsModified         = "AnnotationsModified"
+	EventIndexedAttributesUpserted   = "IndexedAttributesUpserted"
+	EventMarkerRecorded              = "MarkerRecorded"
+	EventChildWorkflowStartInitiated = "ChildWorkflowStartInitiated"
+	EventChildWorkflowStartFailed    = "ChildWorkflowStartFailed"
+	EventChildWorkflowStarted        = "ChildWorkflowStarted"
+	EventChildWorkflowCompleted      = "ChildWorkflowCompleted"
+	EventChildWorkflowFailed         = "ChildWorkflowFailed"
+	EventChildWorkflowCanceled       = "ChildWorkflowCanceled"
+	EventChildWorkflowTimedOut       = "ChildWorkflowTimedOut"
+	EventChildWorkflowTerminated     = "ChildWorkflowTerminated"
+	EventExecutionCancelRequested    = "ExecutionCancelRequested"
 )
 
 // Activity statuses in mutable state (section 7.4): scheduled
@@ -155,7 +164,13 @@ const (
 	LastFailureKey                  = "last_failure"
 	TimerIDKey                      = "timer_id"
 	NewRunIDKey                     = "new_run_id"
+	CauseKey                        = "cause"
+	ReasonKey                       = "reason"
 )
+
+// NanosecondsPerSecond converts nanosecond wire durations to
+// the integer-second columns starts store (Appendix B).
+const NanosecondsPerSecond = 1_000_000_000
 
 // Queue event kinds recorded in queue_events (section 7.15).
 const (
@@ -176,6 +191,8 @@ const (
 	CommandUpsertIndexedAttributes = "UpsertIndexedAttributes"
 	CommandRecordMarker            = "RecordMarker"
 	CommandUpdateResponse          = "UpdateResponse"
+	CommandStartChildWorkflow      = "StartChildWorkflow"
+	CommandRequestCancelChild      = "RequestCancelChildWorkflow"
 )
 
 // UnhandledCommandCause marks a workflow-task failure cause (section 7.2.6).

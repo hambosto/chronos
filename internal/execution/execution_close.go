@@ -49,8 +49,8 @@ func (s *Service) Terminate(ctx context.Context, txn *Transaction, req *Terminat
 	if len(eventData) == 0 {
 		var err error
 		eventData, err = json.Marshal(map[string]any{
-			"reason": req.Reason,
-			"status": req.Status,
+			ReasonKey: req.Reason,
+			"status":  req.Status,
 		}, json.Deterministic(true))
 		if err != nil {
 			return fmt.Errorf("execution: terminated data: %w", err)
@@ -74,6 +74,23 @@ func (s *Service) Terminate(ctx context.Context, txn *Transaction, req *Terminat
 		Data:        eventData,
 	}}); err != nil {
 		return fmt.Errorf("terminate: %w", err)
+	}
+	// Parent close policy + notification (section 7.7): a
+	// forceful close (terminate/policy replacement/timeout)
+	// applies this run's stored child policies synchronously
+	// and notifies its parent through the outbox.
+	if mutable, decodeErr := DecodeMutableState(row.MutableState); decodeErr == nil {
+		if err := s.ApplyParentClose(ctx, txn, &row, &mutable); err != nil {
+			return err
+		}
+		if parent := ParseParentRef(row.Parent); parent != nil {
+			childEvent := ChildTerminalEvent(req.Status)
+			if childEvent != "" {
+				if err := s.QueueParentNotification(ctx, txn, &row, parent, childEvent, eventData, nil); err != nil {
+					return err
+				}
+			}
+		}
 	}
 	if err := txn.Rows.UpdateExecution(ctx, &Write{
 		Row:               &row,

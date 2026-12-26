@@ -13,6 +13,7 @@ import (
 	"github.com/hambosto/chronos/internal/administration"
 	"github.com/hambosto/chronos/internal/authentication"
 	"github.com/hambosto/chronos/internal/configuration"
+	"github.com/hambosto/chronos/internal/delivery"
 	"github.com/hambosto/chronos/internal/dispatch"
 	"github.com/hambosto/chronos/internal/execution"
 )
@@ -80,6 +81,12 @@ func (s *Server) Run(ctx context.Context) error {
 		}
 		return nil
 	})
+	group.Go(func() error {
+		if err := s.delivery.RunOutboxProcessor(groupCtx); err != nil && !errors.Is(err, context.Canceled) {
+			return fmt.Errorf("bootstrap: outbox processor: %w", err)
+		}
+		return nil
+	})
 	<-groupCtx.Done()
 	shutdownErr := s.http.Shutdown(ctx, s.server.ShutdownGrace)
 	if shutdownErr != nil {
@@ -125,4 +132,9 @@ func (s *Server) Engine() *execution.Service {
 // Dispatcher returns the dispatch (long-poll) service.
 func (s *Server) Dispatcher() *dispatch.Service {
 	return s.dispatcher
+}
+
+// Delivery returns the outbox delivery service (section 7.7).
+func (s *Server) Delivery() *delivery.Service {
+	return s.delivery
 }

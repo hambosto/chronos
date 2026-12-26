@@ -144,6 +144,7 @@ func (r *WorkflowReplayer) ReplayWorkflowHistory(ctx context.Context, historyJSO
 	sched.SetRecordedTimers(r.RecordedTimersFromHistory(recordedEvents))
 	sched.SetRecordedSignals(r.RecordedSignalsFromHistory(recordedEvents))
 	sched.SetRecordedMarkers(r.RecordedMarkersFromHistory(recordedEvents))
+	sched.SetRecordedChildren(r.RecordedChildrenFromHistory(recordedEvents))
 	var result any
 	var runErr error
 	returned := false
@@ -337,6 +338,93 @@ func (r *WorkflowReplayer) RecordedMarkersFromHistory(events []client.HistoryEve
 			Details: []byte(attrs.Details),
 			Failure: []byte(attrs.Failure),
 		})
+	}
+	return out
+}
+
+// RecordedChildrenFromHistory folds child events into the
+// recorded-child feeding list (section 7.3): initiations in
+// order, started/failed/terminal outcomes attached by
+// initiated event. Shared by live task execution and replay.
+func (r *WorkflowReplayer) RecordedChildrenFromHistory(events []client.HistoryEvent) []workflow.RecordedChild {
+	out := []workflow.RecordedChild{}
+	positions := map[int64]int{}
+	for _, event := range events {
+		switch event.Type {
+		case "ChildWorkflowStartInitiated":
+			var attrs struct {
+				WorkflowID   string `json:"workflow_id"`
+				WorkflowType string `json:"workflow_type"`
+			}
+			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+				continue
+			}
+			positions[event.EventID] = len(out)
+			out = append(out, workflow.RecordedChild{
+				WorkflowID:       attrs.WorkflowID,
+				WorkflowType:     attrs.WorkflowType,
+				InitiatedEventID: event.EventID,
+			})
+		case "ChildWorkflowStarted":
+			var attrs struct {
+				RunID            string `json:"run_id"`
+				InitiatedEventID int64  `json:"initiated_event_id"`
+				StartedEventID   int64  `json:"started_event_id"`
+			}
+			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+				continue
+			}
+			if index, ok := positions[attrs.InitiatedEventID]; ok {
+				out[index].Started = true
+				out[index].RunID = attrs.RunID
+				out[index].StartedEventID = attrs.StartedEventID
+			}
+		case "ChildWorkflowStartFailed":
+			var attrs struct {
+				InitiatedEventID int64 `json:"initiated_event_id"`
+			}
+			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+				continue
+			}
+			if index, ok := positions[attrs.InitiatedEventID]; ok {
+				out[index].StartFailed = true
+			}
+		case "ChildWorkflowCompleted":
+			var attrs struct {
+				Result           jsontext.Value `json:"result"`
+				InitiatedEventID int64          `json:"initiated_event_id"`
+			}
+			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+				continue
+			}
+			if index, ok := positions[attrs.InitiatedEventID]; ok {
+				out[index].Completed = true
+				out[index].HasResult = true
+				out[index].Result = attrs.Result
+			}
+		case EventChildWorkflowFailed, EventChildWorkflowTimedOut,
+			EventChildWorkflowCanceled, EventChildWorkflowTerminated:
+			var attrs struct {
+				Failure          jsontext.Value `json:"failure"`
+				InitiatedEventID int64          `json:"initiated_event_id"`
+			}
+			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+				continue
+			}
+			if index, ok := positions[attrs.InitiatedEventID]; ok {
+				out[index].Failure = attrs.Failure
+				switch event.Type {
+				case EventChildWorkflowFailed:
+					out[index].Failed = true
+				case EventChildWorkflowTimedOut:
+					out[index].TimedOut = true
+				case EventChildWorkflowCanceled:
+					out[index].Canceled = true
+				case EventChildWorkflowTerminated:
+					out[index].Terminated = true
+				}
+			}
+		}
 	}
 	return out
 }

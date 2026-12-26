@@ -252,7 +252,13 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 			// Terminal cleanup queues close outcomes for
 			// accepted-but-open and pending updates
 			// (section 7.6); wakes fire after commit.
-			return s.ResolveAfterComplete(ctx, &txn, &row, &mutable, decoded, closeStatus, &wakeIDs, &wakeOutcomes)
+			if err := s.ResolveAfterComplete(ctx, &txn, &row, &mutable, decoded, closeStatus, &wakeIDs, &wakeOutcomes); err != nil {
+				return err
+			}
+			if err := s.NotifyParentOnComplete(ctx, &txn, &row, closeStatus, req.Commands); err != nil {
+				return err
+			}
+			return nil
 		}
 		if err := txn.History.NotifyTasks(ctx, row.TaskQueue); err != nil {
 			return fmt.Errorf("complete workflow task: %w", err)

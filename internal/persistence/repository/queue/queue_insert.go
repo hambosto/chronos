@@ -3,6 +3,7 @@ package queue
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/hambosto/chronos/internal/execution"
 	"github.com/hambosto/chronos/internal/persistence/query"
@@ -72,6 +73,77 @@ func (r Repository) DeleteTimersForRun(ctx context.Context, in execution.Key) er
 		return fmt.Errorf("queue: delete timers: %w", err)
 	}
 	return nil
+}
+
+// InsertOutboxRow inserts one outbox task from the core domain
+// value (section 4/7.7: written in the same transaction as the
+// initiating event that caused it).
+func (r Repository) InsertOutboxRow(ctx context.Context, req *execution.OutboxTask) error {
+	if err := r.q.InsertOutboxTask(ctx, query.InsertOutboxTaskParams{
+		NamespaceID:      req.NamespaceID,
+		Kind:             req.Kind,
+		SourceWorkflowID: req.SourceWorkflowID,
+		SourceRunID:      req.SourceRunID,
+		Payload:          req.Payload,
+		Attempts:         req.Attempts,
+		VisibleAt:        req.VisibleAt,
+	}); err != nil {
+		return fmt.Errorf("queue: insert outbox task: %w", err)
+	}
+	return nil
+}
+
+// ClaimOutbox claims one due outbox row lock-first inside this
+// transaction (FOR UPDATE SKIP LOCKED; section 7.7 delivery loop).
+func (r Repository) ClaimOutbox(ctx context.Context, now time.Time) (execution.OutboxRow, error) {
+	row, err := r.q.ClaimOutboxTask(ctx, now)
+	if err != nil {
+		return execution.OutboxRow{}, fmt.Errorf("queue: claim outbox task: %w", err)
+	}
+	return execution.OutboxRow{
+		ID:               row.ID,
+		NamespaceID:      row.NamespaceID,
+		Kind:             row.Kind,
+		SourceWorkflowID: row.SourceWorkflowID,
+		SourceRunID:      row.SourceRunID,
+		Payload:          row.Payload,
+		Attempts:         row.Attempts,
+	}, nil
+}
+
+// DeleteOutbox deletes one claimed outbox row (applied delivery,
+// section 7.7: delete-after-apply in the same transaction).
+func (r Repository) DeleteOutbox(ctx context.Context, id int64) error {
+	if err := r.q.DeleteOutboxTask(ctx, id); err != nil {
+		return fmt.Errorf("queue: delete outbox task: %w", err)
+	}
+	return nil
+}
+
+// RescheduleOutbox pushes one claimed outbox row to its next
+// visible time with a bumped attempt count (section 7.7 retry).
+func (r Repository) RescheduleOutbox(ctx context.Context, id int64, attempts int32, visibleAt time.Time) error {
+	if err := r.q.RescheduleOutboxTask(ctx, query.RescheduleOutboxTaskParams{
+		ID:        id,
+		Attempts:  attempts,
+		VisibleAt: visibleAt,
+	}); err != nil {
+		return fmt.Errorf("queue: reschedule outbox task: %w", err)
+	}
+	return nil
+}
+
+// NextOutboxWait returns the DB-computed wait until the nearest
+// pending outbox row is visible (epoch-ns bigint, section 18.7).
+func (r Repository) NextOutboxWait(ctx context.Context, now time.Time) (time.Duration, error) {
+	waitNs, err := r.q.NextOutboxWaitNs(ctx, now)
+	if err != nil {
+		return 0, fmt.Errorf("queue: next outbox wait: %w", err)
+	}
+	if waitNs < 0 {
+		return 0, nil
+	}
+	return time.Duration(waitNs), nil
 }
 
 // Notify issues the in-transaction chronos_tasks wakeup (generated

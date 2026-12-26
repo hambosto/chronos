@@ -77,6 +77,40 @@ func (q *Queries) ClaimActivityTask(ctx context.Context, arg ClaimActivityTaskPa
 	return items, nil
 }
 
+const claimOutboxTask = `-- name: ClaimOutboxTask :one
+SELECT id, namespace_id, kind, source_workflow_id, source_run_id, payload, attempts
+FROM outbox_tasks
+WHERE visible_at <= $1
+ORDER BY visible_at, id
+FOR UPDATE SKIP LOCKED
+LIMIT 1
+`
+
+type ClaimOutboxTaskRow struct {
+	ID               int64
+	NamespaceID      uuid.UUID
+	Kind             string
+	SourceWorkflowID *string
+	SourceRunID      *uuid.UUID
+	Payload          []byte
+	Attempts         int32
+}
+
+func (q *Queries) ClaimOutboxTask(ctx context.Context, now time.Time) (ClaimOutboxTaskRow, error) {
+	row := q.db.QueryRow(ctx, claimOutboxTask, now)
+	var i ClaimOutboxTaskRow
+	err := row.Scan(
+		&i.ID,
+		&i.NamespaceID,
+		&i.Kind,
+		&i.SourceWorkflowID,
+		&i.SourceRunID,
+		&i.Payload,
+		&i.Attempts,
+	)
+	return i, err
+}
+
 const claimWorkflowTask = `-- name: ClaimWorkflowTask :many
 SELECT id, namespace_id, queue, kind, workflow_id, run_id, scheduled_event_id, attempt
 FROM queue_tasks
@@ -169,6 +203,15 @@ func (q *Queries) DeleteActivityQueueTaskByScheduled(ctx context.Context, arg De
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteOutboxTask = `-- name: DeleteOutboxTask :exec
+DELETE FROM outbox_tasks WHERE id = $1
+`
+
+func (q *Queries) DeleteOutboxTask(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, deleteOutboxTask, id)
+	return err
 }
 
 const deleteQueueTask = `-- name: DeleteQueueTask :execrows
@@ -398,11 +441,40 @@ func (q *Queries) ListenChronosTasks(ctx context.Context) error {
 	return err
 }
 
+const nextOutboxWaitNs = `-- name: NextOutboxWaitNs :one
+SELECT COALESCE(EXTRACT(EPOCH FROM (min(visible_at) - $1)), 0) * 1000000000
+FROM outbox_tasks
+`
+
+func (q *Queries) NextOutboxWaitNs(ctx context.Context, now time.Time) (int32, error) {
+	row := q.db.QueryRow(ctx, nextOutboxWaitNs, now)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const notifyChronosTasks = `-- name: NotifyChronosTasks :exec
 SELECT pg_notify('chronos_tasks', $1)
 `
 
 func (q *Queries) NotifyChronosTasks(ctx context.Context, payload string) error {
 	_, err := q.db.Exec(ctx, notifyChronosTasks, payload)
+	return err
+}
+
+const rescheduleOutboxTask = `-- name: RescheduleOutboxTask :exec
+UPDATE outbox_tasks
+SET attempts = $1, visible_at = $2
+WHERE id = $3
+`
+
+type RescheduleOutboxTaskParams struct {
+	Attempts  int32
+	VisibleAt time.Time
+	ID        int64
+}
+
+func (q *Queries) RescheduleOutboxTask(ctx context.Context, arg RescheduleOutboxTaskParams) error {
+	_, err := q.db.Exec(ctx, rescheduleOutboxTask, arg.Attempts, arg.VisibleAt, arg.ID)
 	return err
 }

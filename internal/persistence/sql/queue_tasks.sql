@@ -75,6 +75,26 @@ INSERT INTO outbox_tasks (namespace_id, kind, source_workflow_id, source_run_id,
 VALUES (sqlc.arg(namespace_id), sqlc.arg(kind), sqlc.arg(source_workflow_id),
         sqlc.arg(source_run_id), sqlc.arg(payload), sqlc.arg(attempts), sqlc.arg(visible_at));
 
+-- name: ClaimOutboxTask :one
+SELECT id, namespace_id, kind, source_workflow_id, source_run_id, payload, attempts
+FROM outbox_tasks
+WHERE visible_at <= sqlc.arg(now)
+ORDER BY visible_at, id
+FOR UPDATE SKIP LOCKED
+LIMIT 1;
+
+-- name: DeleteOutboxTask :exec
+DELETE FROM outbox_tasks WHERE id = sqlc.arg(id);
+
+-- name: RescheduleOutboxTask :exec
+UPDATE outbox_tasks
+SET attempts = sqlc.arg(attempts), visible_at = sqlc.arg(visible_at)
+WHERE id = sqlc.arg(id);
+
+-- name: NextOutboxWaitNs :one
+SELECT COALESCE(EXTRACT(EPOCH FROM (min(visible_at) - sqlc.arg(now))), 0) * 1000000000
+FROM outbox_tasks;
+
 -- name: DeleteTimerTasksForRun :execrows
 DELETE FROM timer_tasks
 WHERE namespace_id = sqlc.arg(namespace_id)

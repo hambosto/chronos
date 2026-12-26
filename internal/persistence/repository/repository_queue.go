@@ -82,3 +82,47 @@ func (r Repositories) ClaimActivityTask(ctx context.Context, req persistence.Cla
 	}
 	return claimed, nil
 }
+
+// InsertOutboxTask delegates (section 18.2): the transactional
+// outbox methods of the execution slice's Transaction.
+func (r Repositories) InsertOutboxTask(ctx context.Context, in *execution.OutboxTask) error {
+	if err := r.TaskQueues.InsertOutboxRow(ctx, in); err != nil {
+		return fmt.Errorf("repository: insert outbox task: %w", err)
+	}
+	return nil
+}
+
+// ClaimOutboxTask leases one due outbox row inside the transaction.
+func (r Repositories) ClaimOutboxTask(ctx context.Context, now time.Time) (execution.OutboxRow, error) {
+	row, err := r.TaskQueues.ClaimOutbox(ctx, now)
+	if err != nil {
+		return execution.OutboxRow{}, fmt.Errorf("repository: claim outbox task: %w", err)
+	}
+	return row, nil
+}
+
+// DeleteOutboxTask deletes one applied outbox row.
+func (r Repositories) DeleteOutboxTask(ctx context.Context, id int64) error {
+	if err := r.TaskQueues.DeleteOutbox(ctx, id); err != nil {
+		return fmt.Errorf("repository: delete outbox task: %w", err)
+	}
+	return nil
+}
+
+// RescheduleOutboxTask pushes one outbox row to its next visible time.
+func (r Repositories) RescheduleOutboxTask(ctx context.Context, id int64, attempts int32, visibleAt time.Time) error {
+	if err := r.TaskQueues.RescheduleOutbox(ctx, id, attempts, visibleAt); err != nil {
+		return fmt.Errorf("repository: reschedule outbox task: %w", err)
+	}
+	return nil
+}
+
+// NextOutboxWait returns the DB-computed wait until the nearest
+// pending outbox row is visible.
+func (r Repositories) NextOutboxWait(ctx context.Context, now time.Time) (time.Duration, error) {
+	wait, err := r.TaskQueues.NextOutboxWait(ctx, now)
+	if err != nil {
+		return 0, fmt.Errorf("repository: next outbox wait: %w", err)
+	}
+	return wait, nil
+}

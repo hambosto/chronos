@@ -182,6 +182,14 @@ func TestArchitectureBoundaries(t *testing.T) {
 			ModulePath + "/internal/execution",
 			ModulePath + "/internal/persistence",
 		},
+		// Delivery (M6.1): same port shape as dispatch — the
+		// outbox loop leases through execution ports and
+		// applies through the execution Applier port; the
+		// bundle Transact stays the only transaction site.
+		"internal/delivery": {
+			ModulePath + "/internal/execution",
+			ModulePath + "/internal/persistence",
+		},
 		RepoExecutionPath: {
 			ModulePath + "/internal/execution",
 			ModulePath + "/internal/persistence",
