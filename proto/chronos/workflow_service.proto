@@ -41,6 +41,14 @@ service WorkflowService {
   rpc TriggerActivityRule(TriggerActivityRuleRequest) returns (TriggerActivityRuleResponse);
 }
 
+message RetryPolicy {
+  int64 initial_interval_ns = 1;
+  double backoff_coefficient = 2;
+  int64 maximum_interval_ns = 3;
+  int32 maximum_attempts = 4;
+  repeated string non_retryable_error_types = 5;
+}
+
 message StartWorkflowRequest {
   string namespace = 1;
   string workflow_id = 2;
@@ -57,6 +65,7 @@ message StartWorkflowRequest {
   map<string, string> indexed_attributes = 13;
   string identity = 14;
   map<string, string> headers = 15;
+  RetryPolicy retry_policy = 16;
 }
 
 message StartWorkflowResponse {

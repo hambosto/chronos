@@ -41,6 +41,21 @@ type WorkflowHandler struct {
 	Logger *zap.Logger
 }
 
+// RetryPolicyFromWire converts the wire retry policy to the
+// engine materialized form (nil preserves no-policy).
+func RetryPolicyFromWire(policy *chronos.RetryPolicy) *execution.RetryPolicyState {
+	if policy == nil {
+		return nil
+	}
+	return &execution.RetryPolicyState{
+		InitialIntervalNs:      policy.GetInitialIntervalNs(),
+		BackoffCoefficient:     policy.GetBackoffCoefficient(),
+		MaximumIntervalNs:      policy.GetMaximumIntervalNs(),
+		MaximumAttempts:        policy.GetMaximumAttempts(),
+		NonRetryableErrorTypes: policy.GetNonRetryableErrorTypes(),
+	}
+}
+
 // StartWorkflow starts a workflow (section 7.1).
 func (h WorkflowHandler) StartWorkflow(ctx context.Context, req *chronos.StartWorkflowRequest) (*chronos.StartWorkflowResponse, error) {
 	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
@@ -74,6 +89,7 @@ func (h WorkflowHandler) StartWorkflow(ctx context.Context, req *chronos.StartWo
 		IndexedAttributes:       req.GetIndexedAttributes(),
 		Identity:                req.GetIdentity(),
 		Headers:                 req.GetHeaders(),
+		RetryPolicy:             RetryPolicyFromWire(req.GetRetryPolicy()),
 	})
 	if err != nil {
 		return nil, ExecutionError(err)

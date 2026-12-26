@@ -127,11 +127,22 @@ func (w *Wire) Translate(err error) error {
 	}
 }
 
+// RetryPolicy carries one workflow retry policy on the wire
+// (Appendix B).
+type RetryPolicy struct {
+	NonRetryableErrorTypes []string
+	InitialIntervalNs      int64
+	BackoffCoefficient     float64
+	MaximumIntervalNs      int64
+	MaximumAttempts        int32
+}
+
 // StartRequest carries one workflow start (plain values).
 type StartRequest struct {
 	InputMetadata           map[string]string
 	IndexedAttributes       map[string]string
 	Annotations             map[string]string
+	RetryPolicy             *RetryPolicy
 	RequestID               string
 	WorkflowType            string
 	Namespace               string
@@ -142,6 +153,20 @@ type StartRequest struct {
 	TaskTimeoutSeconds      int64
 	ExecutionTimeoutSeconds int64
 	RunTimeoutSeconds       int64
+}
+
+// RetryPolicyWire converts the plain retry policy to wire form.
+func RetryPolicyWire(policy *RetryPolicy) *chronos.RetryPolicy {
+	if policy == nil {
+		return nil
+	}
+	return &chronos.RetryPolicy{
+		InitialIntervalNs:      policy.InitialIntervalNs,
+		BackoffCoefficient:     policy.BackoffCoefficient,
+		MaximumIntervalNs:      policy.MaximumIntervalNs,
+		MaximumAttempts:        policy.MaximumAttempts,
+		NonRetryableErrorTypes: policy.NonRetryableErrorTypes,
+	}
 }
 
 // StartWorkflow starts a workflow and returns the run ID.
@@ -163,6 +188,7 @@ func (w *Wire) StartWorkflow(ctx context.Context, req *StartRequest) (string, er
 		RunTimeoutSeconds:       req.RunTimeoutSeconds,
 		Annotations:             req.Annotations,
 		IndexedAttributes:       req.IndexedAttributes,
+		RetryPolicy:             RetryPolicyWire(req.RetryPolicy),
 	})
 	if err != nil {
 		return "", w.Translate(err)

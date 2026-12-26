@@ -275,7 +275,31 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 			historyLen++
 			historyBytes += int64(len(data))
 		case CommandFailWorkflow:
-			data, err := json.Marshal(map[string]any{FailureKey: command.Failure}, json.Deterministic(true))
+			// Workflow retry (§93(1)): a retryable failure
+			// mints the successor in this transaction and the
+			// terminal event carries new_run_id +
+			// retry_state=in_progress; exhausted/non-retryable/
+			// no-policy closes terminally (new_run_id unset).
+			failureType, nonRetryable := ParseFailureType(command.Failure)
+			policy := RetryPolicyForRow(row)
+			newRunID, decision, rerr := s.MaybeRetrySuccessor(ctx, txn, row, mutable, policy, failureType, nonRetryable, RetryNextIntervalOverride(command.Failure), now)
+			if rerr != nil {
+				return nil, 0, 0, 0, nil, rerr
+			}
+			retryState := decision.RetryState
+			if retryState == "" {
+				retryState = RetryStatePolicyNotSet
+			}
+			var newRunPtr *string
+			if decision.Continue {
+				text := newRunID.String()
+				newRunPtr = &text
+			}
+			data, err := json.Marshal(map[string]any{
+				FailureKey:    command.Failure,
+				RetryStateKey: retryState,
+				NewRunIDKey:   newRunPtr,
+			}, json.Deterministic(true))
 			if err != nil {
 				return nil, 0, 0, 0, nil, fmt.Errorf("execution: failed data: %w", err)
 			}

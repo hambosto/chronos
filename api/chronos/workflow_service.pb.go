@@ -21,6 +21,82 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type RetryPolicy struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	InitialIntervalNs      int64                  `protobuf:"varint,1,opt,name=initial_interval_ns,json=initialIntervalNs,proto3" json:"initial_interval_ns,omitempty"`
+	BackoffCoefficient     float64                `protobuf:"fixed64,2,opt,name=backoff_coefficient,json=backoffCoefficient,proto3" json:"backoff_coefficient,omitempty"`
+	MaximumIntervalNs      int64                  `protobuf:"varint,3,opt,name=maximum_interval_ns,json=maximumIntervalNs,proto3" json:"maximum_interval_ns,omitempty"`
+	MaximumAttempts        int32                  `protobuf:"varint,4,opt,name=maximum_attempts,json=maximumAttempts,proto3" json:"maximum_attempts,omitempty"`
+	NonRetryableErrorTypes []string               `protobuf:"bytes,5,rep,name=non_retryable_error_types,json=nonRetryableErrorTypes,proto3" json:"non_retryable_error_types,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *RetryPolicy) Reset() {
+	*x = RetryPolicy{}
+	mi := &file_chronos_workflow_service_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetryPolicy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetryPolicy) ProtoMessage() {}
+
+func (x *RetryPolicy) ProtoReflect() protoreflect.Message {
+	mi := &file_chronos_workflow_service_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetryPolicy.ProtoReflect.Descriptor instead.
+func (*RetryPolicy) Descriptor() ([]byte, []int) {
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *RetryPolicy) GetInitialIntervalNs() int64 {
+	if x != nil {
+		return x.InitialIntervalNs
+	}
+	return 0
+}
+
+func (x *RetryPolicy) GetBackoffCoefficient() float64 {
+	if x != nil {
+		return x.BackoffCoefficient
+	}
+	return 0
+}
+
+func (x *RetryPolicy) GetMaximumIntervalNs() int64 {
+	if x != nil {
+		return x.MaximumIntervalNs
+	}
+	return 0
+}
+
+func (x *RetryPolicy) GetMaximumAttempts() int32 {
+	if x != nil {
+		return x.MaximumAttempts
+	}
+	return 0
+}
+
+func (x *RetryPolicy) GetNonRetryableErrorTypes() []string {
+	if x != nil {
+		return x.NonRetryableErrorTypes
+	}
+	return nil
+}
+
 type StartWorkflowRequest struct {
 	state                   protoimpl.MessageState `protogen:"open.v1"`
 	Namespace               string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
@@ -38,13 +114,14 @@ type StartWorkflowRequest struct {
 	IndexedAttributes       map[string]string      `protobuf:"bytes,13,rep,name=indexed_attributes,json=indexedAttributes,proto3" json:"indexed_attributes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	Identity                string                 `protobuf:"bytes,14,opt,name=identity,proto3" json:"identity,omitempty"`
 	Headers                 map[string]string      `protobuf:"bytes,15,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	RetryPolicy             *RetryPolicy           `protobuf:"bytes,16,opt,name=retry_policy,json=retryPolicy,proto3" json:"retry_policy,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
 
 func (x *StartWorkflowRequest) Reset() {
 	*x = StartWorkflowRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[0]
+	mi := &file_chronos_workflow_service_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -56,7 +133,7 @@ func (x *StartWorkflowRequest) String() string {
 func (*StartWorkflowRequest) ProtoMessage() {}
 
 func (x *StartWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[0]
+	mi := &file_chronos_workflow_service_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -69,7 +146,7 @@ func (x *StartWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*StartWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{0}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *StartWorkflowRequest) GetNamespace() string {
@@ -177,6 +254,13 @@ func (x *StartWorkflowRequest) GetHeaders() map[string]string {
 	return nil
 }
 
+func (x *StartWorkflowRequest) GetRetryPolicy() *RetryPolicy {
+	if x != nil {
+		return x.RetryPolicy
+	}
+	return nil
+}
+
 type StartWorkflowResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
@@ -186,7 +270,7 @@ type StartWorkflowResponse struct {
 
 func (x *StartWorkflowResponse) Reset() {
 	*x = StartWorkflowResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[1]
+	mi := &file_chronos_workflow_service_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -198,7 +282,7 @@ func (x *StartWorkflowResponse) String() string {
 func (*StartWorkflowResponse) ProtoMessage() {}
 
 func (x *StartWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[1]
+	mi := &file_chronos_workflow_service_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -211,7 +295,7 @@ func (x *StartWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*StartWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{1}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *StartWorkflowResponse) GetRunId() string {
@@ -230,7 +314,7 @@ type ExecuteMultiOperationRequest struct {
 
 func (x *ExecuteMultiOperationRequest) Reset() {
 	*x = ExecuteMultiOperationRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[2]
+	mi := &file_chronos_workflow_service_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -242,7 +326,7 @@ func (x *ExecuteMultiOperationRequest) String() string {
 func (*ExecuteMultiOperationRequest) ProtoMessage() {}
 
 func (x *ExecuteMultiOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[2]
+	mi := &file_chronos_workflow_service_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -255,7 +339,7 @@ func (x *ExecuteMultiOperationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecuteMultiOperationRequest.ProtoReflect.Descriptor instead.
 func (*ExecuteMultiOperationRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{2}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ExecuteMultiOperationRequest) GetNamespace() string {
@@ -273,7 +357,7 @@ type ExecuteMultiOperationResponse struct {
 
 func (x *ExecuteMultiOperationResponse) Reset() {
 	*x = ExecuteMultiOperationResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[3]
+	mi := &file_chronos_workflow_service_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -285,7 +369,7 @@ func (x *ExecuteMultiOperationResponse) String() string {
 func (*ExecuteMultiOperationResponse) ProtoMessage() {}
 
 func (x *ExecuteMultiOperationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[3]
+	mi := &file_chronos_workflow_service_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -298,7 +382,7 @@ func (x *ExecuteMultiOperationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecuteMultiOperationResponse.ProtoReflect.Descriptor instead.
 func (*ExecuteMultiOperationResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{3}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{4}
 }
 
 type SignalWorkflowRequest struct {
@@ -318,7 +402,7 @@ type SignalWorkflowRequest struct {
 
 func (x *SignalWorkflowRequest) Reset() {
 	*x = SignalWorkflowRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[4]
+	mi := &file_chronos_workflow_service_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -330,7 +414,7 @@ func (x *SignalWorkflowRequest) String() string {
 func (*SignalWorkflowRequest) ProtoMessage() {}
 
 func (x *SignalWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[4]
+	mi := &file_chronos_workflow_service_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -343,7 +427,7 @@ func (x *SignalWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignalWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*SignalWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{4}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SignalWorkflowRequest) GetNamespace() string {
@@ -417,7 +501,7 @@ type SignalWorkflowResponse struct {
 
 func (x *SignalWorkflowResponse) Reset() {
 	*x = SignalWorkflowResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[5]
+	mi := &file_chronos_workflow_service_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -429,7 +513,7 @@ func (x *SignalWorkflowResponse) String() string {
 func (*SignalWorkflowResponse) ProtoMessage() {}
 
 func (x *SignalWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[5]
+	mi := &file_chronos_workflow_service_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -442,7 +526,7 @@ func (x *SignalWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignalWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*SignalWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{5}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{6}
 }
 
 type SignalOrStartWorkflowRequest struct {
@@ -471,7 +555,7 @@ type SignalOrStartWorkflowRequest struct {
 
 func (x *SignalOrStartWorkflowRequest) Reset() {
 	*x = SignalOrStartWorkflowRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[6]
+	mi := &file_chronos_workflow_service_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -483,7 +567,7 @@ func (x *SignalOrStartWorkflowRequest) String() string {
 func (*SignalOrStartWorkflowRequest) ProtoMessage() {}
 
 func (x *SignalOrStartWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[6]
+	mi := &file_chronos_workflow_service_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -496,7 +580,7 @@ func (x *SignalOrStartWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignalOrStartWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*SignalOrStartWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{6}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SignalOrStartWorkflowRequest) GetNamespace() string {
@@ -634,7 +718,7 @@ type SignalOrStartWorkflowResponse struct {
 
 func (x *SignalOrStartWorkflowResponse) Reset() {
 	*x = SignalOrStartWorkflowResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[7]
+	mi := &file_chronos_workflow_service_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -646,7 +730,7 @@ func (x *SignalOrStartWorkflowResponse) String() string {
 func (*SignalOrStartWorkflowResponse) ProtoMessage() {}
 
 func (x *SignalOrStartWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[7]
+	mi := &file_chronos_workflow_service_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -659,7 +743,7 @@ func (x *SignalOrStartWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignalOrStartWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*SignalOrStartWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{7}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SignalOrStartWorkflowResponse) GetRunId() string {
@@ -682,7 +766,7 @@ type QueryWorkflowRequest struct {
 
 func (x *QueryWorkflowRequest) Reset() {
 	*x = QueryWorkflowRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[8]
+	mi := &file_chronos_workflow_service_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -694,7 +778,7 @@ func (x *QueryWorkflowRequest) String() string {
 func (*QueryWorkflowRequest) ProtoMessage() {}
 
 func (x *QueryWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[8]
+	mi := &file_chronos_workflow_service_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -707,7 +791,7 @@ func (x *QueryWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*QueryWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{8}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *QueryWorkflowRequest) GetNamespace() string {
@@ -754,7 +838,7 @@ type QueryWorkflowResponse struct {
 
 func (x *QueryWorkflowResponse) Reset() {
 	*x = QueryWorkflowResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[9]
+	mi := &file_chronos_workflow_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -766,7 +850,7 @@ func (x *QueryWorkflowResponse) String() string {
 func (*QueryWorkflowResponse) ProtoMessage() {}
 
 func (x *QueryWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[9]
+	mi := &file_chronos_workflow_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -779,7 +863,7 @@ func (x *QueryWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*QueryWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{9}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *QueryWorkflowResponse) GetAnswer() *Payload {
@@ -806,7 +890,7 @@ type UpdateWorkflowRequest struct {
 
 func (x *UpdateWorkflowRequest) Reset() {
 	*x = UpdateWorkflowRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[10]
+	mi := &file_chronos_workflow_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -818,7 +902,7 @@ func (x *UpdateWorkflowRequest) String() string {
 func (*UpdateWorkflowRequest) ProtoMessage() {}
 
 func (x *UpdateWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[10]
+	mi := &file_chronos_workflow_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -831,7 +915,7 @@ func (x *UpdateWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*UpdateWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{10}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateWorkflowRequest) GetNamespace() string {
@@ -910,7 +994,7 @@ type UpdateWorkflowResponse struct {
 
 func (x *UpdateWorkflowResponse) Reset() {
 	*x = UpdateWorkflowResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[11]
+	mi := &file_chronos_workflow_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -922,7 +1006,7 @@ func (x *UpdateWorkflowResponse) String() string {
 func (*UpdateWorkflowResponse) ProtoMessage() {}
 
 func (x *UpdateWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[11]
+	mi := &file_chronos_workflow_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -935,7 +1019,7 @@ func (x *UpdateWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*UpdateWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{11}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UpdateWorkflowResponse) GetUpdateId() string {
@@ -985,7 +1069,7 @@ type PollUpdateRequest struct {
 
 func (x *PollUpdateRequest) Reset() {
 	*x = PollUpdateRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[12]
+	mi := &file_chronos_workflow_service_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -997,7 +1081,7 @@ func (x *PollUpdateRequest) String() string {
 func (*PollUpdateRequest) ProtoMessage() {}
 
 func (x *PollUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[12]
+	mi := &file_chronos_workflow_service_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1010,7 +1094,7 @@ func (x *PollUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PollUpdateRequest.ProtoReflect.Descriptor instead.
 func (*PollUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{12}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *PollUpdateRequest) GetNamespace() string {
@@ -1053,7 +1137,7 @@ type PollUpdateResponse struct {
 
 func (x *PollUpdateResponse) Reset() {
 	*x = PollUpdateResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[13]
+	mi := &file_chronos_workflow_service_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1065,7 +1149,7 @@ func (x *PollUpdateResponse) String() string {
 func (*PollUpdateResponse) ProtoMessage() {}
 
 func (x *PollUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[13]
+	mi := &file_chronos_workflow_service_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1078,7 +1162,7 @@ func (x *PollUpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PollUpdateResponse.ProtoReflect.Descriptor instead.
 func (*PollUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{13}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *PollUpdateResponse) GetStage() string {
@@ -1121,7 +1205,7 @@ type CancelWorkflowRequest struct {
 
 func (x *CancelWorkflowRequest) Reset() {
 	*x = CancelWorkflowRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[14]
+	mi := &file_chronos_workflow_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1133,7 +1217,7 @@ func (x *CancelWorkflowRequest) String() string {
 func (*CancelWorkflowRequest) ProtoMessage() {}
 
 func (x *CancelWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[14]
+	mi := &file_chronos_workflow_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1146,7 +1230,7 @@ func (x *CancelWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*CancelWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{14}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CancelWorkflowRequest) GetNamespace() string {
@@ -1185,7 +1269,7 @@ type CancelWorkflowResponse struct {
 
 func (x *CancelWorkflowResponse) Reset() {
 	*x = CancelWorkflowResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[15]
+	mi := &file_chronos_workflow_service_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1197,7 +1281,7 @@ func (x *CancelWorkflowResponse) String() string {
 func (*CancelWorkflowResponse) ProtoMessage() {}
 
 func (x *CancelWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[15]
+	mi := &file_chronos_workflow_service_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1210,7 +1294,7 @@ func (x *CancelWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*CancelWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{15}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{16}
 }
 
 type TerminateWorkflowRequest struct {
@@ -1227,7 +1311,7 @@ type TerminateWorkflowRequest struct {
 
 func (x *TerminateWorkflowRequest) Reset() {
 	*x = TerminateWorkflowRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[16]
+	mi := &file_chronos_workflow_service_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1239,7 +1323,7 @@ func (x *TerminateWorkflowRequest) String() string {
 func (*TerminateWorkflowRequest) ProtoMessage() {}
 
 func (x *TerminateWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[16]
+	mi := &file_chronos_workflow_service_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1252,7 +1336,7 @@ func (x *TerminateWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminateWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*TerminateWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{16}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *TerminateWorkflowRequest) GetNamespace() string {
@@ -1298,7 +1382,7 @@ type TerminateWorkflowResponse struct {
 
 func (x *TerminateWorkflowResponse) Reset() {
 	*x = TerminateWorkflowResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[17]
+	mi := &file_chronos_workflow_service_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1310,7 +1394,7 @@ func (x *TerminateWorkflowResponse) String() string {
 func (*TerminateWorkflowResponse) ProtoMessage() {}
 
 func (x *TerminateWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[17]
+	mi := &file_chronos_workflow_service_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1323,7 +1407,7 @@ func (x *TerminateWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminateWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*TerminateWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{17}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{18}
 }
 
 type ResetWorkflowRequest struct {
@@ -1338,7 +1422,7 @@ type ResetWorkflowRequest struct {
 
 func (x *ResetWorkflowRequest) Reset() {
 	*x = ResetWorkflowRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[18]
+	mi := &file_chronos_workflow_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1350,7 +1434,7 @@ func (x *ResetWorkflowRequest) String() string {
 func (*ResetWorkflowRequest) ProtoMessage() {}
 
 func (x *ResetWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[18]
+	mi := &file_chronos_workflow_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1363,7 +1447,7 @@ func (x *ResetWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*ResetWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{18}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ResetWorkflowRequest) GetNamespace() string {
@@ -1403,7 +1487,7 @@ type ResetWorkflowResponse struct {
 
 func (x *ResetWorkflowResponse) Reset() {
 	*x = ResetWorkflowResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[19]
+	mi := &file_chronos_workflow_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1415,7 +1499,7 @@ func (x *ResetWorkflowResponse) String() string {
 func (*ResetWorkflowResponse) ProtoMessage() {}
 
 func (x *ResetWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[19]
+	mi := &file_chronos_workflow_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1428,7 +1512,7 @@ func (x *ResetWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*ResetWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{19}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ResetWorkflowResponse) GetRunId() string {
@@ -1449,7 +1533,7 @@ type DeleteWorkflowRequest struct {
 
 func (x *DeleteWorkflowRequest) Reset() {
 	*x = DeleteWorkflowRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[20]
+	mi := &file_chronos_workflow_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1461,7 +1545,7 @@ func (x *DeleteWorkflowRequest) String() string {
 func (*DeleteWorkflowRequest) ProtoMessage() {}
 
 func (x *DeleteWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[20]
+	mi := &file_chronos_workflow_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1474,7 +1558,7 @@ func (x *DeleteWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*DeleteWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{20}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DeleteWorkflowRequest) GetNamespace() string {
@@ -1506,7 +1590,7 @@ type DeleteWorkflowResponse struct {
 
 func (x *DeleteWorkflowResponse) Reset() {
 	*x = DeleteWorkflowResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[21]
+	mi := &file_chronos_workflow_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1518,7 +1602,7 @@ func (x *DeleteWorkflowResponse) String() string {
 func (*DeleteWorkflowResponse) ProtoMessage() {}
 
 func (x *DeleteWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[21]
+	mi := &file_chronos_workflow_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1531,7 +1615,7 @@ func (x *DeleteWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*DeleteWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{21}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{22}
 }
 
 type PauseWorkflowRequest struct {
@@ -1544,7 +1628,7 @@ type PauseWorkflowRequest struct {
 
 func (x *PauseWorkflowRequest) Reset() {
 	*x = PauseWorkflowRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[22]
+	mi := &file_chronos_workflow_service_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1556,7 +1640,7 @@ func (x *PauseWorkflowRequest) String() string {
 func (*PauseWorkflowRequest) ProtoMessage() {}
 
 func (x *PauseWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[22]
+	mi := &file_chronos_workflow_service_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1569,7 +1653,7 @@ func (x *PauseWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PauseWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*PauseWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{22}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *PauseWorkflowRequest) GetNamespace() string {
@@ -1594,7 +1678,7 @@ type PauseWorkflowResponse struct {
 
 func (x *PauseWorkflowResponse) Reset() {
 	*x = PauseWorkflowResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[23]
+	mi := &file_chronos_workflow_service_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1606,7 +1690,7 @@ func (x *PauseWorkflowResponse) String() string {
 func (*PauseWorkflowResponse) ProtoMessage() {}
 
 func (x *PauseWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[23]
+	mi := &file_chronos_workflow_service_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1619,7 +1703,7 @@ func (x *PauseWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PauseWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*PauseWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{23}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{24}
 }
 
 type UnpauseWorkflowRequest struct {
@@ -1632,7 +1716,7 @@ type UnpauseWorkflowRequest struct {
 
 func (x *UnpauseWorkflowRequest) Reset() {
 	*x = UnpauseWorkflowRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[24]
+	mi := &file_chronos_workflow_service_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1644,7 +1728,7 @@ func (x *UnpauseWorkflowRequest) String() string {
 func (*UnpauseWorkflowRequest) ProtoMessage() {}
 
 func (x *UnpauseWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[24]
+	mi := &file_chronos_workflow_service_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1657,7 +1741,7 @@ func (x *UnpauseWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpauseWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*UnpauseWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{24}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *UnpauseWorkflowRequest) GetNamespace() string {
@@ -1682,7 +1766,7 @@ type UnpauseWorkflowResponse struct {
 
 func (x *UnpauseWorkflowResponse) Reset() {
 	*x = UnpauseWorkflowResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[25]
+	mi := &file_chronos_workflow_service_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1694,7 +1778,7 @@ func (x *UnpauseWorkflowResponse) String() string {
 func (*UnpauseWorkflowResponse) ProtoMessage() {}
 
 func (x *UnpauseWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[25]
+	mi := &file_chronos_workflow_service_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1707,7 +1791,7 @@ func (x *UnpauseWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpauseWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*UnpauseWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{25}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{26}
 }
 
 type UpdateWorkflowOptionsRequest struct {
@@ -1720,7 +1804,7 @@ type UpdateWorkflowOptionsRequest struct {
 
 func (x *UpdateWorkflowOptionsRequest) Reset() {
 	*x = UpdateWorkflowOptionsRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[26]
+	mi := &file_chronos_workflow_service_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1732,7 +1816,7 @@ func (x *UpdateWorkflowOptionsRequest) String() string {
 func (*UpdateWorkflowOptionsRequest) ProtoMessage() {}
 
 func (x *UpdateWorkflowOptionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[26]
+	mi := &file_chronos_workflow_service_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1745,7 +1829,7 @@ func (x *UpdateWorkflowOptionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateWorkflowOptionsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateWorkflowOptionsRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{26}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *UpdateWorkflowOptionsRequest) GetNamespace() string {
@@ -1770,7 +1854,7 @@ type UpdateWorkflowOptionsResponse struct {
 
 func (x *UpdateWorkflowOptionsResponse) Reset() {
 	*x = UpdateWorkflowOptionsResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[27]
+	mi := &file_chronos_workflow_service_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1782,7 +1866,7 @@ func (x *UpdateWorkflowOptionsResponse) String() string {
 func (*UpdateWorkflowOptionsResponse) ProtoMessage() {}
 
 func (x *UpdateWorkflowOptionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[27]
+	mi := &file_chronos_workflow_service_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1795,7 +1879,7 @@ func (x *UpdateWorkflowOptionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateWorkflowOptionsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateWorkflowOptionsResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{27}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{28}
 }
 
 type DescribeWorkflowRequest struct {
@@ -1809,7 +1893,7 @@ type DescribeWorkflowRequest struct {
 
 func (x *DescribeWorkflowRequest) Reset() {
 	*x = DescribeWorkflowRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[28]
+	mi := &file_chronos_workflow_service_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1821,7 +1905,7 @@ func (x *DescribeWorkflowRequest) String() string {
 func (*DescribeWorkflowRequest) ProtoMessage() {}
 
 func (x *DescribeWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[28]
+	mi := &file_chronos_workflow_service_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1834,7 +1918,7 @@ func (x *DescribeWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*DescribeWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{28}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *DescribeWorkflowRequest) GetNamespace() string {
@@ -1867,7 +1951,7 @@ type DescribeWorkflowResponse struct {
 
 func (x *DescribeWorkflowResponse) Reset() {
 	*x = DescribeWorkflowResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[29]
+	mi := &file_chronos_workflow_service_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1879,7 +1963,7 @@ func (x *DescribeWorkflowResponse) String() string {
 func (*DescribeWorkflowResponse) ProtoMessage() {}
 
 func (x *DescribeWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[29]
+	mi := &file_chronos_workflow_service_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1892,7 +1976,7 @@ func (x *DescribeWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*DescribeWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{29}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *DescribeWorkflowResponse) GetStatus() string {
@@ -1914,7 +1998,7 @@ type GetHistoryRequest struct {
 
 func (x *GetHistoryRequest) Reset() {
 	*x = GetHistoryRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[30]
+	mi := &file_chronos_workflow_service_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1926,7 +2010,7 @@ func (x *GetHistoryRequest) String() string {
 func (*GetHistoryRequest) ProtoMessage() {}
 
 func (x *GetHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[30]
+	mi := &file_chronos_workflow_service_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1939,7 +2023,7 @@ func (x *GetHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHistoryRequest.ProtoReflect.Descriptor instead.
 func (*GetHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{30}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetHistoryRequest) GetNamespace() string {
@@ -1979,7 +2063,7 @@ type GetHistoryResponse struct {
 
 func (x *GetHistoryResponse) Reset() {
 	*x = GetHistoryResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[31]
+	mi := &file_chronos_workflow_service_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1991,7 +2075,7 @@ func (x *GetHistoryResponse) String() string {
 func (*GetHistoryResponse) ProtoMessage() {}
 
 func (x *GetHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[31]
+	mi := &file_chronos_workflow_service_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2004,7 +2088,7 @@ func (x *GetHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHistoryResponse.ProtoReflect.Descriptor instead.
 func (*GetHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{31}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetHistoryResponse) GetEvents() []*Payload {
@@ -2025,7 +2109,7 @@ type GetHistoryReverseRequest struct {
 
 func (x *GetHistoryReverseRequest) Reset() {
 	*x = GetHistoryReverseRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[32]
+	mi := &file_chronos_workflow_service_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2037,7 +2121,7 @@ func (x *GetHistoryReverseRequest) String() string {
 func (*GetHistoryReverseRequest) ProtoMessage() {}
 
 func (x *GetHistoryReverseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[32]
+	mi := &file_chronos_workflow_service_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2050,7 +2134,7 @@ func (x *GetHistoryReverseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHistoryReverseRequest.ProtoReflect.Descriptor instead.
 func (*GetHistoryReverseRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{32}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetHistoryReverseRequest) GetNamespace() string {
@@ -2083,7 +2167,7 @@ type GetHistoryReverseResponse struct {
 
 func (x *GetHistoryReverseResponse) Reset() {
 	*x = GetHistoryReverseResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[33]
+	mi := &file_chronos_workflow_service_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2095,7 +2179,7 @@ func (x *GetHistoryReverseResponse) String() string {
 func (*GetHistoryReverseResponse) ProtoMessage() {}
 
 func (x *GetHistoryReverseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[33]
+	mi := &file_chronos_workflow_service_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2108,7 +2192,7 @@ func (x *GetHistoryReverseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHistoryReverseResponse.ProtoReflect.Descriptor instead.
 func (*GetHistoryReverseResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{33}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *GetHistoryReverseResponse) GetEvents() []*Payload {
@@ -2130,7 +2214,7 @@ type ListWorkflowsRequest struct {
 
 func (x *ListWorkflowsRequest) Reset() {
 	*x = ListWorkflowsRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[34]
+	mi := &file_chronos_workflow_service_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2142,7 +2226,7 @@ func (x *ListWorkflowsRequest) String() string {
 func (*ListWorkflowsRequest) ProtoMessage() {}
 
 func (x *ListWorkflowsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[34]
+	mi := &file_chronos_workflow_service_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2155,7 +2239,7 @@ func (x *ListWorkflowsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkflowsRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkflowsRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{34}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListWorkflowsRequest) GetNamespace() string {
@@ -2195,7 +2279,7 @@ type ListWorkflowsResponse struct {
 
 func (x *ListWorkflowsResponse) Reset() {
 	*x = ListWorkflowsResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[35]
+	mi := &file_chronos_workflow_service_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2207,7 +2291,7 @@ func (x *ListWorkflowsResponse) String() string {
 func (*ListWorkflowsResponse) ProtoMessage() {}
 
 func (x *ListWorkflowsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[35]
+	mi := &file_chronos_workflow_service_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2220,7 +2304,7 @@ func (x *ListWorkflowsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkflowsResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkflowsResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{35}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListWorkflowsResponse) GetNextPageToken() string {
@@ -2240,7 +2324,7 @@ type ScanWorkflowsRequest struct {
 
 func (x *ScanWorkflowsRequest) Reset() {
 	*x = ScanWorkflowsRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[36]
+	mi := &file_chronos_workflow_service_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2252,7 +2336,7 @@ func (x *ScanWorkflowsRequest) String() string {
 func (*ScanWorkflowsRequest) ProtoMessage() {}
 
 func (x *ScanWorkflowsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[36]
+	mi := &file_chronos_workflow_service_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2265,7 +2349,7 @@ func (x *ScanWorkflowsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanWorkflowsRequest.ProtoReflect.Descriptor instead.
 func (*ScanWorkflowsRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{36}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ScanWorkflowsRequest) GetNamespace() string {
@@ -2290,7 +2374,7 @@ type ScanWorkflowsResponse struct {
 
 func (x *ScanWorkflowsResponse) Reset() {
 	*x = ScanWorkflowsResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[37]
+	mi := &file_chronos_workflow_service_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2302,7 +2386,7 @@ func (x *ScanWorkflowsResponse) String() string {
 func (*ScanWorkflowsResponse) ProtoMessage() {}
 
 func (x *ScanWorkflowsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[37]
+	mi := &file_chronos_workflow_service_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2315,7 +2399,7 @@ func (x *ScanWorkflowsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanWorkflowsResponse.ProtoReflect.Descriptor instead.
 func (*ScanWorkflowsResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{37}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{38}
 }
 
 type ListOpenWorkflowsRequest struct {
@@ -2327,7 +2411,7 @@ type ListOpenWorkflowsRequest struct {
 
 func (x *ListOpenWorkflowsRequest) Reset() {
 	*x = ListOpenWorkflowsRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[38]
+	mi := &file_chronos_workflow_service_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2339,7 +2423,7 @@ func (x *ListOpenWorkflowsRequest) String() string {
 func (*ListOpenWorkflowsRequest) ProtoMessage() {}
 
 func (x *ListOpenWorkflowsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[38]
+	mi := &file_chronos_workflow_service_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2352,7 +2436,7 @@ func (x *ListOpenWorkflowsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOpenWorkflowsRequest.ProtoReflect.Descriptor instead.
 func (*ListOpenWorkflowsRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{38}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListOpenWorkflowsRequest) GetNamespace() string {
@@ -2370,7 +2454,7 @@ type ListOpenWorkflowsResponse struct {
 
 func (x *ListOpenWorkflowsResponse) Reset() {
 	*x = ListOpenWorkflowsResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[39]
+	mi := &file_chronos_workflow_service_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2382,7 +2466,7 @@ func (x *ListOpenWorkflowsResponse) String() string {
 func (*ListOpenWorkflowsResponse) ProtoMessage() {}
 
 func (x *ListOpenWorkflowsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[39]
+	mi := &file_chronos_workflow_service_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2395,7 +2479,7 @@ func (x *ListOpenWorkflowsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOpenWorkflowsResponse.ProtoReflect.Descriptor instead.
 func (*ListOpenWorkflowsResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{39}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{40}
 }
 
 type ListClosedWorkflowsRequest struct {
@@ -2407,7 +2491,7 @@ type ListClosedWorkflowsRequest struct {
 
 func (x *ListClosedWorkflowsRequest) Reset() {
 	*x = ListClosedWorkflowsRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[40]
+	mi := &file_chronos_workflow_service_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2419,7 +2503,7 @@ func (x *ListClosedWorkflowsRequest) String() string {
 func (*ListClosedWorkflowsRequest) ProtoMessage() {}
 
 func (x *ListClosedWorkflowsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[40]
+	mi := &file_chronos_workflow_service_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2432,7 +2516,7 @@ func (x *ListClosedWorkflowsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListClosedWorkflowsRequest.ProtoReflect.Descriptor instead.
 func (*ListClosedWorkflowsRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{40}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ListClosedWorkflowsRequest) GetNamespace() string {
@@ -2450,7 +2534,7 @@ type ListClosedWorkflowsResponse struct {
 
 func (x *ListClosedWorkflowsResponse) Reset() {
 	*x = ListClosedWorkflowsResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[41]
+	mi := &file_chronos_workflow_service_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2462,7 +2546,7 @@ func (x *ListClosedWorkflowsResponse) String() string {
 func (*ListClosedWorkflowsResponse) ProtoMessage() {}
 
 func (x *ListClosedWorkflowsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[41]
+	mi := &file_chronos_workflow_service_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2475,7 +2559,7 @@ func (x *ListClosedWorkflowsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListClosedWorkflowsResponse.ProtoReflect.Descriptor instead.
 func (*ListClosedWorkflowsResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{41}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{42}
 }
 
 type CountWorkflowsRequest struct {
@@ -2488,7 +2572,7 @@ type CountWorkflowsRequest struct {
 
 func (x *CountWorkflowsRequest) Reset() {
 	*x = CountWorkflowsRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[42]
+	mi := &file_chronos_workflow_service_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2500,7 +2584,7 @@ func (x *CountWorkflowsRequest) String() string {
 func (*CountWorkflowsRequest) ProtoMessage() {}
 
 func (x *CountWorkflowsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[42]
+	mi := &file_chronos_workflow_service_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2513,7 +2597,7 @@ func (x *CountWorkflowsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountWorkflowsRequest.ProtoReflect.Descriptor instead.
 func (*CountWorkflowsRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{42}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *CountWorkflowsRequest) GetNamespace() string {
@@ -2539,7 +2623,7 @@ type CountWorkflowsResponse struct {
 
 func (x *CountWorkflowsResponse) Reset() {
 	*x = CountWorkflowsResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[43]
+	mi := &file_chronos_workflow_service_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2551,7 +2635,7 @@ func (x *CountWorkflowsResponse) String() string {
 func (*CountWorkflowsResponse) ProtoMessage() {}
 
 func (x *CountWorkflowsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[43]
+	mi := &file_chronos_workflow_service_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2564,7 +2648,7 @@ func (x *CountWorkflowsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountWorkflowsResponse.ProtoReflect.Descriptor instead.
 func (*CountWorkflowsResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{43}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *CountWorkflowsResponse) GetCount() int64 {
@@ -2583,7 +2667,7 @@ type ListArchivedExecutionsRequest struct {
 
 func (x *ListArchivedExecutionsRequest) Reset() {
 	*x = ListArchivedExecutionsRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[44]
+	mi := &file_chronos_workflow_service_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2595,7 +2679,7 @@ func (x *ListArchivedExecutionsRequest) String() string {
 func (*ListArchivedExecutionsRequest) ProtoMessage() {}
 
 func (x *ListArchivedExecutionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[44]
+	mi := &file_chronos_workflow_service_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2608,7 +2692,7 @@ func (x *ListArchivedExecutionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListArchivedExecutionsRequest.ProtoReflect.Descriptor instead.
 func (*ListArchivedExecutionsRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{44}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ListArchivedExecutionsRequest) GetNamespace() string {
@@ -2626,7 +2710,7 @@ type ListArchivedExecutionsResponse struct {
 
 func (x *ListArchivedExecutionsResponse) Reset() {
 	*x = ListArchivedExecutionsResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[45]
+	mi := &file_chronos_workflow_service_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2638,7 +2722,7 @@ func (x *ListArchivedExecutionsResponse) String() string {
 func (*ListArchivedExecutionsResponse) ProtoMessage() {}
 
 func (x *ListArchivedExecutionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[45]
+	mi := &file_chronos_workflow_service_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2651,7 +2735,7 @@ func (x *ListArchivedExecutionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListArchivedExecutionsResponse.ProtoReflect.Descriptor instead.
 func (*ListArchivedExecutionsResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{45}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{46}
 }
 
 type GetArchivedHistoryRequest struct {
@@ -2665,7 +2749,7 @@ type GetArchivedHistoryRequest struct {
 
 func (x *GetArchivedHistoryRequest) Reset() {
 	*x = GetArchivedHistoryRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[46]
+	mi := &file_chronos_workflow_service_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2677,7 +2761,7 @@ func (x *GetArchivedHistoryRequest) String() string {
 func (*GetArchivedHistoryRequest) ProtoMessage() {}
 
 func (x *GetArchivedHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[46]
+	mi := &file_chronos_workflow_service_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2690,7 +2774,7 @@ func (x *GetArchivedHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetArchivedHistoryRequest.ProtoReflect.Descriptor instead.
 func (*GetArchivedHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{46}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *GetArchivedHistoryRequest) GetNamespace() string {
@@ -2723,7 +2807,7 @@ type GetArchivedHistoryResponse struct {
 
 func (x *GetArchivedHistoryResponse) Reset() {
 	*x = GetArchivedHistoryResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[47]
+	mi := &file_chronos_workflow_service_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2735,7 +2819,7 @@ func (x *GetArchivedHistoryResponse) String() string {
 func (*GetArchivedHistoryResponse) ProtoMessage() {}
 
 func (x *GetArchivedHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[47]
+	mi := &file_chronos_workflow_service_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2748,7 +2832,7 @@ func (x *GetArchivedHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetArchivedHistoryResponse.ProtoReflect.Descriptor instead.
 func (*GetArchivedHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{47}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *GetArchivedHistoryResponse) GetEvents() []*Payload {
@@ -2768,7 +2852,7 @@ type PollWorkflowVirtualTimeRequest struct {
 
 func (x *PollWorkflowVirtualTimeRequest) Reset() {
 	*x = PollWorkflowVirtualTimeRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[48]
+	mi := &file_chronos_workflow_service_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2780,7 +2864,7 @@ func (x *PollWorkflowVirtualTimeRequest) String() string {
 func (*PollWorkflowVirtualTimeRequest) ProtoMessage() {}
 
 func (x *PollWorkflowVirtualTimeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[48]
+	mi := &file_chronos_workflow_service_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2793,7 +2877,7 @@ func (x *PollWorkflowVirtualTimeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PollWorkflowVirtualTimeRequest.ProtoReflect.Descriptor instead.
 func (*PollWorkflowVirtualTimeRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{48}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *PollWorkflowVirtualTimeRequest) GetNamespace() string {
@@ -2818,7 +2902,7 @@ type PollWorkflowVirtualTimeResponse struct {
 
 func (x *PollWorkflowVirtualTimeResponse) Reset() {
 	*x = PollWorkflowVirtualTimeResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[49]
+	mi := &file_chronos_workflow_service_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2830,7 +2914,7 @@ func (x *PollWorkflowVirtualTimeResponse) String() string {
 func (*PollWorkflowVirtualTimeResponse) ProtoMessage() {}
 
 func (x *PollWorkflowVirtualTimeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[49]
+	mi := &file_chronos_workflow_service_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2843,7 +2927,7 @@ func (x *PollWorkflowVirtualTimeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PollWorkflowVirtualTimeResponse.ProtoReflect.Descriptor instead.
 func (*PollWorkflowVirtualTimeResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{49}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{50}
 }
 
 type CreateActivityRuleRequest struct {
@@ -2855,7 +2939,7 @@ type CreateActivityRuleRequest struct {
 
 func (x *CreateActivityRuleRequest) Reset() {
 	*x = CreateActivityRuleRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[50]
+	mi := &file_chronos_workflow_service_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2867,7 +2951,7 @@ func (x *CreateActivityRuleRequest) String() string {
 func (*CreateActivityRuleRequest) ProtoMessage() {}
 
 func (x *CreateActivityRuleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[50]
+	mi := &file_chronos_workflow_service_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2880,7 +2964,7 @@ func (x *CreateActivityRuleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateActivityRuleRequest.ProtoReflect.Descriptor instead.
 func (*CreateActivityRuleRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{50}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *CreateActivityRuleRequest) GetNamespace() string {
@@ -2898,7 +2982,7 @@ type CreateActivityRuleResponse struct {
 
 func (x *CreateActivityRuleResponse) Reset() {
 	*x = CreateActivityRuleResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[51]
+	mi := &file_chronos_workflow_service_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2910,7 +2994,7 @@ func (x *CreateActivityRuleResponse) String() string {
 func (*CreateActivityRuleResponse) ProtoMessage() {}
 
 func (x *CreateActivityRuleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[51]
+	mi := &file_chronos_workflow_service_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2923,7 +3007,7 @@ func (x *CreateActivityRuleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateActivityRuleResponse.ProtoReflect.Descriptor instead.
 func (*CreateActivityRuleResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{51}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{52}
 }
 
 type DescribeActivityRuleRequest struct {
@@ -2936,7 +3020,7 @@ type DescribeActivityRuleRequest struct {
 
 func (x *DescribeActivityRuleRequest) Reset() {
 	*x = DescribeActivityRuleRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[52]
+	mi := &file_chronos_workflow_service_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2948,7 +3032,7 @@ func (x *DescribeActivityRuleRequest) String() string {
 func (*DescribeActivityRuleRequest) ProtoMessage() {}
 
 func (x *DescribeActivityRuleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[52]
+	mi := &file_chronos_workflow_service_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2961,7 +3045,7 @@ func (x *DescribeActivityRuleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeActivityRuleRequest.ProtoReflect.Descriptor instead.
 func (*DescribeActivityRuleRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{52}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *DescribeActivityRuleRequest) GetNamespace() string {
@@ -2986,7 +3070,7 @@ type DescribeActivityRuleResponse struct {
 
 func (x *DescribeActivityRuleResponse) Reset() {
 	*x = DescribeActivityRuleResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[53]
+	mi := &file_chronos_workflow_service_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2998,7 +3082,7 @@ func (x *DescribeActivityRuleResponse) String() string {
 func (*DescribeActivityRuleResponse) ProtoMessage() {}
 
 func (x *DescribeActivityRuleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[53]
+	mi := &file_chronos_workflow_service_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3011,7 +3095,7 @@ func (x *DescribeActivityRuleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeActivityRuleResponse.ProtoReflect.Descriptor instead.
 func (*DescribeActivityRuleResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{53}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{54}
 }
 
 type DeleteActivityRuleRequest struct {
@@ -3024,7 +3108,7 @@ type DeleteActivityRuleRequest struct {
 
 func (x *DeleteActivityRuleRequest) Reset() {
 	*x = DeleteActivityRuleRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[54]
+	mi := &file_chronos_workflow_service_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3036,7 +3120,7 @@ func (x *DeleteActivityRuleRequest) String() string {
 func (*DeleteActivityRuleRequest) ProtoMessage() {}
 
 func (x *DeleteActivityRuleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[54]
+	mi := &file_chronos_workflow_service_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3049,7 +3133,7 @@ func (x *DeleteActivityRuleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteActivityRuleRequest.ProtoReflect.Descriptor instead.
 func (*DeleteActivityRuleRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{54}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *DeleteActivityRuleRequest) GetNamespace() string {
@@ -3074,7 +3158,7 @@ type DeleteActivityRuleResponse struct {
 
 func (x *DeleteActivityRuleResponse) Reset() {
 	*x = DeleteActivityRuleResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[55]
+	mi := &file_chronos_workflow_service_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3086,7 +3170,7 @@ func (x *DeleteActivityRuleResponse) String() string {
 func (*DeleteActivityRuleResponse) ProtoMessage() {}
 
 func (x *DeleteActivityRuleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[55]
+	mi := &file_chronos_workflow_service_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3099,7 +3183,7 @@ func (x *DeleteActivityRuleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteActivityRuleResponse.ProtoReflect.Descriptor instead.
 func (*DeleteActivityRuleResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{55}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{56}
 }
 
 type ListActivityRulesRequest struct {
@@ -3111,7 +3195,7 @@ type ListActivityRulesRequest struct {
 
 func (x *ListActivityRulesRequest) Reset() {
 	*x = ListActivityRulesRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[56]
+	mi := &file_chronos_workflow_service_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3123,7 +3207,7 @@ func (x *ListActivityRulesRequest) String() string {
 func (*ListActivityRulesRequest) ProtoMessage() {}
 
 func (x *ListActivityRulesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[56]
+	mi := &file_chronos_workflow_service_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3136,7 +3220,7 @@ func (x *ListActivityRulesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListActivityRulesRequest.ProtoReflect.Descriptor instead.
 func (*ListActivityRulesRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{56}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ListActivityRulesRequest) GetNamespace() string {
@@ -3154,7 +3238,7 @@ type ListActivityRulesResponse struct {
 
 func (x *ListActivityRulesResponse) Reset() {
 	*x = ListActivityRulesResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[57]
+	mi := &file_chronos_workflow_service_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3166,7 +3250,7 @@ func (x *ListActivityRulesResponse) String() string {
 func (*ListActivityRulesResponse) ProtoMessage() {}
 
 func (x *ListActivityRulesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[57]
+	mi := &file_chronos_workflow_service_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3179,7 +3263,7 @@ func (x *ListActivityRulesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListActivityRulesResponse.ProtoReflect.Descriptor instead.
 func (*ListActivityRulesResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{57}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{58}
 }
 
 type TriggerActivityRuleRequest struct {
@@ -3192,7 +3276,7 @@ type TriggerActivityRuleRequest struct {
 
 func (x *TriggerActivityRuleRequest) Reset() {
 	*x = TriggerActivityRuleRequest{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[58]
+	mi := &file_chronos_workflow_service_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3204,7 +3288,7 @@ func (x *TriggerActivityRuleRequest) String() string {
 func (*TriggerActivityRuleRequest) ProtoMessage() {}
 
 func (x *TriggerActivityRuleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[58]
+	mi := &file_chronos_workflow_service_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3217,7 +3301,7 @@ func (x *TriggerActivityRuleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TriggerActivityRuleRequest.ProtoReflect.Descriptor instead.
 func (*TriggerActivityRuleRequest) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{58}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *TriggerActivityRuleRequest) GetNamespace() string {
@@ -3242,7 +3326,7 @@ type TriggerActivityRuleResponse struct {
 
 func (x *TriggerActivityRuleResponse) Reset() {
 	*x = TriggerActivityRuleResponse{}
-	mi := &file_chronos_workflow_service_proto_msgTypes[59]
+	mi := &file_chronos_workflow_service_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3254,7 +3338,7 @@ func (x *TriggerActivityRuleResponse) String() string {
 func (*TriggerActivityRuleResponse) ProtoMessage() {}
 
 func (x *TriggerActivityRuleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_workflow_service_proto_msgTypes[59]
+	mi := &file_chronos_workflow_service_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3267,14 +3351,20 @@ func (x *TriggerActivityRuleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TriggerActivityRuleResponse.ProtoReflect.Descriptor instead.
 func (*TriggerActivityRuleResponse) Descriptor() ([]byte, []int) {
-	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{59}
+	return file_chronos_workflow_service_proto_rawDescGZIP(), []int{60}
 }
 
 var File_chronos_workflow_service_proto protoreflect.FileDescriptor
 
 const file_chronos_workflow_service_proto_rawDesc = "" +
 	"\n" +
-	"\x1echronos/workflow_service.proto\x12\achronos\x1a\x15chronos/payload.proto\"\xaf\a\n" +
+	"\x1echronos/workflow_service.proto\x12\achronos\x1a\x15chronos/payload.proto\"\x84\x02\n" +
+	"\vRetryPolicy\x12.\n" +
+	"\x13initial_interval_ns\x18\x01 \x01(\x03R\x11initialIntervalNs\x12/\n" +
+	"\x13backoff_coefficient\x18\x02 \x01(\x01R\x12backoffCoefficient\x12.\n" +
+	"\x13maximum_interval_ns\x18\x03 \x01(\x03R\x11maximumIntervalNs\x12)\n" +
+	"\x10maximum_attempts\x18\x04 \x01(\x05R\x0fmaximumAttempts\x129\n" +
+	"\x19non_retryable_error_types\x18\x05 \x03(\tR\x16nonRetryableErrorTypes\"\xe8\a\n" +
 	"\x14StartWorkflowRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
@@ -3294,7 +3384,8 @@ const file_chronos_workflow_service_proto_rawDesc = "" +
 	"\vannotations\x18\f \x03(\v2..chronos.StartWorkflowRequest.AnnotationsEntryR\vannotations\x12c\n" +
 	"\x12indexed_attributes\x18\r \x03(\v24.chronos.StartWorkflowRequest.IndexedAttributesEntryR\x11indexedAttributes\x12\x1a\n" +
 	"\bidentity\x18\x0e \x01(\tR\bidentity\x12D\n" +
-	"\aheaders\x18\x0f \x03(\v2*.chronos.StartWorkflowRequest.HeadersEntryR\aheaders\x1a>\n" +
+	"\aheaders\x18\x0f \x03(\v2*.chronos.StartWorkflowRequest.HeadersEntryR\aheaders\x127\n" +
+	"\fretry_policy\x18\x10 \x01(\v2\x14.chronos.RetryPolicyR\vretryPolicy\x1a>\n" +
 	"\x10AnnotationsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1aD\n" +
@@ -3575,166 +3666,168 @@ func file_chronos_workflow_service_proto_rawDescGZIP() []byte {
 	return file_chronos_workflow_service_proto_rawDescData
 }
 
-var file_chronos_workflow_service_proto_msgTypes = make([]protoimpl.MessageInfo, 68)
+var file_chronos_workflow_service_proto_msgTypes = make([]protoimpl.MessageInfo, 69)
 var file_chronos_workflow_service_proto_goTypes = []any{
-	(*StartWorkflowRequest)(nil),            // 0: chronos.StartWorkflowRequest
-	(*StartWorkflowResponse)(nil),           // 1: chronos.StartWorkflowResponse
-	(*ExecuteMultiOperationRequest)(nil),    // 2: chronos.ExecuteMultiOperationRequest
-	(*ExecuteMultiOperationResponse)(nil),   // 3: chronos.ExecuteMultiOperationResponse
-	(*SignalWorkflowRequest)(nil),           // 4: chronos.SignalWorkflowRequest
-	(*SignalWorkflowResponse)(nil),          // 5: chronos.SignalWorkflowResponse
-	(*SignalOrStartWorkflowRequest)(nil),    // 6: chronos.SignalOrStartWorkflowRequest
-	(*SignalOrStartWorkflowResponse)(nil),   // 7: chronos.SignalOrStartWorkflowResponse
-	(*QueryWorkflowRequest)(nil),            // 8: chronos.QueryWorkflowRequest
-	(*QueryWorkflowResponse)(nil),           // 9: chronos.QueryWorkflowResponse
-	(*UpdateWorkflowRequest)(nil),           // 10: chronos.UpdateWorkflowRequest
-	(*UpdateWorkflowResponse)(nil),          // 11: chronos.UpdateWorkflowResponse
-	(*PollUpdateRequest)(nil),               // 12: chronos.PollUpdateRequest
-	(*PollUpdateResponse)(nil),              // 13: chronos.PollUpdateResponse
-	(*CancelWorkflowRequest)(nil),           // 14: chronos.CancelWorkflowRequest
-	(*CancelWorkflowResponse)(nil),          // 15: chronos.CancelWorkflowResponse
-	(*TerminateWorkflowRequest)(nil),        // 16: chronos.TerminateWorkflowRequest
-	(*TerminateWorkflowResponse)(nil),       // 17: chronos.TerminateWorkflowResponse
-	(*ResetWorkflowRequest)(nil),            // 18: chronos.ResetWorkflowRequest
-	(*ResetWorkflowResponse)(nil),           // 19: chronos.ResetWorkflowResponse
-	(*DeleteWorkflowRequest)(nil),           // 20: chronos.DeleteWorkflowRequest
-	(*DeleteWorkflowResponse)(nil),          // 21: chronos.DeleteWorkflowResponse
-	(*PauseWorkflowRequest)(nil),            // 22: chronos.PauseWorkflowRequest
-	(*PauseWorkflowResponse)(nil),           // 23: chronos.PauseWorkflowResponse
-	(*UnpauseWorkflowRequest)(nil),          // 24: chronos.UnpauseWorkflowRequest
-	(*UnpauseWorkflowResponse)(nil),         // 25: chronos.UnpauseWorkflowResponse
-	(*UpdateWorkflowOptionsRequest)(nil),    // 26: chronos.UpdateWorkflowOptionsRequest
-	(*UpdateWorkflowOptionsResponse)(nil),   // 27: chronos.UpdateWorkflowOptionsResponse
-	(*DescribeWorkflowRequest)(nil),         // 28: chronos.DescribeWorkflowRequest
-	(*DescribeWorkflowResponse)(nil),        // 29: chronos.DescribeWorkflowResponse
-	(*GetHistoryRequest)(nil),               // 30: chronos.GetHistoryRequest
-	(*GetHistoryResponse)(nil),              // 31: chronos.GetHistoryResponse
-	(*GetHistoryReverseRequest)(nil),        // 32: chronos.GetHistoryReverseRequest
-	(*GetHistoryReverseResponse)(nil),       // 33: chronos.GetHistoryReverseResponse
-	(*ListWorkflowsRequest)(nil),            // 34: chronos.ListWorkflowsRequest
-	(*ListWorkflowsResponse)(nil),           // 35: chronos.ListWorkflowsResponse
-	(*ScanWorkflowsRequest)(nil),            // 36: chronos.ScanWorkflowsRequest
-	(*ScanWorkflowsResponse)(nil),           // 37: chronos.ScanWorkflowsResponse
-	(*ListOpenWorkflowsRequest)(nil),        // 38: chronos.ListOpenWorkflowsRequest
-	(*ListOpenWorkflowsResponse)(nil),       // 39: chronos.ListOpenWorkflowsResponse
-	(*ListClosedWorkflowsRequest)(nil),      // 40: chronos.ListClosedWorkflowsRequest
-	(*ListClosedWorkflowsResponse)(nil),     // 41: chronos.ListClosedWorkflowsResponse
-	(*CountWorkflowsRequest)(nil),           // 42: chronos.CountWorkflowsRequest
-	(*CountWorkflowsResponse)(nil),          // 43: chronos.CountWorkflowsResponse
-	(*ListArchivedExecutionsRequest)(nil),   // 44: chronos.ListArchivedExecutionsRequest
-	(*ListArchivedExecutionsResponse)(nil),  // 45: chronos.ListArchivedExecutionsResponse
-	(*GetArchivedHistoryRequest)(nil),       // 46: chronos.GetArchivedHistoryRequest
-	(*GetArchivedHistoryResponse)(nil),      // 47: chronos.GetArchivedHistoryResponse
-	(*PollWorkflowVirtualTimeRequest)(nil),  // 48: chronos.PollWorkflowVirtualTimeRequest
-	(*PollWorkflowVirtualTimeResponse)(nil), // 49: chronos.PollWorkflowVirtualTimeResponse
-	(*CreateActivityRuleRequest)(nil),       // 50: chronos.CreateActivityRuleRequest
-	(*CreateActivityRuleResponse)(nil),      // 51: chronos.CreateActivityRuleResponse
-	(*DescribeActivityRuleRequest)(nil),     // 52: chronos.DescribeActivityRuleRequest
-	(*DescribeActivityRuleResponse)(nil),    // 53: chronos.DescribeActivityRuleResponse
-	(*DeleteActivityRuleRequest)(nil),       // 54: chronos.DeleteActivityRuleRequest
-	(*DeleteActivityRuleResponse)(nil),      // 55: chronos.DeleteActivityRuleResponse
-	(*ListActivityRulesRequest)(nil),        // 56: chronos.ListActivityRulesRequest
-	(*ListActivityRulesResponse)(nil),       // 57: chronos.ListActivityRulesResponse
-	(*TriggerActivityRuleRequest)(nil),      // 58: chronos.TriggerActivityRuleRequest
-	(*TriggerActivityRuleResponse)(nil),     // 59: chronos.TriggerActivityRuleResponse
-	nil,                                     // 60: chronos.StartWorkflowRequest.AnnotationsEntry
-	nil,                                     // 61: chronos.StartWorkflowRequest.IndexedAttributesEntry
-	nil,                                     // 62: chronos.StartWorkflowRequest.HeadersEntry
-	nil,                                     // 63: chronos.SignalWorkflowRequest.HeadersEntry
-	nil,                                     // 64: chronos.SignalOrStartWorkflowRequest.AnnotationsEntry
-	nil,                                     // 65: chronos.SignalOrStartWorkflowRequest.IndexedAttributesEntry
-	nil,                                     // 66: chronos.SignalOrStartWorkflowRequest.HeadersEntry
-	nil,                                     // 67: chronos.UpdateWorkflowRequest.HeadersEntry
-	(*Payload)(nil),                         // 68: chronos.Payload
+	(*RetryPolicy)(nil),                     // 0: chronos.RetryPolicy
+	(*StartWorkflowRequest)(nil),            // 1: chronos.StartWorkflowRequest
+	(*StartWorkflowResponse)(nil),           // 2: chronos.StartWorkflowResponse
+	(*ExecuteMultiOperationRequest)(nil),    // 3: chronos.ExecuteMultiOperationRequest
+	(*ExecuteMultiOperationResponse)(nil),   // 4: chronos.ExecuteMultiOperationResponse
+	(*SignalWorkflowRequest)(nil),           // 5: chronos.SignalWorkflowRequest
+	(*SignalWorkflowResponse)(nil),          // 6: chronos.SignalWorkflowResponse
+	(*SignalOrStartWorkflowRequest)(nil),    // 7: chronos.SignalOrStartWorkflowRequest
+	(*SignalOrStartWorkflowResponse)(nil),   // 8: chronos.SignalOrStartWorkflowResponse
+	(*QueryWorkflowRequest)(nil),            // 9: chronos.QueryWorkflowRequest
+	(*QueryWorkflowResponse)(nil),           // 10: chronos.QueryWorkflowResponse
+	(*UpdateWorkflowRequest)(nil),           // 11: chronos.UpdateWorkflowRequest
+	(*UpdateWorkflowResponse)(nil),          // 12: chronos.UpdateWorkflowResponse
+	(*PollUpdateRequest)(nil),               // 13: chronos.PollUpdateRequest
+	(*PollUpdateResponse)(nil),              // 14: chronos.PollUpdateResponse
+	(*CancelWorkflowRequest)(nil),           // 15: chronos.CancelWorkflowRequest
+	(*CancelWorkflowResponse)(nil),          // 16: chronos.CancelWorkflowResponse
+	(*TerminateWorkflowRequest)(nil),        // 17: chronos.TerminateWorkflowRequest
+	(*TerminateWorkflowResponse)(nil),       // 18: chronos.TerminateWorkflowResponse
+	(*ResetWorkflowRequest)(nil),            // 19: chronos.ResetWorkflowRequest
+	(*ResetWorkflowResponse)(nil),           // 20: chronos.ResetWorkflowResponse
+	(*DeleteWorkflowRequest)(nil),           // 21: chronos.DeleteWorkflowRequest
+	(*DeleteWorkflowResponse)(nil),          // 22: chronos.DeleteWorkflowResponse
+	(*PauseWorkflowRequest)(nil),            // 23: chronos.PauseWorkflowRequest
+	(*PauseWorkflowResponse)(nil),           // 24: chronos.PauseWorkflowResponse
+	(*UnpauseWorkflowRequest)(nil),          // 25: chronos.UnpauseWorkflowRequest
+	(*UnpauseWorkflowResponse)(nil),         // 26: chronos.UnpauseWorkflowResponse
+	(*UpdateWorkflowOptionsRequest)(nil),    // 27: chronos.UpdateWorkflowOptionsRequest
+	(*UpdateWorkflowOptionsResponse)(nil),   // 28: chronos.UpdateWorkflowOptionsResponse
+	(*DescribeWorkflowRequest)(nil),         // 29: chronos.DescribeWorkflowRequest
+	(*DescribeWorkflowResponse)(nil),        // 30: chronos.DescribeWorkflowResponse
+	(*GetHistoryRequest)(nil),               // 31: chronos.GetHistoryRequest
+	(*GetHistoryResponse)(nil),              // 32: chronos.GetHistoryResponse
+	(*GetHistoryReverseRequest)(nil),        // 33: chronos.GetHistoryReverseRequest
+	(*GetHistoryReverseResponse)(nil),       // 34: chronos.GetHistoryReverseResponse
+	(*ListWorkflowsRequest)(nil),            // 35: chronos.ListWorkflowsRequest
+	(*ListWorkflowsResponse)(nil),           // 36: chronos.ListWorkflowsResponse
+	(*ScanWorkflowsRequest)(nil),            // 37: chronos.ScanWorkflowsRequest
+	(*ScanWorkflowsResponse)(nil),           // 38: chronos.ScanWorkflowsResponse
+	(*ListOpenWorkflowsRequest)(nil),        // 39: chronos.ListOpenWorkflowsRequest
+	(*ListOpenWorkflowsResponse)(nil),       // 40: chronos.ListOpenWorkflowsResponse
+	(*ListClosedWorkflowsRequest)(nil),      // 41: chronos.ListClosedWorkflowsRequest
+	(*ListClosedWorkflowsResponse)(nil),     // 42: chronos.ListClosedWorkflowsResponse
+	(*CountWorkflowsRequest)(nil),           // 43: chronos.CountWorkflowsRequest
+	(*CountWorkflowsResponse)(nil),          // 44: chronos.CountWorkflowsResponse
+	(*ListArchivedExecutionsRequest)(nil),   // 45: chronos.ListArchivedExecutionsRequest
+	(*ListArchivedExecutionsResponse)(nil),  // 46: chronos.ListArchivedExecutionsResponse
+	(*GetArchivedHistoryRequest)(nil),       // 47: chronos.GetArchivedHistoryRequest
+	(*GetArchivedHistoryResponse)(nil),      // 48: chronos.GetArchivedHistoryResponse
+	(*PollWorkflowVirtualTimeRequest)(nil),  // 49: chronos.PollWorkflowVirtualTimeRequest
+	(*PollWorkflowVirtualTimeResponse)(nil), // 50: chronos.PollWorkflowVirtualTimeResponse
+	(*CreateActivityRuleRequest)(nil),       // 51: chronos.CreateActivityRuleRequest
+	(*CreateActivityRuleResponse)(nil),      // 52: chronos.CreateActivityRuleResponse
+	(*DescribeActivityRuleRequest)(nil),     // 53: chronos.DescribeActivityRuleRequest
+	(*DescribeActivityRuleResponse)(nil),    // 54: chronos.DescribeActivityRuleResponse
+	(*DeleteActivityRuleRequest)(nil),       // 55: chronos.DeleteActivityRuleRequest
+	(*DeleteActivityRuleResponse)(nil),      // 56: chronos.DeleteActivityRuleResponse
+	(*ListActivityRulesRequest)(nil),        // 57: chronos.ListActivityRulesRequest
+	(*ListActivityRulesResponse)(nil),       // 58: chronos.ListActivityRulesResponse
+	(*TriggerActivityRuleRequest)(nil),      // 59: chronos.TriggerActivityRuleRequest
+	(*TriggerActivityRuleResponse)(nil),     // 60: chronos.TriggerActivityRuleResponse
+	nil,                                     // 61: chronos.StartWorkflowRequest.AnnotationsEntry
+	nil,                                     // 62: chronos.StartWorkflowRequest.IndexedAttributesEntry
+	nil,                                     // 63: chronos.StartWorkflowRequest.HeadersEntry
+	nil,                                     // 64: chronos.SignalWorkflowRequest.HeadersEntry
+	nil,                                     // 65: chronos.SignalOrStartWorkflowRequest.AnnotationsEntry
+	nil,                                     // 66: chronos.SignalOrStartWorkflowRequest.IndexedAttributesEntry
+	nil,                                     // 67: chronos.SignalOrStartWorkflowRequest.HeadersEntry
+	nil,                                     // 68: chronos.UpdateWorkflowRequest.HeadersEntry
+	(*Payload)(nil),                         // 69: chronos.Payload
 }
 var file_chronos_workflow_service_proto_depIdxs = []int32{
-	68, // 0: chronos.StartWorkflowRequest.input:type_name -> chronos.Payload
-	60, // 1: chronos.StartWorkflowRequest.annotations:type_name -> chronos.StartWorkflowRequest.AnnotationsEntry
-	61, // 2: chronos.StartWorkflowRequest.indexed_attributes:type_name -> chronos.StartWorkflowRequest.IndexedAttributesEntry
-	62, // 3: chronos.StartWorkflowRequest.headers:type_name -> chronos.StartWorkflowRequest.HeadersEntry
-	68, // 4: chronos.SignalWorkflowRequest.input:type_name -> chronos.Payload
-	63, // 5: chronos.SignalWorkflowRequest.headers:type_name -> chronos.SignalWorkflowRequest.HeadersEntry
-	68, // 6: chronos.SignalOrStartWorkflowRequest.input:type_name -> chronos.Payload
-	64, // 7: chronos.SignalOrStartWorkflowRequest.annotations:type_name -> chronos.SignalOrStartWorkflowRequest.AnnotationsEntry
-	65, // 8: chronos.SignalOrStartWorkflowRequest.indexed_attributes:type_name -> chronos.SignalOrStartWorkflowRequest.IndexedAttributesEntry
-	66, // 9: chronos.SignalOrStartWorkflowRequest.headers:type_name -> chronos.SignalOrStartWorkflowRequest.HeadersEntry
-	68, // 10: chronos.SignalOrStartWorkflowRequest.start_input:type_name -> chronos.Payload
-	68, // 11: chronos.QueryWorkflowRequest.input:type_name -> chronos.Payload
-	68, // 12: chronos.QueryWorkflowResponse.answer:type_name -> chronos.Payload
-	68, // 13: chronos.UpdateWorkflowRequest.input:type_name -> chronos.Payload
-	67, // 14: chronos.UpdateWorkflowRequest.headers:type_name -> chronos.UpdateWorkflowRequest.HeadersEntry
-	68, // 15: chronos.UpdateWorkflowResponse.outcome:type_name -> chronos.Payload
-	68, // 16: chronos.UpdateWorkflowResponse.failure:type_name -> chronos.Payload
-	68, // 17: chronos.PollUpdateResponse.outcome:type_name -> chronos.Payload
-	68, // 18: chronos.PollUpdateResponse.failure:type_name -> chronos.Payload
-	68, // 19: chronos.GetHistoryResponse.events:type_name -> chronos.Payload
-	68, // 20: chronos.GetHistoryReverseResponse.events:type_name -> chronos.Payload
-	68, // 21: chronos.GetArchivedHistoryResponse.events:type_name -> chronos.Payload
-	0,  // 22: chronos.WorkflowService.StartWorkflow:input_type -> chronos.StartWorkflowRequest
-	2,  // 23: chronos.WorkflowService.ExecuteMultiOperation:input_type -> chronos.ExecuteMultiOperationRequest
-	4,  // 24: chronos.WorkflowService.SignalWorkflow:input_type -> chronos.SignalWorkflowRequest
-	6,  // 25: chronos.WorkflowService.SignalOrStartWorkflow:input_type -> chronos.SignalOrStartWorkflowRequest
-	8,  // 26: chronos.WorkflowService.QueryWorkflow:input_type -> chronos.QueryWorkflowRequest
-	10, // 27: chronos.WorkflowService.UpdateWorkflow:input_type -> chronos.UpdateWorkflowRequest
-	12, // 28: chronos.WorkflowService.PollUpdate:input_type -> chronos.PollUpdateRequest
-	14, // 29: chronos.WorkflowService.CancelWorkflow:input_type -> chronos.CancelWorkflowRequest
-	16, // 30: chronos.WorkflowService.TerminateWorkflow:input_type -> chronos.TerminateWorkflowRequest
-	18, // 31: chronos.WorkflowService.ResetWorkflow:input_type -> chronos.ResetWorkflowRequest
-	20, // 32: chronos.WorkflowService.DeleteWorkflow:input_type -> chronos.DeleteWorkflowRequest
-	22, // 33: chronos.WorkflowService.PauseWorkflow:input_type -> chronos.PauseWorkflowRequest
-	24, // 34: chronos.WorkflowService.UnpauseWorkflow:input_type -> chronos.UnpauseWorkflowRequest
-	26, // 35: chronos.WorkflowService.UpdateWorkflowOptions:input_type -> chronos.UpdateWorkflowOptionsRequest
-	28, // 36: chronos.WorkflowService.DescribeWorkflow:input_type -> chronos.DescribeWorkflowRequest
-	30, // 37: chronos.WorkflowService.GetHistory:input_type -> chronos.GetHistoryRequest
-	32, // 38: chronos.WorkflowService.GetHistoryReverse:input_type -> chronos.GetHistoryReverseRequest
-	34, // 39: chronos.WorkflowService.ListWorkflows:input_type -> chronos.ListWorkflowsRequest
-	36, // 40: chronos.WorkflowService.ScanWorkflows:input_type -> chronos.ScanWorkflowsRequest
-	38, // 41: chronos.WorkflowService.ListOpenWorkflows:input_type -> chronos.ListOpenWorkflowsRequest
-	40, // 42: chronos.WorkflowService.ListClosedWorkflows:input_type -> chronos.ListClosedWorkflowsRequest
-	42, // 43: chronos.WorkflowService.CountWorkflows:input_type -> chronos.CountWorkflowsRequest
-	44, // 44: chronos.WorkflowService.ListArchivedExecutions:input_type -> chronos.ListArchivedExecutionsRequest
-	46, // 45: chronos.WorkflowService.GetArchivedHistory:input_type -> chronos.GetArchivedHistoryRequest
-	48, // 46: chronos.WorkflowService.PollWorkflowVirtualTime:input_type -> chronos.PollWorkflowVirtualTimeRequest
-	50, // 47: chronos.WorkflowService.CreateActivityRule:input_type -> chronos.CreateActivityRuleRequest
-	52, // 48: chronos.WorkflowService.DescribeActivityRule:input_type -> chronos.DescribeActivityRuleRequest
-	54, // 49: chronos.WorkflowService.DeleteActivityRule:input_type -> chronos.DeleteActivityRuleRequest
-	56, // 50: chronos.WorkflowService.ListActivityRules:input_type -> chronos.ListActivityRulesRequest
-	58, // 51: chronos.WorkflowService.TriggerActivityRule:input_type -> chronos.TriggerActivityRuleRequest
-	1,  // 52: chronos.WorkflowService.StartWorkflow:output_type -> chronos.StartWorkflowResponse
-	3,  // 53: chronos.WorkflowService.ExecuteMultiOperation:output_type -> chronos.ExecuteMultiOperationResponse
-	5,  // 54: chronos.WorkflowService.SignalWorkflow:output_type -> chronos.SignalWorkflowResponse
-	7,  // 55: chronos.WorkflowService.SignalOrStartWorkflow:output_type -> chronos.SignalOrStartWorkflowResponse
-	9,  // 56: chronos.WorkflowService.QueryWorkflow:output_type -> chronos.QueryWorkflowResponse
-	11, // 57: chronos.WorkflowService.UpdateWorkflow:output_type -> chronos.UpdateWorkflowResponse
-	13, // 58: chronos.WorkflowService.PollUpdate:output_type -> chronos.PollUpdateResponse
-	15, // 59: chronos.WorkflowService.CancelWorkflow:output_type -> chronos.CancelWorkflowResponse
-	17, // 60: chronos.WorkflowService.TerminateWorkflow:output_type -> chronos.TerminateWorkflowResponse
-	19, // 61: chronos.WorkflowService.ResetWorkflow:output_type -> chronos.ResetWorkflowResponse
-	21, // 62: chronos.WorkflowService.DeleteWorkflow:output_type -> chronos.DeleteWorkflowResponse
-	23, // 63: chronos.WorkflowService.PauseWorkflow:output_type -> chronos.PauseWorkflowResponse
-	25, // 64: chronos.WorkflowService.UnpauseWorkflow:output_type -> chronos.UnpauseWorkflowResponse
-	27, // 65: chronos.WorkflowService.UpdateWorkflowOptions:output_type -> chronos.UpdateWorkflowOptionsResponse
-	29, // 66: chronos.WorkflowService.DescribeWorkflow:output_type -> chronos.DescribeWorkflowResponse
-	31, // 67: chronos.WorkflowService.GetHistory:output_type -> chronos.GetHistoryResponse
-	33, // 68: chronos.WorkflowService.GetHistoryReverse:output_type -> chronos.GetHistoryReverseResponse
-	35, // 69: chronos.WorkflowService.ListWorkflows:output_type -> chronos.ListWorkflowsResponse
-	37, // 70: chronos.WorkflowService.ScanWorkflows:output_type -> chronos.ScanWorkflowsResponse
-	39, // 71: chronos.WorkflowService.ListOpenWorkflows:output_type -> chronos.ListOpenWorkflowsResponse
-	41, // 72: chronos.WorkflowService.ListClosedWorkflows:output_type -> chronos.ListClosedWorkflowsResponse
-	43, // 73: chronos.WorkflowService.CountWorkflows:output_type -> chronos.CountWorkflowsResponse
-	45, // 74: chronos.WorkflowService.ListArchivedExecutions:output_type -> chronos.ListArchivedExecutionsResponse
-	47, // 75: chronos.WorkflowService.GetArchivedHistory:output_type -> chronos.GetArchivedHistoryResponse
-	49, // 76: chronos.WorkflowService.PollWorkflowVirtualTime:output_type -> chronos.PollWorkflowVirtualTimeResponse
-	51, // 77: chronos.WorkflowService.CreateActivityRule:output_type -> chronos.CreateActivityRuleResponse
-	53, // 78: chronos.WorkflowService.DescribeActivityRule:output_type -> chronos.DescribeActivityRuleResponse
-	55, // 79: chronos.WorkflowService.DeleteActivityRule:output_type -> chronos.DeleteActivityRuleResponse
-	57, // 80: chronos.WorkflowService.ListActivityRules:output_type -> chronos.ListActivityRulesResponse
-	59, // 81: chronos.WorkflowService.TriggerActivityRule:output_type -> chronos.TriggerActivityRuleResponse
-	52, // [52:82] is the sub-list for method output_type
-	22, // [22:52] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	69, // 0: chronos.StartWorkflowRequest.input:type_name -> chronos.Payload
+	61, // 1: chronos.StartWorkflowRequest.annotations:type_name -> chronos.StartWorkflowRequest.AnnotationsEntry
+	62, // 2: chronos.StartWorkflowRequest.indexed_attributes:type_name -> chronos.StartWorkflowRequest.IndexedAttributesEntry
+	63, // 3: chronos.StartWorkflowRequest.headers:type_name -> chronos.StartWorkflowRequest.HeadersEntry
+	0,  // 4: chronos.StartWorkflowRequest.retry_policy:type_name -> chronos.RetryPolicy
+	69, // 5: chronos.SignalWorkflowRequest.input:type_name -> chronos.Payload
+	64, // 6: chronos.SignalWorkflowRequest.headers:type_name -> chronos.SignalWorkflowRequest.HeadersEntry
+	69, // 7: chronos.SignalOrStartWorkflowRequest.input:type_name -> chronos.Payload
+	65, // 8: chronos.SignalOrStartWorkflowRequest.annotations:type_name -> chronos.SignalOrStartWorkflowRequest.AnnotationsEntry
+	66, // 9: chronos.SignalOrStartWorkflowRequest.indexed_attributes:type_name -> chronos.SignalOrStartWorkflowRequest.IndexedAttributesEntry
+	67, // 10: chronos.SignalOrStartWorkflowRequest.headers:type_name -> chronos.SignalOrStartWorkflowRequest.HeadersEntry
+	69, // 11: chronos.SignalOrStartWorkflowRequest.start_input:type_name -> chronos.Payload
+	69, // 12: chronos.QueryWorkflowRequest.input:type_name -> chronos.Payload
+	69, // 13: chronos.QueryWorkflowResponse.answer:type_name -> chronos.Payload
+	69, // 14: chronos.UpdateWorkflowRequest.input:type_name -> chronos.Payload
+	68, // 15: chronos.UpdateWorkflowRequest.headers:type_name -> chronos.UpdateWorkflowRequest.HeadersEntry
+	69, // 16: chronos.UpdateWorkflowResponse.outcome:type_name -> chronos.Payload
+	69, // 17: chronos.UpdateWorkflowResponse.failure:type_name -> chronos.Payload
+	69, // 18: chronos.PollUpdateResponse.outcome:type_name -> chronos.Payload
+	69, // 19: chronos.PollUpdateResponse.failure:type_name -> chronos.Payload
+	69, // 20: chronos.GetHistoryResponse.events:type_name -> chronos.Payload
+	69, // 21: chronos.GetHistoryReverseResponse.events:type_name -> chronos.Payload
+	69, // 22: chronos.GetArchivedHistoryResponse.events:type_name -> chronos.Payload
+	1,  // 23: chronos.WorkflowService.StartWorkflow:input_type -> chronos.StartWorkflowRequest
+	3,  // 24: chronos.WorkflowService.ExecuteMultiOperation:input_type -> chronos.ExecuteMultiOperationRequest
+	5,  // 25: chronos.WorkflowService.SignalWorkflow:input_type -> chronos.SignalWorkflowRequest
+	7,  // 26: chronos.WorkflowService.SignalOrStartWorkflow:input_type -> chronos.SignalOrStartWorkflowRequest
+	9,  // 27: chronos.WorkflowService.QueryWorkflow:input_type -> chronos.QueryWorkflowRequest
+	11, // 28: chronos.WorkflowService.UpdateWorkflow:input_type -> chronos.UpdateWorkflowRequest
+	13, // 29: chronos.WorkflowService.PollUpdate:input_type -> chronos.PollUpdateRequest
+	15, // 30: chronos.WorkflowService.CancelWorkflow:input_type -> chronos.CancelWorkflowRequest
+	17, // 31: chronos.WorkflowService.TerminateWorkflow:input_type -> chronos.TerminateWorkflowRequest
+	19, // 32: chronos.WorkflowService.ResetWorkflow:input_type -> chronos.ResetWorkflowRequest
+	21, // 33: chronos.WorkflowService.DeleteWorkflow:input_type -> chronos.DeleteWorkflowRequest
+	23, // 34: chronos.WorkflowService.PauseWorkflow:input_type -> chronos.PauseWorkflowRequest
+	25, // 35: chronos.WorkflowService.UnpauseWorkflow:input_type -> chronos.UnpauseWorkflowRequest
+	27, // 36: chronos.WorkflowService.UpdateWorkflowOptions:input_type -> chronos.UpdateWorkflowOptionsRequest
+	29, // 37: chronos.WorkflowService.DescribeWorkflow:input_type -> chronos.DescribeWorkflowRequest
+	31, // 38: chronos.WorkflowService.GetHistory:input_type -> chronos.GetHistoryRequest
+	33, // 39: chronos.WorkflowService.GetHistoryReverse:input_type -> chronos.GetHistoryReverseRequest
+	35, // 40: chronos.WorkflowService.ListWorkflows:input_type -> chronos.ListWorkflowsRequest
+	37, // 41: chronos.WorkflowService.ScanWorkflows:input_type -> chronos.ScanWorkflowsRequest
+	39, // 42: chronos.WorkflowService.ListOpenWorkflows:input_type -> chronos.ListOpenWorkflowsRequest
+	41, // 43: chronos.WorkflowService.ListClosedWorkflows:input_type -> chronos.ListClosedWorkflowsRequest
+	43, // 44: chronos.WorkflowService.CountWorkflows:input_type -> chronos.CountWorkflowsRequest
+	45, // 45: chronos.WorkflowService.ListArchivedExecutions:input_type -> chronos.ListArchivedExecutionsRequest
+	47, // 46: chronos.WorkflowService.GetArchivedHistory:input_type -> chronos.GetArchivedHistoryRequest
+	49, // 47: chronos.WorkflowService.PollWorkflowVirtualTime:input_type -> chronos.PollWorkflowVirtualTimeRequest
+	51, // 48: chronos.WorkflowService.CreateActivityRule:input_type -> chronos.CreateActivityRuleRequest
+	53, // 49: chronos.WorkflowService.DescribeActivityRule:input_type -> chronos.DescribeActivityRuleRequest
+	55, // 50: chronos.WorkflowService.DeleteActivityRule:input_type -> chronos.DeleteActivityRuleRequest
+	57, // 51: chronos.WorkflowService.ListActivityRules:input_type -> chronos.ListActivityRulesRequest
+	59, // 52: chronos.WorkflowService.TriggerActivityRule:input_type -> chronos.TriggerActivityRuleRequest
+	2,  // 53: chronos.WorkflowService.StartWorkflow:output_type -> chronos.StartWorkflowResponse
+	4,  // 54: chronos.WorkflowService.ExecuteMultiOperation:output_type -> chronos.ExecuteMultiOperationResponse
+	6,  // 55: chronos.WorkflowService.SignalWorkflow:output_type -> chronos.SignalWorkflowResponse
+	8,  // 56: chronos.WorkflowService.SignalOrStartWorkflow:output_type -> chronos.SignalOrStartWorkflowResponse
+	10, // 57: chronos.WorkflowService.QueryWorkflow:output_type -> chronos.QueryWorkflowResponse
+	12, // 58: chronos.WorkflowService.UpdateWorkflow:output_type -> chronos.UpdateWorkflowResponse
+	14, // 59: chronos.WorkflowService.PollUpdate:output_type -> chronos.PollUpdateResponse
+	16, // 60: chronos.WorkflowService.CancelWorkflow:output_type -> chronos.CancelWorkflowResponse
+	18, // 61: chronos.WorkflowService.TerminateWorkflow:output_type -> chronos.TerminateWorkflowResponse
+	20, // 62: chronos.WorkflowService.ResetWorkflow:output_type -> chronos.ResetWorkflowResponse
+	22, // 63: chronos.WorkflowService.DeleteWorkflow:output_type -> chronos.DeleteWorkflowResponse
+	24, // 64: chronos.WorkflowService.PauseWorkflow:output_type -> chronos.PauseWorkflowResponse
+	26, // 65: chronos.WorkflowService.UnpauseWorkflow:output_type -> chronos.UnpauseWorkflowResponse
+	28, // 66: chronos.WorkflowService.UpdateWorkflowOptions:output_type -> chronos.UpdateWorkflowOptionsResponse
+	30, // 67: chronos.WorkflowService.DescribeWorkflow:output_type -> chronos.DescribeWorkflowResponse
+	32, // 68: chronos.WorkflowService.GetHistory:output_type -> chronos.GetHistoryResponse
+	34, // 69: chronos.WorkflowService.GetHistoryReverse:output_type -> chronos.GetHistoryReverseResponse
+	36, // 70: chronos.WorkflowService.ListWorkflows:output_type -> chronos.ListWorkflowsResponse
+	38, // 71: chronos.WorkflowService.ScanWorkflows:output_type -> chronos.ScanWorkflowsResponse
+	40, // 72: chronos.WorkflowService.ListOpenWorkflows:output_type -> chronos.ListOpenWorkflowsResponse
+	42, // 73: chronos.WorkflowService.ListClosedWorkflows:output_type -> chronos.ListClosedWorkflowsResponse
+	44, // 74: chronos.WorkflowService.CountWorkflows:output_type -> chronos.CountWorkflowsResponse
+	46, // 75: chronos.WorkflowService.ListArchivedExecutions:output_type -> chronos.ListArchivedExecutionsResponse
+	48, // 76: chronos.WorkflowService.GetArchivedHistory:output_type -> chronos.GetArchivedHistoryResponse
+	50, // 77: chronos.WorkflowService.PollWorkflowVirtualTime:output_type -> chronos.PollWorkflowVirtualTimeResponse
+	52, // 78: chronos.WorkflowService.CreateActivityRule:output_type -> chronos.CreateActivityRuleResponse
+	54, // 79: chronos.WorkflowService.DescribeActivityRule:output_type -> chronos.DescribeActivityRuleResponse
+	56, // 80: chronos.WorkflowService.DeleteActivityRule:output_type -> chronos.DeleteActivityRuleResponse
+	58, // 81: chronos.WorkflowService.ListActivityRules:output_type -> chronos.ListActivityRulesResponse
+	60, // 82: chronos.WorkflowService.TriggerActivityRule:output_type -> chronos.TriggerActivityRuleResponse
+	53, // [53:83] is the sub-list for method output_type
+	23, // [23:53] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_chronos_workflow_service_proto_init() }
@@ -3749,7 +3842,7 @@ func file_chronos_workflow_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_chronos_workflow_service_proto_rawDesc), len(file_chronos_workflow_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   68,
+			NumMessages:   69,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

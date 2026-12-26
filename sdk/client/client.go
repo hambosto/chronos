@@ -170,10 +170,22 @@ func (c *Client) TranslateError(err error) error {
 	}
 }
 
+// RetryPolicy carries one workflow retry policy (Appendix B;
+// §69(4) attempt counting: maximum_attempts counts the first
+// try, 0 = unlimited).
+type RetryPolicy struct {
+	NonRetryableErrorTypes []string
+	InitialInterval        time.Duration
+	BackoffCoefficient     float64
+	MaximumInterval        time.Duration
+	MaximumAttempts        int32
+}
+
 // WorkflowOptions carries one workflow start (section 9).
 type WorkflowOptions struct {
 	Annotations       map[string]string
 	IndexedAttributes map[string]string
+	RetryPolicy       *RetryPolicy
 	ID                string
 	TaskQueue         string
 	WorkflowType      string
@@ -182,6 +194,21 @@ type WorkflowOptions struct {
 	TaskTimeout       time.Duration
 	ExecutionTimeout  time.Duration
 	RunTimeout        time.Duration
+}
+
+// RetryPolicyWire converts the client retry policy to wire
+// form (nil preserves no-policy).
+func RetryPolicyWire(policy *RetryPolicy) *wire.RetryPolicy {
+	if policy == nil {
+		return nil
+	}
+	return &wire.RetryPolicy{
+		InitialIntervalNs:      int64(policy.InitialInterval),
+		BackoffCoefficient:     policy.BackoffCoefficient,
+		MaximumIntervalNs:      int64(policy.MaximumInterval),
+		MaximumAttempts:        policy.MaximumAttempts,
+		NonRetryableErrorTypes: policy.NonRetryableErrorTypes,
+	}
 }
 
 // WorkflowHandle identifies one started execution.
@@ -301,6 +328,7 @@ func (c *Client) ExecuteWorkflow(ctx context.Context, opts *WorkflowOptions) (*W
 		RunTimeoutSeconds:       int64(opts.RunTimeout / time.Second),
 		Annotations:             opts.Annotations,
 		IndexedAttributes:       opts.IndexedAttributes,
+		RetryPolicy:             RetryPolicyWire(opts.RetryPolicy),
 	})
 	if err != nil {
 		return nil, c.TranslateError(err)

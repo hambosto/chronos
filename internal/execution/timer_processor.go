@@ -342,10 +342,31 @@ func (s *Service) ApplyExecutionTimeout(ctx context.Context, txn *Transaction, r
 	if kind == TimerRunTimeout {
 		timeoutType = TimeoutTypeRun
 	}
+	// Workflow retry (§93(1)): a timeout retries like a
+	// failure when a policy is set and attempts remain; the
+	// successor mints here and new_run_id rides the event.
+	mutable, err := DecodeMutableState(row.MutableState)
+	if err != nil {
+		return err
+	}
+	policy := RetryPolicyForRow(row)
+	newRunID, decision, rerr := s.MaybeRetrySuccessor(ctx, txn, row, &mutable, policy, "TimeoutError", false, 0, txn.Clock.Now())
+	if rerr != nil {
+		return rerr
+	}
+	retryState := decision.RetryState
+	if retryState == "" {
+		retryState = RetryStateTimeout
+	}
+	var newRunPtr *string
+	if decision.Continue {
+		text := newRunID.String()
+		newRunPtr = &text
+	}
 	data, err := json.Marshal(map[string]any{
 		"timeout_type": timeoutType,
-		RetryStateKey:  RetryStateTimeout,
-		NewRunIDKey:    nil,
+		RetryStateKey:  retryState,
+		NewRunIDKey:    newRunPtr,
 	}, json.Deterministic(true))
 	if err != nil {
 		return fmt.Errorf("execution: execution timed out data: %w", err)

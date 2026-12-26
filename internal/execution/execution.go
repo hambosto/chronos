@@ -52,17 +52,19 @@ const (
 // StartRequest carries one workflow start. RunID is a UUIDv7 minted at
 // the edge and carried in (section 18.6); the service never mints IDs.
 type StartRequest struct {
-	Annotations             map[string]string
-	Headers                 map[string]string
-	IndexedAttributes       map[string]string
-	ReusePolicy             string
+	Annotations       map[string]string
+	Headers           map[string]string
+	IndexedAttributes map[string]string
+	//exhaustruct:optional
+	RetryPolicy             *RetryPolicyState
 	WorkflowType            string
-	Namespace               string
+	ReusePolicy             string
 	Identity                string
 	RequestID               string
 	WorkflowID              string
 	ConflictPolicy          string
 	TaskQueue               string
+	Namespace               string
 	Input                   []byte
 	RunTimeoutSeconds       int64
 	TaskTimeoutSeconds      int64
