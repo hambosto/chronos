@@ -18,6 +18,8 @@ import (
 
 // WorkflowEngine is the gateway's consumer-declared engine port (section 18.2).
 type WorkflowEngine interface {
+	CancelWorkflow(ctx context.Context, in *execution.CancelRequest) error
+	TerminateWorkflow(ctx context.Context, in *execution.ClientTerminateRequest) error
 	StartWorkflow(ctx context.Context, req *execution.StartRequest) (uuid.UUID, error)
 	SignalWorkflow(ctx context.Context, in *execution.SignalRequest) error
 	SignalOrStartWorkflow(ctx context.Context, in *execution.SignalOrStartRequest) (uuid.UUID, error)
@@ -194,6 +196,8 @@ func ExecutionError(err error) error {
 	case errors.Is(err, execution.ErrLimitExceeded):
 		cause := "PayloadsTooLarge"
 		return Exhausted(cause, err.Error())
+	case errors.Is(err, execution.ErrTerminateReasonRequired), errors.Is(err, execution.ErrNotInChain):
+		return connect.NewError(connect.CodeInvalidArgument, err.Error())
 	case errors.Is(err, execution.ErrInvalidPolicy), errors.Is(err, execution.ErrRunIDRequired):
 		return connect.NewError(connect.CodeInvalidArgument, "invalid start request")
 	default:

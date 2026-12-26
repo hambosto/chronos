@@ -23,14 +23,36 @@ type SchedulerScope struct {
 	activityOptions *ActivityOptions
 	childOptions    *ChildWorkflowOptions
 	externalOptions *ExternalOptions
+	cancelState     *CancelCauseState
+	cancelCause     error
 	info            ExecutionInfo
 }
 
-// Done returns the teardown channel.
-func (s *SchedulerScope) Done() <-chan struct{} { return s.scope.Done() }
+// Done returns the cancellation channel when this scope was
+// cancelled (seeded from delivered history before the task
+// runs, section 7.8), else the teardown channel. The check
+// is synchronous: a seeded cancel is visible to workflow
+// code on its first select (deterministic scheduler, §18a.5).
+func (s *SchedulerScope) Done() <-chan struct{} {
+	if s.cancelState != nil {
+		select {
+		case <-s.cancelState.Done():
+			return s.cancelState.Done()
+		default:
+		}
+	}
+	return s.scope.Done()
+}
 
-// Err returns the teardown cause.
+// Err returns the teardown cause, or the cancellation cause
+// when this scope was cancelled (section 7.8: ctx.Err()
+// remains ErrCanceled-shaped while Cause carries the reason).
 func (s *SchedulerScope) Err() error {
+	if s.cancelState != nil {
+		if cause := s.cancelState.Cause(); cause != nil {
+			return ErrCanceledSentinel
+		}
+	}
 	if err := s.scope.Err(); err != nil {
 		return fmt.Errorf("workflow: scheduler scope err: %w", err)
 	}
@@ -63,6 +85,8 @@ func Go(ctx Context, task func(Context)) {
 			activityOptions: parent.activityOptions,
 			childOptions:    parent.childOptions,
 			externalOptions: parent.externalOptions,
+			cancelState:     parent.cancelState,
+			cancelCause:     parent.cancelCause,
 		})
 	})
 }
@@ -118,6 +142,7 @@ type Scheduler struct {
 	signalChannels    map[string]*SignalChannel
 	updateHandlers    map[string]UpdateHandlerEntry
 	sched             *coroutine.Scheduler
+	cancelState       *CancelCauseState
 	info              ExecutionInfo
 	recorded          []RecordedActivity
 	recordedTimers    []RecordedTimer
@@ -140,6 +165,7 @@ type Scheduler struct {
 // NewScheduler constructs a scheduler for one task execution.
 func NewScheduler(info ExecutionInfo, now time.Time) *Scheduler {
 	return &Scheduler{
+		cancelState:       NewCancelCauseState(),
 		sched:             coroutine.New(),
 		info:              info,
 		now:               now,
@@ -301,12 +327,14 @@ func (s *Scheduler) CoroutineScheduler() *coroutine.Scheduler { return s.sched }
 func (s *Scheduler) Spawn(fn func(Context)) {
 	info := s.info
 	now := s.now
+	cancelState := s.cancelState
 	s.sched.Spawn(func(inner coroutine.Scope) {
 		fn(&SchedulerScope{
-			scope: inner,
-			now:   now,
-			info:  info,
-			sched: s,
+			scope:       inner,
+			now:         now,
+			info:        info,
+			sched:       s,
+			cancelState: cancelState,
 		})
 	})
 }

@@ -16,16 +16,6 @@ func (h WorkflowHandler) ExecuteMultiOperation(_ context.Context, _ *chronos.Exe
 	return nil, fmt.Errorf("execute multi operation: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
 }
 
-// CancelWorkflow is not implemented yet (later milestone).
-func (h WorkflowHandler) CancelWorkflow(_ context.Context, _ *chronos.CancelWorkflowRequest) (*chronos.CancelWorkflowResponse, error) {
-	return nil, fmt.Errorf("cancel workflow: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
-}
-
-// TerminateWorkflow is not implemented yet (later milestone).
-func (h WorkflowHandler) TerminateWorkflow(_ context.Context, _ *chronos.TerminateWorkflowRequest) (*chronos.TerminateWorkflowResponse, error) {
-	return nil, fmt.Errorf("terminate workflow: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))
-}
-
 // ResetWorkflow is not implemented yet (later milestone).
 func (h WorkflowHandler) ResetWorkflow(_ context.Context, _ *chronos.ResetWorkflowRequest) (*chronos.ResetWorkflowResponse, error) {
 	return nil, fmt.Errorf("reset workflow: %w", connect.NewError(connect.CodeUnimplemented, "not implemented"))

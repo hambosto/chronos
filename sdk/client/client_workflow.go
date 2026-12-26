@@ -164,6 +164,76 @@ func (c *Client) PollUpdate(ctx context.Context, workflowID, updateID string) (U
 	return out, nil
 }
 
+// CancelOptions carries one client cancel (section 7.8):
+// RunID empty targets the current run; a first-run ID targets
+// the chain's current run (section 7.8 first-run targeting).
+type CancelOptions struct {
+	RunID  string
+	Reason string
+}
+
+// TerminateOptions carries one client terminate (section 7.8):
+// Reason is REQUIRED (empty fails client-side); Details
+// optional.
+type TerminateOptions struct {
+	RunID   string
+	Reason  string
+	Details string
+}
+
+// CancelWorkflow requests cooperative cancellation of one
+// workflow (section 7.8): the workflow observes ctx.Done()
+// and cleans up; it may still complete successfully.
+func (c *Client) CancelWorkflow(ctx context.Context, workflowID string, opts CancelOptions) error {
+	callCtx, cancel, err := c.CallContext(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	if workflowID == "" {
+		return fmt.Errorf("client: workflow id is required: %w", ErrServer)
+	}
+	return c.TranslateError(c.wire.CancelWorkflow(callCtx, &wire.CancelWorkflowRequest{
+		Namespace:  c.opts.Namespace,
+		WorkflowID: workflowID,
+		RunID:      opts.RunID,
+		Reason:     opts.Reason,
+	}))
+}
+
+// TerminateWorkflow forcefully closes one workflow (section
+// 7.8): pending tasks/timers delete, the parent notifies.
+func (c *Client) TerminateWorkflow(ctx context.Context, workflowID string, opts TerminateOptions) error {
+	callCtx, cancel, err := c.CallContext(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	if workflowID == "" {
+		return fmt.Errorf("client: workflow id is required: %w", ErrServer)
+	}
+	if opts.Reason == "" {
+		return fmt.Errorf("client: terminate reason is required: %w", ErrServer)
+	}
+	return c.TranslateError(c.wire.TerminateWorkflow(callCtx, &wire.TerminateWorkflowRequest{
+		Namespace:  c.opts.Namespace,
+		WorkflowID: workflowID,
+		RunID:      opts.RunID,
+		Reason:     opts.Reason,
+		Details:    opts.Details,
+	}))
+}
+
+// CancelWorkflow requests cancellation through this handle.
+func (h *WorkflowHandle) CancelWorkflow(ctx context.Context, opts CancelOptions) error {
+	return h.client.CancelWorkflow(ctx, h.id, opts)
+}
+
+// TerminateWorkflow terminates through this handle.
+func (h *WorkflowHandle) TerminateWorkflow(ctx context.Context, opts TerminateOptions) error {
+	return h.client.TerminateWorkflow(ctx, h.id, opts)
+}
+
 // SignalWorkflow delivers one signal through this handle.
 func (h *WorkflowHandle) SignalWorkflow(ctx context.Context, name string, input any, opts SignalOptions) error {
 	return h.client.SignalWorkflow(ctx, h.id, name, input, opts)

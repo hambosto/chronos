@@ -137,6 +137,29 @@ func (w *Worker) ExecuteTask(ctx context.Context, task *client.Task) error {
 	sched.SetRecordedMarkers(replayer.RecordedMarkersFromHistory(task.History))
 	sched.SetRecordedChildren(replayer.RecordedChildrenFromHistory(task.History))
 	sched.SetRecordedExternals(replayer.RecordedExternalsFromHistory(task.History))
+	// Cooperative cancellation (section 7.8): the latest
+	// ExecutionCancelRequested in delivered history seeds the
+	// scope cause; a workflow observing Done/Cause on this
+	// task reacts (and may still complete successfully).
+	for _, event := range task.History {
+		if event.Type != "ExecutionCancelRequested" {
+			continue
+		}
+		var attrs struct {
+			Cause  string `json:"cause"`
+			Reason string `json:"reason"`
+		}
+		_ = json.Unmarshal(event.Data.Data, &attrs)
+		reason := attrs.Reason
+		if reason == "" {
+			reason = attrs.Cause
+		}
+		if reason != "" {
+			sched.SeedCancelCause(&workflow.CancelCauseError{Reason: reason})
+		} else {
+			sched.SeedCancelCause(nil)
+		}
+	}
 	var result any
 	var runErr error
 	completed := false

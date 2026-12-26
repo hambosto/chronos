@@ -42,6 +42,14 @@ func (f FakeEngine) StartWorkflow(_ context.Context, req *execution.StartRequest
 	return req.RunID, nil
 }
 
+// CancelWorkflow succeeds.
+func (f FakeEngine) CancelWorkflow(_ context.Context, _ *execution.CancelRequest) error { return nil }
+
+// TerminateWorkflow succeeds.
+func (f FakeEngine) TerminateWorkflow(_ context.Context, _ *execution.ClientTerminateRequest) error {
+	return nil
+}
+
 // SignalWorkflow succeeds.
 func (f FakeEngine) SignalWorkflow(_ context.Context, _ *execution.SignalRequest) error { return nil }
 
@@ -333,11 +341,14 @@ func TestUnimplementedHandlerContracts(t *testing.T) {
 	if _, err := workflowHandler.ExecuteMultiOperation(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("ExecuteMultiOperation code = %v, want Unimplemented", connect.CodeOf(err))
 	}
-	if _, err := workflowHandler.CancelWorkflow(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
-		t.Errorf("CancelWorkflow code = %v, want Unimplemented", connect.CodeOf(err))
+	// Cancel/Terminate are implemented (M6.3): with a nil
+	// request they fail auth/validation first, never
+	// CodeUnimplemented (fake-success ban cuts both ways).
+	if _, err := workflowHandler.CancelWorkflow(ctx, &chronos.CancelWorkflowRequest{}); connect.CodeOf(err) == connect.CodeUnimplemented {
+		t.Errorf("CancelWorkflow code = Unimplemented, want a real failure")
 	}
-	if _, err := workflowHandler.TerminateWorkflow(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
-		t.Errorf("TerminateWorkflow code = %v, want Unimplemented", connect.CodeOf(err))
+	if _, err := workflowHandler.TerminateWorkflow(ctx, &chronos.TerminateWorkflowRequest{}); connect.CodeOf(err) == connect.CodeUnimplemented {
+		t.Errorf("TerminateWorkflow code = Unimplemented, want a real failure")
 	}
 	if _, err := workflowHandler.ResetWorkflow(ctx, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("ResetWorkflow code = %v, want Unimplemented", connect.CodeOf(err))
