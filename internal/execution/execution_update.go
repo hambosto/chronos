@@ -324,7 +324,10 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 			s.UnregisterUpdateWaiter(req.UpdateID)
 			fresh, regErr := s.RegisterUpdateWaiter(req.UpdateID)
 			if regErr != nil {
-				return UpdateResponse{UpdateID: req.UpdateID, Stage: last.Stage}, nil
+				return UpdateResponse{
+					UpdateID: req.UpdateID,
+					Stage:    last.Stage,
+				}, nil
 			}
 			waiter = fresh
 			continue

@@ -251,20 +251,22 @@ type SignalRequest struct {
 
 // CancelWorkflowRequest carries one client cancel (section 7.8).
 type CancelWorkflowRequest struct {
-	RunID      string
-	Reason     string
-	Namespace  string
-	WorkflowID string
+	RunID               string
+	FirstExecutionRunID string
+	Reason              string
+	Namespace           string
+	WorkflowID          string
 }
 
 // CancelWorkflow requests cooperative cancellation (section 7.8).
 func (w *Wire) CancelWorkflow(ctx context.Context, req *CancelWorkflowRequest) error {
 	workflowClient, _ := w.Clients()
 	_, err := workflowClient.CancelWorkflow(ctx, &chronos.CancelWorkflowRequest{
-		Namespace:  req.Namespace,
-		WorkflowId: req.WorkflowID,
-		RunId:      req.RunID,
-		Reason:     req.Reason,
+		Namespace:           req.Namespace,
+		WorkflowId:          req.WorkflowID,
+		RunId:               req.RunID,
+		Reason:              req.Reason,
+		FirstExecutionRunId: req.FirstExecutionRunID,
 	})
 	if err != nil {
 		return w.Translate(err)
@@ -275,22 +277,24 @@ func (w *Wire) CancelWorkflow(ctx context.Context, req *CancelWorkflowRequest) e
 // TerminateWorkflowRequest carries one client terminate
 // (section 7.8).
 type TerminateWorkflowRequest struct {
-	Details    string
-	RunID      string
-	Reason     string
-	Namespace  string
-	WorkflowID string
+	Details             string
+	RunID               string
+	FirstExecutionRunID string
+	Reason              string
+	Namespace           string
+	WorkflowID          string
 }
 
 // TerminateWorkflow forcefully closes one run (section 7.8).
 func (w *Wire) TerminateWorkflow(ctx context.Context, req *TerminateWorkflowRequest) error {
 	workflowClient, _ := w.Clients()
 	_, err := workflowClient.TerminateWorkflow(ctx, &chronos.TerminateWorkflowRequest{
-		Namespace:  req.Namespace,
-		WorkflowId: req.WorkflowID,
-		RunId:      req.RunID,
-		Reason:     req.Reason,
-		Details:    req.Details,
+		Namespace:           req.Namespace,
+		WorkflowId:          req.WorkflowID,
+		RunId:               req.RunID,
+		Reason:              req.Reason,
+		Details:             req.Details,
+		FirstExecutionRunId: req.FirstExecutionRunID,
 	})
 	if err != nil {
 		return w.Translate(err)

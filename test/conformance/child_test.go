@@ -158,6 +158,42 @@ func TestConformance_W08_children(t *testing.T) {
 		}); err != nil {
 			return err
 		}
+		if err := w.RegisterWorkflow("ConflictParent", func(wctx workflow.Context, _ any) (any, error) {
+			ctx := workflow.WithChildOptions(wctx, &workflow.ChildWorkflowOptions{WorkflowID: "conflict-child"})
+			future := workflow.ExecuteChildWorkflow(ctx, "EchoChild", 0)
+			_, err := future.Get(wctx)
+			return nil, err
+		}); err != nil {
+			return err
+		}
+		if err := w.RegisterWorkflow("RequestCancelParent", func(wctx workflow.Context, _ any) (any, error) {
+			ctx := workflow.WithChildOptions(wctx, &workflow.ChildWorkflowOptions{
+				WorkflowID:        "reqcancel-child",
+				ParentClosePolicy: workflow.ParentCloseRequestCancel,
+			})
+			_ = workflow.ExecuteChildWorkflow(ctx, "SleepChild")
+			var release string
+			if err := workflow.NewSignalChannel(wctx, "release").Decode(wctx, &release); err != nil {
+				return nil, err
+			}
+			return "parent-done", nil
+		}); err != nil {
+			return err
+		}
+		if err := w.RegisterWorkflow("AbandonParent", func(wctx workflow.Context, _ any) (any, error) {
+			ctx := workflow.WithChildOptions(wctx, &workflow.ChildWorkflowOptions{
+				WorkflowID:        "abandon-child",
+				ParentClosePolicy: workflow.ParentCloseAbandon,
+			})
+			_ = workflow.ExecuteChildWorkflow(ctx, "SleepChild")
+			var release string
+			if err := workflow.NewSignalChannel(wctx, "release").Decode(wctx, &release); err != nil {
+				return nil, err
+			}
+			return "parent-done", nil
+		}); err != nil {
+			return err
+		}
 		if err := w.RegisterWorkflow("CancelParent", func(wctx workflow.Context, _ any) (any, error) {
 			ctx := workflow.WithChildOptions(wctx, &workflow.ChildWorkflowOptions{
 				WorkflowID: "cancel-child",
@@ -263,33 +299,27 @@ func TestConformance_W08_children(t *testing.T) {
 		}
 	})
 
-	// Cancel propagation (boolean wait=false): the parent
-	// requests child cancellation without waiting; the child
-	// history gains ExecutionCancelRequested (at most once,
-	// DECISIONS §92(12)) and the parent observes the child's
-	// terminal event. Cooperative reaction to the request
-	// (ChildWorkflowCanceled) lands with M6.3; here the short
-	// child completes and the parent observes completion.
-	t.Run("child cancel propagation", func(t *testing.T) {
-		handle := h.StartChildClient(cl, ctx, "cancel-parent", "CancelParent", nil)
+	// Child-start conflict (§7.7): starting a child whose
+	// workflow ID is already running fails the start with
+	// WorkflowAlreadyExists parent-side (ChildWorkflowStartFailed).
+	t.Run("child start conflict", func(t *testing.T) {
+		// Occupy the child ID with a parked (running) workflow
+		// before the parent's outbox delivery runs.
+		occupant := h.StartChildClient(cl, ctx, "conflict-child", "SleepChild", nil)
+		h.WaitHistoryType(engine, ctx, "conflict-child", execution.EventWorkflowTaskStarted)
+		parent := h.StartChildClient(cl, ctx, "conflict-parent", "ConflictParent", nil)
+		h.WaitHistoryType(engine, ctx, "conflict-parent", execution.EventChildWorkflowStartInitiated)
+		failed := h.WaitHistoryType(engine, ctx, "conflict-parent", execution.EventChildWorkflowStartFailed)
+		if len(failed) == 0 {
+			t.Fatal("conflict parent history has no ChildWorkflowStartFailed")
+		}
+		if err := cl.TerminateWorkflow(ctx, "conflict-child", sdkclient.TerminateOptions{Reason: "test cleanup"}); err != nil {
+			t.Fatalf("terminate occupant: %v", err)
+		}
 		var out any
-		if err := handle.Get(ctx, &out); err != nil {
-			t.Fatalf("cancel parent: %v", err)
-		}
-		desc := h.WaitClosed(engine, ctx, "cancel-parent")
-		if desc.Status != execution.StatusCompleted {
-			t.Fatalf("cancel parent status = %s, want completed", desc.Status)
-		}
-		cancelReq := h.WaitHistoryType(engine, ctx, "cancel-child", execution.EventExecutionCancelRequested)
-		if len(cancelReq) != 1 {
-			t.Fatalf("cancel-requested events = %d, want exactly 1", len(cancelReq))
-		}
-		completed := h.WaitHistoryType(engine, ctx, "cancel-parent", execution.EventChildWorkflowCompleted)
-		if len(completed) == 0 {
-			t.Fatal("cancel parent history has no ChildWorkflowCompleted")
-		}
+		_ = occupant.Get(ctx, &out)
+		_ = parent.Get(ctx, &out)
 	})
-
 	// Duplicate outbox delivery is idempotent: replaying the
 	// same child-start row through the delivery loop creates
 	// no second child and appends no second outcome event.
@@ -453,8 +483,7 @@ func (h *Harness) CountHistoryType(engine *execution.Service, ctx context.Contex
 	return count
 }
 
-// StartChildClient starts one child-test workflow on the
-// child queue (child-test lifecycle helper).
+// StartChildClient starts one child-test workflow (child-test helper).
 func (h *Harness) StartChildClient(cl *sdkclient.Client, ctx context.Context, id, workflowType string, args map[string]any) *sdkclient.WorkflowHandle {
 	h.t.Helper()
 	handle, serr := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{

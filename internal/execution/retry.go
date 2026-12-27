@@ -164,8 +164,14 @@ func (s *Service) InsertRetrySuccessor(ctx context.Context, txn *Transaction, ol
 		Headers:     mutable.Headers,
 		Annotations: mutable.Annotations,
 		Events: []MutableEventRef{
-			{ID: StartedEventID, Type: EventExecutionStarted},
-			{ID: ScheduledEventID, Type: EventWorkflowTaskScheduled},
+			{
+				ID:   StartedEventID,
+				Type: EventExecutionStarted,
+			},
+			{
+				ID:   ScheduledEventID,
+				Type: EventWorkflowTaskScheduled,
+			},
 		},
 	}
 	mutableJSON, err := seedMutable.Encode()

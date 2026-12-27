@@ -204,7 +204,11 @@ func (l *Limits) CheckHistorySize(size int64) Verdict {
 // Appendix A cap (activities/children/signals/cancels).
 func (l *Limits) CheckPending(count, limit int64, cause string) Verdict {
 	if count > limit {
-		return Verdict{Level: LevelError, Warn: true, Cause: cause}
+		return Verdict{
+			Level: LevelError,
+			Warn:  true,
+			Cause: cause,
+		}
 	}
 	return Verdict{Level: LevelOK}
 }

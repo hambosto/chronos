@@ -119,7 +119,10 @@ func (h NamespaceHandler) ListNamespaces(ctx context.Context, req *chronos.ListN
 	for idx := range rows {
 		out = append(out, h.Info(&rows[idx]))
 	}
-	return &chronos.ListNamespacesResponse{Namespaces: out, NextPageToken: nextToken}, nil
+	return &chronos.ListNamespacesResponse{
+		Namespaces:    out,
+		NextPageToken: nextToken,
+	}, nil
 }
 
 // UpdateNamespace updates a namespace description.

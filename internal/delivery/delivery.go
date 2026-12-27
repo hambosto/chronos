@@ -52,5 +52,8 @@ type Service struct {
 // New constructs the delivery service over its transaction
 // and apply ports.
 func New(persist Persistence, applier Applier) *Service {
-	return &Service{persistence: persist, applier: applier}
+	return &Service{
+		persistence: persist,
+		applier:     applier,
+	}
 }

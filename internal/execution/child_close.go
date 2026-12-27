@@ -60,7 +60,11 @@ func (s *Service) TerminateChild(ctx context.Context, txn *Transaction, parent *
 	if err != nil {
 		return fmt.Errorf("execution: parse child run id: %w", err)
 	}
-	key := Key{NamespaceID: parent.NamespaceID, WorkflowID: child.WorkflowID, RunID: childRunID}
+	key := Key{
+		NamespaceID: parent.NamespaceID,
+		WorkflowID:  child.WorkflowID,
+		RunID:       childRunID,
+	}
 	row, err := txn.Rows.LockExecution(ctx, key)
 	if err != nil {
 		return fmt.Errorf("execution: lock child: %w", err)

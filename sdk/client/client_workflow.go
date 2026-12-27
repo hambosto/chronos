@@ -176,17 +176,19 @@ func (c *Client) PollUpdate(ctx context.Context, workflowID, updateID string) (U
 // RunID empty targets the current run; a first-run ID targets
 // the chain's current run (section 7.8 first-run targeting).
 type CancelOptions struct {
-	RunID  string
-	Reason string
+	RunID               string
+	FirstExecutionRunID string
+	Reason              string
 }
 
 // TerminateOptions carries one client terminate (section 7.8):
 // Reason is REQUIRED (empty fails client-side); Details
 // optional.
 type TerminateOptions struct {
-	RunID   string
-	Reason  string
-	Details string
+	RunID               string
+	FirstExecutionRunID string
+	Reason              string
+	Details             string
 }
 
 // CancelWorkflow requests cooperative cancellation of one
@@ -202,10 +204,11 @@ func (c *Client) CancelWorkflow(ctx context.Context, workflowID string, opts Can
 		return fmt.Errorf("client: workflow id is required: %w", ErrServer)
 	}
 	return c.TranslateError(c.wire.CancelWorkflow(callCtx, &wire.CancelWorkflowRequest{
-		Namespace:  c.opts.Namespace,
-		WorkflowID: workflowID,
-		RunID:      opts.RunID,
-		Reason:     opts.Reason,
+		Namespace:           c.opts.Namespace,
+		WorkflowID:          workflowID,
+		RunID:               opts.RunID,
+		FirstExecutionRunID: opts.FirstExecutionRunID,
+		Reason:              opts.Reason,
 	}))
 }
 
@@ -224,11 +227,12 @@ func (c *Client) TerminateWorkflow(ctx context.Context, workflowID string, opts 
 		return fmt.Errorf("client: terminate reason is required: %w", ErrServer)
 	}
 	return c.TranslateError(c.wire.TerminateWorkflow(callCtx, &wire.TerminateWorkflowRequest{
-		Namespace:  c.opts.Namespace,
-		WorkflowID: workflowID,
-		RunID:      opts.RunID,
-		Reason:     opts.Reason,
-		Details:    opts.Details,
+		Namespace:           c.opts.Namespace,
+		WorkflowID:          workflowID,
+		RunID:               opts.RunID,
+		FirstExecutionRunID: opts.FirstExecutionRunID,
+		Reason:              opts.Reason,
+		Details:             opts.Details,
 	}))
 }
 

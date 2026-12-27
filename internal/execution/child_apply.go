@@ -191,7 +191,11 @@ func (s *Service) ApplyChildCancel(ctx context.Context, txn *Transaction, parent
 		child.Status = ChildStatusCancelRequested
 		return nil
 	}
-	key := Key{NamespaceID: parent.NamespaceID, WorkflowID: child.WorkflowID, RunID: childRunID}
+	key := Key{
+		NamespaceID: parent.NamespaceID,
+		WorkflowID:  child.WorkflowID,
+		RunID:       childRunID,
+	}
 	row, err := txn.Rows.LockExecution(ctx, key)
 	if err != nil {
 		return fmt.Errorf("execution: lock child: %w", err)

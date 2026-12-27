@@ -280,8 +280,10 @@ func (r *WorkflowReplayer) RecordedExternalsFromHistory(events []client.HistoryE
 				continue
 			}
 			out = append(out, workflow.RecordedExternal{
-				WorkflowID: attrs.WorkflowID, SignalName: attrs.SignalName,
-				InitiatedEventID: event.EventID, Signal: true,
+				WorkflowID:       attrs.WorkflowID,
+				SignalName:       attrs.SignalName,
+				InitiatedEventID: event.EventID,
+				Signal:           true,
 			})
 		case "ExternalCancelInitiated":
 			var attrs struct {
@@ -292,7 +294,8 @@ func (r *WorkflowReplayer) RecordedExternalsFromHistory(events []client.HistoryE
 			}
 			out = append(out, workflow.RecordedExternal{
 				WorkflowID:       attrs.WorkflowID,
-				InitiatedEventID: event.EventID, Signal: false,
+				InitiatedEventID: event.EventID,
+				Signal:           false,
 			})
 		}
 	}
@@ -313,7 +316,10 @@ func (r *WorkflowReplayer) RecordedAnnotationsFromHistory(events []client.Histor
 		if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
 			continue
 		}
-		out = append(out, workflow.RecordedAnnotation{EventID: event.EventID, Annotations: attrs.UpsertedAnnotations})
+		out = append(out, workflow.RecordedAnnotation{
+			EventID:     event.EventID,
+			Annotations: attrs.UpsertedAnnotations,
+		})
 	}
 	return out
 }
@@ -332,7 +338,10 @@ func (r *WorkflowReplayer) RecordedIndexedFromHistory(events []client.HistoryEve
 		if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
 			continue
 		}
-		out = append(out, workflow.RecordedIndexed{EventID: event.EventID, Attributes: attrs.IndexedAttributes})
+		out = append(out, workflow.RecordedIndexed{
+			EventID:    event.EventID,
+			Attributes: attrs.IndexedAttributes,
+		})
 	}
 	return out
 }

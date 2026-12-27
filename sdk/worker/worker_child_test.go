@@ -15,15 +15,27 @@ import (
 func TestRecordedChildrenFold(t *testing.T) {
 	t.Parallel()
 	events := []client.HistoryEvent{
-		{EventID: 5, Type: "ChildWorkflowStartInitiated", Data: converter.Payload{
-			Data: []byte(`{"workflow_id":"child-1","workflow_type":"Echo","task_queue":"q"}`),
-		}},
-		{EventID: 6, Type: "ChildWorkflowStarted", Data: converter.Payload{
-			Data: []byte(`{"initiated_event_id":5,"workflow_id":"child-1","run_id":"run-1","workflow_type":"Echo"}`),
-		}},
-		{EventID: 10, Type: "ChildWorkflowCompleted", Data: converter.Payload{
-			Data: []byte(`{"result":"echo-ok","initiated_event_id":5,"started_event_id":6,"workflow_id":"child-1","run_id":"run-1","workflow_type":"Echo"}`),
-		}},
+		{
+			EventID: 5,
+			Type:    "ChildWorkflowStartInitiated",
+			Data: converter.Payload{
+				Data: []byte(`{"workflow_id":"child-1","workflow_type":"Echo","task_queue":"q"}`),
+			},
+		},
+		{
+			EventID: 6,
+			Type:    "ChildWorkflowStarted",
+			Data: converter.Payload{
+				Data: []byte(`{"initiated_event_id":5,"workflow_id":"child-1","run_id":"run-1","workflow_type":"Echo"}`),
+			},
+		},
+		{
+			EventID: 10,
+			Type:    "ChildWorkflowCompleted",
+			Data: converter.Payload{
+				Data: []byte(`{"result":"echo-ok","initiated_event_id":5,"started_event_id":6,"workflow_id":"child-1","run_id":"run-1","workflow_type":"Echo"}`),
+			},
+		},
 	}
 	children := worker.NewWorkflowReplayer().RecordedChildrenFromHistory(events)
 	if len(children) != 1 {

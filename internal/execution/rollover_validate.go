@@ -37,7 +37,10 @@ func (s *Service) ValidateRollover(attrs *RolloverAttributes) error {
 		}
 	}
 	limits := settings.Defaults()
-	for _, id := range []string{attrs.WorkflowType, attrs.TaskQueue} {
+	for _, id := range []string{
+		attrs.WorkflowType,
+		attrs.TaskQueue,
+	} {
 		if verdict := limits.CheckIdentifier(len(id)); verdict.Level == settings.LevelError {
 			return fmt.Errorf("execution: %w: BadRolloverAttributes: %s", ErrInvalidCommand, verdict.Cause)
 		}

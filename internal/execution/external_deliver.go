@@ -162,7 +162,10 @@ func (s *Service) AppendCancelRequested(ctx context.Context, txn *Transaction, r
 	data, err := json.Marshal(struct {
 		Cause  string `json:"cause"`
 		Reason string `json:"reason"`
-	}{Cause: reason, Reason: reason}, json.Deterministic(true))
+	}{
+		Cause:  reason,
+		Reason: reason,
+	}, json.Deterministic(true))
 	if err != nil {
 		return fmt.Errorf("execution: cancel requested data: %w", err)
 	}
@@ -180,7 +183,10 @@ func (s *Service) AppendCancelRequested(ctx context.Context, txn *Transaction, r
 			return err
 		}
 		row.MutableState = encoded
-		if err := txn.Rows.UpdateExecution(ctx, &Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
+		if err := txn.Rows.UpdateExecution(ctx, &Write{
+			Row:               row,
+			ExpectedDBVersion: previousVersion,
+		}); err != nil {
 			return fmt.Errorf("append cancel requested: %w", err)
 		}
 		return nil
@@ -249,7 +255,10 @@ func (s *Service) AppendCancelRequested(ctx context.Context, txn *Transaction, r
 		return err
 	}
 	row.MutableState = encoded
-	if err := txn.Rows.UpdateExecution(ctx, &Write{Row: row, ExpectedDBVersion: previousVersion}); err != nil {
+	if err := txn.Rows.UpdateExecution(ctx, &Write{
+		Row:               row,
+		ExpectedDBVersion: previousVersion,
+	}); err != nil {
 		return fmt.Errorf("append cancel requested: %w", err)
 	}
 	if err := s.SyncCatalog(ctx, txn.Catalog, CatalogKey{
@@ -297,7 +306,10 @@ func (s *Service) FoldExternalOutcome(ctx context.Context, txn *Transaction, sen
 	data, err := json.Marshal(struct {
 		Cause            string `json:"cause"`
 		InitiatedEventID int64  `json:"initiated_event_id"`
-	}{Cause: cause, InitiatedEventID: initiatedID}, json.Deterministic(true))
+	}{
+		Cause:            cause,
+		InitiatedEventID: initiatedID,
+	}, json.Deterministic(true))
 	if err != nil {
 		return fmt.Errorf("execution: external outcome data: %w", err)
 	}

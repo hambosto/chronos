@@ -85,8 +85,14 @@ func (s *Service) InsertChildExecution(ctx context.Context, txn *Transaction, pa
 		Headers:     payload.Headers,
 		Annotations: payload.Annotations,
 		Events: []MutableEventRef{
-			{ID: StartedEventID, Type: EventExecutionStarted},
-			{ID: ScheduledEventID, Type: EventWorkflowTaskScheduled},
+			{
+				ID:   StartedEventID,
+				Type: EventExecutionStarted,
+			},
+			{
+				ID:   ScheduledEventID,
+				Type: EventWorkflowTaskScheduled,
+			},
 		},
 	}
 	var cancelData []byte

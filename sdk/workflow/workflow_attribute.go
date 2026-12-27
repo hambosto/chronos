@@ -49,7 +49,10 @@ func (s *Scheduler) EmitAttributeCommand(kind string, attrs map[string]any) erro
 	if err != nil {
 		return err
 	}
-	s.commands = append(s.commands, Command{Kind: kind, Attrs: encoded})
+	s.commands = append(s.commands, Command{
+		Kind:  kind,
+		Attrs: encoded,
+	})
 	return nil
 }
 

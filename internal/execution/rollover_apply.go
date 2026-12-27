@@ -53,12 +53,16 @@ func (s *Service) ApplyRollover(ctx context.Context, txn *Transaction, row *Exec
 		historyLen++
 		historyBytes += int64(len(data))
 		if err := txn.ActivityTasks.DeleteActivityQueueTaskByScheduled(ctx, Key{
-			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+			NamespaceID: row.NamespaceID,
+			WorkflowID:  row.WorkflowID,
+			RunID:       row.RunID,
 		}, act.ScheduledEventID); err != nil {
 			return nil, 0, 0, 0, fmt.Errorf("apply rollover: %w", err)
 		}
 		if err := txn.Timers.DeleteActivityTimers(ctx, Key{
-			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+			NamespaceID: row.NamespaceID,
+			WorkflowID:  row.WorkflowID,
+			RunID:       row.RunID,
 		}, act.ScheduledEventID); err != nil {
 			return nil, 0, 0, 0, fmt.Errorf("apply rollover: %w", err)
 		}
@@ -88,7 +92,9 @@ func (s *Service) ApplyRollover(ctx context.Context, txn *Transaction, row *Exec
 		historyLen++
 		historyBytes += int64(len(data))
 		if err := txn.Timers.DeleteTimerByScheduledKind(ctx, Key{
-			NamespaceID: row.NamespaceID, WorkflowID: row.WorkflowID, RunID: row.RunID,
+			NamespaceID: row.NamespaceID,
+			WorkflowID:  row.WorkflowID,
+			RunID:       row.RunID,
 		}, timer.ScheduledEventID, TimerUser); err != nil {
 			return nil, 0, 0, 0, fmt.Errorf("apply rollover: %w", err)
 		}
@@ -246,8 +252,14 @@ func (s *Service) InsertRolloverSuccessor(ctx context.Context, txn *Transaction,
 		Headers:     attrs.Headers,
 		Annotations: maps.Clone(annotations),
 		Events: []MutableEventRef{
-			{ID: StartedEventID, Type: EventExecutionStarted},
-			{ID: ScheduledEventID, Type: EventWorkflowTaskScheduled},
+			{
+				ID:   StartedEventID,
+				Type: EventExecutionStarted,
+			},
+			{
+				ID:   ScheduledEventID,
+				Type: EventWorkflowTaskScheduled,
+			},
 		},
 	}
 	mutableJSON, err := seedMutable.Encode()

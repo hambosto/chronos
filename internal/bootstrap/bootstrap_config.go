@@ -87,9 +87,18 @@ func NewServer(ctx context.Context, cfg *configuration.Config) (srv *Server, err
 		name string
 		set  bool
 	}{
-		{"tls", cfg.TLS.Gateway.CertFile != "" || cfg.TLS.Internode.CertFile != ""},
-		{"archival", cfg.Archival.Provider != "" || cfg.Archival.URI != ""},
-		{"cluster", len(cfg.Cluster.Endpoints) > 0},
+		{
+			"tls",
+			cfg.TLS.Gateway.CertFile != "" || cfg.TLS.Internode.CertFile != "",
+		},
+		{
+			"archival",
+			cfg.Archival.Provider != "" || cfg.Archival.URI != "",
+		},
+		{
+			"cluster",
+			len(cfg.Cluster.Endpoints) > 0,
+		},
 	} {
 		if section.set {
 			logger.Warn("bootstrap: config section validated but not yet consumed (lands with its milestone)", zap.String("section", section.name))

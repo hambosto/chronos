@@ -209,7 +209,10 @@ func (s *Service) DeliverParentEvent(ctx context.Context, txn *Transaction, pare
 			return err
 		}
 		parentRow.MutableState = encoded
-		if err := txn.Rows.UpdateExecution(ctx, &Write{Row: parentRow, ExpectedDBVersion: previousVersion}); err != nil {
+		if err := txn.Rows.UpdateExecution(ctx, &Write{
+			Row:               parentRow,
+			ExpectedDBVersion: previousVersion,
+		}); err != nil {
 			return fmt.Errorf("deliver parent event: %w", err)
 		}
 		return nil
@@ -276,7 +279,10 @@ func (s *Service) DeliverParentEvent(ctx context.Context, txn *Transaction, pare
 		return err
 	}
 	parentRow.MutableState = encoded
-	if err := txn.Rows.UpdateExecution(ctx, &Write{Row: parentRow, ExpectedDBVersion: previousVersion}); err != nil {
+	if err := txn.Rows.UpdateExecution(ctx, &Write{
+		Row:               parentRow,
+		ExpectedDBVersion: previousVersion,
+	}); err != nil {
 		return fmt.Errorf("deliver parent event: %w", err)
 	}
 	if err := s.SyncCatalog(ctx, txn.Catalog, CatalogKey{

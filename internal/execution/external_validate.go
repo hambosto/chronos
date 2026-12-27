@@ -37,8 +37,13 @@ func (s *Service) ValidateSignalExternal(attrs *ExternalSignalAttributes, mutabl
 		return fmt.Errorf("execution: %w: BadSignalExternalAttributes: workflow_id and signal_name are required", ErrInvalidCommand)
 	}
 	limits := settings.Defaults()
-	for _, id := range []string{attrs.WorkflowID, attrs.SignalName, attrs.Namespace, attrs.RunID} {
-		if verdict := limits.CheckIdentifier(len(id)); verdict.Level == settings.LevelError {
+	for _, identifier := range []string{
+		attrs.WorkflowID,
+		attrs.SignalName,
+		attrs.Namespace,
+		attrs.RunID,
+	} {
+		if verdict := limits.CheckIdentifier(len(identifier)); verdict.Level == settings.LevelError {
 			return fmt.Errorf("execution: %w: BadSignalExternalAttributes: %s", ErrInvalidCommand, verdict.Cause)
 		}
 	}
@@ -61,7 +66,11 @@ func (s *Service) ValidateCancelExternal(attrs *ExternalCancelAttributes, mutabl
 		return fmt.Errorf("execution: %w: BadRequestCancelExternalAttributes: workflow_id is required", ErrInvalidCommand)
 	}
 	limits := settings.Defaults()
-	for _, id := range []string{attrs.WorkflowID, attrs.Namespace, attrs.RunID} {
+	for _, id := range []string{
+		attrs.WorkflowID,
+		attrs.Namespace,
+		attrs.RunID,
+	} {
 		if verdict := limits.CheckIdentifier(len(id)); verdict.Level == settings.LevelError {
 			return fmt.Errorf("execution: %w: BadRequestCancelExternalAttributes: %s", ErrInvalidCommand, verdict.Cause)
 		}

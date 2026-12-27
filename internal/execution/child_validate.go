@@ -56,8 +56,13 @@ func (s *Service) ValidateStartChild(attrs *ChildAttributes, mutable *MutableSta
 		}
 	}
 	limits := settings.Defaults()
-	for _, id := range []string{attrs.WorkflowID, attrs.WorkflowType, attrs.TaskQueue, attrs.Namespace} {
-		if verdict := limits.CheckIdentifier(len(id)); verdict.Level == settings.LevelError {
+	for _, identifier := range []string{
+		attrs.WorkflowID,
+		attrs.WorkflowType,
+		attrs.TaskQueue,
+		attrs.Namespace,
+	} {
+		if verdict := limits.CheckIdentifier(len(identifier)); verdict.Level == settings.LevelError {
 			return fmt.Errorf("execution: %w: BadStartChildAttributes: %s", ErrInvalidCommand, verdict.Cause)
 		}
 	}

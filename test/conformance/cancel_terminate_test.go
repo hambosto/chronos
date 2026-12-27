@@ -156,6 +156,42 @@ func TestConformance_W10_cancel_terminate(t *testing.T) {
 		}
 	})
 
+	// First-run targeting (§7.8): cancelling by the chain's
+	// first run ID resolves the current run; a foreign chain
+	// ID fails ErrNotInChain at the wire.
+	t.Run("first run targeting", func(t *testing.T) {
+		handle := h.StartCancelClient(cl, ctx, "chain-workflow", "Parking")
+		h.WaitHistoryType(engine, ctx, "chain-workflow", execution.EventTimerStarted)
+		desc, err := cl.DescribeWorkflow(ctx, "chain-workflow")
+		if err != nil {
+			t.Fatalf("describe chain: %v", err)
+		}
+		if desc.FirstExecutionRunID == "" {
+			t.Fatal("describe missing first_execution_run_id")
+		}
+		if err := cl.CancelWorkflow(ctx, "chain-workflow", sdkclient.CancelOptions{
+			FirstExecutionRunID: desc.FirstExecutionRunID,
+			Reason:              "chain cancel",
+		}); err != nil {
+			t.Fatalf("cancel by first run: %v", err)
+		}
+		cancels := h.WaitHistoryType(engine, ctx, "chain-workflow", execution.EventExecutionCancelRequested)
+		if len(cancels) != 1 {
+			t.Fatalf("cancel-requested events = %d, want 1", len(cancels))
+		}
+		if err := cl.CancelWorkflow(ctx, "chain-workflow", sdkclient.CancelOptions{
+			FirstExecutionRunID: "01900000-0000-7000-8000-000000000099",
+			Reason:              "foreign chain",
+		}); err == nil {
+			t.Fatal("cancel by foreign first-run succeeded, want ErrNotInChain")
+		}
+		if err := cl.TerminateWorkflow(ctx, "chain-workflow", sdkclient.TerminateOptions{Reason: "cleanup"}); err != nil {
+			t.Fatalf("terminate cleanup: %v", err)
+		}
+		var out any
+		_ = handle.Get(ctx, &out)
+	})
+
 	// Run targeting: cancelling a closed run fails; a
 	// foreign run ID fails chain resolution.
 	t.Run("run targeting errors", func(t *testing.T) {

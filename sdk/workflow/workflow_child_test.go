@@ -20,9 +20,15 @@ func TestChildFutureResolvesFromRecorded(t *testing.T) {
 		TaskQueue:    "q",
 	}, time.Unix(0, 0).UTC())
 	sched.SetRecordedChildren([]workflow.RecordedChild{{
-		WorkflowID: "child-1", WorkflowType: "Echo", RunID: "run-1",
-		InitiatedEventID: 5, StartedEventID: 6, Started: true,
-		Completed: true, HasResult: true, Result: []byte(`"echo-ok"`),
+		WorkflowID:       "child-1",
+		WorkflowType:     "Echo",
+		RunID:            "run-1",
+		InitiatedEventID: 5,
+		StartedEventID:   6,
+		Started:          true,
+		Completed:        true,
+		HasResult:        true,
+		Result:           []byte(`"echo-ok"`),
 	}})
 	var got any
 	var gotErr error

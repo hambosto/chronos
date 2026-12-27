@@ -237,7 +237,10 @@ func (c JSONConverter) FromFailure(p Payload) (any, error) {
 	if !hasMessage {
 		return attrs, nil
 	}
-	out := &FailureError{Message: message, Attributes: attrs}
+	out := &FailureError{
+		Message:    message,
+		Attributes: attrs,
+	}
 	if v, ok := attrs["type"].(string); ok {
 		out.Type = v
 	}

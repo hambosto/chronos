@@ -25,7 +25,12 @@ func TestFileSizeAndSentinelGates(t *testing.T) {
 	}
 	root := filepath.Dir(filepath.Dir(filepath.Dir(file)))
 	const maxLines = 500
-	for _, tree := range []string{CmdTree, InternalTree, SDKTree, TestTree} {
+	for _, tree := range []string{
+		CmdTree,
+		InternalTree,
+		SDKTree,
+		TestTree,
+	} {
 		err := filepath.WalkDir(filepath.Join(root, tree), func(path string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return err

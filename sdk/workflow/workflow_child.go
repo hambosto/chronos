@@ -262,7 +262,10 @@ func ExecuteChildWorkflowAs[T any](ctx Context, workflow any, args ...any) *Chil
 	typeName = cmp.Or(opts.WorkflowType, typeName)
 	if typeName == "" {
 		settable.ResolveFirst(nil, ErrChildWorkflowTypeRequired)
-		return &ChildWorkflowFuture{future: future, sched: sched}
+		return &ChildWorkflowFuture{
+			future: future,
+			sched:  sched,
+		}
 	}
 	childID := opts.WorkflowID
 	sched.childSeq++
@@ -274,19 +277,34 @@ func ExecuteChildWorkflowAs[T any](ctx Context, workflow any, args ...any) *Chil
 	if childID == "" {
 		settable.ResolveFirst(nil, ErrChildWorkflowIDRequired)
 		typedSettable.ResolveFirst(nil, ErrChildWorkflowIDRequired)
-		return &ChildWorkflowFuture{future: future, sched: sched}
+		return &ChildWorkflowFuture{
+			future: future,
+			sched:  sched,
+		}
 	}
 	switch opts.ParentClosePolicy {
 	case "", ParentCloseTerminate, ParentCloseRequestCancel, ParentCloseAbandon:
 	default:
 		settable.ResolveFirst(nil, fmt.Errorf("workflow: unknown parent close policy %q: %w", opts.ParentClosePolicy, ErrChildWorkflowTypeRequired))
-		return &ChildWorkflowFuture{future: future, sched: sched, id: childID}
+		return &ChildWorkflowFuture{
+			future: future,
+			sched:  sched,
+			id:     childID,
+		}
 	}
 	if opts.Priority < 0 || opts.Priority > 5 {
 		settable.ResolveFirst(nil, fmt.Errorf("workflow: child priority out of range: %w", ErrChildWorkflowTypeRequired))
-		return &ChildWorkflowFuture{future: future, sched: sched, id: childID}
+		return &ChildWorkflowFuture{
+			future: future,
+			sched:  sched,
+			id:     childID,
+		}
 	}
-	handle := &ChildWorkflowFuture{future: future, sched: sched, id: childID}
+	handle := &ChildWorkflowFuture{
+		future: future,
+		sched:  sched,
+		id:     childID,
+	}
 	// Recorded-outcome feeding: consume the next recorded
 	// initiation positionally (section 7.3).
 	if sched.childIndex < len(sched.recordedChildren) {
@@ -301,9 +319,12 @@ func ExecuteChildWorkflowAs[T any](ctx Context, workflow any, args ...any) *Chil
 		switch {
 		case rec.StartFailed:
 			childErr := &ChildWorkflowError{
-				WorkflowID: rec.WorkflowID, WorkflowType: rec.WorkflowType, RunID: rec.RunID,
-				StartedEventID: rec.StartedEventID, InitiatedEventID: rec.InitiatedEventID,
-				cause: ErrChildWorkflowTypeRequired,
+				WorkflowID:       rec.WorkflowID,
+				WorkflowType:     rec.WorkflowType,
+				RunID:            rec.RunID,
+				StartedEventID:   rec.StartedEventID,
+				InitiatedEventID: rec.InitiatedEventID,
+				cause:            ErrChildWorkflowTypeRequired,
 			}
 			settable.ResolveFirst(nil, childErr)
 			typedSettable.ResolveFirst(nil, childErr)
@@ -327,9 +348,12 @@ func ExecuteChildWorkflowAs[T any](ctx Context, workflow any, args ...any) *Chil
 				failureAttrs.Message = ChildWorkflowFailedSummary
 			}
 			terminalErr := &ChildWorkflowError{
-				WorkflowID: rec.WorkflowID, WorkflowType: rec.WorkflowType, RunID: rec.RunID,
-				StartedEventID: rec.StartedEventID, InitiatedEventID: rec.InitiatedEventID,
-				cause: NewApplicationError(failureAttrs.Message, cmp.Or(failureAttrs.Type, "ChildWorkflowError"), false),
+				WorkflowID:       rec.WorkflowID,
+				WorkflowType:     rec.WorkflowType,
+				RunID:            rec.RunID,
+				StartedEventID:   rec.StartedEventID,
+				InitiatedEventID: rec.InitiatedEventID,
+				cause:            NewApplicationError(failureAttrs.Message, cmp.Or(failureAttrs.Type, "ChildWorkflowError"), false),
 			}
 			settable.ResolveFirst(nil, terminalErr)
 			typedSettable.ResolveFirst(nil, terminalErr)

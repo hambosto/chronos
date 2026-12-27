@@ -212,7 +212,10 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req persistence.ClaimRe
 					return merr
 				}
 				row.MutableState = encoded
-				if err := txn.Rows.UpdateExecution(ctx, &Write{Row: &row, ExpectedDBVersion: row.DBVersion - 1}); err != nil {
+				if err := txn.Rows.UpdateExecution(ctx, &Write{
+					Row:               &row,
+					ExpectedDBVersion: row.DBVersion - 1,
+				}); err != nil {
 					return fmt.Errorf("claim workflow task: %w", err)
 				}
 				if err := txn.WorkflowTasks.DeleteQueueTask(ctx, claimed.ID); err != nil {
