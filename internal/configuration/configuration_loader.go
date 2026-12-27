@@ -34,9 +34,12 @@ const (
 	DefaultPingTimeout          = 5 * time.Second
 	DefaultHistoryMaxPageSize   = 1000
 	DefaultStatsdPort           = 8125
-	DefaultStatsdFlushInterval  = 300 * time.Millisecond
-	DefaultStatsdFlushBytes     = 1432
-	DefaultPollInterval         = 10 * time.Second
+	// DefaultStatsdFlushInterval mirrors the upstream default
+	// (common/metrics/config.go:82-84: unspecified defaults to
+	// 1 second).
+	DefaultStatsdFlushInterval = 1 * time.Second
+	DefaultStatsdFlushBytes    = 1432
+	DefaultPollInterval        = 10 * time.Second
 )
 
 // Load builds the configuration with a per-instance Viper (never the

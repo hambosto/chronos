@@ -30,7 +30,7 @@ const (
 var ErrNamespaceExists = errors.New("administration: namespace already exists")
 
 // ErrInvalidRetention reports a retention outside the allowed range.
-var ErrInvalidRetention = errors.New("administration: retention must be at least 1h (local) or 24h (global), and non-zero")
+var ErrInvalidRetention = errors.New("administration: retention must be at least 1h (local) or 24h (global); 0 selects the 72h default")
 
 // ErrDeleteNotConfirmed reports a namespace delete without confirm=true.
 var ErrDeleteNotConfirmed = errors.New("administration: namespace delete requires confirm=true")
