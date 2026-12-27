@@ -105,9 +105,22 @@ func (s *Service) MaybeRetrySuccessor(ctx context.Context, txn *Transaction, row
 		return uuid.UUID{}, decision, nil
 	}
 	// Next-retry-delay override (Appendix B): an application
-	// error's override replaces the computed interval.
+	// error's override replaces the computed interval, then the
+	// maximum-interval cap applies (upstream nextBackoffInterval,
+	// workflow/retry.go:99-106).
 	if overrideNs > 0 {
-		decision.Delay = time.Duration(overrideNs)
+		decision.Delay = min(time.Duration(overrideNs), time.Duration(policy.MaximumIntervalNs))
+	}
+	// Chain expiration guard (upstream nextBackoffInterval
+	// expiration check, workflow/retry.go:108-110, ordered AFTER
+	// the attempts check inside EvaluateWorkflowRetry): a
+	// successor whose first task would land past the chain's
+	// absolute execution expiration never starts; the run closes
+	// with retry_state=timeout. The expiration is the inherited
+	// absolute WorkflowExecutionExpirationTime
+	// (mutable_state_impl.go:2962-2965).
+	if row.ExecutionExpiration != nil && now.Add(decision.Delay).After(*row.ExecutionExpiration) {
+		return uuid.UUID{}, RetryDecision{RetryState: RetryStateTimeout}, nil
 	}
 	newRunID := uuid.NewV7()
 	if err := s.InsertRetrySuccessor(ctx, txn, row, mutable, policy, newRunID, decision.Delay, now); err != nil {
@@ -130,6 +143,9 @@ func (s *Service) InsertRetrySuccessor(ctx context.Context, txn *Transaction, ol
 		runTimeoutPtr = old.RunTimeoutS
 	}
 	taskTimeout := old.TaskTimeoutS
+	// Chain expiration inherits verbatim (upstream
+	// WorkflowExecutionExpirationTime, retry.go:306-309).
+	expiration := old.ExecutionExpiration
 	retryPolicyJSON := old.RetryPolicy
 	annotationsJSON := old.Annotations
 	indexedJSON := old.IndexedAttributes
@@ -201,9 +217,10 @@ func (s *Service) InsertRetrySuccessor(ctx context.Context, txn *Transaction, ol
 		IndexedAttributes: indexedJSON,
 		PriorityKey:       old.PriorityKey,
 		MutableState:      mutableJSON,
-		HistoryLength:     ScheduledHistoryLength,
-		HistoryBytes:      historyBytes,
-		StartTime:         now,
+		HistoryLength:       ScheduledHistoryLength,
+		HistoryBytes:        historyBytes,
+		StartTime:           now,
+		ExecutionExpiration: expiration,
 	}); err != nil {
 		return fmt.Errorf("retry successor insert: %w", err)
 	}
@@ -263,12 +280,16 @@ func (s *Service) InsertRetrySuccessor(ctx context.Context, txn *Transaction, ol
 		return fmt.Errorf("retry successor observer: %w", err)
 	}
 	if execTimeoutPtr != nil {
+		fireAt := now.Add(time.Duration(*execTimeoutPtr) * time.Second)
+		if expiration != nil {
+			fireAt = *expiration
+		}
 		if err := txn.Timers.InsertTimer(ctx, &Timer{
 			NamespaceID: old.NamespaceID,
 			WorkflowID:  old.WorkflowID,
 			RunID:       newRunID,
 			Kind:        TimerExecutionTimeout,
-			FireAt:      now.Add(time.Duration(*execTimeoutPtr) * time.Second),
+			FireAt:      fireAt,
 		}); err != nil {
 			return fmt.Errorf("retry successor timer: %w", err)
 		}

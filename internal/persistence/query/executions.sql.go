@@ -62,7 +62,7 @@ func (q *Queries) GetCurrentExecution(ctx context.Context, arg GetCurrentExecuti
 }
 
 const getExecution = `-- name: GetExecution :one
-SELECT namespace_id, workflow_id, run_id, kind, workflow_type, task_queue, state, status, paused, pause_info, started_by_principal, last_worker_principal, closed_by_principal, next_event_id, db_version, execution_timeout_s, run_timeout_s, task_timeout_s, start_delay_s, retry_policy, attempt, parent, first_run_id, rolled_from_run_id, reset_from_run_id, annotations, indexed_attributes, user_metadata, release_name, behavior, pinned_build, build_override, activity_id, activity_type, affinity_queue, affinity_worker, session_binding, speculative_workflow_task, priority_key, virtual_time, mutable_state, history_length, history_bytes, version, start_time, close_time FROM executions
+SELECT namespace_id, workflow_id, run_id, kind, workflow_type, task_queue, state, status, paused, pause_info, started_by_principal, last_worker_principal, closed_by_principal, next_event_id, db_version, execution_timeout_s, run_timeout_s, task_timeout_s, start_delay_s, retry_policy, attempt, parent, first_run_id, rolled_from_run_id, reset_from_run_id, annotations, indexed_attributes, user_metadata, release_name, behavior, pinned_build, build_override, activity_id, activity_type, affinity_queue, affinity_worker, session_binding, speculative_workflow_task, priority_key, virtual_time, mutable_state, history_length, history_bytes, version, start_time, close_time, execution_expiration FROM executions
 WHERE namespace_id = $1
   AND workflow_id = $2
   AND run_id = $3
@@ -124,12 +124,13 @@ func (q *Queries) GetExecution(ctx context.Context, arg GetExecutionParams) (Exe
 		&i.Version,
 		&i.StartTime,
 		&i.CloseTime,
+		&i.ExecutionExpiration,
 	)
 	return i, err
 }
 
 const getExecutionByRequestID = `-- name: GetExecutionByRequestID :one
-SELECT namespace_id, workflow_id, run_id, kind, workflow_type, task_queue, state, status, paused, pause_info, started_by_principal, last_worker_principal, closed_by_principal, next_event_id, db_version, execution_timeout_s, run_timeout_s, task_timeout_s, start_delay_s, retry_policy, attempt, parent, first_run_id, rolled_from_run_id, reset_from_run_id, annotations, indexed_attributes, user_metadata, release_name, behavior, pinned_build, build_override, activity_id, activity_type, affinity_queue, affinity_worker, session_binding, speculative_workflow_task, priority_key, virtual_time, mutable_state, history_length, history_bytes, version, start_time, close_time FROM executions
+SELECT namespace_id, workflow_id, run_id, kind, workflow_type, task_queue, state, status, paused, pause_info, started_by_principal, last_worker_principal, closed_by_principal, next_event_id, db_version, execution_timeout_s, run_timeout_s, task_timeout_s, start_delay_s, retry_policy, attempt, parent, first_run_id, rolled_from_run_id, reset_from_run_id, annotations, indexed_attributes, user_metadata, release_name, behavior, pinned_build, build_override, activity_id, activity_type, affinity_queue, affinity_worker, session_binding, speculative_workflow_task, priority_key, virtual_time, mutable_state, history_length, history_bytes, version, start_time, close_time, execution_expiration FROM executions
 WHERE namespace_id = $1
   AND workflow_id = $2
   AND mutable_state ->> 'request_id' = $3
@@ -193,6 +194,7 @@ func (q *Queries) GetExecutionByRequestID(ctx context.Context, arg GetExecutionB
 		&i.Version,
 		&i.StartTime,
 		&i.CloseTime,
+		&i.ExecutionExpiration,
 	)
 	return i, err
 }
@@ -233,7 +235,8 @@ INSERT INTO executions (
   release_name, behavior, pinned_build, build_override,
   activity_id, activity_type, affinity_queue, affinity_worker,
   session_binding, speculative_workflow_task, priority_key, virtual_time,
-  mutable_state, history_length, history_bytes, version, start_time, close_time
+  mutable_state, history_length, history_bytes, version, start_time, close_time,
+  execution_expiration
 ) VALUES (
   $1, $2, $3, $4,
   $5, $6, $7, $8,
@@ -246,7 +249,8 @@ INSERT INTO executions (
   $30, $31, $32, $33,
   $34, $35, $36,
   $37, $38, $39,
-  $40, $41, $42, $43
+  $40, $41, $42, $43,
+  $44
 )
 `
 
@@ -294,6 +298,7 @@ type InsertExecutionParams struct {
 	Version                 int64
 	StartTime               time.Time
 	CloseTime               *time.Time
+	ExecutionExpiration     *time.Time
 }
 
 func (q *Queries) InsertExecution(ctx context.Context, arg InsertExecutionParams) error {
@@ -341,12 +346,13 @@ func (q *Queries) InsertExecution(ctx context.Context, arg InsertExecutionParams
 		arg.Version,
 		arg.StartTime,
 		arg.CloseTime,
+		arg.ExecutionExpiration,
 	)
 	return err
 }
 
 const lockClosedExecutions = `-- name: LockClosedExecutions :many
-SELECT namespace_id, workflow_id, run_id, kind, workflow_type, task_queue, state, status, paused, pause_info, started_by_principal, last_worker_principal, closed_by_principal, next_event_id, db_version, execution_timeout_s, run_timeout_s, task_timeout_s, start_delay_s, retry_policy, attempt, parent, first_run_id, rolled_from_run_id, reset_from_run_id, annotations, indexed_attributes, user_metadata, release_name, behavior, pinned_build, build_override, activity_id, activity_type, affinity_queue, affinity_worker, session_binding, speculative_workflow_task, priority_key, virtual_time, mutable_state, history_length, history_bytes, version, start_time, close_time FROM executions
+SELECT namespace_id, workflow_id, run_id, kind, workflow_type, task_queue, state, status, paused, pause_info, started_by_principal, last_worker_principal, closed_by_principal, next_event_id, db_version, execution_timeout_s, run_timeout_s, task_timeout_s, start_delay_s, retry_policy, attempt, parent, first_run_id, rolled_from_run_id, reset_from_run_id, annotations, indexed_attributes, user_metadata, release_name, behavior, pinned_build, build_override, activity_id, activity_type, affinity_queue, affinity_worker, session_binding, speculative_workflow_task, priority_key, virtual_time, mutable_state, history_length, history_bytes, version, start_time, close_time, execution_expiration FROM executions
 WHERE namespace_id = $1
   AND workflow_id = $2
   AND state = 'closed'
@@ -415,6 +421,7 @@ func (q *Queries) LockClosedExecutions(ctx context.Context, arg LockClosedExecut
 			&i.Version,
 			&i.StartTime,
 			&i.CloseTime,
+			&i.ExecutionExpiration,
 		); err != nil {
 			return nil, err
 		}
@@ -452,7 +459,7 @@ func (q *Queries) LockCurrentExecution(ctx context.Context, arg LockCurrentExecu
 }
 
 const lockExecution = `-- name: LockExecution :one
-SELECT namespace_id, workflow_id, run_id, kind, workflow_type, task_queue, state, status, paused, pause_info, started_by_principal, last_worker_principal, closed_by_principal, next_event_id, db_version, execution_timeout_s, run_timeout_s, task_timeout_s, start_delay_s, retry_policy, attempt, parent, first_run_id, rolled_from_run_id, reset_from_run_id, annotations, indexed_attributes, user_metadata, release_name, behavior, pinned_build, build_override, activity_id, activity_type, affinity_queue, affinity_worker, session_binding, speculative_workflow_task, priority_key, virtual_time, mutable_state, history_length, history_bytes, version, start_time, close_time FROM executions
+SELECT namespace_id, workflow_id, run_id, kind, workflow_type, task_queue, state, status, paused, pause_info, started_by_principal, last_worker_principal, closed_by_principal, next_event_id, db_version, execution_timeout_s, run_timeout_s, task_timeout_s, start_delay_s, retry_policy, attempt, parent, first_run_id, rolled_from_run_id, reset_from_run_id, annotations, indexed_attributes, user_metadata, release_name, behavior, pinned_build, build_override, activity_id, activity_type, affinity_queue, affinity_worker, session_binding, speculative_workflow_task, priority_key, virtual_time, mutable_state, history_length, history_bytes, version, start_time, close_time, execution_expiration FROM executions
 WHERE namespace_id = $1
   AND workflow_id = $2
   AND run_id = $3
@@ -515,6 +522,7 @@ func (q *Queries) LockExecution(ctx context.Context, arg LockExecutionParams) (E
 		&i.Version,
 		&i.StartTime,
 		&i.CloseTime,
+		&i.ExecutionExpiration,
 	)
 	return i, err
 }

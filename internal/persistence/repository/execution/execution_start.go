@@ -127,6 +127,7 @@ func (r Repository) InsertRow(ctx context.Context, row *execution.Execution) err
 		SpeculativeWorkflowTask: row.SpeculativeTask,
 		PriorityKey:             row.PriorityKey,
 		VirtualTime:             row.VirtualTime,
+		ExecutionExpiration:     row.ExecutionExpiration,
 		MutableState:            row.MutableState,
 		HistoryLength:           row.HistoryLength,
 		HistoryBytes:            row.HistoryBytes,

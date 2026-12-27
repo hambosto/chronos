@@ -35,15 +35,8 @@ func (s *Service) NormalizeStart(req *StartRequest) (StartRequest, error) {
 	// present policy takes documented defaults (1s initial,
 	// coeff 2.0, max 100x initial); absent stays absent
 	// (no retry unless set).
-	if req.RetryPolicy != nil {
-		policy := MaterializeRetryPolicy(req.RetryPolicy)
-		if policy.InitialIntervalNs < 0 || policy.BackoffCoefficient < 0 ||
-			policy.MaximumIntervalNs < 0 || policy.MaximumAttempts < 0 {
-			return StartRequest{}, ErrInvalidPolicy
-		}
-		if policy.MaximumIntervalNs < policy.InitialIntervalNs {
-			return StartRequest{}, ErrInvalidPolicy
-		}
+	if err := ValidateRetryPolicyState(MaterializeRetryPolicy(req.RetryPolicy)); err != nil {
+		return StartRequest{}, fmt.Errorf("execution: %w: %w", ErrInvalidPolicy, err)
 	}
 	switch req.ReusePolicy {
 	case ReuseAllowDuplicate, ReuseAllowDuplicateFailedOnly, ReuseRejectDuplicate, ReuseTerminateIfRunning:
@@ -317,6 +310,15 @@ func (s *Service) StartInTransaction(ctx context.Context, txn *Transaction, req 
 			runTimeoutPtr = &runTimeout
 		}
 		now := txn.Clock.Now()
+		// First-run chain expiration (upstream
+		// WorkflowExecutionExpirationTime, mutable_state_impl.go:
+		// 9457): absolute deadline; successors inherit it
+		// verbatim (mutable_state_impl.go:2962-2965).
+		var expiration *time.Time
+		if execTimeout > 0 {
+			deadline := now.Add(time.Duration(execTimeout) * time.Second)
+			expiration = &deadline
+		}
 		var retryPolicyJSON []byte
 		if req.RetryPolicy != nil {
 			retryPolicyJSON, err = json.Marshal(req.RetryPolicy, json.Deterministic(true))
@@ -348,8 +350,9 @@ func (s *Service) StartInTransaction(ctx context.Context, txn *Transaction, req 
 			MutableState:      mutableJSON,
 			HistoryLength:     ScheduledHistoryLength,
 			HistoryBytes:      historyBytes,
-			Version:           0,
-			StartTime:         now,
+			Version:             0,
+			StartTime:           now,
+			ExecutionExpiration: expiration,
 		}); err != nil {
 			return fmt.Errorf("start in tx: %w", err)
 		}
@@ -414,7 +417,7 @@ func (s *Service) StartInTransaction(ctx context.Context, txn *Transaction, req 
 				WorkflowID:  req.WorkflowID,
 				RunID:       req.RunID,
 				Kind:        TimerExecutionTimeout,
-				FireAt:      now.Add(time.Duration(execTimeout) * time.Second),
+				FireAt:      *expiration,
 				Version:     0,
 			}); err != nil {
 				return fmt.Errorf("start in tx: %w", err)

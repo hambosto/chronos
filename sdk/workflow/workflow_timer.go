@@ -69,6 +69,10 @@ type RecordedTimer struct {
 // NewTimer starts a durable timer firing after d and returns
 // its handle (section 7.5). Timer IDs are deterministic
 // sequence IDs ("1", "2", ...), unique among open timers.
+// Upstream parity (internal_event_handlers.go:926-934): a
+// negative duration resolves the future with an error and
+// consumes no sequence ID; zero resolves immediately with no
+// command and no sequence ID consumed.
 func NewTimer(ctx Context, duration time.Duration) *Timer {
 	future, settable := NewSettableFuture[any]()
 	scope, ok := ctx.(*SchedulerScope)
@@ -78,6 +82,14 @@ func NewTimer(ctx Context, duration time.Duration) *Timer {
 	}
 	sched := scope.sched
 	future.SetWake(sched.Wake)
+	if duration < 0 {
+		settable.ResolveFirst(nil, fmt.Errorf("workflow: negative duration provided %v", duration))
+		return &Timer{future: future, sched: sched}
+	}
+	if duration == 0 {
+		settable.ResolveFirst(nil, nil)
+		return &Timer{future: future, sched: sched}
+	}
 	seq := sched.timerSeq
 	sched.timerSeq++
 	timerID := strconv.Itoa(seq + 1)

@@ -74,7 +74,7 @@ func TestConformance_W16_external(t *testing.T) {
 			if text, ok := input.(string); ok && text != "" {
 				target = text
 			}
-			if err := workflow.SignalExternalWorkflow(wctx, target, "ping", "hello"); err != nil {
+			if _, err := workflow.SignalExternalWorkflow(wctx, target, "ping", "hello").Get(wctx); err != nil {
 				return nil, err
 			}
 			// Park on a signal so the outcome folds while the
@@ -88,19 +88,25 @@ func TestConformance_W16_external(t *testing.T) {
 			return err
 		}
 		if err := w.RegisterWorkflow("SignalMissing", func(wctx workflow.Context, _ any) (any, error) {
-			if err := workflow.SignalExternalWorkflow(wctx, "no-such-workflow", "ping", "hello"); err != nil {
-				return nil, err
-			}
+			// Branch on the outcome future: a missing target
+			// resolves ErrUnknownExternalWorkflow. Park on the
+			// release channel first so the test observes the
+			// folded failure event while the sender is alive,
+			// then return the outcome text.
+			_, sigErr := workflow.SignalExternalWorkflow(wctx, "no-such-workflow", "ping", "hello").Get(wctx)
 			var release string
 			if err := workflow.NewSignalChannel(wctx, "release").Decode(wctx, &release); err != nil {
 				return nil, err
+			}
+			if sigErr != nil {
+				return sigErr.Error(), nil
 			}
 			return release, nil
 		}); err != nil {
 			return err
 		}
 		if err := w.RegisterWorkflow("CancelSender", func(wctx workflow.Context, _ any) (any, error) {
-			if err := workflow.RequestCancelExternalWorkflow(wctx, "ext-target", &workflow.ExternalOptions{Reason: "stop please"}); err != nil {
+			if _, err := workflow.RequestCancelExternalWorkflow(wctx, "ext-target", &workflow.ExternalOptions{Reason: "stop please"}).Get(wctx); err != nil {
 				return nil, err
 			}
 			var release string
@@ -113,12 +119,13 @@ func TestConformance_W16_external(t *testing.T) {
 		}
 		if err := w.RegisterWorkflow("ChildOnlySender", func(wctx workflow.Context, _ any) (any, error) {
 			ctx := workflow.WithExternalSignalOptions(wctx, &workflow.ExternalOptions{ChildWorkflowOnly: true})
-			if err := workflow.SignalExternalWorkflow(ctx, "ext-target", "ping", "hello"); err != nil {
-				return nil, err
-			}
+			_, sigErr := workflow.SignalExternalWorkflow(ctx, "ext-target", "ping", "hello").Get(wctx)
 			var release string
 			if err := workflow.NewSignalChannel(wctx, "release").Decode(wctx, &release); err != nil {
 				return nil, err
+			}
+			if sigErr != nil {
+				return sigErr.Error(), nil
 			}
 			return release, nil
 		}); err != nil {
@@ -127,7 +134,7 @@ func TestConformance_W16_external(t *testing.T) {
 		if err := w.RegisterWorkflow("CrossNamespaceSender", func(wctx workflow.Context, input any) (any, error) {
 			otherNS, _ := input.(string)
 			ctx := workflow.WithExternalSignalOptions(wctx, &workflow.ExternalOptions{Namespace: otherNS})
-			if err := workflow.SignalExternalWorkflow(ctx, "ext-target", "ping", "hello"); err != nil {
+			if _, err := workflow.SignalExternalWorkflow(ctx, "ext-target", "ping", "hello").Get(wctx); err != nil {
 				return nil, err
 			}
 			return "sent", nil
@@ -183,6 +190,10 @@ func TestConformance_W16_external(t *testing.T) {
 		if err := sender.Get(ctx, &out); err != nil {
 			t.Fatalf("sender get: %v", err)
 		}
+		// The workflow branched on the future error.
+		if out != workflow.ErrUnknownExternalWorkflow.Error() {
+			t.Fatalf("missing-target outcome = %q, want %q", out, workflow.ErrUnknownExternalWorkflow.Error())
+		}
 	})
 
 	// Cancel success: the target gains
@@ -214,6 +225,9 @@ func TestConformance_W16_external(t *testing.T) {
 		var out string
 		if err := sender.Get(ctx, &out); err != nil {
 			t.Fatalf("sender get: %v", err)
+		}
+		if out != workflow.ErrUnknownExternalWorkflow.Error() {
+			t.Fatalf("child-only outcome = %q, want %q", out, workflow.ErrUnknownExternalWorkflow.Error())
 		}
 	})
 

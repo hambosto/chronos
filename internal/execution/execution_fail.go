@@ -181,6 +181,13 @@ func (s *Service) RescheduleWorkflowTask(ctx context.Context, txn *Transaction, 
 			Data:        []byte(`{}`),
 		},
 	}
+	if err := txn.Timers.DeleteTimerByScheduledKind(ctx, Key{
+		NamespaceID: row.NamespaceID,
+		WorkflowID:  row.WorkflowID,
+		RunID:       row.RunID,
+	}, state.ScheduledEventID, TimerWorkflowTaskTimeout); err != nil {
+		return fmt.Errorf("reschedule workflow task: %w", err)
+	}
 	if err := txn.History.AppendEvents(ctx, batch); err != nil {
 		return fmt.Errorf("reschedule workflow task: %w", err)
 	}

@@ -231,6 +231,13 @@ func (s *Service) CompleteWorkflowTask(ctx context.Context, req CompleteRequest)
 		if err != nil {
 			return err
 		}
+		if err := txn.Timers.DeleteTimerByScheduledKind(ctx, Key{
+			NamespaceID: decoded.NamespaceID,
+			WorkflowID:  decoded.WorkflowID,
+			RunID:       decoded.RunID,
+		}, decoded.ScheduledEventID, TimerWorkflowTaskTimeout); err != nil {
+			return fmt.Errorf("complete workflow task: %w", err)
+		}
 		if err := txn.History.AppendEvents(ctx, batch); err != nil {
 			return fmt.Errorf("complete workflow task: %w", err)
 		}

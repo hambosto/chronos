@@ -52,13 +52,13 @@ func (s *Service) ApplyActivityTimer(
 		return s.AppendActivityTerminal(
 			ctx, txn, row, mutable, act, actKey,
 			EventActivityTimedOut,
-			jsontext.Value(ActivityTimeoutFailure(timeoutKind)),
+			jsontext.Value(ActivityTimeoutFailure(timeoutKind, act.HeartbeatDetails)),
 			"TimeoutError", RetryStateTimeout,
 		)
 	}
 	_, err := s.ResolveActivityFailure(
 		ctx, txn, row, mutable, act, actKey,
-		jsontext.Value(ActivityTimeoutFailure(timeoutKind)),
+		jsontext.Value(ActivityTimeoutFailure(timeoutKind, act.HeartbeatDetails)),
 		"TimeoutError", timeoutKind,
 	)
 	return err

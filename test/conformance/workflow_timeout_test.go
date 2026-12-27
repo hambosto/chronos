@@ -277,6 +277,55 @@ func TestConformance_W13_timeouts(t *testing.T) {
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
+
+	// Server-recorded workflow-task timeout: raw-poll a 1s task
+	// timeout workflow, abandon the claim (worker killed), and
+	// assert the server-side timer emits WorkflowTaskTimedOut
+	// and reschedules at attempt 2 with no worker involved
+	// (upstream WorkflowTaskTimeoutTask START_TO_CLOSE).
+	if _, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
+		ID:           "srv-task-to-1",
+		TaskQueue:    "raw-srv-w13-queue",
+		WorkflowType: "Quick",
+		Args:         []any{"in"},
+		RequestID:    "srv-task-to-req-1",
+		TaskTimeout:  time.Second,
+	}); err != nil {
+		t.Fatalf("execute srv-task-to: %v", err)
+	}
+	srvPollCtx, srvPollCancel := context.WithTimeout(ctx, 30*time.Second)
+	srvFirst, err := cl.PollWorkflowTask(srvPollCtx, "raw-srv-w13-queue", "raw-poller", 30*time.Second)
+	srvPollCancel()
+	if err != nil || len(srvFirst.Token) == 0 {
+		t.Fatalf("poll srv-task-to task: %v token=%d", err, len(srvFirst.Token))
+	}
+	srvDeadline := time.Now().Add(20 * time.Second)
+	srvTimedOut := false
+	for {
+		srvHistory, herr := cl.GetHistory(ctx, "srv-task-to-1")
+		if herr == nil && slices.ContainsFunc(srvHistory, func(e client.HistoryEvent) bool {
+			return e.Type == "WorkflowTaskTimedOut"
+		}) {
+			srvTimedOut = true
+			break
+		}
+		if time.Now().After(srvDeadline) {
+			t.Fatal("server never recorded WorkflowTaskTimedOut for abandoned claim")
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	if !srvTimedOut {
+		t.Fatal("server-side WorkflowTaskTimedOut missing")
+	}
+	srvPollCtx2, srvPollCancel2 := context.WithTimeout(ctx, 30*time.Second)
+	srvSecond, err := cl.PollWorkflowTask(srvPollCtx2, "raw-srv-w13-queue", "raw-poller", 30*time.Second)
+	srvPollCancel2()
+	if err != nil || len(srvSecond.Token) == 0 {
+		t.Fatalf("poll srv-task-to attempt 2: %v token=%d", err, len(srvSecond.Token))
+	}
+	if srvSecond.Attempt != 2 {
+		t.Errorf("server-timed-out claim attempt = %d, want 2", srvSecond.Attempt)
+	}
 }
 
 // recoveryW13 is the restart-recovery half (kept separate so

@@ -30,28 +30,41 @@ func (s *Service) DeliverExternalSignal(ctx context.Context, txn *Transaction, r
 	if err != nil {
 		return fmt.Errorf("execution: decode sender run id: %w", err)
 	}
-	senderRow, err := txn.Rows.LockExecution(ctx, Key{
-		NamespaceID: payload.NamespaceID,
-		WorkflowID:  payload.SenderWorkflowID,
-		RunID:       senderRunID,
-	})
+	// Lock order (canonical): target current pointer → target
+	// execution → sender execution. The signal path locks
+	// current → execution, so resolving the target first here
+	// keeps one global order and avoids the sender-vs-current
+	// deadlock a concurrent signal to the sender would form.
+	now := txn.Clock.Now()
+	target, cause := s.ResolveTargetCause(ctx, txn, payload.NamespaceID,
+		payload.TargetWorkflowID, payload.TargetRunID,
+		payload.SenderWorkflowID, payload.SenderRunID, payload.ChildWorkflowOnly)
+	// Sender lock follows target resolution in all branches.
+	lockSender := func() (Execution, MutableState, error) {
+		row, err := txn.Rows.LockExecution(ctx, Key{
+			NamespaceID: payload.NamespaceID,
+			WorkflowID:  payload.SenderWorkflowID,
+			RunID:       senderRunID,
+		})
+		if err != nil {
+			return Execution{}, MutableState{}, err
+		}
+		mutable, err := DecodeMutableState(row.MutableState)
+		if err != nil {
+			return Execution{}, MutableState{}, err
+		}
+		return row, mutable, nil
+	}
+	senderRow, senderMutable, err := lockSender()
 	if err != nil {
 		if errors.Is(err, persistence.ErrNoRows) {
 			return nil
 		}
 		return fmt.Errorf("execution: lock sender: %w", err)
 	}
-	senderMutable, err := DecodeMutableState(senderRow.MutableState)
-	if err != nil {
-		return err
-	}
 	if outcome, folded := senderMutable.ExternalSignalOutcomes[payload.InitiatedEventID]; folded && outcome != "" {
 		return nil // duplicate delivery: outcome already recorded
 	}
-	now := txn.Clock.Now()
-	target, cause := s.ResolveTargetCause(ctx, txn, payload.NamespaceID,
-		payload.TargetWorkflowID, payload.TargetRunID,
-		payload.SenderWorkflowID, payload.SenderRunID, payload.ChildWorkflowOnly)
 	if cause != "" {
 		return s.FoldExternalOutcome(ctx, txn, &senderRow, &senderMutable, true, payload.InitiatedEventID, EventExternalSignalFailed, cause, now)
 	}
@@ -93,6 +106,12 @@ func (s *Service) DeliverExternalCancel(ctx context.Context, txn *Transaction, r
 	if err != nil {
 		return fmt.Errorf("execution: decode sender run id: %w", err)
 	}
+	// Canonical lock order (see DeliverExternalSignal): target
+	// current → target execution → sender execution.
+	now := txn.Clock.Now()
+	target, cause := s.ResolveTargetCause(ctx, txn, payload.NamespaceID,
+		payload.TargetWorkflowID, payload.TargetRunID,
+		payload.SenderWorkflowID, payload.SenderRunID, payload.ChildWorkflowOnly)
 	senderRow, err := txn.Rows.LockExecution(ctx, Key{
 		NamespaceID: payload.NamespaceID,
 		WorkflowID:  payload.SenderWorkflowID,
@@ -111,10 +130,6 @@ func (s *Service) DeliverExternalCancel(ctx context.Context, txn *Transaction, r
 	if outcome, folded := senderMutable.ExternalCancelOutcomes[payload.InitiatedEventID]; folded && outcome != "" {
 		return nil
 	}
-	now := txn.Clock.Now()
-	target, cause := s.ResolveTargetCause(ctx, txn, payload.NamespaceID,
-		payload.TargetWorkflowID, payload.TargetRunID,
-		payload.SenderWorkflowID, payload.SenderRunID, payload.ChildWorkflowOnly)
 	if cause != "" {
 		return s.FoldExternalOutcome(ctx, txn, &senderRow, &senderMutable, false, payload.InitiatedEventID, EventExternalCancelFailed, cause, now)
 	}

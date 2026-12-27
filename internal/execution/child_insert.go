@@ -26,6 +26,11 @@ func (s *Service) InsertChildExecution(ctx context.Context, txn *Transaction, pa
 	if taskSeconds == 0 {
 		taskSeconds = DefaultWorkflowTaskTimeoutS
 	}
+	var expiration *time.Time
+	if execSeconds > 0 {
+		deadline := now.Add(time.Duration(execSeconds) * time.Second)
+		expiration = &deadline
+	}
 	parentBlob, err := json.Marshal(ParentRef{
 		WorkflowID:       payload.ParentWorkflowID,
 		RunID:            payload.ParentRunID,
@@ -157,9 +162,10 @@ func (s *Service) InsertChildExecution(ctx context.Context, txn *Transaction, pa
 		IndexedAttributes: indexedJSON,
 		PriorityKey:       payload.Priority,
 		MutableState:      mutableJSON,
-		HistoryLength:     seedLength,
-		HistoryBytes:      historyBytes,
-		StartTime:         now,
+		HistoryLength:       seedLength,
+		HistoryBytes:        historyBytes,
+		StartTime:           now,
+		ExecutionExpiration: expiration,
 	}); err != nil {
 		return fmt.Errorf("child start insert: %w", err)
 	}
@@ -235,7 +241,7 @@ func (s *Service) InsertChildExecution(ctx context.Context, txn *Transaction, pa
 			WorkflowID:  payload.WorkflowID,
 			RunID:       childRunID,
 			Kind:        TimerExecutionTimeout,
-			FireAt:      now.Add(time.Duration(execSeconds) * time.Second),
+			FireAt:      *expiration,
 		}); err != nil {
 			return fmt.Errorf("child start timer: %w", err)
 		}

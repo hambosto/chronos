@@ -45,15 +45,11 @@ func (s *Service) ValidateStartChild(attrs *ChildAttributes, mutable *MutableSta
 	if attrs.ExecutionTimeoutNs < 0 || attrs.RunTimeoutNs < 0 || attrs.TaskTimeoutNs < 0 {
 		return fmt.Errorf("execution: %w: BadStartChildAttributes: negative timeout", ErrInvalidCommand)
 	}
-	if attrs.RetryPolicy != nil {
-		policy := attrs.RetryPolicy
-		if policy.InitialIntervalNs < 0 || policy.BackoffCoefficient < 0 ||
-			policy.MaximumIntervalNs < 0 || policy.MaximumAttempts < 0 {
-			return fmt.Errorf("execution: %w: BadStartChildAttributes: invalid retry policy", ErrInvalidCommand)
-		}
-		if policy.MaximumIntervalNs < policy.InitialIntervalNs {
-			return fmt.Errorf("execution: %w: BadStartChildAttributes: maximum interval below initial interval", ErrInvalidCommand)
-		}
+	if attrs.TaskTimeoutNs > MaxWorkflowTaskTimeoutS*NanosecondsPerSecond {
+		return fmt.Errorf("execution: %w: BadStartChildAttributes: task timeout exceeds 120 seconds", ErrInvalidCommand)
+	}
+	if err := ValidateRetryPolicyState(attrs.RetryPolicy); err != nil {
+		return fmt.Errorf("execution: %w: BadStartChildAttributes: %w", ErrInvalidCommand, err)
 	}
 	limits := settings.Defaults()
 	for _, identifier := range []string{

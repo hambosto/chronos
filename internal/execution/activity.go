@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 )
 
@@ -16,6 +17,57 @@ const (
 	DefaultBackoffCoefficient = 2.0
 	MaxIntervalMultiple       = 100
 )
+
+// MaxProtoDurationNs caps wire durations (upstream
+// ValidateAndCapProtoDuration caps at 100 years,
+// common/primitives/timestamp/duration.go:12,82-85): larger
+// values are capped, negatives rejected.
+const MaxProtoDurationNs = int64(100 * 365 * 24 * time.Hour)
+
+// TimeoutFailureTypePrefix mirrors the upstream non-retryable
+// timeout type prefix (common/retrypolicy/retry_policy.go:21):
+// policy entries "TemporalTimeout:HEARTBEAT" /
+// "TemporalTimeout:START_TO_CLOSE" make those timeouts terminal.
+const TimeoutFailureTypePrefix = "TemporalTimeout:"
+
+// ValidateRetryPolicyState checks one materialized retry policy
+// against the upstream Validate rules
+// (common/retrypolicy/retry_policy.go:103-141): durations capped
+// at 100 years (mutated in place), coefficient >= 1 after
+// defaulting, maximum >= initial when maximum > 0, attempts
+// >= 0, and TemporalTimeout: entries naming a valid timeout
+// type. MaximumAttempts==1 short-circuits upstream (retries
+// disabled; rest unvalidated) — preserved here.
+func ValidateRetryPolicyState(policy *RetryPolicyState) error {
+	if policy == nil || policy.MaximumAttempts == 1 {
+		return nil
+	}
+	if policy.InitialIntervalNs < 0 || policy.MaximumIntervalNs < 0 {
+		return fmt.Errorf("execution: invalid retry policy: negative duration")
+	}
+	policy.InitialIntervalNs = min(policy.InitialIntervalNs, MaxProtoDurationNs)
+	policy.MaximumIntervalNs = min(policy.MaximumIntervalNs, MaxProtoDurationNs)
+	if policy.BackoffCoefficient < 1 {
+		return fmt.Errorf("execution: invalid retry policy: BackoffCoefficient cannot be less than 1")
+	}
+	if policy.MaximumIntervalNs > 0 && policy.MaximumIntervalNs < policy.InitialIntervalNs {
+		return fmt.Errorf("execution: invalid retry policy: maximum interval below initial interval")
+	}
+	if policy.MaximumAttempts < 0 {
+		return fmt.Errorf("execution: invalid retry policy: negative maximum attempts")
+	}
+	for _, entry := range policy.NonRetryableErrorTypes {
+		if strings.HasPrefix(entry, TimeoutFailureTypePrefix) {
+			switch entry[len(TimeoutFailureTypePrefix):] {
+			case TimeoutKindScheduleToStart, TimeoutKindStartToClose,
+				TimeoutKindScheduleToClose, TimeoutKindHeartbeat:
+			default:
+				return fmt.Errorf("execution: invalid retry policy: invalid timeout type value: %q", entry)
+			}
+		}
+	}
+	return nil
+}
 
 // ErrStaleActivityToken reports an activity task token whose
 // activity identity or attempt no longer matches the locked
@@ -59,6 +111,7 @@ type ActivityState struct {
 	ScheduleToStartNs       int64             `json:"schedule_to_start_ns"`
 	LatestCancelRequestedID int64             `json:"latest_cancel_requested_id,omitzero"`
 	HeartbeatCount          int64             `json:"heartbeat_count,omitzero"`
+	FirstScheduledNs        int64             `json:"first_scheduled_ns,omitempty"`
 	StartToCloseNs          int64             `json:"start_to_close_ns"`
 	ScheduledEventID        int64             `json:"scheduled_event_id"`
 	LastHeartbeatAtNs       int64             `json:"last_heartbeat_at_ns,omitzero"`

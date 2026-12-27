@@ -148,6 +148,18 @@ func (s *Service) ApplyTimerRow(ctx context.Context, txn *Transaction, row *Exec
 	if err != nil {
 		return err
 	}
+	if timer.Kind == TimerWorkflowTaskTimeout {
+		// Server-side workflow-task start-to-close expiry
+		// (upstream WorkflowTaskTimeoutTask START_TO_CLOSE): valid
+		// only while this exact task is still in flight; a stale
+		// row (task already completed/failed/timed out) is a no-op.
+		if mutable.WorkflowTask == nil || mutable.WorkflowTask.ScheduledEventID != *timer.EventID ||
+			(timer.Attempt != nil && mutable.WorkflowTask.Attempt != *timer.Attempt) {
+			return nil
+		}
+		state := *mutable.WorkflowTask
+		return s.RescheduleWorkflowTask(ctx, txn, row, state, EventWorkflowTaskTimedOut, "")
+	}
 	if timer.Kind == TimerUser {
 		open, timerKey, found := mutable.TimerByScheduled(*timer.EventID)
 		if !found {

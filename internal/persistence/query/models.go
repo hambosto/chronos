@@ -111,6 +111,7 @@ type Execution struct {
 	Version                 int64
 	StartTime               time.Time
 	CloseTime               *time.Time
+	ExecutionExpiration     *time.Time
 }
 
 type HistoryEvent struct {

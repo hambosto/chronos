@@ -2,7 +2,8 @@
 SELECT id, namespace_id, workflow_id, run_id, kind, fire_at, event_id, attempt, version, payload
 FROM timer_tasks
 WHERE (kind LIKE 'activity_%' OR kind = 'user_timer'
-       OR kind = 'execution_timeout' OR kind = 'run_timeout')
+       OR kind = 'execution_timeout' OR kind = 'run_timeout'
+       OR kind = 'workflow_task_timeout')
   AND timer_tasks.fire_at <= sqlc.arg(now)
   -- When run and execution timeouts are both due (run defaults
   -- to execution), execution wins deterministically: parallel
@@ -22,7 +23,8 @@ LIMIT 1;
 SELECT CAST(COALESCE(EXTRACT(EPOCH FROM (MIN(fire_at) - now())) * 1000, -1) AS bigint)
 FROM timer_tasks
 WHERE kind LIKE 'activity_%' OR kind = 'user_timer'
-   OR kind = 'execution_timeout' OR kind = 'run_timeout';
+   OR kind = 'execution_timeout' OR kind = 'run_timeout'
+   OR kind = 'workflow_task_timeout';
 
 -- name: DeleteTimerTask :execrows
 DELETE FROM timer_tasks WHERE id = sqlc.arg(id);

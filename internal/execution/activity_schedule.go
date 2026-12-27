@@ -41,15 +41,8 @@ func (s *Service) ValidateScheduleActivity(attrs *ActivityAttributes, mutable *M
 	if attrs.Priority < 1 || attrs.Priority > 5 {
 		return fmt.Errorf("execution: %w: BadScheduleActivityAttributes: priority out of range", ErrInvalidCommand)
 	}
-	if attrs.RetryPolicy != nil {
-		policy := attrs.RetryPolicy
-		if policy.InitialIntervalNs < 0 || policy.BackoffCoefficient < 0 ||
-			policy.MaximumIntervalNs < 0 || policy.MaximumAttempts < 0 {
-			return fmt.Errorf("execution: %w: BadScheduleActivityAttributes: invalid retry policy", ErrInvalidCommand)
-		}
-		if policy.MaximumIntervalNs < policy.InitialIntervalNs {
-			return fmt.Errorf("execution: %w: BadScheduleActivityAttributes: maximum interval below initial interval", ErrInvalidCommand)
-		}
+	if err := ValidateRetryPolicyState(attrs.RetryPolicy); err != nil {
+		return fmt.Errorf("execution: %w: BadScheduleActivityAttributes: %w", ErrInvalidCommand, err)
 	}
 	if batch[attrs.ActivityID] {
 		return fmt.Errorf("execution: %w: ScheduleActivityDuplicateId: %s", ErrInvalidCommand, attrs.ActivityID)

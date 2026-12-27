@@ -128,7 +128,7 @@ func (s *Service) ClaimActivityTaskOnce(ctx context.Context, req persistence.Cla
 				// at-least-once). Resolve it as a start-to-close
 				// timeout through the retry policy (requeue or
 				// terminal), then claim the next due row.
-				failure := jsontext.Value(`{"type":"TimeoutError","kind":"START_TO_CLOSE","message":"start-to-close timeout"}`)
+				failure := jsontext.Value(ActivityTimeoutFailure(TimeoutKindStartToClose, act.HeartbeatDetails))
 				if _, err := s.ResolveActivityFailure(ctx, &txn, &row, &mutable, act, actID, failure, "TimeoutError", TimeoutKindStartToClose); err != nil {
 					return fmt.Errorf("execution: resolve crashed attempt: %w", err)
 				}

@@ -58,6 +58,7 @@ type Execution struct {
 	PinnedBuild         *string
 	RolledFromRunID     *uuid.UUID
 	CloseTime           *time.Time
+	ExecutionExpiration *time.Time
 	ActivityType        *string
 	AffinityWorker      *string
 	ExecutionTimeoutS   *int32

@@ -186,7 +186,7 @@ func TestConformance_W03_T05_replay(t *testing.T) {
 	}
 	extReplayer := worker.NewWorkflowReplayer()
 	if err := extReplayer.RegisterWorkflow("SignalSender", func(wctx workflow.Context, _ any) (any, error) {
-		if err := workflow.SignalExternalWorkflow(wctx, "ext-target", "ping", "hello"); err != nil {
+		if _, err := workflow.SignalExternalWorkflow(wctx, "ext-target", "ping", "hello").Get(wctx); err != nil {
 			return nil, err
 		}
 		var release string

@@ -112,6 +112,7 @@ func (r Repositories) ExecutionRow(row *query.Execution) execution.Execution {
 		HistoryLength:       row.HistoryLength,
 		HistoryBytes:        row.HistoryBytes,
 		Version:             row.Version,
+		ExecutionExpiration: row.ExecutionExpiration,
 		StartTime:           row.StartTime,
 		CloseTime:           row.CloseTime,
 		StartedByPrincipal:  row.StartedByPrincipal,

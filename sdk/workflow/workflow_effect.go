@@ -101,9 +101,15 @@ func (s *Scheduler) RecordProducedMarker(key string, value any, produceErr error
 // RecordedRefreshable runs fn and records its result,
 // re-running ONLY when the recorded details changed since
 // the last recorded value for this name (section 7.3):
-// replay feeds the recorded value when unchanged; a value
-// different from the last recorded one re-executes and
-// records a fresh marker.
+// replay feeds the recorded value WITHOUT executing fn
+// (upstream MutableSideEffect replay,
+// internal_event_handlers.go:1180-1188); a value different
+// from the last recorded one on the live head re-executes
+// and records a fresh marker. A recorded failure feeds back
+// as the returned error (never a fresh produce). Absent a
+// recorded marker in replay (future events remain) is
+// non-determinism (upstream panicIllegalState :1198-1201;
+// Chronos surfaces ErrNonDeterminism).
 func RecordedRefreshable[T any](ctx Context, name string, produce func() (T, error)) (T, error) {
 	var zero T
 	scope, ok := ctx.(*SchedulerScope)
@@ -114,48 +120,63 @@ func RecordedRefreshable[T any](ctx Context, name string, produce func() (T, err
 	key := "RefreshableEffect:" + name
 	// Last recorded value for this name in this execution.
 	// (Positional consumption mirrors Recorded; the refresh
-	// check compares against it.)
+	// check compares against it on the live head only.)
 	if rec, found := sched.PeekRecordedMarker(key); found {
-		var recordedValue T
-		if len(rec.Failure) == 0 || string(rec.Failure) == NullJSON {
-			if err := json.Unmarshal(rec.Details, &recordedValue); err == nil {
-				fresh, ferr := produce()
-				if ferr == nil {
-					freshBytes, merr := json.Marshal(fresh, json.Deterministic(true))
-					if merr != nil {
-						return zero, fmt.Errorf("workflow: refreshable effect encode: %w", merr)
-					}
-					recordedBytes, merr := json.Marshal(recordedValue, json.Deterministic(true))
-					if merr != nil {
-						return zero, fmt.Errorf("workflow: refreshable effect encode: %w", merr)
-					}
-					if bytes.Equal(freshBytes, recordedBytes) {
-						sched.ConsumeRecordedMarker(key)
-						return recordedValue, nil
-					}
-					// Changed: fall through to record fresh.
-					sched.ConsumeRecordedMarker(key)
-					attrs := map[string]any{
-						MarkerNameKey:  key,
-						DetailsKey:     jsontext.Value(freshBytes),
-						FailureAttrKey: jsontext.Value(NullJSON),
-					}
-					encoded, merr := json.Marshal(attrs, json.Deterministic(true))
-					if merr != nil {
-						return zero, fmt.Errorf("recorded refreshable: %w", merr)
-					}
-					sched.commands = append(sched.commands, Command{
-						Kind:  RecordMarkerKind,
-						Attrs: encoded,
-					})
-					sched.markerSeq++
-					return fresh, nil
-				}
-				// fn errored on refresh-check: feed recorded.
-				sched.ConsumeRecordedMarker(key)
-				return recordedValue, nil
-			}
+		sched.ConsumeRecordedMarker(key)
+		// Recorded failure feeds back (never re-produce).
+		if len(rec.Failure) > 0 && string(rec.Failure) != NullJSON {
+			return zero, fmt.Errorf("workflow: recorded effect %q failed: %s: %w", name, rec.Failure, ErrMarkerMismatch)
 		}
+		var recordedValue T
+		if err := json.Unmarshal(rec.Details, &recordedValue); err != nil {
+			return zero, fmt.Errorf("workflow: refreshable effect %q decode: %w", name, err)
+		}
+		// Replay feeding: a recorded marker in delivered
+		// history means this call is replaying past events —
+		// feed it back without executing fn (upstream :1180).
+		// The live-head refresh (changed value → re-record)
+		// applies only when no future events remain beyond
+		// this marker, i.e. the marker is the last recorded
+		// event: then compare and possibly re-record.
+		if sched.HasFutureEvents() {
+			return recordedValue, nil
+		}
+		fresh, ferr := produce()
+		if ferr != nil {
+			// fn errored on refresh-check: feed recorded.
+			return recordedValue, nil
+		}
+		freshBytes, merr := json.Marshal(fresh, json.Deterministic(true))
+		if merr != nil {
+			return zero, fmt.Errorf("workflow: refreshable effect encode: %w", merr)
+		}
+		recordedBytes, merr := json.Marshal(recordedValue, json.Deterministic(true))
+		if merr != nil {
+			return zero, fmt.Errorf("workflow: refreshable effect encode: %w", merr)
+		}
+		if bytes.Equal(freshBytes, recordedBytes) {
+			return recordedValue, nil
+		}
+		// Changed at the live head: record fresh.
+		attrs := map[string]any{
+			MarkerNameKey:  key,
+			DetailsKey:     jsontext.Value(freshBytes),
+			FailureAttrKey: jsontext.Value(NullJSON),
+		}
+		encoded, merr := json.Marshal(attrs, json.Deterministic(true))
+		if merr != nil {
+			return zero, fmt.Errorf("recorded refreshable: %w", merr)
+		}
+		sched.commands = append(sched.commands, Command{
+			Kind:  RecordMarkerKind,
+			Attrs: encoded,
+		})
+		sched.markerSeq++
+		return fresh, nil
+	}
+	// Absent in replay (future events remain): non-determinism.
+	if sched.HasFutureEvents() {
+		return zero, fmt.Errorf("workflow: refreshable effect %q absent in replay: %w", name, ErrNonDeterminism)
 	}
 	value, err := produce()
 	if merr := sched.RecordProducedMarker(key, value, err, "recorded refreshable"); merr != nil {

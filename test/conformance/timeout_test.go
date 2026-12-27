@@ -419,8 +419,12 @@ func TestConformance_A02_timeouts(t *testing.T) {
 			}
 		}
 	}
-	if hbexTimedOut != 1 || hbexKind != "HEARTBEAT" || hbexState != "timeout" || hbexStarted != 1 {
-		t.Errorf("hbex timedOut=%d kind=%q state=%q started=%d, want 1/HEARTBEAT/timeout/1",
+	// Upstream nextBackoffInterval (workflow/retry.go:95-97):
+	// the attempts check precedes the expiration check, so a
+	// heartbeat timeout exhausting MaximumAttempts=1 records
+	// maximum_attempts_reached, not timeout.
+	if hbexTimedOut != 1 || hbexKind != "HEARTBEAT" || hbexState != "maximum_attempts_reached" || hbexStarted != 1 {
+		t.Errorf("hbex timedOut=%d kind=%q state=%q started=%d, want 1/HEARTBEAT/maximum_attempts_reached/1",
 			hbexTimedOut, hbexKind, hbexState, hbexStarted)
 	}
 

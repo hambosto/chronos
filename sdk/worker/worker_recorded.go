@@ -264,11 +264,18 @@ func (r *WorkflowReplayer) RecordedChildrenFromHistory(events []client.HistoryEv
 
 // RecordedExternalsFromHistory folds external initiated
 // events into the recorded-external feeding list (section
-// 7.3): initiations in order; outcomes ride the sender's
-// later events and are not consumed positionally. Shared by
-// live task execution and replay.
+// 7.3), then folds the delivered outcome events
+// (ExternalSignaled/ExternalSignalFailed /
+// ExternalCancelRequested/ExternalCancelFailed) onto their
+// initiation by InitiatedEventID: success sets Resolved with
+// empty Outcome (future resolves nil), failure records the
+// delivery cause string (resolved as the typed external
+// error), and no outcome event leaves the entry pending
+// (Resolved false: the future parks to the task boundary).
+// Shared by live task execution and replay.
 func (r *WorkflowReplayer) RecordedExternalsFromHistory(events []client.HistoryEvent) []workflow.RecordedExternal {
 	out := []workflow.RecordedExternal{}
+	byInitiated := map[int64]int{}
 	for _, event := range events {
 		switch event.Type {
 		case "ExternalSignalInitiated":
@@ -279,6 +286,7 @@ func (r *WorkflowReplayer) RecordedExternalsFromHistory(events []client.HistoryE
 			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
 				continue
 			}
+			byInitiated[event.EventID] = len(out)
 			out = append(out, workflow.RecordedExternal{
 				WorkflowID:       attrs.WorkflowID,
 				SignalName:       attrs.SignalName,
@@ -292,11 +300,34 @@ func (r *WorkflowReplayer) RecordedExternalsFromHistory(events []client.HistoryE
 			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
 				continue
 			}
+			byInitiated[event.EventID] = len(out)
 			out = append(out, workflow.RecordedExternal{
 				WorkflowID:       attrs.WorkflowID,
 				InitiatedEventID: event.EventID,
 				Signal:           false,
 			})
+		case "ExternalSignalFailed", "ExternalCancelFailed":
+			var attrs struct {
+				Cause            string `json:"cause"`
+				InitiatedEventID int64  `json:"initiated_event_id"`
+			}
+			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+				continue
+			}
+			if index, ok := byInitiated[attrs.InitiatedEventID]; ok {
+				out[index].Outcome = attrs.Cause
+				out[index].Resolved = true
+			}
+		case "ExternalSignaled", "ExternalCancelRequested":
+			var attrs struct {
+				InitiatedEventID int64 `json:"initiated_event_id"`
+			}
+			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+				continue
+			}
+			if index, ok := byInitiated[attrs.InitiatedEventID]; ok {
+				out[index].Resolved = true
+			}
 		}
 	}
 	return out

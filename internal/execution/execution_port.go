@@ -110,6 +110,13 @@ const (
 	TimerExecutionTimeout = "execution_timeout"
 	TimerRunTimeout       = "run_timeout"
 
+	// TimerWorkflowTaskTimeout is the server-side workflow-task
+	// start-to-close timer row armed at claim (upstream
+	// WorkflowTaskTimeoutTask, task_generator.go:556-573): fires
+	// WorkflowTaskTimedOut{START_TO_CLOSE} + reschedule when the
+	// claimed worker never completes. Deleted on complete/fail.
+	TimerWorkflowTaskTimeout = "workflow_task_timeout"
+
 	TimeoutTypeExecution = "EXECUTION"
 	TimeoutTypeRun       = "RUN"
 )

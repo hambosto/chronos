@@ -5,10 +5,14 @@ import (
 )
 
 // Task timeout extension bounds (section 7.2.6): after attempt 3
-// the start-to-close timeout is lengthened by an exponentially
-// doubling added interval starting at 5s, capped at 10 minutes of
-// added interval. There is no inter-attempt backoff; a failed or
-// timed-out task reschedules immediately at the next attempt.
+// the start-to-close timeout is lengthened by ONE exponential
+// term — 5s * 2^(attempt-4) — capped at 10 minutes of added
+// interval (upstream getStartToCloseTimeout,
+// workflow_task_state_machine.go:1467-1491; upstream jitters the
+// term to [80%,100%) via ComputeNextDelay, Chronos delivers the
+// exact term, DECISIONS audit entry). There is no inter-attempt
+// backoff; a failed or timed-out task reschedules immediately
+// at the next attempt.
 const (
 	TaskTimeoutExtensionBase = 5 * time.Second
 	TaskTimeoutExtensionCap  = 10 * time.Minute
@@ -22,16 +26,19 @@ func StartedTimeout(claimed *ClaimedTask) time.Duration {
 	if base <= 0 {
 		base = DefaultLeaseTimeout
 	}
-	extension := time.Duration(0)
-	Step := TaskTimeoutExtensionBase
-	for attempt := 3; attempt < int(claimed.Attempt); attempt++ {
-		extension += Step
+	if claimed.Attempt <= 3 {
+		return base
+	}
+	// Single exponential term (upstream ComputeNextDelay with
+	// numAttempts = attempt-3: initial * coeff^(attempt-4)),
+	// capped at the extension cap without accumulating.
+	extension := TaskTimeoutExtensionBase
+	for step := int32(4); step < claimed.Attempt; step++ {
+		extension *= 2
 		if extension >= TaskTimeoutExtensionCap {
 			extension = TaskTimeoutExtensionCap
 			break
 		}
-		Step *= 2
-		Step = min(Step, TaskTimeoutExtensionCap)
 	}
-	return base + extension
+	return base + min(extension, TaskTimeoutExtensionCap)
 }

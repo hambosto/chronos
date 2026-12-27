@@ -34,6 +34,12 @@ func UpsertIndexedAttributes(ctx Context, attributes map[string]any) error {
 	if !ok || scope.sched == nil {
 		return ErrNoScheduler
 	}
+	// Reserved-key guard (upstream TemporalChangeVersion
+	// reserved, workflow.go:2073-2074): ChangeVersions is
+	// maintained by VersionGate only.
+	if _, reserved := attributes[ChangeVersionsAttrKey]; reserved {
+		return fmt.Errorf("workflow: %s is a reserved key that cannot be set, please use other key", ChangeVersionsAttrKey)
+	}
 	sched := scope.sched
 	if sched.indexedIndex < len(sched.recordedIndexed) {
 		sched.indexedIndex++

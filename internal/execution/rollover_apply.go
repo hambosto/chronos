@@ -285,6 +285,10 @@ func (s *Service) InsertRolloverSuccessor(ctx context.Context, txn *Transaction,
 	if convErr != nil {
 		return fmt.Errorf("execution: rollover task timeout: %w", convErr)
 	}
+	// Chain expiration: inherit the predecessor's absolute
+	// deadline when present; a rollover-named execution timeout
+	// on a fresh chain stamps its own (below).
+	expiration := old.ExecutionExpiration
 	historyBytes := int64(len(startedData)) + int64(len("{}"))
 	rolledFrom := old.RunID
 	if err := txn.Rows.InsertExecution(ctx, &Execution{
@@ -309,9 +313,10 @@ func (s *Service) InsertRolloverSuccessor(ctx context.Context, txn *Transaction,
 		IndexedAttributes: indexedJSON,
 		PriorityKey:       old.PriorityKey,
 		MutableState:      mutableJSON,
-		HistoryLength:     ScheduledHistoryLength,
-		HistoryBytes:      historyBytes,
-		StartTime:         now,
+		HistoryLength:       ScheduledHistoryLength,
+		HistoryBytes:        historyBytes,
+		StartTime:           now,
+		ExecutionExpiration: expiration,
 	}); err != nil {
 		return fmt.Errorf("rollover successor insert: %w", err)
 	}
@@ -374,12 +379,16 @@ func (s *Service) InsertRolloverSuccessor(ctx context.Context, txn *Transaction,
 		return fmt.Errorf("rollover successor observer: %w", err)
 	}
 	if execSeconds > 0 {
+		fireAt := now.Add(time.Duration(execSeconds) * time.Second)
+		if expiration != nil {
+			fireAt = *expiration
+		}
 		if err := txn.Timers.InsertTimer(ctx, &Timer{
 			NamespaceID: old.NamespaceID,
 			WorkflowID:  old.WorkflowID,
 			RunID:       newRunID,
 			Kind:        TimerExecutionTimeout,
-			FireAt:      now.Add(time.Duration(execSeconds) * time.Second),
+			FireAt:      fireAt,
 		}); err != nil {
 			return fmt.Errorf("rollover successor timer: %w", err)
 		}

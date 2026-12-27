@@ -138,6 +138,7 @@ func Yield(ctx Context) {
 // concurrently, single-use (fresh scheduler per task).
 type Scheduler struct {
 	now                 time.Time
+	changeVersions      map[string]int64
 	suppressedChanges   map[string]bool
 	queryHandlers       map[string]QueryHandlerFunc
 	pendingCancels      map[string]bool
@@ -185,6 +186,7 @@ type RecordedIndexed struct {
 // NewScheduler constructs a scheduler for one task execution.
 func NewScheduler(info ExecutionInfo, now time.Time) *Scheduler {
 	return &Scheduler{
+		changeVersions:      map[string]int64{},
 		cancelState:         NewCancelCauseState(),
 		sched:               coroutine.New(),
 		info:                info,

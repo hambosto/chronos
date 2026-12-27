@@ -112,6 +112,13 @@ func (s *Service) ApplyUnhandledClosing(ctx context.Context, txn *Transaction, r
 	}); err != nil {
 		return fmt.Errorf("apply unhandled closing: %w", err)
 	}
+	if err := txn.Timers.DeleteTimerByScheduledKind(ctx, Key{
+		NamespaceID: decoded.NamespaceID,
+		WorkflowID:  decoded.WorkflowID,
+		RunID:       decoded.RunID,
+	}, decoded.ScheduledEventID, TimerWorkflowTaskTimeout); err != nil {
+		return fmt.Errorf("apply unhandled closing: %w", err)
+	}
 	if err := txn.History.AppendEvents(ctx, batch); err != nil {
 		return fmt.Errorf("apply unhandled closing: %w", err)
 	}
@@ -166,10 +173,19 @@ func (s *Service) ScheduleNextTask(ctx context.Context, txn *Transaction, row *E
 	scheduledAny := len(validated.Schedules) > 0 || len(validated.ChildStarts) > 0
 	startedTimer := len(validated.Timers) > 0
 	canceledTimer := len(validated.TimerCancels) > 0
+	// A05 wait-for-cancellation: a RequestCancelActivity carrying
+	// WaitForCancellation=true in this batch blocks the next
+	// workflow task until the activity acknowledges
+	// (ActivityCanceled). ApplyCommands already set CancelRequested
+	// on the target record, so the pre-apply snapshot is unobservable
+	// here; the wait is keyed on the batch's own cancel command —
+	// the acknowledgment arrives as a terminal activity event on a
+	// later task, so a wait=true cancel for an activity that is
+	// still open (any open activity found by scheduled ID) blocks.
 	waitingCancel := false
 	for _, attrs := range validated.Cancels {
 		if attrs.WaitForCancellation {
-			if act, _, found := mutable.ActivityByScheduled(attrs.ScheduledEventID); found && !act.CancelRequested {
+			if _, _, found := mutable.ActivityByScheduled(attrs.ScheduledEventID); found {
 				waitingCancel = true
 			}
 		}

@@ -251,6 +251,23 @@ func (s *Service) ClaimWorkflowTask(ctx context.Context, req persistence.ClaimRe
 			if err := txn.WorkflowTasks.DeleteQueueTask(ctx, claimed.ID); err != nil {
 				return fmt.Errorf("execution: delete claimed task: %w", err)
 			}
+			// Server-side start-to-close timer (upstream
+			// WorkflowTaskTimeoutTask armed at StartedTime +
+			// WorkflowTaskTimeout): a worker that never completes
+			// is timed out by the timer processor, not only by
+			// cooperative SDK self-report.
+			if err := txn.Timers.InsertTimer(ctx, &Timer{
+				NamespaceID: claimed.NamespaceID,
+				WorkflowID:  claimed.WorkflowID,
+				RunID:       claimed.RunID,
+				Kind:        TimerWorkflowTaskTimeout,
+				FireAt:      now.Add(StartedTimeout(&ClaimedTask{Attempt: attempt, TaskTimeoutSeconds: row.TaskTimeoutS})),
+				EventID:     &claimed.ScheduledEventID,
+				Attempt:     &attempt,
+				Version:     0,
+			}); err != nil {
+				return fmt.Errorf("execution: workflow task timeout timer: %w", err)
+			}
 			if err := txn.Observer.RecordQueueEvent(ctx, &QueueEvent{
 				NamespaceID: claimed.NamespaceID,
 				Queue:       req.Queue,

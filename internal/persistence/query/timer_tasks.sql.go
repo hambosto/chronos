@@ -16,7 +16,8 @@ const claimDueTimer = `-- name: ClaimDueTimer :one
 SELECT id, namespace_id, workflow_id, run_id, kind, fire_at, event_id, attempt, version, payload
 FROM timer_tasks
 WHERE (kind LIKE 'activity_%' OR kind = 'user_timer'
-       OR kind = 'execution_timeout' OR kind = 'run_timeout')
+       OR kind = 'execution_timeout' OR kind = 'run_timeout'
+       OR kind = 'workflow_task_timeout')
   AND timer_tasks.fire_at <= $1
   -- When run and execution timeouts are both due (run defaults
   -- to execution), execution wins deterministically: parallel
@@ -159,6 +160,7 @@ SELECT CAST(COALESCE(EXTRACT(EPOCH FROM (MIN(fire_at) - now())) * 1000, -1) AS b
 FROM timer_tasks
 WHERE kind LIKE 'activity_%' OR kind = 'user_timer'
    OR kind = 'execution_timeout' OR kind = 'run_timeout'
+   OR kind = 'workflow_task_timeout'
 `
 
 func (q *Queries) NextTimerWaitMs(ctx context.Context) (int64, error) {

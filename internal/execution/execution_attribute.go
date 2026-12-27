@@ -23,7 +23,7 @@ func (s *Service) IsBuiltinAttribute(name string) bool {
 		"HistorySizeBytes", "StateTransitionCount",
 		"ParentWorkflowId", "ParentRunId",
 		"RootWorkflowId", "RootRunId",
-		"BuildId", "ReleaseName":
+		"BuildId", "ReleaseName", "ChangeVersions":
 		return true
 	default:
 		return false
@@ -99,6 +99,29 @@ func (s *Service) ValidateIndexedUpsert(ctx context.Context, txn CatalogStore, n
 	limits := settings.Defaults()
 	total := 0
 	for name, value := range upserts {
+		// SDK-maintained reserved attribute (upstream
+		// TemporalChangeVersion): VersionGate's first-record
+		// upsert arrives here as a KeywordList of
+		// "changeID-version" pairs without namespace
+		// registration; validate its shape but accept it.
+		// User workflow upserts of this key are rejected by the
+		// SDK guard AND by IsBuiltinAttribute below for every
+		// other name — ChangeVersions is the one exception the
+		// SDK itself writes.
+		if name == "ChangeVersions" {
+			encoded, merr := json.Marshal(value, json.Deterministic(true))
+			if merr != nil {
+				return fmt.Errorf("execution: %w: BadIndexedAttributes: %q unencodable", ErrInvalidCommand, name)
+			}
+			if len(encoded) > limits.IndexedValueBytes {
+				return fmt.Errorf("execution: %w: BadIndexedAttributes: %q value too large", ErrInvalidCommand, name)
+			}
+			total += len(encoded) + len(name)
+			if err := s.CheckIndexedType(name, "KeywordList", value, &limits); err != nil {
+				return err
+			}
+			continue
+		}
 		if s.IsBuiltinAttribute(name) {
 			return fmt.Errorf("execution: %w: BadIndexedAttributes: built-in attribute %q is system-owned", ErrInvalidCommand, name)
 		}

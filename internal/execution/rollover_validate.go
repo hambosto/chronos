@@ -26,15 +26,8 @@ func (s *Service) ValidateRollover(attrs *RolloverAttributes) error {
 	if attrs.TaskTimeoutNs > MaxWorkflowTaskTimeoutS*NanosecondsPerSecond {
 		return fmt.Errorf("execution: %w: BadRolloverAttributes: task timeout exceeds 120 seconds", ErrInvalidCommand)
 	}
-	if attrs.RetryPolicy != nil {
-		policy := attrs.RetryPolicy
-		if policy.InitialIntervalNs < 0 || policy.BackoffCoefficient < 0 ||
-			policy.MaximumIntervalNs < 0 || policy.MaximumAttempts < 0 {
-			return fmt.Errorf("execution: %w: BadRolloverAttributes: invalid retry policy", ErrInvalidCommand)
-		}
-		if policy.MaximumIntervalNs < policy.InitialIntervalNs {
-			return fmt.Errorf("execution: %w: BadRolloverAttributes: maximum interval below initial interval", ErrInvalidCommand)
-		}
+	if err := ValidateRetryPolicyState(attrs.RetryPolicy); err != nil {
+		return fmt.Errorf("execution: %w: BadRolloverAttributes: %w", ErrInvalidCommand, err)
 	}
 	limits := settings.Defaults()
 	for _, id := range []string{

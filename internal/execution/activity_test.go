@@ -130,3 +130,103 @@ func TestActivityAttributesNormalizeDefaults(t *testing.T) {
 		t.Errorf("start-to-close = %v, want 5s from schedule-to-close", attrs.StartToCloseNs)
 	}
 }
+
+// TestStartedTimeoutExtension pins the upstream post-attempt-3
+// formula (temporal@v1.33.0 service/history/workflow/
+// workflow_task_state_machine.go:1467-1491): attempt<=3 returns
+// the base; attempt>3 adds ONE exponential term
+// 5s*2^(attempt-4) capped at 10m (upstream ComputeNextDelay
+// jitters to [80%,100%); Chronos records the exact value, see
+// DECISIONS audit entry). Attempt 4=+5s, 5=+10s, 6=+20s.
+func TestStartedTimeoutExtension(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		attempt  int32
+		expected time.Duration
+	}{
+		{attempt: 1, expected: 10 * time.Second},
+		{attempt: 3, expected: 10 * time.Second},
+		{attempt: 4, expected: 15 * time.Second},
+		{attempt: 5, expected: 20 * time.Second},
+		{attempt: 6, expected: 30 * time.Second},
+		{attempt: 7, expected: 50 * time.Second},
+		{attempt: 12, expected: 10*time.Second + 10*time.Minute},
+		{attempt: 100, expected: 10*time.Second + 10*time.Minute},
+	}
+	for _, tc := range cases {
+		claimed := execution.ClaimedTask{Attempt: tc.attempt, TaskTimeoutSeconds: 10}
+		if got := execution.StartedTimeout(&claimed); got != tc.expected {
+			t.Errorf("attempt %d: StartedTimeout = %v, want %v", tc.attempt, got, tc.expected)
+		}
+	}
+	// Unset base defaults to 10s.
+	claimed := execution.ClaimedTask{Attempt: 1}
+	if got := execution.StartedTimeout(&claimed); got != 10*time.Second {
+		t.Errorf("unset base: StartedTimeout = %v, want 10s", got)
+	}
+}
+
+// TestValidateRetryPolicyState pins the upstream Validate rules
+// (common/retrypolicy/retry_policy.go:103-141): coefficient < 1
+// rejected after defaulting, 100-year duration cap, maximum <
+// initial rejected only when maximum > 0, TemporalTimeout:
+// prefix entries validated.
+func TestValidateRetryPolicyState(t *testing.T) {
+	t.Parallel()
+	if err := execution.ValidateRetryPolicyState(&execution.RetryPolicyState{
+		InitialIntervalNs: int64(time.Second), BackoffCoefficient: 0.5,
+		MaximumIntervalNs: int64(100 * time.Second),
+	}); err == nil {
+		t.Error("coefficient 0.5 accepted, want rejection")
+	}
+	capped := &execution.RetryPolicyState{
+		InitialIntervalNs: execution.MaxProtoDurationNs + int64(time.Hour), BackoffCoefficient: 2,
+		MaximumIntervalNs: execution.MaxProtoDurationNs + 2*int64(time.Hour),
+	}
+	if err := execution.ValidateRetryPolicyState(capped); err != nil {
+		t.Fatalf("over-cap policy rejected: %v", err)
+	}
+	if capped.InitialIntervalNs != execution.MaxProtoDurationNs || capped.MaximumIntervalNs != execution.MaxProtoDurationNs {
+		t.Errorf("durations not capped: initial=%d max=%d", capped.InitialIntervalNs, capped.MaximumIntervalNs)
+	}
+	if err := execution.ValidateRetryPolicyState(&execution.RetryPolicyState{
+		InitialIntervalNs: int64(time.Second), BackoffCoefficient: 2,
+		MaximumIntervalNs: int64(time.Millisecond),
+	}); err == nil {
+		t.Error("maximum < initial accepted, want rejection")
+	}
+	if err := execution.ValidateRetryPolicyState(&execution.RetryPolicyState{
+		InitialIntervalNs: int64(time.Second), BackoffCoefficient: 2,
+		NonRetryableErrorTypes: []string{"TemporalTimeout:BOGUS"},
+	}); err == nil {
+		t.Error("TemporalTimeout:BOGUS accepted, want rejection")
+	}
+	if err := execution.ValidateRetryPolicyState(&execution.RetryPolicyState{
+		InitialIntervalNs:      int64(time.Second), BackoffCoefficient: 2,
+		NonRetryableErrorTypes: []string{"TemporalTimeout:HEARTBEAT"},
+	}); err != nil {
+		t.Errorf("TemporalTimeout:HEARTBEAT rejected: %v", err)
+	}
+	// MaximumAttempts==1 short-circuits upstream validation.
+	if err := execution.ValidateRetryPolicyState(&execution.RetryPolicyState{
+		BackoffCoefficient: 0.5, MaximumAttempts: 1,
+	}); err != nil {
+		t.Errorf("attempts==1 policy rejected: %v", err)
+	}
+}
+
+// TestActivityTimeoutFailureHeartbeat pins the heartbeat-details
+// carriage in the recorded TimeoutError payload (upstream
+// TimeoutFailureInfo.LastHeartbeatDetails).
+func TestActivityTimeoutFailureHeartbeat(t *testing.T) {
+	t.Parallel()
+	got := execution.ActivityTimeoutFailure(execution.TimeoutKindHeartbeat, []byte(`"progress-50"`))
+	want := `{"type":"TimeoutError","kind":"HEARTBEAT","message":"heartbeat timeout","heartbeat_details":"progress-50"}`
+	if string(got) != want {
+		t.Errorf("ActivityTimeoutFailure = %s, want %s", got, want)
+	}
+	bare := execution.ActivityTimeoutFailure(execution.TimeoutKindStartToClose, nil)
+	if string(bare) != `{"type":"TimeoutError","kind":"START_TO_CLOSE","message":"start-to-close timeout"}` {
+		t.Errorf("bare ActivityTimeoutFailure = %s", bare)
+	}
+}

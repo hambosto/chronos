@@ -108,6 +108,7 @@ func (s *Service) ApplyCommands(ctx context.Context, txn *Transaction, row *Exec
 				Attempt:                 attemptOne,
 				Status:                  ActivityStatusScheduled,
 				Priority:                attrs.Priority,
+				FirstScheduledNs:        now.UnixNano(),
 				ScheduleToStartNs:       attrs.ScheduleToStartNs,
 				StartToCloseNs:          attrs.StartToCloseNs,
 				ScheduleToCloseNs:       attrs.ScheduleToCloseNs,

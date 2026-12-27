@@ -8,7 +8,8 @@ INSERT INTO executions (
   release_name, behavior, pinned_build, build_override,
   activity_id, activity_type, affinity_queue, affinity_worker,
   session_binding, speculative_workflow_task, priority_key, virtual_time,
-  mutable_state, history_length, history_bytes, version, start_time, close_time
+  mutable_state, history_length, history_bytes, version, start_time, close_time,
+  execution_expiration
 ) VALUES (
   sqlc.arg(namespace_id), sqlc.arg(workflow_id), sqlc.arg(run_id), sqlc.arg(kind),
   sqlc.arg(workflow_type), sqlc.arg(task_queue), sqlc.arg(state), sqlc.arg(status),
@@ -21,7 +22,8 @@ INSERT INTO executions (
   sqlc.arg(activity_id), sqlc.arg(activity_type), sqlc.arg(affinity_queue), sqlc.arg(affinity_worker),
   sqlc.arg(session_binding), sqlc.arg(speculative_workflow_task), sqlc.arg(priority_key),
   sqlc.arg(virtual_time), sqlc.arg(mutable_state), sqlc.arg(history_length),
-  sqlc.arg(history_bytes), sqlc.arg(version), sqlc.arg(start_time), sqlc.arg(close_time)
+  sqlc.arg(history_bytes), sqlc.arg(version), sqlc.arg(start_time), sqlc.arg(close_time),
+  sqlc.arg(execution_expiration)
 );
 
 -- name: GetExecution :one
