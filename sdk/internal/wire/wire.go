@@ -174,10 +174,12 @@ func RetryPolicyWire(policy *RetryPolicy) *chronos.RetryPolicy {
 	}
 }
 
-// StartWorkflow starts a workflow and returns the run ID.
-func (w *Wire) StartWorkflow(ctx context.Context, req *StartRequest) (string, error) {
+// StartWorkflow starts a workflow and returns the run ID,
+// first-execution run ID, and whether this call inserted the
+// run (upstream StartWorkflowExecutionResponse fields).
+func (w *Wire) StartWorkflow(ctx context.Context, req *StartRequest) (runID, firstRunID string, started bool, err error) {
 	workflowClient, _ := w.Clients()
-	resp, err := workflowClient.StartWorkflow(ctx, &chronos.StartWorkflowRequest{
+	resp, callErr := workflowClient.StartWorkflow(ctx, &chronos.StartWorkflowRequest{
 		Namespace:    req.Namespace,
 		WorkflowId:   req.WorkflowID,
 		TaskQueue:    req.TaskQueue,
@@ -195,10 +197,10 @@ func (w *Wire) StartWorkflow(ctx context.Context, req *StartRequest) (string, er
 		IndexedAttributes:       req.IndexedAttributes,
 		RetryPolicy:             RetryPolicyWire(req.RetryPolicy),
 	})
-	if err != nil {
-		return "", w.Translate(err)
+	if callErr != nil {
+		return "", "", false, w.Translate(callErr)
 	}
-	return resp.GetRunId(), nil
+	return resp.GetRunId(), resp.GetFirstExecutionRunId(), resp.GetStarted(), nil
 }
 
 // Event is one plain history event.
@@ -426,10 +428,12 @@ func (w *Wire) PollUpdate(ctx context.Context, namespace, workflowID, runID, upd
 }
 
 // QueryWorkflow runs one query and returns the answer
-// payload (plain values, section 7.6).
-func (w *Wire) QueryWorkflow(ctx context.Context, namespace, workflowID, runID, queryType string, inputMetadata map[string]string, inputData []byte) (answerMetadata map[string]string, answerData []byte, err error) {
+// payload (plain values, section 7.6). In-band rejection
+// (rejected=true) returns the rejected status with empty
+// payload; callers map it to their typed error.
+func (w *Wire) QueryWorkflow(ctx context.Context, namespace, workflowID, runID, queryType string, inputMetadata map[string]string, inputData []byte) (answerMetadata map[string]string, answerData []byte, rejectedStatus string, err error) {
 	workflowClient, _ := w.Clients()
-	resp, err := workflowClient.QueryWorkflow(ctx, &chronos.QueryWorkflowRequest{
+	resp, callErr := workflowClient.QueryWorkflow(ctx, &chronos.QueryWorkflowRequest{
 		Namespace:  namespace,
 		WorkflowId: workflowID,
 		RunId:      runID,
@@ -439,17 +443,22 @@ func (w *Wire) QueryWorkflow(ctx context.Context, namespace, workflowID, runID, 
 			Data:     inputData,
 		},
 	})
-	if err != nil {
-		return nil, nil, w.Translate(err)
+	if callErr != nil {
+		return nil, nil, "", w.Translate(callErr)
 	}
-	return resp.GetAnswer().GetMetadata(), resp.GetAnswer().GetData(), nil
+	if resp.GetRejected() {
+		return nil, nil, resp.GetRejectedStatus(), nil
+	}
+	return resp.GetAnswer().GetMetadata(), resp.GetAnswer().GetData(), "", nil
 }
 
 // SignalOrStartWorkflow signals or atomically starts and
-// signals one workflow (section 7.6); returns the run ID.
-func (w *Wire) SignalOrStartWorkflow(ctx context.Context, req *SignalOrStartRequest) (string, error) {
+// signals one workflow (section 7.6); returns the run ID,
+// first-execution run ID, and whether this call inserted the
+// run (upstream SignalWithStart response fields).
+func (w *Wire) SignalOrStartWorkflow(ctx context.Context, req *SignalOrStartRequest) (runID, firstRunID string, started bool, err error) {
 	workflowClient, _ := w.Clients()
-	resp, err := workflowClient.SignalOrStartWorkflow(ctx, &chronos.SignalOrStartWorkflowRequest{
+	resp, callErr := workflowClient.SignalOrStartWorkflow(ctx, &chronos.SignalOrStartWorkflowRequest{
 		Namespace:  req.Namespace,
 		WorkflowId: req.WorkflowID,
 		SignalName: req.Name,
@@ -475,8 +484,8 @@ func (w *Wire) SignalOrStartWorkflow(ctx context.Context, req *SignalOrStartRequ
 		Annotations:              req.Annotations,
 		IndexedAttributes:        req.IndexedAttributes,
 	})
-	if err != nil {
-		return "", w.Translate(err)
+	if callErr != nil {
+		return "", "", false, w.Translate(callErr)
 	}
-	return resp.GetRunId(), nil
+	return resp.GetRunId(), resp.GetFirstExecutionRunId(), resp.GetStarted(), nil
 }

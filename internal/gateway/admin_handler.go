@@ -169,7 +169,7 @@ func AuthenticationError(err error) error {
 	case errors.Is(err, authentication.ErrInvalidRole), errors.Is(err, authentication.ErrInvalidKey):
 		return connect.NewError(connect.CodeInvalidArgument, "invalid api key request")
 	case errors.Is(err, authentication.ErrForbidden):
-		return WithDetail(connect.NewError(connect.CodePermissionDenied, "forbidden"), &chronos.PermissionDeniedFailure{Reason: "forbidden"})
+		return WithDetail(connect.NewError(connect.CodePermissionDenied, PermissionDenialReason), &chronos.PermissionDeniedFailure{Reason: PermissionDenialReason})
 	default:
 		return connect.Errorf(connect.CodeInternal, "internal error")
 	}

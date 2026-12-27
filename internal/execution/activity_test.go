@@ -132,7 +132,7 @@ func TestActivityAttributesNormalizeDefaults(t *testing.T) {
 }
 
 // TestStartedTimeoutExtension pins the upstream post-attempt-3
-// formula (temporal@v1.33.0 service/history/workflow/
+// formula (pinned reference service/history/workflow/
 // workflow_task_state_machine.go:1467-1491): attempt<=3 returns
 // the base; attempt>3 adds ONE exponential term
 // 5s*2^(attempt-4) capped at 10m (upstream ComputeNextDelay
@@ -202,7 +202,7 @@ func TestValidateRetryPolicyState(t *testing.T) {
 		t.Error("TemporalTimeout:BOGUS accepted, want rejection")
 	}
 	if err := execution.ValidateRetryPolicyState(&execution.RetryPolicyState{
-		InitialIntervalNs:      int64(time.Second), BackoffCoefficient: 2,
+		InitialIntervalNs: int64(time.Second), BackoffCoefficient: 2,
 		NonRetryableErrorTypes: []string{"TemporalTimeout:HEARTBEAT"},
 	}); err != nil {
 		t.Errorf("TemporalTimeout:HEARTBEAT rejected: %v", err)

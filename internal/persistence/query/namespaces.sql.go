@@ -124,19 +124,29 @@ func (q *Queries) InsertNamespace(ctx context.Context, arg InsertNamespaceParams
 
 const listNamespaces = `-- name: ListNamespaces :many
 SELECT id, name, retention_seconds, description, is_global, active_cluster, archival, data, state, restore_record, capability_overrides, custom_indexed_attribute_aliases, created_at FROM namespaces
-WHERE name LIKE ($1 || '%')
+WHERE name LIKE ($1 || '%') ESCAPE '\'
+  AND ($2::text IS NULL OR name > $2::text)
+  AND ($3::boolean OR state <> 'deleted')
 ORDER BY name
-LIMIT $2 OFFSET $3
+LIMIT $4 OFFSET $5
 `
 
 type ListNamespacesParams struct {
-	NamePrefix  *string
-	LimitCount  int32
-	OffsetCount int32
+	NamePrefix     *string
+	NameAfter      *string
+	IncludeDeleted *bool
+	LimitCount     int32
+	OffsetCount    int32
 }
 
 func (q *Queries) ListNamespaces(ctx context.Context, arg ListNamespacesParams) ([]Namespace, error) {
-	rows, err := q.db.Query(ctx, listNamespaces, arg.NamePrefix, arg.LimitCount, arg.OffsetCount)
+	rows, err := q.db.Query(ctx, listNamespaces,
+		arg.NamePrefix,
+		arg.NameAfter,
+		arg.IncludeDeleted,
+		arg.LimitCount,
+		arg.OffsetCount,
+	)
 	if err != nil {
 		return nil, err
 	}

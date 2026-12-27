@@ -267,7 +267,7 @@ func (h WorkerHandler) DescribeTaskQueue(ctx context.Context, req *chronos.Descr
 	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
-	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+	if err := RequireNamespaceName(req.GetNamespace()); err != nil {
 		return nil, err
 	}
 	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())

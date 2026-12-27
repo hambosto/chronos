@@ -28,10 +28,10 @@ var ErrVersionTooHigh = fmt.Errorf("workflow: version above maximum")
 // this key are rejected by the server as system-owned.
 const ChangeVersionsAttrKey = "ChangeVersions"
 
-// validateVersionBounds applies the upstream validateVersion
-// rule (internal_event_handlers.go:963-974) to one resolved
-// version: below-min and above-max both error.
-func validateVersionBounds(changeID string, version, minSupported, maxSupported int64) error {
+// ValidateVersionBounds applies the upstream validateVersion
+// both-bounds rule (internal_event_handlers.go:963-974) to one
+// resolved version: below-min and above-max both error.
+func ValidateVersionBounds(changeID string, version, minSupported, maxSupported int64) error {
 	if version < minSupported {
 		return fmt.Errorf("workflow: change %q version %d below minimum %d: %w",
 			changeID, version, minSupported, ErrVersionTooLow)
@@ -63,13 +63,13 @@ func VersionGate(ctx Context, changeID string, minSupported, maxSupported int64)
 	// same task returns the cached version without consuming or
 	// recording another marker.
 	if version, ok := sched.changeVersions[changeID]; ok {
-		if err := validateVersionBounds(changeID, version, minSupported, maxSupported); err != nil {
+		if err := ValidateVersionBounds(changeID, version, minSupported, maxSupported); err != nil {
 			return 0, err
 		}
 		return version, nil
 	}
 	if sched.suppressedChanges[changeID] {
-		if err := validateVersionBounds(changeID, -1, minSupported, maxSupported); err != nil {
+		if err := ValidateVersionBounds(changeID, -1, minSupported, maxSupported); err != nil {
 			return 0, err
 		}
 		return -1, nil
@@ -80,7 +80,7 @@ func VersionGate(ctx Context, changeID string, minSupported, maxSupported int64)
 		if err := json.Unmarshal(rec.Details, &version); err != nil {
 			return 0, fmt.Errorf("workflow: version gate %q decode: %w", changeID, err)
 		}
-		if err := validateVersionBounds(changeID, version, minSupported, maxSupported); err != nil {
+		if err := ValidateVersionBounds(changeID, version, minSupported, maxSupported); err != nil {
 			return 0, err
 		}
 		sched.changeVersions[changeID] = version
@@ -94,12 +94,12 @@ func VersionGate(ctx Context, changeID string, minSupported, maxSupported int64)
 		}
 		sched.suppressedChanges[changeID] = true
 		sched.changeVersions[changeID] = -1
-		if err := validateVersionBounds(changeID, -1, minSupported, maxSupported); err != nil {
+		if err := ValidateVersionBounds(changeID, -1, minSupported, maxSupported); err != nil {
 			return 0, err
 		}
 		return -1, nil
 	}
-	if err := validateVersionBounds(changeID, maxSupported, minSupported, maxSupported); err != nil {
+	if err := ValidateVersionBounds(changeID, maxSupported, minSupported, maxSupported); err != nil {
 		return 0, err
 	}
 	attrs := map[string]any{
@@ -121,37 +121,24 @@ func VersionGate(ctx Context, changeID string, minSupported, maxSupported int64)
 	// createSearchAttributesForChangeVersion +
 	// UpsertSearchAttributes, internal_event_handlers.go:
 	// 995-1014): upsert ChangeVersions with every recorded
-	// change so catalog filters can match. Deterministic
-	// order: this change first, then cached changes sorted.
-	if err := sched.emitChangeVersionsUpsert(); err != nil {
-		return 0, err
-	}
-	return maxSupported, nil
-}
-
-// emitChangeVersionsUpsert emits the ChangeVersions indexed
-// upsert for the recorded changes in this task (upstream
-// getChangeVersions: newest first, then existing).
-func (s *Scheduler) emitChangeVersionsUpsert() error {
-	changes := make([]string, 0, len(s.changeVersions))
-	// Deterministic: sort change IDs; the just-recorded change
-	// is last in the cache write order, so emit it first by
-	// tracking insertion via sorted keys with the newest last
-	// recorded moved front is complex — upstream iterates a map
-	// (nondeterministic order), Chronos pins sorted order for
-	// deterministic replay (upstream order differs; values are
-	// a set).
-	keys := make([]string, 0, len(s.changeVersions))
-	for id := range s.changeVersions {
+	// change so catalog filters can match. Chronos pins
+	// sorted change-ID order for deterministic replay
+	// (upstream iterates a map; values are a set).
+	keys := make([]string, 0, len(sched.changeVersions))
+	for id := range sched.changeVersions {
 		keys = append(keys, id)
 	}
 	sort.Strings(keys)
+	changes := make([]string, 0, len(keys))
 	for _, id := range keys {
-		changes = append(changes, fmt.Sprintf("%s-%d", id, s.changeVersions[id]))
+		changes = append(changes, fmt.Sprintf("%s-%d", id, sched.changeVersions[id]))
 	}
-	return s.EmitAttributeCommand("UpsertIndexedAttributes", map[string]any{
-		"indexed_attributes": map[string]any{ChangeVersionsAttrKey: changes},
-	})
+	if err := sched.EmitAttributeCommand("UpsertIndexedAttributes", map[string]any{
+		IndexedAttributesAttrKey: map[string]any{ChangeVersionsAttrKey: changes},
+	}); err != nil {
+		return 0, err
+	}
+	return maxSupported, nil
 }
 
 // ChangeGate is the boolean form of VersionGate (section

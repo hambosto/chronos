@@ -36,7 +36,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	// fails UnhandledCommand per §73(3) instead of applying
 	// its commands), then a clean completion's commands apply
 	// in order (I4).
-	runA, err := engine.StartWorkflow(ctx, &execution.StartRequest{
+	runAOutcome, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID:  nsID,
 		Namespace:    nsName,
 		WorkflowID:   "wf-a",
@@ -61,7 +61,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	if err := engine.BufferWorkflowTaskEvent(ctx, &execution.BufferRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-a",
-		RunID:       runA,
+		RunID:       runAOutcome.RunID,
 		EventType:   "ExecutionSignaled",
 		Data:        []byte(`{"name":"first"}`),
 	}); err != nil {
@@ -70,7 +70,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	if err := engine.BufferWorkflowTaskEvent(ctx, &execution.BufferRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-a",
-		RunID:       runA,
+		RunID:       runAOutcome.RunID,
 		EventType:   "ExecutionSignaled",
 		Data:        []byte(`{"name":"second"}`),
 	}); err != nil {
@@ -95,7 +95,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	eventsA1, err := engine.GetHistory(ctx, execution.HistoryRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-a",
-		RunID:       runA,
+		RunID:       runAOutcome.RunID,
 		FromEventID: 1,
 		Limit:       100,
 	})
@@ -184,7 +184,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	eventsA, err := engine.GetHistory(ctx, execution.HistoryRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-a",
-		RunID:       runA,
+		RunID:       runAOutcome.RunID,
 		FromEventID: 1,
 		Limit:       100,
 	})
@@ -206,7 +206,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	if err := engine.VerifyMutableState(ctx, execution.VerifyRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-a",
-		RunID:       runA,
+		RunID:       runAOutcome.RunID,
 	}); err != nil {
 		t.Errorf("wf-a verify (I2): %v", err)
 	}
@@ -221,7 +221,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	// does NOT reschedule (DECISIONS §73(4)): a task parked
 	// on a future event waits until a signal schedules its
 	// next task instead of spinning fresh attempts.
-	runB, err := engine.StartWorkflow(ctx, &execution.StartRequest{
+	runBOutcome, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID:  nsID,
 		Namespace:    nsName,
 		WorkflowID:   "wf-b",
@@ -312,7 +312,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	eventsB, err := engine.GetHistory(ctx, execution.HistoryRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-b",
-		RunID:       runB,
+		RunID:       runBOutcome.RunID,
 		FromEventID: 1,
 		Limit:       100,
 	})
@@ -435,7 +435,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	desc, err := engine.DescribeWorkflow(ctx, execution.DescribeRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-b",
-		RunID:       runB,
+		RunID:       runBOutcome.RunID,
 	})
 	if err != nil {
 		t.Fatalf("describe wf-b: %v", err)
@@ -446,13 +446,13 @@ func TestConformance_M22_complete(t *testing.T) {
 	if err := engine.VerifyMutableState(ctx, execution.VerifyRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-b",
-		RunID:       runB,
+		RunID:       runBOutcome.RunID,
 	}); err != nil {
 		t.Errorf("wf-b verify (I2): %v", err)
 	}
 
 	// Buffering with no outstanding task is a precondition error.
-	runC, err := engine.StartWorkflow(ctx, &execution.StartRequest{
+	runCOutcome, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID:  nsID,
 		Namespace:    nsName,
 		WorkflowID:   "wf-c",
@@ -468,7 +468,7 @@ func TestConformance_M22_complete(t *testing.T) {
 	if err := engine.BufferWorkflowTaskEvent(ctx, &execution.BufferRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-c",
-		RunID:       runC,
+		RunID:       runCOutcome.RunID,
 		EventType:   "ExecutionSignaled",
 		Data:        []byte(`{}`),
 	}); !errors.Is(err, execution.ErrNoWorkflowTask) {

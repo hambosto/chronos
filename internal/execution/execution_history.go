@@ -51,6 +51,9 @@ func (s *Service) GetHistory(ctx context.Context, req HistoryRequest) ([]Event, 
 				WorkflowID:  req.WorkflowID,
 			})
 			if cerr != nil {
+				if errors.Is(cerr, persistence.ErrNoRows) {
+					return ErrExecutionNotFound
+				}
 				return fmt.Errorf("execution: current run: %w", cerr)
 			}
 			req.RunID = current.RunID

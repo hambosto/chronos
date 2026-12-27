@@ -2,8 +2,17 @@ package workflow
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 )
+
+// ErrReservedAttributeKey reports an upsert of the reserved
+// ChangeVersions key (VersionGate-maintained only).
+var ErrReservedAttributeKey = errors.New("workflow: reserved attribute key cannot be set")
+
+// IndexedAttributesAttrKey is the UpsertIndexedAttributes
+// command payload key (Appendix D.1).
+const IndexedAttributesAttrKey = "indexed_attributes"
 
 // UpsertAnnotations merges annotations into the workflow's
 // annotation set (section 7.6): an empty value deletes the
@@ -38,14 +47,14 @@ func UpsertIndexedAttributes(ctx Context, attributes map[string]any) error {
 	// reserved, workflow.go:2073-2074): ChangeVersions is
 	// maintained by VersionGate only.
 	if _, reserved := attributes[ChangeVersionsAttrKey]; reserved {
-		return fmt.Errorf("workflow: %s is a reserved key that cannot be set, please use other key", ChangeVersionsAttrKey)
+		return fmt.Errorf("workflow: %s is a reserved key that cannot be set, please use other key: %w", ChangeVersionsAttrKey, ErrReservedAttributeKey)
 	}
 	sched := scope.sched
 	if sched.indexedIndex < len(sched.recordedIndexed) {
 		sched.indexedIndex++
 		return nil
 	}
-	return sched.EmitAttributeCommand("UpsertIndexedAttributes", map[string]any{"indexed_attributes": attributes})
+	return sched.EmitAttributeCommand("UpsertIndexedAttributes", map[string]any{IndexedAttributesAttrKey: attributes})
 }
 
 // EmitAttributeCommand encodes and appends one attribute

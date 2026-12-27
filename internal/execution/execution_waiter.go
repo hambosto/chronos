@@ -45,7 +45,7 @@ func (w *Waiters) UnregisterQuery(queryID string) {
 }
 
 // WakeQuery delivers one outcome to the registered waiter.
-func (w *Waiters) WakeQuery(queryID string, outcome QueryOutcome) {
+func (w *Waiters) WakeQuery(queryID string, outcome *QueryOutcome) {
 	w.mu.Lock()
 	waiter, exists := w.queryWaiters[queryID]
 	delete(w.queryWaiters, queryID)
@@ -54,7 +54,7 @@ func (w *Waiters) WakeQuery(queryID string, outcome QueryOutcome) {
 		return
 	}
 	select {
-	case waiter <- outcome:
+	case waiter <- *outcome:
 	default:
 	}
 }

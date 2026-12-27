@@ -16,11 +16,11 @@ type FakeEngine struct {
 }
 
 // StartWorkflow records the request and returns a fixed run ID.
-func (f FakeEngine) StartWorkflow(_ context.Context, req *execution.StartRequest) (uuid.UUID, error) {
+func (f FakeEngine) StartWorkflow(_ context.Context, req *execution.StartRequest) (execution.StartOutcome, error) {
 	if f.StartErr != nil {
-		return uuid.UUID{}, f.StartErr
+		return execution.StartOutcome{}, f.StartErr
 	}
-	return req.RunID, nil
+	return execution.StartOutcome{RunID: req.RunID, FirstRunID: req.RunID, Started: true}, nil
 }
 
 // CancelWorkflow succeeds.
@@ -35,8 +35,8 @@ func (f FakeEngine) TerminateWorkflow(_ context.Context, _ *execution.ClientTerm
 func (f FakeEngine) SignalWorkflow(_ context.Context, _ *execution.SignalRequest) error { return nil }
 
 // SignalOrStartWorkflow returns the minted start run ID.
-func (f FakeEngine) SignalOrStartWorkflow(_ context.Context, in *execution.SignalOrStartRequest) (uuid.UUID, error) {
-	return in.Start.RunID, nil
+func (f FakeEngine) SignalOrStartWorkflow(_ context.Context, in *execution.SignalOrStartRequest) (execution.StartOutcome, error) {
+	return execution.StartOutcome{RunID: in.Start.RunID, FirstRunID: in.Start.RunID, Started: true}, nil
 }
 
 // QueryWorkflow returns a fixed answer.

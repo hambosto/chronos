@@ -31,6 +31,20 @@ var ErrLoggerRequired = errors.New("gateway: logger is required")
 // ReadPermission is the reference-platform read permission alias (section 7.13).
 const ReadPermission = "read"
 
+// PermissionDenialReason is the shared permission-denied
+// reason string (wire detail + message).
+const PermissionDenialReason = "forbidden"
+
+// Role name spellings for the rank maps (single source).
+const (
+	ReaderRoleName   = "reader"
+	WriterRoleName   = "writer"
+	WriteRoleName    = "write"
+	WorkerRoleName   = "worker"
+	OperatorRoleName = "operator"
+	AdminRoleName    = "admin"
+)
+
 // Permission ranks (section 7.13): read < write < worker < operator < admin.
 const (
 	RankRead     = 0
@@ -92,13 +106,13 @@ func (k VerifiedKey) HasSystemRole() bool {
 // operator ranks between writer and admin.
 func (k VerifiedKey) Allows(namespace, permission string) bool {
 	rank := map[string]int{
-		"reader":       RankRead,
-		ReadPermission: RankRead,
-		"writer":       RankWrite,
-		"write":        RankWrite,
-		"worker":       RankWorker,
-		"operator":     RankOperator,
-		"admin":        RankAdmin,
+		ReaderRoleName:   RankRead,
+		ReadPermission:   RankRead,
+		WriterRoleName:   RankWrite,
+		WriteRoleName:    RankWrite,
+		WorkerRoleName:   RankWorker,
+		OperatorRoleName: RankOperator,
+		AdminRoleName:    RankAdmin,
 	}
 	got, isRanked := rank[k.Role]
 	want, wantRanked := rank[permission]
@@ -116,9 +130,14 @@ func (k VerifiedKey) Allows(namespace, permission string) bool {
 // permission, as a connect error at the gateway boundary.
 func (k VerifiedKey) RequireNamespace(namespace, permission string) error {
 	if !k.Allows(namespace, permission) {
-		return WithDetail(connect.NewError(connect.CodePermissionDenied, "forbidden"), &chronos.PermissionDeniedFailure{Reason: "forbidden"})
+		return WithDetail(connect.NewError(connect.CodePermissionDenied, PermissionDenialReason), &chronos.PermissionDeniedFailure{Reason: PermissionDenialReason})
 	}
 	return nil
+}
+
+// PermissionDeniedError builds the typed permission-denied wire error.
+func PermissionDeniedError() error {
+	return WithDetail(connect.NewError(connect.CodePermissionDenied, PermissionDenialReason), &chronos.PermissionDeniedFailure{Reason: PermissionDenialReason})
 }
 
 // RequireSystem reports whether the key carries the system role
@@ -127,32 +146,29 @@ func (k VerifiedKey) RequireNamespace(namespace, permission string) error {
 // default_authorizer.go:47-64): a system-scoped reader does NOT
 // pass an admin-gated call.
 func (k VerifiedKey) RequireSystem(permission string) error {
-	denied := func() error {
-		return WithDetail(connect.NewError(connect.CodePermissionDenied, "forbidden"), &chronos.PermissionDeniedFailure{Reason: "forbidden"})
-	}
 	if permission == "read" {
 		if !k.HasSystemRole() && len(k.Namespaces) != 0 {
-			return denied()
+			return PermissionDeniedError()
 		}
 		return nil
 	}
 	if !k.HasSystemRole() {
-		return denied()
+		return PermissionDeniedError()
 	}
 	// Rank check against the same hierarchy Allows uses.
 	rank := map[string]int{
-		"reader": RankRead, ReadPermission: RankRead,
-		"writer": RankWrite, "write": RankWrite,
-		"worker": RankWorker, "operator": RankOperator,
-		"admin": RankAdmin,
+		ReaderRoleName: RankRead, ReadPermission: RankRead,
+		WriterRoleName: RankWrite, WriteRoleName: RankWrite,
+		WorkerRoleName: RankWorker, OperatorRoleName: RankOperator,
+		AdminRoleName: RankAdmin,
 	}
 	got, gotRanked := rank[k.Role]
 	want, wantRanked := rank[permission]
 	if gotRanked && wantRanked && got < want {
-		return denied()
+		return PermissionDeniedError()
 	}
 	if !gotRanked && k.Role != permission {
-		return denied()
+		return PermissionDeniedError()
 	}
 	return nil
 }

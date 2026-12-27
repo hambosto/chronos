@@ -286,7 +286,7 @@ func TestConformance_W11_effects(t *testing.T) {
 	dispatcher := h.Server().Dispatcher()
 	nsID := h.NamespaceID()
 	nsName := h.Namespace()
-	runRaw, err := engine.StartWorkflow(ctx, &execution.StartRequest{
+	runRawOutcome, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID:  nsID,
 		Namespace:    nsName,
 		WorkflowID:   "wf-marker-raw",
@@ -308,8 +308,8 @@ func TestConformance_W11_effects(t *testing.T) {
 	if err != nil {
 		t.Fatalf("poll marker raw: %v", err)
 	}
-	if claim.RunID != runRaw {
-		t.Fatalf("raw claim run = %v, want %v", claim.RunID, runRaw)
+	if claim.RunID != runRawOutcome.RunID {
+		t.Fatalf("raw claim run = %v, want %v", claim.RunID, runRawOutcome.RunID)
 	}
 	err = engine.CompleteWorkflowTask(ctx, execution.CompleteRequest{
 		Token: claim.Token,

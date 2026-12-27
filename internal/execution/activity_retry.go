@@ -137,7 +137,7 @@ func (s *Service) ResolveActivityFailure(
 		}
 	}
 	// Re-arm schedule-to-start for the new attempt at its
-	// visibility moment (upstream per-attempt S2S timer,
+	// due moment (upstream per-attempt S2S timer,
 	// timer_sequence.go:295-323): without it a retry queued
 	// behind backoff never times out on attempt >= 2.
 	if act.ScheduleToStartNs > 0 {

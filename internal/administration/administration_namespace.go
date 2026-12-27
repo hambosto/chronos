@@ -117,7 +117,7 @@ func (s *Service) ListNamespaces(ctx context.Context, prefix string, limit int32
 // ListNamespacesAfter returns one keyset page of namespaces
 // strictly after afterName (opaque cursor is the name itself;
 // §8 pagination capped at 1,000).
-func (s *Service) ListNamespacesAfter(ctx context.Context, prefix string, limit int32, afterName string) ([]Namespace, error) {
+func (s *Service) ListNamespacesAfter(ctx context.Context, prefix string, limit int32, afterName string, includeDeleted ...bool) ([]Namespace, error) {
 	if ctx == nil {
 		return nil, ErrNilContext
 	}
@@ -128,11 +128,13 @@ func (s *Service) ListNamespacesAfter(ctx context.Context, prefix string, limit 
 		limit = MaxListLimit
 	}
 	var out []Namespace
+	includeDeletedFlag := len(includeDeleted) > 0 && includeDeleted[0]
 	err := s.persistence.Transact(ctx, func(ctx context.Context, tx Transaction) error {
 		rows, err := tx.ListNamespaces(ctx, ListNamespacesQuery{
-			Prefix:    prefix,
-			Limit:     limit,
-			NameAfter: afterName,
+			Prefix:         prefix,
+			Limit:          limit,
+			NameAfter:      afterName,
+			IncludeDeleted: includeDeletedFlag,
 		})
 		if err != nil {
 			return fmt.Errorf("administration: list namespaces: %w", err)
@@ -147,26 +149,73 @@ func (s *Service) ListNamespacesAfter(ctx context.Context, prefix string, limit 
 }
 
 // UpdateNamespace updates the description by name; deleted namespaces
-// cannot be updated.
+// cannot be updated. Retained for the description-only callers.
 func (s *Service) UpdateNamespace(ctx context.Context, name, description string) error {
+	_, err := s.UpdateNamespaceFull(ctx, UpdateRequest{
+		Data:             nil,
+		Name:             name,
+		Description:      &description,
+		ActiveCluster:    nil,
+		RetentionSeconds: nil,
+		IsGlobal:         nil,
+	})
+	return err
+}
+
+// UpdateNamespaceFull applies the optional-field update and
+// returns the updated row: active_cluster set with any other
+// field is rejected; retention floors apply when set; deleted
+// namespaces cannot be updated.
+func (s *Service) UpdateNamespaceFull(ctx context.Context, req UpdateRequest) (Namespace, error) {
 	if ctx == nil {
-		return ErrNilContext
+		return Namespace{}, ErrNilContext
 	}
+	if req.ActiveCluster != nil && (req.Description != nil || req.RetentionSeconds != nil || req.IsGlobal != nil || req.Data != nil) {
+		return Namespace{}, fmt.Errorf("administration: active_cluster cannot be combined with other updates: %w", ErrInvalidName)
+	}
+	if req.RetentionSeconds != nil {
+		minimum := int64(MinRetentionLocalSeconds)
+		if req.IsGlobal != nil && *req.IsGlobal {
+			minimum = MinRetentionGlobalSeconds
+		}
+		if *req.RetentionSeconds < minimum {
+			return Namespace{}, ErrInvalidRetention
+		}
+	}
+	var out Namespace
 	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
-		row, err := txn.NamespaceByName(ctx, name)
+		row, err := txn.NamespaceByName(ctx, req.Name)
 		if err != nil {
 			return fmt.Errorf("administration: namespace by name: %w", err)
 		}
 		if row.State == StateDeleted {
 			return ErrNamespaceNotFound
 		}
-		row.Description = description
-		return txn.UpdateNamespace(ctx, &row)
+		if req.Description != nil {
+			row.Description = *req.Description
+		}
+		if req.RetentionSeconds != nil {
+			row.RetentionSeconds = *req.RetentionSeconds
+		}
+		if req.IsGlobal != nil {
+			row.IsGlobal = *req.IsGlobal
+		}
+		if req.ActiveCluster != nil {
+			row.ActiveCluster = *req.ActiveCluster
+		}
+		if req.Data != nil {
+			row.Data = req.Data
+		}
+		if err := txn.UpdateNamespace(ctx, &row); err != nil {
+			return fmt.Errorf("administration: update namespace row: %w", err)
+		}
+		out = row
+		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("administration: update namespace: %w", err)
+		return Namespace{}, fmt.Errorf("administration: update namespace: %w", err)
 	}
-	return nil
+	return out, nil
 }
 
 // DeprecateNamespace marks a namespace deprecated; deleted namespaces

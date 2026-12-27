@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 	"uuid"
 
@@ -112,13 +113,30 @@ func (r Repository) GetByID(ctx context.Context, id uuid.UUID) (query.Namespace,
 	return row, nil
 }
 
-// List returns namespaces in name order. An empty prefix lists all.
+// List returns namespaces in name order. An empty prefix lists
+// all. nameAfter is pushed into the SQL keyset predicate (token
+// filter before LIMIT, upstream metadata.go:232-235) and
+// deleted rows are excluded in-query unless includeDeleted —
+// pages stay full with no Go-side refill.
 func (r Repository) List(ctx context.Context, prefix string, offset, limit int32) ([]query.Namespace, error) {
-	rows, err := r.q.ListNamespaces(ctx, query.ListNamespacesParams{
-		NamePrefix:  &prefix,
-		LimitCount:  limit,
-		OffsetCount: offset,
-	})
+	return r.ListAfter(ctx, prefix, offset, limit, "", false)
+}
+
+// ListAfter is List with the keyset token and deleted toggle.
+func (r Repository) ListAfter(ctx context.Context, prefix string, offset, limit int32, nameAfter string, includeDeleted bool) ([]query.Namespace, error) {
+	// LIKE-prefix escaping for the ESCAPE '\' predicate
+	// (%, _, \ literal).
+	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(prefix)
+	params := query.ListNamespacesParams{
+		NamePrefix:     &escaped,
+		IncludeDeleted: &includeDeleted,
+		LimitCount:     limit,
+		OffsetCount:    offset,
+	}
+	if nameAfter != "" {
+		params.NameAfter = &nameAfter
+	}
+	rows, err := r.q.ListNamespaces(ctx, params)
 	if err != nil {
 		return nil, fmt.Errorf("namespace: list: %w", err)
 	}

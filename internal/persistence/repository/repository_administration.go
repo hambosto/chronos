@@ -81,24 +81,17 @@ func (r Repositories) NamespaceByID(ctx context.Context, id uuid.UUID) (administ
 	return r.Namespace(&row), nil
 }
 
-// ListNamespaces returns namespaces in name order.
+// ListNamespaces returns namespaces in name order. The
+// keyset token and deleted exclusion live in SQL (no
+// post-LIMIT filtering, no truncated pages).
 func (r Repositories) ListNamespaces(ctx context.Context, listQuery administration.ListNamespacesQuery) ([]administration.Namespace, error) {
-	rows, err := r.Namespaces.List(ctx, listQuery.Prefix, listQuery.Offset, listQuery.Limit)
+	rows, err := r.Namespaces.ListAfter(ctx, listQuery.Prefix, listQuery.Offset, listQuery.Limit, listQuery.NameAfter, listQuery.IncludeDeleted)
 	if err != nil {
 		return nil, fmt.Errorf("list namespaces: %w", err)
 	}
 	out := make([]administration.Namespace, 0, len(rows))
 	for i := range rows {
 		out = append(out, r.Namespace(&rows[i]))
-	}
-	if listQuery.NameAfter != "" {
-		filtered := out[:0]
-		for idx := range out {
-			if out[idx].Name > listQuery.NameAfter {
-				filtered = append(filtered, out[idx])
-			}
-		}
-		out = filtered
 	}
 	return out, nil
 }

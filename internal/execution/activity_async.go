@@ -52,7 +52,7 @@ func (s *Service) CompleteActivityByID(ctx context.Context, req *ActivityComplet
 		}
 		if oversize {
 			failure := ServerFailurePayload("CompleteResultExceedsLimit")
-			_, resolveErr := s.ResolveActivityFailure(ctx, &txn, &row, &mutable, act, actKey, jsontext.Value(failure), "ServerError", "")
+			_, resolveErr := s.ResolveActivityFailure(ctx, &txn, &row, &mutable, act, actKey, jsontext.Value(failure), ServerErrorFailureType, "")
 			return resolveErr
 		}
 		result := req.Result
@@ -94,7 +94,7 @@ func (s *Service) FailActivityByID(ctx context.Context, req *ActivityFailByIDReq
 		limits := settings.Defaults()
 		if limits.CheckPayload(int64(len(failure))).Level == settings.LevelError {
 			failure = ServerFailurePayload("FailureExceedsLimit")
-			failureType = "ServerError"
+			failureType = ServerErrorFailureType
 		}
 		_, resolveErr := s.ResolveActivityFailure(ctx, &txn, &row, &mutable, act, actKey, jsontext.Value(failure), failureType, "")
 		return resolveErr

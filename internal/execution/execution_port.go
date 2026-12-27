@@ -24,6 +24,14 @@ const (
 	KindBridge   = "bridge"
 )
 
+// ServerErrorFailureType is the retry-classification type for
+// recorded server failures (oversize conversions, A04).
+const ServerErrorFailureType = "ServerError"
+
+// ChangeVersionsAttribute is the SDK-maintained reserved
+// catalog attribute (upstream TemporalChangeVersion).
+const ChangeVersionsAttribute = "ChangeVersions"
+
 // Event types (Appendix C; produced/consumed by name here and in
 // the wire handlers — one spelling per type).
 const (

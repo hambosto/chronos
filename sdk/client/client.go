@@ -222,6 +222,7 @@ type WorkflowHandle struct {
 	firstExecutionRunID string
 	id                  string
 	runID               string
+	started             bool
 }
 
 // ID returns the workflow ID.
@@ -233,6 +234,11 @@ func (h *WorkflowHandle) RunID() string { return h.runID }
 // FirstExecutionRunID returns the chain head run ID when known
 // (populated from describe; empty for fresh handles).
 func (h *WorkflowHandle) FirstExecutionRunID() string { return h.firstExecutionRunID }
+
+// StartedNow reports whether this handle came from a fresh
+// insert (upstream StartWorkflowExecutionResponse.Started:
+// false on dedupe/use-existing returns).
+func (h *WorkflowHandle) StartedNow() bool { return h.started }
 
 // Get completes when the workflow closes and decodes its result
 // into out (M2.4 core: result rides the terminal event's data;
@@ -326,7 +332,7 @@ func (c *Client) ExecuteWorkflow(ctx context.Context, opts *WorkflowOptions) (*W
 	if err != nil {
 		return nil, fmt.Errorf("execute workflow: %w", err)
 	}
-	runID, err := c.wire.StartWorkflow(callCtx, &wire.StartRequest{
+	runID, firstRunID, started, err := c.wire.StartWorkflow(callCtx, &wire.StartRequest{
 		Namespace:               c.opts.Namespace,
 		WorkflowID:              opts.ID,
 		TaskQueue:               opts.TaskQueue,
@@ -346,9 +352,11 @@ func (c *Client) ExecuteWorkflow(ctx context.Context, opts *WorkflowOptions) (*W
 		return nil, c.TranslateError(err)
 	}
 	return &WorkflowHandle{
-		client: c,
-		id:     opts.ID,
-		runID:  runID,
+		client:              c,
+		id:                  opts.ID,
+		runID:               runID,
+		firstExecutionRunID: firstRunID,
+		started:             started,
 	}, nil
 }
 

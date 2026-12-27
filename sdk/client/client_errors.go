@@ -39,6 +39,24 @@ var ErrIdentityRequired = errors.New("client: worker identity is required")
 // a failure outcome; the failure detail rides wrapped (%s).
 var ErrUpdateFailed = errors.New("client: update failed")
 
+// ErrQueryRejected matches an in-band query rejection
+// (upstream QueryRejected response on a matching reject
+// condition); the execution status rides QueryRejectedError.
+var ErrQueryRejected = errors.New("client: query rejected")
+
+// QueryRejectedError carries the rejected execution status.
+type QueryRejectedError struct {
+	Status string
+}
+
+// Error returns the rejection message with its status.
+func (e *QueryRejectedError) Error() string {
+	return "client: query rejected: " + e.Status
+}
+
+// Unwrap exposes ErrQueryRejected for errors.Is.
+func (e *QueryRejectedError) Unwrap() error { return ErrQueryRejected }
+
 // ServerError carries a wire error detail. It unwraps to the
 // cause so context.Canceled/context.DeadlineExceeded stay
 // detectable via errors.Is.

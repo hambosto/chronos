@@ -19,26 +19,6 @@ import (
 // a retained closed execution (section 7.1).
 var ErrWorkflowAlreadyStarted = errors.New("execution: workflow already started")
 
-// AlreadyStartedError carries the structured ids for the
-// WorkflowExecutionAlreadyStartedFailure detail (Appendix D.6;
-// upstream errordetails fields start_request_id/run_id/
-// first_execution_run_id): the conflicting run, its chain head,
-// and the caller's start request ID. errors.Is matches
-// ErrWorkflowAlreadyStarted.
-type AlreadyStartedError struct {
-	WorkflowID     string
-	RunID          uuid.UUID
-	FirstRunID     uuid.UUID
-	StartRequestID string
-}
-
-// Error returns the sentinel message (detail fields ride the
-// typed value, not the string).
-func (e *AlreadyStartedError) Error() string { return ErrWorkflowAlreadyStarted.Error() }
-
-// Unwrap exposes the sentinel for errors.Is.
-func (e *AlreadyStartedError) Unwrap() error { return ErrWorkflowAlreadyStarted }
-
 // ErrNamespaceNotFound reports an unknown namespace id.
 var ErrNamespaceNotFound = errors.New("execution: namespace not found")
 
@@ -52,6 +32,26 @@ var ErrRunIDRequired = errors.New("execution: run id is required")
 // ErrLimitExceeded reports a limit error verdict; the wrapped cause
 // string names the Appendix A limit that fired.
 var ErrLimitExceeded = errors.New("execution: limit exceeded")
+
+// AlreadyStartedError carries the structured ids for the
+// WorkflowExecutionAlreadyStartedFailure detail (Appendix D.6;
+// upstream errordetails fields start_request_id/run_id/
+// first_execution_run_id): the conflicting run, its chain head,
+// and the caller's start request ID. errors.Is matches
+// ErrWorkflowAlreadyStarted.
+type AlreadyStartedError struct {
+	WorkflowID     string
+	StartRequestID string
+	RunID          uuid.UUID
+	FirstRunID     uuid.UUID
+}
+
+// Error returns the sentinel message (detail fields ride the
+// typed value, not the string).
+func (e *AlreadyStartedError) Error() string { return ErrWorkflowAlreadyStarted.Error() }
+
+// Unwrap exposes the sentinel for errors.Is.
+func (e *AlreadyStartedError) Unwrap() error { return ErrWorkflowAlreadyStarted }
 
 // Reuse policies (section 7.1).
 const (
@@ -105,26 +105,37 @@ func New(persist Persistence) *Service {
 	return &Service{persistence: persist}
 }
 
+// StartOutcome reports one start's result (section 7.1):
+// Started distinguishes a fresh insert (true) from a
+// dedupe/use-existing return of the existing run (false);
+// FirstRunID is the chain head (upstream
+// StartWorkflowExecutionResponse fields).
+type StartOutcome struct {
+	RunID      uuid.UUID
+	FirstRunID uuid.UUID
+	Started    bool
+}
+
 // StartWorkflow runs the one-transaction start (section 7.1) by
 // delegating to StartInTransaction inside its own transaction.
-func (s *Service) StartWorkflow(ctx context.Context, req *StartRequest) (uuid.UUID, error) {
+func (s *Service) StartWorkflow(ctx context.Context, req *StartRequest) (StartOutcome, error) {
 	if ctx == nil {
-		return uuid.UUID{}, persistence.ErrNilContext
+		return StartOutcome{}, persistence.ErrNilContext
 	}
 	if req.RunID == (uuid.UUID{}) {
-		return uuid.UUID{}, ErrRunIDRequired
+		return StartOutcome{}, ErrRunIDRequired
 	}
-	var result uuid.UUID
+	var result StartOutcome
 	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
-		started, startErr := s.StartInTransaction(ctx, &txn, req)
+		outcome, startErr := s.StartInTransaction(ctx, &txn, req)
 		if startErr != nil {
 			return startErr
 		}
-		result = started
+		result = outcome
 		return nil
 	})
 	if err != nil {
-		return uuid.UUID{}, fmt.Errorf("start workflow: %w", err)
+		return StartOutcome{}, fmt.Errorf("start workflow: %w", err)
 	}
 	return result, nil
 }

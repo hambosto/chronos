@@ -60,7 +60,7 @@ func (s *Service) RecordHeartbeat(ctx context.Context, req HeartbeatRequest) (He
 		limits := settings.Defaults()
 		if limits.CheckPayload(int64(len(req.Details))).Level == settings.LevelError {
 			failure := ServerFailurePayload("HeartbeatExceedsLimit")
-			if _, resolveErr := s.ResolveActivityFailure(ctx, &txn, &row, &mutable, act, actKey, jsontext.Value(failure), "ServerError", ""); resolveErr != nil {
+			if _, resolveErr := s.ResolveActivityFailure(ctx, &txn, &row, &mutable, act, actKey, jsontext.Value(failure), ServerErrorFailureType, ""); resolveErr != nil {
 				return resolveErr
 			}
 			response = HeartbeatResponse{CancelRequested: true}
@@ -119,7 +119,7 @@ func (s *Service) RecordHeartbeatByID(ctx context.Context, req HeartbeatByIDRequ
 		limits := settings.Defaults()
 		if limits.CheckPayload(int64(len(req.Details))).Level == settings.LevelError {
 			failure := ServerFailurePayload("HeartbeatExceedsLimit")
-			if _, resolveErr := s.ResolveActivityFailure(ctx, &txn, &row, &mutable, act, req.ActivityID, jsontext.Value(failure), "ServerError", ""); resolveErr != nil {
+			if _, resolveErr := s.ResolveActivityFailure(ctx, &txn, &row, &mutable, act, req.ActivityID, jsontext.Value(failure), ServerErrorFailureType, ""); resolveErr != nil {
 				return resolveErr
 			}
 			response = HeartbeatResponse{CancelRequested: true}

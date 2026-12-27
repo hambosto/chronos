@@ -2,10 +2,16 @@ package workflow
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
 )
+
+// ErrNegativeTimerDuration reports NewTimer/Sleep with a
+// negative duration (upstream callback error,
+// internal_event_handlers.go:927-930).
+var ErrNegativeTimerDuration = errors.New("workflow: negative timer duration")
 
 // TimerIDAttrKey is the StartTimer timer_id attribute key (Appendix D.1).
 const TimerIDAttrKey = "timer_id"
@@ -83,7 +89,7 @@ func NewTimer(ctx Context, duration time.Duration) *Timer {
 	sched := scope.sched
 	future.SetWake(sched.Wake)
 	if duration < 0 {
-		settable.ResolveFirst(nil, fmt.Errorf("workflow: negative duration provided %v", duration))
+		settable.ResolveFirst(nil, fmt.Errorf("workflow: negative duration provided %v: %w", duration, ErrNegativeTimerDuration))
 		return &Timer{future: future, sched: sched}
 	}
 	if duration == 0 {

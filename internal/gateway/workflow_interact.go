@@ -12,6 +12,10 @@ import (
 	"github.com/hambosto/chronos/internal/execution"
 )
 
+// PollUpdateTimeout caps one update long-poll server-side
+// (upstream DefaultLongPollTimeout = 60s).
+const PollUpdateTimeout = 60 * time.Second
+
 // QueryIDOrMint returns the caller query ID when set, else mints one.
 func QueryIDOrMint(queryID string) string {
 	if queryID != "" {
@@ -27,10 +31,10 @@ func (h WorkflowHandler) QueryWorkflow(ctx context.Context, req *chronos.QueryWo
 	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
-	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+	if err := RequireNamespaceName(req.GetNamespace()); err != nil {
 		return nil, err
 	}
-	if err := requireWorkflowID(req.GetWorkflowId()); err != nil {
+	if err := RequireWorkflowID(req.GetWorkflowId()); err != nil {
 		return nil, err
 	}
 	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
@@ -79,10 +83,10 @@ func (h WorkflowHandler) UpdateWorkflow(ctx context.Context, req *chronos.Update
 	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
 		return nil, err
 	}
-	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+	if err := RequireNamespaceName(req.GetNamespace()); err != nil {
 		return nil, err
 	}
-	if err := requireWorkflowID(req.GetWorkflowId()); err != nil {
+	if err := RequireWorkflowID(req.GetWorkflowId()); err != nil {
 		return nil, err
 	}
 	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
@@ -133,10 +137,10 @@ func (h WorkflowHandler) PollUpdate(ctx context.Context, req *chronos.PollUpdate
 	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
-	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+	if err := RequireNamespaceName(req.GetNamespace()); err != nil {
 		return nil, err
 	}
-	if err := requireWorkflowID(req.GetWorkflowId()); err != nil {
+	if err := RequireWorkflowID(req.GetWorkflowId()); err != nil {
 		return nil, err
 	}
 	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
@@ -155,7 +159,7 @@ func (h WorkflowHandler) PollUpdate(ctx context.Context, req *chronos.PollUpdate
 	// workflow_handler.go:5698-5699 WithTimeout
 	// DefaultLongPollTimeout): the engine returns the last
 	// known stage on deadline (soft timeout), never an error.
-	pollCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	pollCtx, cancel := context.WithTimeout(ctx, PollUpdateTimeout)
 	defer cancel()
 	resp, err := h.Engine.PollUpdateLongPoll(pollCtx, &execution.UpdateRequest{
 		NamespaceID: namespace.ID,

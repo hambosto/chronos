@@ -27,9 +27,9 @@ import (
 type WorkflowEngine interface {
 	CancelWorkflow(ctx context.Context, in *execution.CancelRequest) error
 	TerminateWorkflow(ctx context.Context, in *execution.ClientTerminateRequest) error
-	StartWorkflow(ctx context.Context, req *execution.StartRequest) (uuid.UUID, error)
+	StartWorkflow(ctx context.Context, req *execution.StartRequest) (execution.StartOutcome, error)
 	SignalWorkflow(ctx context.Context, in *execution.SignalRequest) error
-	SignalOrStartWorkflow(ctx context.Context, in *execution.SignalOrStartRequest) (uuid.UUID, error)
+	SignalOrStartWorkflow(ctx context.Context, in *execution.SignalOrStartRequest) (execution.StartOutcome, error)
 	QueryWorkflow(ctx context.Context, in *execution.QueryRequest) (execution.QueryOutcome, error)
 	UpdateWorkflow(ctx context.Context, in *execution.UpdateRequest) (execution.UpdateResponse, error)
 	PollUpdate(ctx context.Context, in *execution.UpdateRequest) (execution.UpdateResponse, error)
@@ -69,7 +69,7 @@ func (h WorkflowHandler) StartWorkflow(ctx context.Context, req *chronos.StartWo
 	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
 		return nil, err
 	}
-	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+	if err := RequireNamespaceName(req.GetNamespace()); err != nil {
 		return nil, err
 	}
 	if h.Logger != nil {
@@ -88,7 +88,7 @@ func (h WorkflowHandler) StartWorkflow(ctx context.Context, req *chronos.StartWo
 	if namespace.State != administration.StateRegistered {
 		return nil, AdminError(ctx, &administration.NamespaceInvalidStateError{Namespace: namespace.Name, State: namespace.State})
 	}
-	runID, err := h.Engine.StartWorkflow(ctx, &execution.StartRequest{
+	outcome, err := h.Engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID:             namespace.ID,
 		Namespace:               req.GetNamespace(),
 		WorkflowID:              req.GetWorkflowId(),
@@ -111,14 +111,18 @@ func (h WorkflowHandler) StartWorkflow(ctx context.Context, req *chronos.StartWo
 	if err != nil {
 		return nil, ExecutionError(ctx, err)
 	}
-	return &chronos.StartWorkflowResponse{RunId: runID.String()}, nil
+	return &chronos.StartWorkflowResponse{
+		RunId:               outcome.RunID.String(),
+		FirstExecutionRunId: outcome.FirstRunID.String(),
+		Started:             outcome.Started,
+	}, nil
 }
 
-// requireNamespaceName rejects an empty or over-long namespace
+// RequireNamespaceName rejects an empty or over-long namespace
 // on workflow APIs before any lookup (upstream
 // namespace_validator.go:201-205 max-length + :396-399
 // not-set, both InvalidArgument).
-func requireNamespaceName(name string) error {
+func RequireNamespaceName(name string) error {
 	if name == "" {
 		return fmt.Errorf("workflow: %w", connect.NewError(connect.CodeInvalidArgument, "namespace is required"))
 	}
@@ -129,10 +133,10 @@ func requireNamespaceName(name string) error {
 	return nil
 }
 
-// requireWorkflowID rejects an empty workflow_id with
+// RequireWorkflowID rejects an empty workflow_id with
 // InvalidArgument (upstream validateExecution,
 // service/frontend/validators.go:20-33) before any lookup.
-func requireWorkflowID(workflowID string) error {
+func RequireWorkflowID(workflowID string) error {
 	if workflowID == "" {
 		return fmt.Errorf("workflow: %w", connect.NewError(connect.CodeInvalidArgument, "workflow_id is required"))
 	}
@@ -145,10 +149,10 @@ func (h WorkflowHandler) SignalWorkflow(ctx context.Context, req *chronos.Signal
 	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
 		return nil, err
 	}
-	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+	if err := RequireNamespaceName(req.GetNamespace()); err != nil {
 		return nil, err
 	}
-	if err := requireWorkflowID(req.GetWorkflowId()); err != nil {
+	if err := RequireWorkflowID(req.GetWorkflowId()); err != nil {
 		return nil, err
 	}
 	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
@@ -186,10 +190,10 @@ func (h WorkflowHandler) SignalOrStartWorkflow(ctx context.Context, req *chronos
 	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
 		return nil, err
 	}
-	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+	if err := RequireNamespaceName(req.GetNamespace()); err != nil {
 		return nil, err
 	}
-	if err := requireWorkflowID(req.GetWorkflowId()); err != nil {
+	if err := RequireWorkflowID(req.GetWorkflowId()); err != nil {
 		return nil, err
 	}
 	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
@@ -222,7 +226,7 @@ func (h WorkflowHandler) SignalOrStartWorkflow(ctx context.Context, req *chronos
 	if req.GetStartInput() != nil {
 		startInput = req.GetStartInput().GetData()
 	}
-	runID, err := h.Engine.SignalOrStartWorkflow(ctx, &execution.SignalOrStartRequest{
+	outcome, err := h.Engine.SignalOrStartWorkflow(ctx, &execution.SignalOrStartRequest{
 		Start: execution.StartRequest{
 			NamespaceID:             namespace.ID,
 			Namespace:               req.GetNamespace(),
@@ -256,7 +260,11 @@ func (h WorkflowHandler) SignalOrStartWorkflow(ctx context.Context, req *chronos
 	if err != nil {
 		return nil, ExecutionError(ctx, err)
 	}
-	return &chronos.SignalOrStartWorkflowResponse{RunId: runID.String()}, nil
+	return &chronos.SignalOrStartWorkflowResponse{
+		RunId:               outcome.RunID.String(),
+		FirstExecutionRunId: outcome.FirstRunID.String(),
+		Started:             outcome.Started,
+	}, nil
 }
 
 // namespaceNameCtxKey carries the request namespace name into
@@ -269,8 +277,8 @@ func WithNamespaceName(ctx context.Context, name string) context.Context {
 	return context.WithValue(ctx, namespaceNameCtxKey{}, name)
 }
 
-// namespaceNameFrom reads the annotated namespace ("" if none).
-func namespaceNameFrom(ctx context.Context) string {
+// NamespaceNameFrom reads the annotated namespace ("" if none).
+func NamespaceNameFrom(ctx context.Context) string {
 	if ctx == nil {
 		return ""
 	}
@@ -286,8 +294,7 @@ func ExecutionError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, execution.ErrWorkflowAlreadyStarted):
 		detail := &chronos.WorkflowExecutionAlreadyStartedFailure{Message: err.Error()}
-		var started *execution.AlreadyStartedError
-		if errors.As(err, &started) {
+		if started, ok := errors.AsType[*execution.AlreadyStartedError](err); ok {
 			detail.WorkflowId = started.WorkflowID
 			detail.RunId = started.RunID.String()
 			detail.FirstExecutionRunId = started.FirstRunID.String()
@@ -295,7 +302,7 @@ func ExecutionError(ctx context.Context, err error) error {
 		}
 		return WithDetail(connect.NewError(connect.CodeAlreadyExists, "workflow already started"), detail)
 	case errors.Is(err, execution.ErrNamespaceNotFound), errors.Is(err, administration.ErrNamespaceNotFound):
-		return WithDetail(connect.NewError(connect.CodeNotFound, "namespace not found"), &chronos.NamespaceNotFoundFailure{Namespace: namespaceNameFrom(ctx)})
+		return WithDetail(connect.NewError(connect.CodeNotFound, "namespace not found"), &chronos.NamespaceNotFoundFailure{Namespace: NamespaceNameFrom(ctx)})
 	case errors.Is(err, execution.ErrExecutionNotFound), errors.Is(err, execution.ErrExecutionClosed):
 		return connect.NewError(connect.CodeNotFound, "execution not found")
 	case errors.Is(err, execution.ErrBusyWorkflow):
@@ -344,13 +351,12 @@ func ExecutionError(ctx context.Context, err error) error {
 func AdminError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, administration.ErrNamespaceNotFound):
-		return WithDetail(connect.NewError(connect.CodeNotFound, "namespace not found"), &chronos.NamespaceNotFoundFailure{Namespace: namespaceNameFrom(ctx)})
+		return WithDetail(connect.NewError(connect.CodeNotFound, "namespace not found"), &chronos.NamespaceNotFoundFailure{Namespace: NamespaceNameFrom(ctx)})
 	case errors.Is(err, administration.ErrNamespaceExists):
-		return WithDetail(connect.NewError(connect.CodeAlreadyExists, "namespace already exists"), &chronos.NamespaceAlreadyExistsFailure{Namespace: namespaceNameFrom(ctx)})
+		return WithDetail(connect.NewError(connect.CodeAlreadyExists, "namespace already exists"), &chronos.NamespaceAlreadyExistsFailure{Namespace: NamespaceNameFrom(ctx)})
 	case errors.Is(err, administration.ErrNamespaceInvalidState):
-		detail := &chronos.NamespaceInvalidStateFailure{Namespace: namespaceNameFrom(ctx)}
-		var invalid *administration.NamespaceInvalidStateError
-		if errors.As(err, &invalid) {
+		detail := &chronos.NamespaceInvalidStateFailure{Namespace: NamespaceNameFrom(ctx)}
+		if invalid, ok := errors.AsType[*administration.NamespaceInvalidStateError](err); ok {
 			detail.Namespace = invalid.Namespace
 			detail.State = invalid.State
 		}

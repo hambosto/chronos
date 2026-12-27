@@ -27,8 +27,8 @@ type NamespaceAdmin interface {
 	DescribeNamespace(ctx context.Context, name string) (administration.Namespace, error)
 	DescribeNamespaceByID(ctx context.Context, id uuid.UUID) (administration.Namespace, error)
 	ListNamespaces(ctx context.Context, prefix string, limit int32) ([]administration.Namespace, error)
-	ListNamespacesAfter(ctx context.Context, prefix string, limit int32, afterName string) ([]administration.Namespace, error)
-	UpdateNamespace(ctx context.Context, name, description string) error
+	ListNamespacesAfter(ctx context.Context, prefix string, limit int32, afterName string, includeDeleted ...bool) ([]administration.Namespace, error)
+	UpdateNamespaceFull(ctx context.Context, in administration.UpdateRequest) (administration.Namespace, error)
 	DeprecateNamespace(ctx context.Context, name string) error
 	DeleteNamespace(ctx context.Context, name string, confirm bool) error
 }
@@ -111,7 +111,7 @@ func (h NamespaceHandler) ListNamespaces(ctx context.Context, req *chronos.ListN
 	if limit > MaxNamespacePageSize {
 		limit = MaxNamespacePageSize
 	}
-	rows, err := h.Admin.ListNamespacesAfter(ctx, "", limit+1, req.GetPageToken())
+	rows, err := h.Admin.ListNamespacesAfter(ctx, "", limit+1, req.GetPageToken(), req.GetIncludeDeleted())
 	if err != nil {
 		return nil, AdminError(ctx, err)
 	}
@@ -130,15 +130,42 @@ func (h NamespaceHandler) ListNamespaces(ctx context.Context, req *chronos.ListN
 	}, nil
 }
 
-// UpdateNamespace updates a namespace description.
+// UpdateNamespace updates a namespace's optional fields and
+// returns the updated info.
 func (h NamespaceHandler) UpdateNamespace(ctx context.Context, req *chronos.UpdateNamespaceRequest) (*chronos.UpdateNamespaceResponse, error) {
 	if err := RequireSystemKey(ctx, "admin", "update namespace"); err != nil {
 		return nil, err
 	}
-	if err := h.Admin.UpdateNamespace(ctx, req.GetName(), req.GetDescription()); err != nil {
+	updateReq := administration.UpdateRequest{
+		Data:             nil,
+		Name:             req.GetName(),
+		Description:      nil,
+		ActiveCluster:    nil,
+		RetentionSeconds: nil,
+		IsGlobal:         nil,
+	}
+	if req.GetDescription() != "" {
+		description := req.GetDescription()
+		updateReq.Description = &description
+	}
+	if req.RetentionDays != nil {
+		seconds := req.GetRetentionDays() * SecondsPerDay
+		updateReq.RetentionSeconds = &seconds
+	}
+	if req.IsGlobal != nil {
+		updateReq.IsGlobal = req.IsGlobal
+	}
+	if req.ActiveCluster != nil {
+		updateReq.ActiveCluster = req.ActiveCluster
+	}
+	if len(req.GetData()) > 0 {
+		updateReq.Data = req.GetData()
+	}
+	updated, err := h.Admin.UpdateNamespaceFull(WithNamespaceName(ctx, req.GetName()), updateReq)
+	if err != nil {
 		return nil, AdminError(ctx, err)
 	}
-	return &chronos.UpdateNamespaceResponse{}, nil
+	return &chronos.UpdateNamespaceResponse{NamespaceInfo: h.Info(&updated)}, nil
 }
 
 // DeprecateNamespace marks a namespace deprecated.

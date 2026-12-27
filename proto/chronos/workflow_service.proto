@@ -70,6 +70,8 @@ message StartWorkflowRequest {
 
 message StartWorkflowResponse {
   string run_id = 1;
+  string first_execution_run_id = 2;
+  bool started = 3;
 }
 
 message ExecuteMultiOperationRequest {
@@ -115,6 +117,8 @@ message SignalOrStartWorkflowRequest {
 
 message SignalOrStartWorkflowResponse {
   string run_id = 1;
+  string first_execution_run_id = 2;
+  bool started = 3;
 }
 
 message QueryWorkflowRequest {
@@ -255,10 +259,14 @@ message GetHistoryRequest {
   string workflow_id = 2;
   string run_id = 3;
   bool skip_archival = 4;
+  int32 page_size = 5;
+  string next_page_token = 6;
 }
 
 message GetHistoryResponse {
   repeated Payload events = 1;
+  string next_page_token = 2;
+  bool archived = 3;
 }
 
 message GetHistoryReverseRequest {

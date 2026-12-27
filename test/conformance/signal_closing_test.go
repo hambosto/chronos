@@ -100,7 +100,7 @@ func TestConformance_W04_signals_closing(t *testing.T) {
 	})
 
 	// --- Signal-while-closing via the signal API.
-	runClose, err := engine.StartWorkflow(ctx, &execution.StartRequest{
+	runCloseOutcome, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID:  nsID,
 		Namespace:    nsName,
 		WorkflowID:   "wf-close",
@@ -144,7 +144,7 @@ func TestConformance_W04_signals_closing(t *testing.T) {
 	closeEvents, err := engine.GetHistory(ctx, execution.HistoryRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-close",
-		RunID:       runClose,
+		RunID:       runCloseOutcome.RunID,
 		FromEventID: 1,
 		Limit:       200,
 	})
@@ -203,7 +203,7 @@ func TestConformance_W04_signals_closing(t *testing.T) {
 	descClose, err := engine.DescribeWorkflow(ctx, execution.DescribeRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-close",
-		RunID:       runClose,
+		RunID:       runCloseOutcome.RunID,
 	})
 	if err != nil || descClose.Status != "completed" {
 		t.Errorf("wf-close describe = %+v (err %v), want completed", descClose, err)

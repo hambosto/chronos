@@ -48,13 +48,18 @@ func TestTimerRecordedFeeding(t *testing.T) {
 		t.Errorf("recorded canceled err = %v, want ErrCanceled", getErr)
 	}
 
+	// Zero duration resolves immediately without consuming the
+	// recorded start (upstream NewTimer d==0 callback path,
+	// internal_event_handlers.go:931-934): no error, no
+	// non-determinism — the recorded timer is simply untouched
+	// by this call in that task.
 	_, _, getErr = RunTimerCase(t, []workflow.RecordedTimer{{
 		StartedEventID: 5,
 		TimerID:        "1",
 		StartToFireNs:  int64(time.Second),
 		Fired:          true,
 	}}, 0)
-	if !errors.Is(getErr, workflow.ErrNonDeterminism) {
-		t.Errorf("zero-crossing err = %v, want ErrNonDeterminism", getErr)
+	if getErr != nil {
+		t.Errorf("zero-duration err = %v, want nil (immediate resolve)", getErr)
 	}
 }

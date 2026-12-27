@@ -93,6 +93,19 @@ type Namespace struct {
 	IsGlobal                      bool
 }
 
+// UpdateRequest carries one namespace update: optional fields
+// (nil = unchanged). ActiveCluster set together with any other
+// field is rejected (upstream: active cluster update cannot
+// combine with other updates, section 7.13).
+type UpdateRequest struct {
+	Data             map[string]string
+	Description      *string
+	ActiveCluster    *string
+	RetentionSeconds *int64
+	IsGlobal         *bool
+	Name             string
+}
+
 // RegisterRequest carries one namespace registration. RetentionSeconds
 // 0 means the Appendix A default (72h).
 type RegisterRequest struct {

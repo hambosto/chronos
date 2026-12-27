@@ -262,7 +262,7 @@ func TestConformance_W06_updates(t *testing.T) {
 
 	// --- Raw protocol: delivery behind an outstanding task,
 	// close-before-accept, close-after-accept.
-	runRaw, err := engine.StartWorkflow(ctx, &execution.StartRequest{
+	runRawOutcome, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID:  nsID,
 		Namespace:    nsName,
 		WorkflowID:   "wf-uraw",
@@ -383,7 +383,7 @@ func TestConformance_W06_updates(t *testing.T) {
 	rawEvents, err := engine.GetHistory(ctx, execution.HistoryRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-uraw",
-		RunID:       runRaw,
+		RunID:       runRawOutcome.RunID,
 		FromEventID: 1,
 		Limit:       200,
 	})
@@ -402,14 +402,14 @@ func TestConformance_W06_updates(t *testing.T) {
 	if err := engine.VerifyMutableState(ctx, execution.VerifyRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-uraw",
-		RunID:       runRaw,
+		RunID:       runRawOutcome.RunID,
 	}); err != nil {
 		t.Errorf("wf-uraw verify (I2): %v", err)
 	}
 
 	// Close-before-accept: pending update on a workflow
 	// that closes in the same task resolves not-found.
-	runPending, err := engine.StartWorkflow(ctx, &execution.StartRequest{
+	runPendingOutcome, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID:  nsID,
 		Namespace:    nsName,
 		WorkflowID:   "wf-upending",
@@ -422,7 +422,7 @@ func TestConformance_W06_updates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("start wf-upending: %v", err)
 	}
-	if runPending == (uuid.UUID{}) {
+	if runPendingOutcome.RunID == (uuid.UUID{}) {
 		t.Fatal("start wf-upending returned zero run id")
 	}
 	claimP1, err := dispatcher.Poll(ctx, dispatch.PollRequest{

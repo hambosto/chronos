@@ -83,27 +83,27 @@ func (s *Service) SignalWorkflow(ctx context.Context, req *SignalRequest) error 
 // one transaction (section 7.6; DECISIONS section 73(3)). The
 // start conflict policy decides reuse of a running execution
 // (use_existing signals it; fail rejects; terminate replaces).
-func (s *Service) SignalOrStartWorkflow(ctx context.Context, req *SignalOrStartRequest) (uuid.UUID, error) {
+func (s *Service) SignalOrStartWorkflow(ctx context.Context, req *SignalOrStartRequest) (StartOutcome, error) {
 	if ctx == nil {
-		return uuid.UUID{}, persistence.ErrNilContext
+		return StartOutcome{}, persistence.ErrNilContext
 	}
 	if err := s.ValidateSignal(&req.Signal); err != nil {
-		return uuid.UUID{}, err
+		return StartOutcome{}, err
 	}
 	if req.Start.RunID == (uuid.UUID{}) {
-		return uuid.UUID{}, ErrRunIDRequired
+		return StartOutcome{}, ErrRunIDRequired
 	}
-	var result uuid.UUID
+	var result StartOutcome
 	err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
-		runID, err := s.StartInTransaction(ctx, &txn, &req.Start)
+		outcome, err := s.StartInTransaction(ctx, &txn, &req.Start)
 		if err != nil {
 			return err
 		}
-		result = runID
+		result = outcome
 		row, err := txn.Rows.LockExecution(ctx, Key{
 			NamespaceID: req.Signal.NamespaceID,
 			WorkflowID:  req.Signal.WorkflowID,
-			RunID:       runID,
+			RunID:       outcome.RunID,
 		})
 		if err != nil {
 			if errors.Is(err, persistence.ErrNoRows) {
@@ -115,7 +115,7 @@ func (s *Service) SignalOrStartWorkflow(ctx context.Context, req *SignalOrStartR
 		return err
 	})
 	if err != nil {
-		return uuid.UUID{}, fmt.Errorf("signal or start workflow: %w", err)
+		return StartOutcome{}, fmt.Errorf("signal or start workflow: %w", err)
 	}
 	return result, nil
 }

@@ -40,27 +40,20 @@ func (s *Service) DeliverExternalSignal(ctx context.Context, txn *Transaction, r
 		payload.TargetWorkflowID, payload.TargetRunID,
 		payload.SenderWorkflowID, payload.SenderRunID, payload.ChildWorkflowOnly)
 	// Sender lock follows target resolution in all branches.
-	lockSender := func() (Execution, MutableState, error) {
-		row, err := txn.Rows.LockExecution(ctx, Key{
-			NamespaceID: payload.NamespaceID,
-			WorkflowID:  payload.SenderWorkflowID,
-			RunID:       senderRunID,
-		})
-		if err != nil {
-			return Execution{}, MutableState{}, err
-		}
-		mutable, err := DecodeMutableState(row.MutableState)
-		if err != nil {
-			return Execution{}, MutableState{}, err
-		}
-		return row, mutable, nil
-	}
-	senderRow, senderMutable, err := lockSender()
+	senderRow, err := txn.Rows.LockExecution(ctx, Key{
+		NamespaceID: payload.NamespaceID,
+		WorkflowID:  payload.SenderWorkflowID,
+		RunID:       senderRunID,
+	})
 	if err != nil {
 		if errors.Is(err, persistence.ErrNoRows) {
 			return nil
 		}
 		return fmt.Errorf("execution: lock sender: %w", err)
+	}
+	senderMutable, err := DecodeMutableState(senderRow.MutableState)
+	if err != nil {
+		return err
 	}
 	if outcome, folded := senderMutable.ExternalSignalOutcomes[payload.InitiatedEventID]; folded && outcome != "" {
 		return nil // duplicate delivery: outcome already recorded

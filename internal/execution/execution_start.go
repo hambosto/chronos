@@ -119,24 +119,24 @@ func (s *Service) NormalizeStart(req *StartRequest) (StartRequest, error) {
 // in-transaction pg_notify wakeup delivered at commit. Shared
 // by StartWorkflow and SignalOrStartWorkflow (DECISIONS
 // section 73(3): one transaction start-if-absent + signal).
-func (s *Service) StartInTransaction(ctx context.Context, txn *Transaction, req *StartRequest) (uuid.UUID, error) {
-	var result uuid.UUID
+func (s *Service) StartInTransaction(ctx context.Context, txn *Transaction, req *StartRequest) (StartOutcome, error) {
+	var result StartOutcome
 	normalized, err := s.NormalizeStart(req)
 	if err != nil {
-		return uuid.UUID{}, err
+		return StartOutcome{}, err
 	}
 	req = &normalized
 	execTimeout, convErr := safecast.Convert[int32](req.ExecutionTimeoutSeconds)
 	if convErr != nil {
-		return uuid.UUID{}, fmt.Errorf("execution: execution timeout: %w", ErrInvalidPolicy)
+		return StartOutcome{}, fmt.Errorf("execution: execution timeout: %w", ErrInvalidPolicy)
 	}
 	runTimeout, convErr := safecast.Convert[int32](req.RunTimeoutSeconds)
 	if convErr != nil {
-		return uuid.UUID{}, fmt.Errorf("execution: run timeout: %w", ErrInvalidPolicy)
+		return StartOutcome{}, fmt.Errorf("execution: run timeout: %w", ErrInvalidPolicy)
 	}
 	taskTimeout, convErr := safecast.Convert[int32](req.TaskTimeoutSeconds)
 	if convErr != nil {
-		return uuid.UUID{}, fmt.Errorf("execution: task timeout: %w", ErrInvalidPolicy)
+		return StartOutcome{}, fmt.Errorf("execution: task timeout: %w", ErrInvalidPolicy)
 	}
 	err = func() error {
 		namespaceID, err := txn.Current.NamespaceID(ctx, req.Namespace)
@@ -158,7 +158,7 @@ func (s *Service) StartInTransaction(ctx context.Context, txn *Transaction, req 
 				RequestID:   req.RequestID,
 			})
 			if err == nil {
-				result = existing.RunID
+				result = StartOutcome{RunID: existing.RunID, FirstRunID: existing.FirstRunID}
 				return nil
 			}
 			if !errors.Is(err, persistence.ErrNoRows) {
@@ -213,7 +213,7 @@ func (s *Service) StartInTransaction(ctx context.Context, txn *Transaction, req 
 						RequestID:   req.RequestID,
 					})
 					if derr == nil {
-						result = existing.RunID
+						result = StartOutcome{RunID: existing.RunID, FirstRunID: existing.FirstRunID}
 						return nil
 					}
 					if !errors.Is(derr, persistence.ErrNoRows) {
@@ -232,7 +232,7 @@ func (s *Service) StartInTransaction(ctx context.Context, txn *Transaction, req 
 						return err
 					}
 				case req.ConflictPolicy == ConflictUseExisting:
-					result = currentExec.RunID
+					result = StartOutcome{RunID: currentExec.RunID, FirstRunID: currentExec.FirstRunID}
 					return nil
 				default:
 					return &AlreadyStartedError{
@@ -358,29 +358,29 @@ func (s *Service) StartInTransaction(ctx context.Context, txn *Transaction, req 
 			}
 		}
 		if err := txn.Rows.InsertExecution(ctx, &Execution{
-			NamespaceID:       req.NamespaceID,
-			WorkflowID:        req.WorkflowID,
-			RunID:             req.RunID,
-			Kind:              KindWorkflow,
-			WorkflowType:      req.WorkflowType,
-			TaskQueue:         req.TaskQueue,
-			State:             StateRunning,
-			Status:            StatusRunning,
-			Paused:            false,
-			NextEventID:       NextEventID,
-			DBVersion:         InitialDBVersion,
-			ExecutionTimeoutS: execTimeoutPtr,
-			RunTimeoutS:       runTimeoutPtr,
-			TaskTimeoutS:      taskTimeout,
-			RetryPolicy:       retryPolicyJSON,
-			Attempt:           1,
-			FirstRunID:        req.RunID,
-			Annotations:       annotationsJSON,
-			IndexedAttributes: indexedJSON,
-			PriorityKey:       DefaultTaskPriority,
-			MutableState:      mutableJSON,
-			HistoryLength:     ScheduledHistoryLength,
-			HistoryBytes:      historyBytes,
+			NamespaceID:         req.NamespaceID,
+			WorkflowID:          req.WorkflowID,
+			RunID:               req.RunID,
+			Kind:                KindWorkflow,
+			WorkflowType:        req.WorkflowType,
+			TaskQueue:           req.TaskQueue,
+			State:               StateRunning,
+			Status:              StatusRunning,
+			Paused:              false,
+			NextEventID:         NextEventID,
+			DBVersion:           InitialDBVersion,
+			ExecutionTimeoutS:   execTimeoutPtr,
+			RunTimeoutS:         runTimeoutPtr,
+			TaskTimeoutS:        taskTimeout,
+			RetryPolicy:         retryPolicyJSON,
+			Attempt:             1,
+			FirstRunID:          req.RunID,
+			Annotations:         annotationsJSON,
+			IndexedAttributes:   indexedJSON,
+			PriorityKey:         DefaultTaskPriority,
+			MutableState:        mutableJSON,
+			HistoryLength:       ScheduledHistoryLength,
+			HistoryBytes:        historyBytes,
 			Version:             0,
 			StartTime:           now,
 			ExecutionExpiration: expiration,
@@ -487,11 +487,11 @@ func (s *Service) StartInTransaction(ctx context.Context, txn *Transaction, req 
 		}); err != nil {
 			return fmt.Errorf("start in tx: %w", err)
 		}
-		result = req.RunID
+		result = StartOutcome{RunID: req.RunID, FirstRunID: req.RunID, Started: true}
 		return txn.History.NotifyTasks(ctx, req.TaskQueue)
 	}()
 	if err != nil {
-		return uuid.UUID{}, err
+		return StartOutcome{}, err
 	}
 	return result, nil
 }

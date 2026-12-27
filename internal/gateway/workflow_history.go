@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"uuid"
 
 	"connectrpc.com/connect/v2"
@@ -22,10 +23,10 @@ func (h WorkflowHandler) DescribeWorkflow(ctx context.Context, req *chronos.Desc
 	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
-	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+	if err := RequireNamespaceName(req.GetNamespace()); err != nil {
 		return nil, err
 	}
-	if err := requireWorkflowID(req.GetWorkflowId()); err != nil {
+	if err := RequireWorkflowID(req.GetWorkflowId()); err != nil {
 		return nil, err
 	}
 	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
@@ -57,15 +58,22 @@ func (h WorkflowHandler) DescribeWorkflow(ctx context.Context, req *chronos.Desc
 	}, nil
 }
 
-// GetHistory returns dense history events (I1).
+// GetHistory returns one dense history page (I1): page_size
+// (default/clamp HistoryLimit) bounds the page and
+// next_page_token (the next event ID as decimal, "" when
+// drained) continues it — histories over one page no longer
+// truncate silently (upstream next_page_token semantics,
+// request_response.proto:265-276). skip_archival is accepted
+// and ignored (archival is M14; Chronos history is always
+// inline today).
 func (h WorkflowHandler) GetHistory(ctx context.Context, req *chronos.GetHistoryRequest) (*chronos.GetHistoryResponse, error) {
 	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
-	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+	if err := RequireNamespaceName(req.GetNamespace()); err != nil {
 		return nil, err
 	}
-	if err := requireWorkflowID(req.GetWorkflowId()); err != nil {
+	if err := RequireWorkflowID(req.GetWorkflowId()); err != nil {
 		return nil, err
 	}
 	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
@@ -80,12 +88,27 @@ func (h WorkflowHandler) GetHistory(ctx context.Context, req *chronos.GetHistory
 		}
 		runID = parsed
 	}
+	fromEventID := int64(FirstEventID)
+	if req.GetNextPageToken() != "" {
+		parsed, parseErr := strconv.ParseInt(req.GetNextPageToken(), 10, 64)
+		if parseErr != nil || parsed < FirstEventID {
+			return nil, fmt.Errorf("get history: %w", connect.NewError(connect.CodeInvalidArgument, "invalid next_page_token"))
+		}
+		fromEventID = parsed
+	}
+	pageSize := req.GetPageSize()
+	if pageSize <= 0 {
+		pageSize = HistoryLimit
+	}
+	if pageSize > HistoryLimit {
+		pageSize = HistoryLimit
+	}
 	events, err := h.Engine.GetHistory(ctx, execution.HistoryRequest{
 		NamespaceID: namespace.ID,
 		WorkflowID:  req.GetWorkflowId(),
 		RunID:       runID,
-		FromEventID: FirstEventID,
-		Limit:       HistoryLimit,
+		FromEventID: fromEventID,
+		Limit:       pageSize + 1,
 	})
 	if err != nil {
 		return nil, ExecutionError(ctx, err)
@@ -101,5 +124,11 @@ func (h WorkflowHandler) GetHistory(ctx context.Context, req *chronos.GetHistory
 			},
 		})
 	}
-	return &chronos.GetHistoryResponse{Events: out}, nil
+	nextToken := ""
+	if len(events) > int(pageSize) {
+		events = events[:pageSize]
+		out = out[:pageSize]
+		nextToken = fmt.Sprint(events[len(events)-1].EventID + 1)
+	}
+	return &chronos.GetHistoryResponse{Events: out, NextPageToken: nextToken}, nil
 }

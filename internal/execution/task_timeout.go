@@ -16,6 +16,11 @@ import (
 const (
 	TaskTimeoutExtensionBase = 5 * time.Second
 	TaskTimeoutExtensionCap  = 10 * time.Minute
+	// TaskTimeoutExtensionMinAttempts is the upstream
+	// workflowTaskRetryBackoffMinAttempts (attempts at or below
+	// it get no extension).
+	TaskTimeoutExtensionMinAttempts = 3
+	TaskTimeoutExtensionFirstStep   = 4
 )
 
 // StartedTimeout returns the start-to-close timeout for one
@@ -26,14 +31,14 @@ func StartedTimeout(claimed *ClaimedTask) time.Duration {
 	if base <= 0 {
 		base = DefaultLeaseTimeout
 	}
-	if claimed.Attempt <= 3 {
+	if claimed.Attempt <= TaskTimeoutExtensionMinAttempts {
 		return base
 	}
 	// Single exponential term (upstream ComputeNextDelay with
 	// numAttempts = attempt-3: initial * coeff^(attempt-4)),
 	// capped at the extension cap without accumulating.
 	extension := TaskTimeoutExtensionBase
-	for step := int32(4); step < claimed.Attempt; step++ {
+	for step := int32(TaskTimeoutExtensionFirstStep); step < claimed.Attempt; step++ {
 		extension *= 2
 		if extension >= TaskTimeoutExtensionCap {
 			extension = TaskTimeoutExtensionCap

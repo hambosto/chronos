@@ -18,6 +18,15 @@ var (
 	// ErrExternalNamespaceNotFound reports a signal/cancel into
 	// a namespace that does not exist.
 	ErrExternalNamespaceNotFound = errors.New("workflow: external namespace not found")
+	// ErrExternalDeliveryFailed matches any other delivery
+	// failure cause; the cause string rides wrapped.
+	ErrExternalDeliveryFailed = errors.New("workflow: external delivery failed")
+)
+
+// External delivery failure cause strings (server vocabulary).
+const (
+	ExternalWorkflowNotFoundCause  = "ExternalWorkflowExecutionNotFound"
+	ExternalNamespaceNotFoundCause = "NamespaceNotFound"
 )
 
 // External signal/cancel command kinds (Appendix D.1,
@@ -46,28 +55,10 @@ const (
 type RecordedExternal struct {
 	WorkflowID       string
 	SignalName       string
-	InitiatedEventID int64
 	Outcome          string
+	InitiatedEventID int64
 	Resolved         bool
 	Signal           bool
-}
-
-// externalOutcomeError maps one folded
-// ExternalSignalFailed/CancelFailed cause string to the typed
-// workflow error (upstream causes are the SDK-visible
-// not-found / namespace-not-found / unknown-cause trio,
-// internal_event_handlers.go:2288-2295).
-func externalOutcomeError(cause string) error {
-	switch cause {
-	case "ExternalWorkflowExecutionNotFound", "ExternalWorkflowNotFound", "not_found":
-		return ErrUnknownExternalWorkflow
-	case "ExternalNamespaceNotFound", "namespace_not_found":
-		return ErrExternalNamespaceNotFound
-	case "":
-		return nil
-	default:
-		return fmt.Errorf("workflow: external delivery failed: %s", cause)
-	}
 }
 
 // SignalExternalWorkflow records one external signal
@@ -107,7 +98,18 @@ func SignalExternalWorkflow(ctx Context, workflowID, signalName string, input an
 		}
 		sched.externalIndex++
 		if rec.Resolved {
-			settable.ResolveFirst(nil, externalOutcomeError(rec.Outcome))
+			// Folded failure cause → typed error (upstream
+			// internal_event_handlers.go:2288-2295 causes).
+			switch rec.Outcome {
+			case ExternalWorkflowNotFoundCause:
+				settable.ResolveFirst(nil, ErrUnknownExternalWorkflow)
+			case ExternalNamespaceNotFoundCause:
+				settable.ResolveFirst(nil, ErrExternalNamespaceNotFound)
+			case "":
+				settable.ResolveFirst(nil, nil)
+			default:
+				settable.ResolveFirst(nil, fmt.Errorf("workflow: external delivery failed: %s: %w", rec.Outcome, ErrExternalDeliveryFailed))
+			}
 		}
 		return future
 	}
@@ -194,7 +196,16 @@ func RequestCancelExternalWorkflow(ctx Context, workflowID string, opts *Externa
 		}
 		sched.externalIndex++
 		if rec.Resolved {
-			settable.ResolveFirst(nil, externalOutcomeError(rec.Outcome))
+			switch rec.Outcome {
+			case ExternalWorkflowNotFoundCause:
+				settable.ResolveFirst(nil, ErrUnknownExternalWorkflow)
+			case ExternalNamespaceNotFoundCause:
+				settable.ResolveFirst(nil, ErrExternalNamespaceNotFound)
+			case "":
+				settable.ResolveFirst(nil, nil)
+			default:
+				settable.ResolveFirst(nil, fmt.Errorf("workflow: external delivery failed: %s: %w", rec.Outcome, ErrExternalDeliveryFailed))
+			}
 		}
 		return future
 	}

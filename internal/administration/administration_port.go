@@ -46,4 +46,8 @@ type ListNamespacesQuery struct {
 	NameAfter string
 	Offset    int32
 	Limit     int32
+	// IncludeDeleted mirrors upstream IncludeDeleted
+	// (metadata_manager.go:195-198): deleted rows are skipped
+	// unless set, with the SQL filter keeping pages full.
+	IncludeDeleted bool
 }

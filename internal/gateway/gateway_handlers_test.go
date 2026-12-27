@@ -436,8 +436,13 @@ func (f FakeNamespaceAdmin) DescribeNamespaceByID(_ context.Context, _ uuid.UUID
 }
 
 // ListNamespacesAfter returns one fixed namespace.
-func (f FakeNamespaceAdmin) ListNamespacesAfter(_ context.Context, _ string, _ int32, _ string) ([]administration.Namespace, error) {
+func (f FakeNamespaceAdmin) ListNamespacesAfter(_ context.Context, _ string, _ int32, _ string, _ ...bool) ([]administration.Namespace, error) {
 	return f.ListNamespaces(context.Background(), "", 100)
+}
+
+// UpdateNamespaceFull returns the fixed namespace.
+func (f FakeNamespaceAdmin) UpdateNamespaceFull(_ context.Context, req administration.UpdateRequest) (administration.Namespace, error) {
+	return administration.Namespace{ID: uuid.NewV7(), Name: req.Name, State: administration.StateRegistered}, nil
 }
 
 // ListNamespaces returns one fixed namespace.

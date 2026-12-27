@@ -20,9 +20,9 @@ func TestWaitersRegistry(t *testing.T) {
 	if _, err := svc.RegisterQueryWaiter("q1"); !errors.Is(err, execution.ErrInvalidQuery) {
 		t.Errorf("duplicate query err = %v, want ErrInvalidQuery", err)
 	}
-	svc.WakeQuery("q1", execution.QueryOutcome{})
+	svc.WakeQuery("q1", &execution.QueryOutcome{})
 	svc.UnregisterQueryWaiter("q1")
-	svc.WakeQuery("missing", execution.QueryOutcome{})
+	svc.WakeQuery("missing", &execution.QueryOutcome{})
 
 	updater, err := svc.RegisterUpdateWaiter("u1")
 	if err != nil {

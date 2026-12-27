@@ -28,6 +28,10 @@ type Verdict struct {
 // oversized payloads (Appendix D.2/D.5 #37, Activity task #1).
 const PayloadsTooLargeCause = "PayloadsTooLarge"
 
+// PayloadSizeWarnCause is the verdict cause at the payload
+// warning threshold (Appendix A pipeline step 2).
+const PayloadSizeWarnCause = "PayloadSizeWarn"
+
 // Appendix A limit values (single source; Defaults copies them).
 const (
 	PayloadWarnBytesValue  = 512 << 10
@@ -40,26 +44,26 @@ const (
 	HistoryCountErrorValue = 51200
 	// SuggestRollover thresholds (Appendix A canonical keys
 	// limit.history*.suggest*; DECISIONS §93(11)).
-	HistoryCountSuggestValue   = 4096
-	HistorySizeSuggestValue    = 4 << 20
-	MaxTotalUpdatesValue       = 2000
-	MaxInFlightUpdatesValue    = 10
+	HistoryCountSuggestValue = 4096
+	HistorySizeSuggestValue  = 4 << 20
+	MaxTotalUpdatesValue     = 2000
+	MaxInFlightUpdatesValue  = 10
 	// MaxInFlightUpdatePayloadsValue caps total in-flight update
 	// payload bytes (upstream history.maxInFlightUpdatePayloads
 	// default 20MiB, zero disables;
 	// common/dynamicconfig/constants.go:2771-2775).
 	MaxInFlightUpdatePayloadsValue = 20 << 20
-	MaxPendingActivitiesValue  = 2000
-	MaxPendingChildrenValue    = 2000
-	MaxPendingSignalsValue     = 2000
-	MaxPendingCancelsValue     = 2000
-	MaxSignalsPerExecution     = 10000
-	MaxPendingBridgeCallsValue = 30
-	MaxIDLengthValue           = 1000
-	IndexedValueBytesValue     = 2 << 10
-	IndexedStringCharsValue    = 255
-	IndexedTotalBytesValue     = 40 << 10
-	CatalogPageMaxValue        = 1000
+	MaxPendingActivitiesValue      = 2000
+	MaxPendingChildrenValue        = 2000
+	MaxPendingSignalsValue         = 2000
+	MaxPendingCancelsValue         = 2000
+	MaxSignalsPerExecution         = 10000
+	MaxPendingBridgeCallsValue     = 30
+	MaxIDLengthValue               = 1000
+	IndexedValueBytesValue         = 2 << 10
+	IndexedStringCharsValue        = 255
+	IndexedTotalBytesValue         = 40 << 10
+	CatalogPageMaxValue            = 1000
 )
 
 // Limits holds the Appendix A defaults. Checkers land with the task
@@ -67,59 +71,59 @@ const (
 // workflow start, history count/size and transaction bytes at history
 // append; the remaining families land with their owning milestones.
 type Limits struct {
-	PayloadWarnBytes      int64
-	PayloadErrorBytes     int64
-	APIMessageBytes       int64
-	TransactionBytes      int64
-	HistorySizeWarn       int64
-	HistorySizeError      int64
-	HistoryCountWarn      int64
-	HistoryCountError     int64
-	HistoryCountSuggest   int64
-	HistorySizeSuggest    int64
-	MaxTotalUpdates       int64
-	MaxInFlightUpdates    int64
+	PayloadWarnBytes          int64
+	PayloadErrorBytes         int64
+	APIMessageBytes           int64
+	TransactionBytes          int64
+	HistorySizeWarn           int64
+	HistorySizeError          int64
+	HistoryCountWarn          int64
+	HistoryCountError         int64
+	HistoryCountSuggest       int64
+	HistorySizeSuggest        int64
+	MaxTotalUpdates           int64
+	MaxInFlightUpdates        int64
 	MaxInFlightUpdatePayloads int64
-	MaxPendingActivities  int64
-	MaxPendingChildren    int64
-	MaxPendingSignals     int64
-	MaxPendingCancels     int64
-	MaxSignalsReceived    int64
-	MaxPendingBridgeCalls int64
-	MaxIDLength           int
-	IndexedValueBytes     int
-	IndexedStringChars    int
-	IndexedTotalBytes     int
-	CatalogPageMax        int
+	MaxPendingActivities      int64
+	MaxPendingChildren        int64
+	MaxPendingSignals         int64
+	MaxPendingCancels         int64
+	MaxSignalsReceived        int64
+	MaxPendingBridgeCalls     int64
+	MaxIDLength               int
+	IndexedValueBytes         int
+	IndexedStringChars        int
+	IndexedTotalBytes         int
+	CatalogPageMax            int
 }
 
 // Defaults returns the one Appendix A snapshot.
 func Defaults() Limits {
 	return Limits{
-		PayloadWarnBytes:      PayloadWarnBytesValue,
-		PayloadErrorBytes:     PayloadErrorBytesValue,
-		APIMessageBytes:       APIMessageBytesValue,
-		TransactionBytes:      TransactionBytesValue,
-		HistorySizeWarn:       HistorySizeWarnValue,
-		HistorySizeError:      HistorySizeErrorValue,
-		HistoryCountWarn:      HistoryCountWarnValue,
-		HistoryCountError:     HistoryCountErrorValue,
-		HistoryCountSuggest:   HistoryCountSuggestValue,
-		HistorySizeSuggest:    HistorySizeSuggestValue,
+		PayloadWarnBytes:          PayloadWarnBytesValue,
+		PayloadErrorBytes:         PayloadErrorBytesValue,
+		APIMessageBytes:           APIMessageBytesValue,
+		TransactionBytes:          TransactionBytesValue,
+		HistorySizeWarn:           HistorySizeWarnValue,
+		HistorySizeError:          HistorySizeErrorValue,
+		HistoryCountWarn:          HistoryCountWarnValue,
+		HistoryCountError:         HistoryCountErrorValue,
+		HistoryCountSuggest:       HistoryCountSuggestValue,
+		HistorySizeSuggest:        HistorySizeSuggestValue,
 		MaxTotalUpdates:           MaxTotalUpdatesValue,
 		MaxInFlightUpdates:        MaxInFlightUpdatesValue,
 		MaxInFlightUpdatePayloads: MaxInFlightUpdatePayloadsValue,
-		MaxPendingActivities:  MaxPendingActivitiesValue,
-		MaxPendingChildren:    MaxPendingChildrenValue,
-		MaxPendingSignals:     MaxPendingSignalsValue,
-		MaxPendingCancels:     MaxPendingCancelsValue,
-		MaxSignalsReceived:    MaxSignalsPerExecution,
-		MaxPendingBridgeCalls: MaxPendingBridgeCallsValue,
-		MaxIDLength:           MaxIDLengthValue,
-		IndexedValueBytes:     IndexedValueBytesValue,
-		IndexedStringChars:    IndexedStringCharsValue,
-		IndexedTotalBytes:     IndexedTotalBytesValue,
-		CatalogPageMax:        CatalogPageMaxValue,
+		MaxPendingActivities:      MaxPendingActivitiesValue,
+		MaxPendingChildren:        MaxPendingChildrenValue,
+		MaxPendingSignals:         MaxPendingSignalsValue,
+		MaxPendingCancels:         MaxPendingCancelsValue,
+		MaxSignalsReceived:        MaxSignalsPerExecution,
+		MaxPendingBridgeCalls:     MaxPendingBridgeCallsValue,
+		MaxIDLength:               MaxIDLengthValue,
+		IndexedValueBytes:         IndexedValueBytesValue,
+		IndexedStringChars:        IndexedStringCharsValue,
+		IndexedTotalBytes:         IndexedTotalBytesValue,
+		CatalogPageMax:            CatalogPageMaxValue,
 	}
 }
 
@@ -152,7 +156,7 @@ func (l *Limits) CheckPayload(size int64) Verdict {
 		return Verdict{
 			Level: LevelWarn,
 			Warn:  true,
-			Cause: "PayloadSizeWarn",
+			Cause: PayloadSizeWarnCause,
 		}
 	}
 	return Verdict{Level: LevelOK}

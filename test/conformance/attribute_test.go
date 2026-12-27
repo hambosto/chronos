@@ -216,7 +216,7 @@ func TestConformance_W14_attributes(t *testing.T) {
 
 	// --- Raw invalid upserts fail the whole completion and
 	// leave the catalog untouched.
-	runRaw, err := engine.StartWorkflow(ctx, &execution.StartRequest{
+	runRawOutcome, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID:  nsID,
 		Namespace:    nsName,
 		WorkflowID:   "wf-attr-raw",
@@ -299,7 +299,7 @@ func TestConformance_W14_attributes(t *testing.T) {
 	rawEvents, err := engine.GetHistory(ctx, execution.HistoryRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-attr-raw",
-		RunID:       runRaw,
+		RunID:       runRawOutcome.RunID,
 		FromEventID: 1,
 		Limit:       200,
 	})
@@ -339,7 +339,7 @@ func TestConformance_W14_attributes(t *testing.T) {
 	if err := engine.VerifyMutableState(ctx, execution.VerifyRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-attr-raw",
-		RunID:       runRaw,
+		RunID:       runRawOutcome.RunID,
 	}); err != nil {
 		t.Errorf("wf-attr-raw verify (I2): %v", err)
 	}

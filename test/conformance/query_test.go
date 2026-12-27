@@ -228,12 +228,16 @@ func TestConformance_W05_queries(t *testing.T) {
 	var closedTrace string
 	traceErr := cl.QueryWorkflow(qCtx, "query-1", "__stack_trace", nil, &closedTrace)
 	qCancel()
-	if traceErr == nil || !strings.Contains(traceErr.Error(), "not_open") {
-		t.Errorf("closed stack trace err = %v, want not_open", traceErr)
+	// Upstream: stack trace on a closed workflow is the
+	// in-band QueryRejected{status} (queryworkflow/api.go:
+	// 112-124), surfaced by the SDK as QueryRejectedError.
+	var rejected *sdkclient.QueryRejectedError
+	if !errors.As(traceErr, &rejected) {
+		t.Errorf("closed stack trace err = %v, want QueryRejectedError", traceErr)
 	}
 
 	// --- Raw buffering + overflow behind an outstanding task.
-	runRaw, err := engine.StartWorkflow(ctx, &execution.StartRequest{
+	runRawOutcome, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID:  nsID,
 		Namespace:    nsName,
 		WorkflowID:   "wf-qraw",
@@ -337,12 +341,12 @@ func TestConformance_W05_queries(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("complete wf-qraw terminal: %v", err)
 	}
-	if runRaw == (uuid.UUID{}) {
+	if runRawOutcome.RunID == (uuid.UUID{}) {
 		t.Fatal("start wf-qraw returned zero run id")
 	}
 
 	// --- Closed before first task completes: reject.
-	runClosed, err := engine.StartWorkflow(ctx, &execution.StartRequest{
+	runClosedOutcome, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID:  nsID,
 		Namespace:    nsName,
 		WorkflowID:   "wf-qclosed",
@@ -366,7 +370,7 @@ func TestConformance_W05_queries(t *testing.T) {
 	if err := engine.CloseExecution(ctx, execution.CloseRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-qclosed",
-		RunID:       runClosed,
+		RunID:       runClosedOutcome.RunID,
 		Status:      "terminated",
 	}); err != nil {
 		t.Fatalf("close wf-qclosed: %v", err)
@@ -378,12 +382,15 @@ func TestConformance_W05_queries(t *testing.T) {
 		Input:       []byte(`null`),
 		QueryID:     uuid.NewV7().String(),
 	})
-	if !errors.Is(closedErr, execution.ErrQueryRejected) || !strings.Contains(closedErr.Error(), "not_completed_cleanly") {
-		t.Errorf("closed-before-first query err = %v, want not_completed_cleanly", closedErr)
+	// Upstream: closed before first workflow task started is
+	// WorkflowNotReady (queryworkflow/api.go:137-140), not a
+	// reject-condition outcome.
+	if !errors.Is(closedErr, execution.ErrWorkflowNotReady) {
+		t.Errorf("closed-before-first query err = %v, want ErrWorkflowNotReady", closedErr)
 	}
 
 	// --- Failed task attempt >= 3: reject immediately.
-	runFail, err := engine.StartWorkflow(ctx, &execution.StartRequest{
+	runFailOutcome, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID:  nsID,
 		Namespace:    nsName,
 		WorkflowID:   "wf-qfail",
@@ -396,7 +403,7 @@ func TestConformance_W05_queries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("start wf-qfail: %v", err)
 	}
-	if runFail == (uuid.UUID{}) {
+	if runFailOutcome.RunID == (uuid.UUID{}) {
 		t.Fatal("start wf-qfail returned zero run id")
 	}
 	for attempt := int32(1); attempt <= 3; attempt++ {
@@ -423,8 +430,10 @@ func TestConformance_W05_queries(t *testing.T) {
 		Input:       []byte(`null`),
 		QueryID:     uuid.NewV7().String(),
 	})
-	if !errors.Is(failErr, execution.ErrQueryRejected) {
-		t.Errorf("query at failed attempt 3 err = %v, want ErrQueryRejected", failErr)
+	// Upstream: attempt >= 3 fails fast with WorkflowNotReady
+	// (queryworkflow/api.go:155-163).
+	if !errors.Is(failErr, execution.ErrWorkflowNotReady) {
+		t.Errorf("query at failed attempt 3 err = %v, want ErrWorkflowNotReady", failErr)
 	}
 
 	// --- Validation.

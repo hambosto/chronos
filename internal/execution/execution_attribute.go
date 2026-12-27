@@ -23,7 +23,7 @@ func (s *Service) IsBuiltinAttribute(name string) bool {
 		"HistorySizeBytes", "StateTransitionCount",
 		"ParentWorkflowId", "ParentRunId",
 		"RootWorkflowId", "RootRunId",
-		"BuildId", "ReleaseName", "ChangeVersions":
+		"BuildId", "ReleaseName", ChangeVersionsAttribute:
 		return true
 	default:
 		return false
@@ -108,7 +108,7 @@ func (s *Service) ValidateIndexedUpsert(ctx context.Context, txn CatalogStore, n
 		// SDK guard AND by IsBuiltinAttribute below for every
 		// other name — ChangeVersions is the one exception the
 		// SDK itself writes.
-		if name == "ChangeVersions" {
+		if name == ChangeVersionsAttribute {
 			encoded, merr := json.Marshal(value, json.Deterministic(true))
 			if merr != nil {
 				return fmt.Errorf("execution: %w: BadIndexedAttributes: %q unencodable", ErrInvalidCommand, name)

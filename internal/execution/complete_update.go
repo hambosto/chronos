@@ -80,8 +80,8 @@ func (s *Service) ApplyUpdateResponses(row *Execution, mutable *MutableState, va
 					UpdateID:        updateID,
 					AcceptedEventID: completedEventID,
 					Outcome:         outcomeValue,
-					Result:          jsontext.Value(response.Result),
-					Failure:         jsontext.Value(response.Failure),
+					Result:          response.Result,
+					Failure:         response.Failure,
 				}, json.Deterministic(true))
 				if marshalErr != nil {
 					return nil, 0, 0, 0, fmt.Errorf("execution: update completed data: %w", marshalErr)

@@ -18,7 +18,9 @@ SELECT * FROM namespaces WHERE name = sqlc.arg(name);
 
 -- name: ListNamespaces :many
 SELECT * FROM namespaces
-WHERE name LIKE (sqlc.arg(name_prefix) || '%')
+WHERE name LIKE (sqlc.arg(name_prefix) || '%') ESCAPE '\'
+  AND (sqlc.narg(name_after)::text IS NULL OR name > sqlc.narg(name_after)::text)
+  AND (sqlc.narg(include_deleted)::boolean OR state <> 'deleted')
 ORDER BY name
 LIMIT sqlc.arg(limit_count) OFFSET sqlc.arg(offset_count);
 

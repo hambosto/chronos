@@ -18,10 +18,10 @@ func (h WorkflowHandler) CancelWorkflow(ctx context.Context, req *chronos.Cancel
 	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
 		return nil, err
 	}
-	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+	if err := RequireNamespaceName(req.GetNamespace()); err != nil {
 		return nil, err
 	}
-	if err := requireWorkflowID(req.GetWorkflowId()); err != nil {
+	if err := RequireWorkflowID(req.GetWorkflowId()); err != nil {
 		return nil, err
 	}
 	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
@@ -60,10 +60,10 @@ func (h WorkflowHandler) TerminateWorkflow(ctx context.Context, req *chronos.Ter
 	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
 		return nil, err
 	}
-	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+	if err := RequireNamespaceName(req.GetNamespace()); err != nil {
 		return nil, err
 	}
-	if err := requireWorkflowID(req.GetWorkflowId()); err != nil {
+	if err := RequireWorkflowID(req.GetWorkflowId()); err != nil {
 		return nil, err
 	}
 	if req.GetReason() == "" {

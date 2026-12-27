@@ -35,7 +35,7 @@ func TestConformance_Q01_poll(t *testing.T) {
 	nsID := h.NamespaceID()
 	// One poll claims the task: token fields, Started appended,
 	// history delivered dense through the started event.
-	runID, err := engine.StartWorkflow(ctx, &execution.StartRequest{
+	runIDOutcome, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID:  nsID,
 		Namespace:    nsName,
 		WorkflowID:   "wf-one",
@@ -57,8 +57,8 @@ func TestConformance_Q01_poll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("poll: %v", err)
 	}
-	if claimed.WorkflowID != "wf-one" || claimed.RunID != runID {
-		t.Errorf("claimed = %s/%v, want wf-one/%v", claimed.WorkflowID, claimed.RunID, runID)
+	if claimed.WorkflowID != "wf-one" || claimed.RunID != runIDOutcome.RunID {
+		t.Errorf("claimed = %s/%v, want wf-one/%v", claimed.WorkflowID, claimed.RunID, runIDOutcome.RunID)
 	}
 	if claimed.ScheduledEventID != 2 || claimed.StartedEventID != 3 || claimed.Attempt != 1 {
 		t.Errorf("claimed ids scheduled=%d started=%d attempt=%d, want 2/3/1",
@@ -68,7 +68,7 @@ func TestConformance_Q01_poll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode token: %v", err)
 	}
-	if token.NamespaceID != nsID || token.WorkflowID != "wf-one" || token.RunID != runID ||
+	if token.NamespaceID != nsID || token.WorkflowID != "wf-one" || token.RunID != runIDOutcome.RunID ||
 		token.ScheduledEventID != 2 || token.Attempt != 1 {
 		t.Errorf("token = %+v, want namespace/workflow/run/scheduled 2/attempt 1", token)
 	}
@@ -118,7 +118,7 @@ func TestConformance_Q01_poll(t *testing.T) {
 		nsID, uuid.NewV7()); err != nil {
 		t.Fatalf("seed stale queue row: %v", err)
 	}
-	staleRun, err := engine.StartWorkflow(ctx, &execution.StartRequest{
+	staleRunOutcome, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID:  nsID,
 		Namespace:    nsName,
 		WorkflowID:   "wf-real",
@@ -140,8 +140,8 @@ func TestConformance_Q01_poll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("poll past stale row: %v", err)
 	}
-	if gotStale.RunID != staleRun {
-		t.Errorf("poll past stale claimed %v, want %v", gotStale.RunID, staleRun)
+	if gotStale.RunID != staleRunOutcome.RunID {
+		t.Errorf("poll past stale claimed %v, want %v", gotStale.RunID, staleRunOutcome.RunID)
 	}
 
 	// 50 concurrent Pollers claim 50 tasks exactly once each.
@@ -149,7 +149,7 @@ func TestConformance_Q01_poll(t *testing.T) {
 	want := map[uuid.UUID]bool{}
 	for i := range Pollers {
 		workflowID := fmt.Sprintf("wf-race-%d", i)
-		raceRun, err := engine.StartWorkflow(ctx, &execution.StartRequest{
+		raceRunOutcome, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 			NamespaceID:  nsID,
 			Namespace:    nsName,
 			WorkflowID:   workflowID,
@@ -162,7 +162,7 @@ func TestConformance_Q01_poll(t *testing.T) {
 		if err != nil {
 			t.Fatalf("start %s: %v", workflowID, err)
 		}
-		want[raceRun] = false
+		want[raceRunOutcome.RunID] = false
 	}
 	var wg sync.WaitGroup
 	got := make(chan execution.ClaimedTask, Pollers)

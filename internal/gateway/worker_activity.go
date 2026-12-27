@@ -103,10 +103,10 @@ func (h WorkerHandler) RecordHeartbeat(ctx context.Context, req *chronos.RecordH
 	}, nil
 }
 
-// requireActivityIDs rejects empty activity/workflow IDs on
+// RequireActivityIDs rejects empty activity/workflow IDs on
 // by-ID activity RPCs (upstream errActivityIDNotSet /
 // errWorkflowIDNotSet, workflow_handler.go:1595-1605).
-func requireActivityIDs(workflowID, activityID string) error {
+func RequireActivityIDs(workflowID, activityID string) error {
 	if activityID == "" {
 		return fmt.Errorf("activity: %w", connect.NewError(connect.CodeInvalidArgument, "activity_id is required"))
 	}
@@ -122,7 +122,7 @@ func (h WorkerHandler) RecordHeartbeatById(ctx context.Context, req *chronos.Rec
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
-	if err := requireActivityIDs(req.GetWorkflowId(), req.GetActivityId()); err != nil {
+	if err := RequireActivityIDs(req.GetWorkflowId(), req.GetActivityId()); err != nil {
 		return nil, err
 	}
 	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
@@ -150,7 +150,7 @@ func (h WorkerHandler) CompleteActivityById(ctx context.Context, req *chronos.Co
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
-	if err := requireActivityIDs(req.GetWorkflowId(), req.GetActivityId()); err != nil {
+	if err := RequireActivityIDs(req.GetWorkflowId(), req.GetActivityId()); err != nil {
 		return nil, err
 	}
 	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
@@ -183,7 +183,7 @@ func (h WorkerHandler) FailActivityById(ctx context.Context, req *chronos.FailAc
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
-	if err := requireActivityIDs(req.GetWorkflowId(), req.GetActivityId()); err != nil {
+	if err := RequireActivityIDs(req.GetWorkflowId(), req.GetActivityId()); err != nil {
 		return nil, err
 	}
 	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
@@ -232,7 +232,7 @@ func (h WorkerHandler) CancelActivityById(ctx context.Context, req *chronos.Canc
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
-	if err := requireActivityIDs(req.GetWorkflowId(), req.GetActivityId()); err != nil {
+	if err := RequireActivityIDs(req.GetWorkflowId(), req.GetActivityId()); err != nil {
 		return nil, err
 	}
 	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())

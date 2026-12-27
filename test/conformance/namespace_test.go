@@ -160,8 +160,12 @@ func TestConformance_N01_namespaces(t *testing.T) {
 	if err := admin.DeleteNamespace(ctx, name, true); err != nil {
 		t.Fatalf("delete confirm: %v", err)
 	}
-	if _, err := admin.DescribeNamespace(ctx, name); !errors.Is(err, administration.ErrNamespaceNotFound) {
-		t.Errorf("deleted describe err = %v, want ErrNamespaceNotFound", err)
+	// Upstream: DescribeNamespace is allowed on DELETED (the
+	// DELETED-forbidden set excludes describe); the row
+	// describes with state=deleted until purge.
+	deletedRow, derr := admin.DescribeNamespace(ctx, name)
+	if derr != nil || deletedRow.State != administration.StateDeleted {
+		t.Errorf("deleted describe = %+v err=%v, want state=deleted", deletedRow, derr)
 	}
 	if err := admin.UpdateNamespace(ctx, name, "zombie"); !errors.Is(err, administration.ErrNamespaceNotFound) {
 		t.Errorf("update deleted err = %v, want ErrNamespaceNotFound", err)

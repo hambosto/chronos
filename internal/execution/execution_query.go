@@ -38,9 +38,9 @@ var ErrWorkflowNotReady = errors.New("execution: workflow not ready")
 // Query reject conditions (upstream QueryRejectCondition,
 // section 7.6 matrix in queryworkflow/api.go:112-124).
 const (
-	QueryRejectNone                 = "none"
-	QueryRejectNotOpen              = "not_open"
-	QueryRejectNotCompletedCleanly  = "not_completed_cleanly"
+	QueryRejectNone                = "none"
+	QueryRejectNotOpen             = "not_open"
+	QueryRejectNotCompletedCleanly = "not_completed_cleanly"
 )
 
 // ErrQueryFailed reports a query whose handler failed on the
@@ -67,12 +67,12 @@ type QueryRequest struct {
 	WorkflowID string
 	Type       string
 	//exhaustruct:optional
-	Identity       string
+	Identity        string
 	RejectCondition string
-	QueryID        string
-	Input          []byte
-	NamespaceID    uuid.UUID
-	RunID          uuid.UUID
+	QueryID         string
+	Input           []byte
+	NamespaceID     uuid.UUID
+	RunID           uuid.UUID
 }
 
 // QueryOutcome is the one-shot result delivered to a waiting
@@ -81,10 +81,10 @@ type QueryRequest struct {
 // path (upstream api.go:112-124): the gateway returns them as
 // response fields, never as an RPC error.
 type QueryOutcome struct {
-	AnswerData     []byte
 	AnswerMetadata map[string]string
-	FailureData    []byte
 	RejectedStatus string
+	AnswerData     []byte
+	FailureData    []byte
 	Rejected       bool
 }
 
@@ -368,7 +368,7 @@ func (s *Service) CompleteQueryTask(ctx context.Context, req *CompleteQueryReque
 	if err != nil {
 		return fmt.Errorf("complete query task: %w", err)
 	}
-	s.WakeQuery(req.QueryID, QueryOutcome{
+	s.WakeQuery(req.QueryID, &QueryOutcome{
 		AnswerData:     req.Answer,
 		AnswerMetadata: req.AnswerMetadata,
 		FailureData:    req.Failure,
@@ -392,7 +392,7 @@ func (s *Service) UnregisterQueryWaiter(queryID string) {
 }
 
 // WakeQuery delivers one outcome to the registered waiter.
-func (s *Service) WakeQuery(queryID string, outcome QueryOutcome) {
+func (s *Service) WakeQuery(queryID string, outcome *QueryOutcome) {
 	s.waiters.WakeQuery(queryID, outcome)
 }
 

@@ -97,7 +97,7 @@ func TestConformance_W04_signals(t *testing.T) {
 
 	// --- Raw buffered flow (wf-raw): signals during an
 	// outstanding task buffer and flush in arrival order.
-	runRaw, err := engine.StartWorkflow(ctx, &execution.StartRequest{
+	runRawOutcome, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID:  nsID,
 		Namespace:    nsName,
 		WorkflowID:   "wf-raw",
@@ -150,7 +150,7 @@ func TestConformance_W04_signals(t *testing.T) {
 	rawEvents, err := engine.GetHistory(ctx, execution.HistoryRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-raw",
-		RunID:       runRaw,
+		RunID:       runRawOutcome.RunID,
 		FromEventID: 1,
 		Limit:       200,
 	})
@@ -177,7 +177,7 @@ func TestConformance_W04_signals(t *testing.T) {
 	rawEvents, err = engine.GetHistory(ctx, execution.HistoryRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-raw",
-		RunID:       runRaw,
+		RunID:       runRawOutcome.RunID,
 		FromEventID: 1,
 		Limit:       200,
 	})
@@ -275,13 +275,13 @@ func TestConformance_W04_signals(t *testing.T) {
 	if err := engine.VerifyMutableState(ctx, execution.VerifyRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-raw",
-		RunID:       runRaw,
+		RunID:       runRawOutcome.RunID,
 	}); err != nil {
 		t.Errorf("wf-raw verify (I2): %v", err)
 	}
 
 	// --- skip_generate_workflow_task: appends, no schedule.
-	runSkip, err := engine.StartWorkflow(ctx, &execution.StartRequest{
+	runSkipOutcome, err := engine.StartWorkflow(ctx, &execution.StartRequest{
 		NamespaceID:  nsID,
 		Namespace:    nsName,
 		WorkflowID:   "wf-skip",
@@ -355,7 +355,7 @@ func TestConformance_W04_signals(t *testing.T) {
 	skipEvents, err := engine.GetHistory(ctx, execution.HistoryRequest{
 		NamespaceID: nsID,
 		WorkflowID:  "wf-skip",
-		RunID:       runSkip,
+		RunID:       runSkipOutcome.RunID,
 		FromEventID: 1,
 		Limit:       200,
 	})

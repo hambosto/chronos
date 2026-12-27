@@ -284,9 +284,12 @@ func (c *Client) QueryWorkflowRun(
 	if err != nil {
 		return fmt.Errorf("query workflow: %w", err)
 	}
-	metadata, data, err := c.wire.QueryWorkflow(callCtx, c.opts.Namespace, workflowID, runID, queryType, payload.Metadata, payload.Data)
+	metadata, data, rejectedStatus, err := c.wire.QueryWorkflow(callCtx, c.opts.Namespace, workflowID, runID, queryType, payload.Metadata, payload.Data)
 	if err != nil {
 		return c.TranslateError(err)
+	}
+	if rejectedStatus != "" {
+		return &QueryRejectedError{Status: rejectedStatus}
 	}
 	if out == nil {
 		return nil
@@ -351,7 +354,7 @@ func (c *Client) SignalOrStartWorkflow(ctx context.Context, opts *SignalOrStartO
 	if err != nil {
 		return nil, fmt.Errorf("signal or start workflow: %w", err)
 	}
-	runID, err := c.wire.SignalOrStartWorkflow(callCtx, &wire.SignalOrStartRequest{
+	runID, firstRunID, started, err := c.wire.SignalOrStartWorkflow(callCtx, &wire.SignalOrStartRequest{
 		Namespace:                c.opts.Namespace,
 		WorkflowID:               opts.Workflow.ID,
 		Name:                     opts.SignalName,
@@ -375,9 +378,11 @@ func (c *Client) SignalOrStartWorkflow(ctx context.Context, opts *SignalOrStartO
 		return nil, c.TranslateError(err)
 	}
 	return &WorkflowHandle{
-		client: c,
-		id:     opts.Workflow.ID,
-		runID:  runID,
+		client:              c,
+		id:                  opts.Workflow.ID,
+		runID:               runID,
+		firstExecutionRunID: firstRunID,
+		started:             started,
 	}, nil
 }
 

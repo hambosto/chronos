@@ -30,6 +30,16 @@ const MaxProtoDurationNs = int64(100 * 365 * 24 * time.Hour)
 // "TemporalTimeout:START_TO_CLOSE" make those timeouts terminal.
 const TimeoutFailureTypePrefix = "TemporalTimeout:"
 
+// ErrStaleActivityToken reports an activity task token whose
+// activity identity or attempt no longer matches the locked
+// mutable state: the attempt completed, failed, timed out, or was
+// superseded (I6; first terminal outcome wins, section 7.4).
+var ErrStaleActivityToken = errors.New("execution: stale activity task token")
+
+// ErrInvalidRetryPolicy reports a retry policy failing the
+// upstream Validate rules (detail in the wrapped message).
+var ErrInvalidRetryPolicy = errors.New("execution: invalid retry policy")
+
 // ValidateRetryPolicyState checks one materialized retry policy
 // against the upstream Validate rules
 // (common/retrypolicy/retry_policy.go:103-141): durations capped
@@ -43,18 +53,18 @@ func ValidateRetryPolicyState(policy *RetryPolicyState) error {
 		return nil
 	}
 	if policy.InitialIntervalNs < 0 || policy.MaximumIntervalNs < 0 {
-		return fmt.Errorf("execution: invalid retry policy: negative duration")
+		return fmt.Errorf("execution: invalid retry policy: negative duration: %w", ErrInvalidRetryPolicy)
 	}
 	policy.InitialIntervalNs = min(policy.InitialIntervalNs, MaxProtoDurationNs)
 	policy.MaximumIntervalNs = min(policy.MaximumIntervalNs, MaxProtoDurationNs)
 	if policy.BackoffCoefficient < 1 {
-		return fmt.Errorf("execution: invalid retry policy: BackoffCoefficient cannot be less than 1")
+		return fmt.Errorf("execution: invalid retry policy: BackoffCoefficient cannot be less than 1: %w", ErrInvalidRetryPolicy)
 	}
 	if policy.MaximumIntervalNs > 0 && policy.MaximumIntervalNs < policy.InitialIntervalNs {
-		return fmt.Errorf("execution: invalid retry policy: maximum interval below initial interval")
+		return fmt.Errorf("execution: invalid retry policy: maximum interval below initial interval: %w", ErrInvalidRetryPolicy)
 	}
 	if policy.MaximumAttempts < 0 {
-		return fmt.Errorf("execution: invalid retry policy: negative maximum attempts")
+		return fmt.Errorf("execution: invalid retry policy: negative maximum attempts: %w", ErrInvalidRetryPolicy)
 	}
 	for _, entry := range policy.NonRetryableErrorTypes {
 		if strings.HasPrefix(entry, TimeoutFailureTypePrefix) {
@@ -62,18 +72,12 @@ func ValidateRetryPolicyState(policy *RetryPolicyState) error {
 			case TimeoutKindScheduleToStart, TimeoutKindStartToClose,
 				TimeoutKindScheduleToClose, TimeoutKindHeartbeat:
 			default:
-				return fmt.Errorf("execution: invalid retry policy: invalid timeout type value: %q", entry)
+				return fmt.Errorf("execution: invalid retry policy: invalid timeout type value %q: %w", entry, ErrInvalidRetryPolicy)
 			}
 		}
 	}
 	return nil
 }
-
-// ErrStaleActivityToken reports an activity task token whose
-// activity identity or attempt no longer matches the locked
-// mutable state: the attempt completed, failed, timed out, or was
-// superseded (I6; first terminal outcome wins, section 7.4).
-var ErrStaleActivityToken = errors.New("execution: stale activity task token")
 
 // RetryPolicyState is the materialized activity retry policy
 // carried in mutable state (Appendix B defaults applied at
