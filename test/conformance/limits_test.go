@@ -29,16 +29,33 @@ func TestConformance_L02_limits(t *testing.T) {
 			settings.LevelOK,
 		},
 		{
-			"payload at warn",
+			// Upstream CheckEventBlobSizeLimit uses strict
+			// greater-than at both thresholds
+			// (common/util.go:623-635).
+			"payload at warn threshold ok",
 			func() settings.Verdict {
 				return lim.CheckPayload(lim.PayloadWarnBytes)
+			},
+			settings.LevelOK,
+		},
+		{
+			"payload over warn",
+			func() settings.Verdict {
+				return lim.CheckPayload(lim.PayloadWarnBytes + 1)
 			},
 			settings.LevelWarn,
 		},
 		{
-			"payload at error",
+			"payload at error threshold warns",
 			func() settings.Verdict {
 				return lim.CheckPayload(lim.PayloadErrorBytes)
+			},
+			settings.LevelWarn,
+		},
+		{
+			"payload over error",
+			func() settings.Verdict {
+				return lim.CheckPayload(lim.PayloadErrorBytes + 1)
 			},
 			settings.LevelError,
 		},
@@ -129,7 +146,7 @@ func TestConformance_L02_limits(t *testing.T) {
 	if settings.PayloadsTooLargeCause != "PayloadsTooLarge" {
 		t.Errorf("cause = %q", settings.PayloadsTooLargeCause)
 	}
-	if got := lim.CheckPayload(lim.PayloadErrorBytes); got.Cause != settings.PayloadsTooLargeCause {
+	if got := lim.CheckPayload(lim.PayloadErrorBytes + 1); got.Cause != settings.PayloadsTooLargeCause {
 		t.Errorf("payload error cause = %q, want PayloadsTooLarge", got.Cause)
 	}
 }

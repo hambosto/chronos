@@ -255,13 +255,14 @@ func TestConformance_W13_workflow_retry(t *testing.T) {
 		// is absolute and inherited (mutable_state_impl.go:
 		// 2962-2965); the retry backoff check
 		// (nextBackoffInterval expiration, workflow/retry.go:
-		// 108-110) stops the chain once now+delay passes it, so a
-		// 1s-execution chain cannot mint 3 full runs. First run
-		// times out at 1s; the fast policy's ~100ms delay still
-		// lands inside the deadline, so exactly one successor
-		// starts — its execution timer is already past due at the
-		// absolute expiration, so it times out immediately and
-		// the next backoff overshoots → timeout, terminal.
+		// 108-110) stops the chain once now+delay passes it. The
+		// first run's execution timer fires AT the absolute
+		// expiration, so its retry evaluation sees
+		// now == expiration and even the fast policy's ~100ms
+		// delay overshoots → retry_state=timeout, terminal: the
+		// chain is exactly 1 run (any successor would need its
+		// first task strictly before the deadline, impossible
+		// here because the timeout fires at the deadline).
 		h.WaitClosed(engine, ctx, "timeout-chain")
 		runID := h.MustParseRunID(handle.RunID())
 		seen := 0
@@ -299,8 +300,8 @@ func TestConformance_W13_workflow_retry(t *testing.T) {
 				t.Fatalf("timeout chain too long: %d", seen)
 			}
 		}
-		if seen != 2 {
-			t.Fatalf("timeout chain runs = %d, want 2 (absolute expiration stops the chain)", seen)
+		if seen != 1 {
+			t.Fatalf("timeout chain runs = %d, want 1 (absolute expiration stops the chain)", seen)
 		}
 	})
 }

@@ -5,7 +5,7 @@ functions in `test/conformance/` and their latest integration-run
 results. Do not hand-edit; regenerate after adding a conformance
 scenario (`make conformance` then this script).
 
-Conformance scenarios discovered: **37**.
+Conformance scenarios discovered: **38**.
 
 | Scenario | File | Status |
 | --- | --- | --- |
@@ -16,6 +16,7 @@ Conformance scenarios discovered: **37**.
 | `TestConformance_W10_cancel_terminate` | `cancel_terminate_test.go` | pass |
 | `TestConformance_A05_cancel` | `cancel_test.go` | pass |
 | `TestConformance_M37_chaos` | `chaos_test.go` | pass |
+| `TestConformance_W08_cancel_close` | `child_close_test.go` | pass |
 | `TestConformance_W08_children` | `child_test.go` | pass |
 | `TestConformance_W16_external` | `external_test.go` | pass |
 | `TestConformance_Harness_health` | `harness_test.go` | pass |
