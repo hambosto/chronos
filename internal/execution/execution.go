@@ -19,6 +19,26 @@ import (
 // a retained closed execution (section 7.1).
 var ErrWorkflowAlreadyStarted = errors.New("execution: workflow already started")
 
+// AlreadyStartedError carries the structured ids for the
+// WorkflowExecutionAlreadyStartedFailure detail (Appendix D.6;
+// upstream errordetails fields start_request_id/run_id/
+// first_execution_run_id): the conflicting run, its chain head,
+// and the caller's start request ID. errors.Is matches
+// ErrWorkflowAlreadyStarted.
+type AlreadyStartedError struct {
+	WorkflowID     string
+	RunID          uuid.UUID
+	FirstRunID     uuid.UUID
+	StartRequestID string
+}
+
+// Error returns the sentinel message (detail fields ride the
+// typed value, not the string).
+func (e *AlreadyStartedError) Error() string { return ErrWorkflowAlreadyStarted.Error() }
+
+// Unwrap exposes the sentinel for errors.Is.
+func (e *AlreadyStartedError) Unwrap() error { return ErrWorkflowAlreadyStarted }
+
 // ErrNamespaceNotFound reports an unknown namespace id.
 var ErrNamespaceNotFound = errors.New("execution: namespace not found")
 

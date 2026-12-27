@@ -21,8 +21,27 @@ var ErrQueryBufferOverflow = errors.New("execution: query buffer overflow: engin
 
 // ErrQueryRejected reports a query rejected by condition
 // (not_open / not_completed_cleanly in the wrapped message,
-// section 7.6).
+// section 7.6). Upstream returns these as an in-band
+// QueryRejected response (not an RPC error) when the client
+// reject condition matches; QueryOutcome.Rejected carries that
+// path now — this sentinel remains for the internal
+// stack_trace-on-closed case where upstream dispatches a
+// direct answer attempt... see QueryWorkflow.
 var ErrQueryRejected = errors.New("execution: query rejected")
+
+// ErrWorkflowNotReady reports a query that cannot be served yet
+// (workflow task failing >=3 attempts, or closed before its
+// first task started): upstream maps these to
+// WorkflowNotReadyFailure (api.go:139-163).
+var ErrWorkflowNotReady = errors.New("execution: workflow not ready")
+
+// Query reject conditions (upstream QueryRejectCondition,
+// section 7.6 matrix in queryworkflow/api.go:112-124).
+const (
+	QueryRejectNone                 = "none"
+	QueryRejectNotOpen              = "not_open"
+	QueryRejectNotCompletedCleanly  = "not_completed_cleanly"
+)
 
 // ErrQueryFailed reports a query whose handler failed on the
 // worker (failure bytes in the wrapped message, section 7.6).
@@ -48,19 +67,25 @@ type QueryRequest struct {
 	WorkflowID string
 	Type       string
 	//exhaustruct:optional
-	Identity    string
-	QueryID     string
-	Input       []byte
-	NamespaceID uuid.UUID
-	RunID       uuid.UUID
+	Identity       string
+	RejectCondition string
+	QueryID        string
+	Input          []byte
+	NamespaceID    uuid.UUID
+	RunID          uuid.UUID
 }
 
 // QueryOutcome is the one-shot result delivered to a waiting
 // QueryWorkflow caller (in-memory waiter, section 7.6).
+// Rejected/RejectedStatus carry the in-band QueryRejected
+// path (upstream api.go:112-124): the gateway returns them as
+// response fields, never as an RPC error.
 type QueryOutcome struct {
 	AnswerData     []byte
 	AnswerMetadata map[string]string
 	FailureData    []byte
+	RejectedStatus string
+	Rejected       bool
 }
 
 // CompleteQueryRequest carries one worker query answer
@@ -136,10 +161,32 @@ func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOu
 			Identity: req.Identity,
 		}
 		if row.State != StateRunning {
-			if req.Type == "__stack_trace" {
-				return fmt.Errorf("execution: query rejected: not_open: %w", ErrQueryRejected)
+			// In-band reject matrix (upstream api.go:112-124):
+			// a matching client reject condition returns
+			// QueryRejected{status} as a response, not an error.
+			// __stack_trace on a closed workflow is the
+			// not_open case regardless of condition spelling in
+			// Chronos' built-in handling.
+			switch req.RejectCondition {
+			case QueryRejectNotOpen:
+				direct = &QueryOutcome{Rejected: true, RejectedStatus: row.Status}
+				return nil
+			case QueryRejectNotCompletedCleanly:
+				if row.Status != StatusCompleted {
+					direct = &QueryOutcome{Rejected: true, RejectedStatus: row.Status}
+					return nil
+				}
 			}
-			if !mutable.HasCompletedTask || !mutable.CompletedCleanly {
+			if req.Type == "__stack_trace" {
+				direct = &QueryOutcome{Rejected: true, RejectedStatus: row.Status}
+				return nil
+			}
+			if !mutable.HasCompletedTask {
+				// Closed before first task started:
+				// WorkflowNotReady (upstream api.go:137-140).
+				return fmt.Errorf("execution: query on workflow closed before first workflow task: %w", ErrWorkflowNotReady)
+			}
+			if !mutable.CompletedCleanly {
 				return fmt.Errorf("execution: query rejected: not_completed_cleanly: %w", ErrQueryRejected)
 			}
 			// Closed clean workflow: speculative delivery
@@ -176,7 +223,9 @@ func (s *Service) QueryWorkflow(ctx context.Context, req *QueryRequest) (QueryOu
 			return txn.History.NotifyTasks(ctx, row.TaskQueue)
 		}
 		if mutable.FailedAttempt >= MaxFailedAttempts {
-			return fmt.Errorf("execution: query rejected: not_completed_cleanly: %w", ErrQueryRejected)
+			// Fail fast while the workflow task keeps failing
+			// (upstream api.go:155-163: WorkflowNotReady).
+			return fmt.Errorf("execution: unable to query workflow due to workflow task in failed state: %w", ErrWorkflowNotReady)
 		}
 		mutable.BufferedQuery = buffered
 		pending := mutable.PendingScheduledID()

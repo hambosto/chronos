@@ -18,9 +18,15 @@ func (h WorkflowHandler) CancelWorkflow(ctx context.Context, req *chronos.Cancel
 	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
 		return nil, err
 	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+		return nil, err
+	}
+	if err := requireWorkflowID(req.GetWorkflowId()); err != nil {
+		return nil, err
+	}
+	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
 	if err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	// Chain targeting (§7.8): first_execution_run_id wins over
 	// run_id when both are named (engine resolves membership).
@@ -42,7 +48,7 @@ func (h WorkflowHandler) CancelWorkflow(ctx context.Context, req *chronos.Cancel
 		RunID:       runID,
 		Reason:      req.GetReason(),
 	}); err != nil {
-		return nil, ExecutionError(err)
+		return nil, ExecutionError(ctx, err)
 	}
 	return &chronos.CancelWorkflowResponse{}, nil
 }
@@ -54,12 +60,18 @@ func (h WorkflowHandler) TerminateWorkflow(ctx context.Context, req *chronos.Ter
 	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
 		return nil, err
 	}
+	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+		return nil, err
+	}
+	if err := requireWorkflowID(req.GetWorkflowId()); err != nil {
+		return nil, err
+	}
 	if req.GetReason() == "" {
 		return nil, fmt.Errorf("terminate workflow: %w", connect.NewError(connect.CodeInvalidArgument, "terminate reason is required"))
 	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
 	if err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	runIDText := req.GetRunId()
 	if req.GetFirstExecutionRunId() != "" {
@@ -80,7 +92,7 @@ func (h WorkflowHandler) TerminateWorkflow(ctx context.Context, req *chronos.Ter
 		Reason:      req.GetReason(),
 		Details:     req.GetDetails(),
 	}); err != nil {
-		return nil, ExecutionError(err)
+		return nil, ExecutionError(ctx, err)
 	}
 	return &chronos.TerminateWorkflowResponse{}, nil
 }

@@ -48,6 +48,22 @@ func (s *Service) NormalizeStart(req *StartRequest) (StartRequest, error) {
 	default:
 		return StartRequest{}, ErrInvalidPolicy
 	}
+	// Incompatible policy combinations (upstream
+	// ValidateWorkflowIDReusePolicy,
+	// chasm/lib/workflow/validator.go:111-124): an explicit
+	// conflict policy (non-default after cmp.Or above, i.e.
+	// anything but the fail default when the caller named it —
+	// Chronos strings carry no "explicit" bit, so any
+	// non-default conflict with terminate_if_running reuse is
+	// rejected; reject_duplicate + terminate_existing likewise).
+	if req.ReusePolicy == ReuseTerminateIfRunning &&
+		req.ConflictPolicy != ConflictFail {
+		return StartRequest{}, fmt.Errorf("execution: incompatible id reuse/conflict policies: %w", ErrInvalidPolicy)
+	}
+	if req.ReusePolicy == ReuseRejectDuplicate &&
+		req.ConflictPolicy == ConflictTerminateExisting {
+		return StartRequest{}, fmt.Errorf("execution: incompatible id reuse/conflict policies: %w", ErrInvalidPolicy)
+	}
 	limits := settings.Defaults()
 	if verdict := limits.CheckPayload(int64(len(req.Input))); verdict.Level == settings.LevelError {
 		return StartRequest{}, fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
@@ -219,7 +235,12 @@ func (s *Service) StartInTransaction(ctx context.Context, txn *Transaction, req 
 					result = currentExec.RunID
 					return nil
 				default:
-					return ErrWorkflowAlreadyStarted
+					return &AlreadyStartedError{
+						WorkflowID:     req.WorkflowID,
+						RunID:          currentExec.RunID,
+						FirstRunID:     currentExec.FirstRunID,
+						StartRequestID: req.RequestID,
+					}
 				}
 			}
 		}
@@ -235,7 +256,12 @@ func (s *Service) StartInTransaction(ctx context.Context, txn *Transaction, req 
 		switch req.ReusePolicy {
 		case ReuseRejectDuplicate:
 			if len(closed) > 0 {
-				return ErrWorkflowAlreadyStarted
+				return &AlreadyStartedError{
+					WorkflowID:     req.WorkflowID,
+					RunID:          closed[0].RunID,
+					FirstRunID:     closed[0].FirstRunID,
+					StartRequestID: req.RequestID,
+				}
 			}
 		case ReuseAllowDuplicateFailedOnly:
 			if len(closed) > 0 {
@@ -243,7 +269,12 @@ func (s *Service) StartInTransaction(ctx context.Context, txn *Transaction, req 
 				failed := latest == "failed" || latest == "canceled" ||
 					latest == "timed_out" || latest == "terminated"
 				if !failed {
-					return ErrWorkflowAlreadyStarted
+					return &AlreadyStartedError{
+						WorkflowID:     req.WorkflowID,
+						RunID:          closed[0].RunID,
+						FirstRunID:     closed[0].FirstRunID,
+						StartRequestID: req.RequestID,
+					}
 				}
 			}
 		}

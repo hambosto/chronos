@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"fmt"
+	"time"
 	"uuid"
 
 	"connectrpc.com/connect/v2"
@@ -26,9 +27,15 @@ func (h WorkflowHandler) QueryWorkflow(ctx context.Context, req *chronos.QueryWo
 	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+		return nil, err
+	}
+	if err := requireWorkflowID(req.GetWorkflowId()); err != nil {
+		return nil, err
+	}
+	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
 	if err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	var runID uuid.UUID
 	if req.GetRunId() != "" {
@@ -39,15 +46,22 @@ func (h WorkflowHandler) QueryWorkflow(ctx context.Context, req *chronos.QueryWo
 		runID = parsed
 	}
 	outcome, err := h.Engine.QueryWorkflow(ctx, &execution.QueryRequest{
-		NamespaceID: namespace.ID,
-		WorkflowID:  req.GetWorkflowId(),
-		RunID:       runID,
-		Type:        req.GetQueryType(),
-		Input:       req.GetInput().GetData(),
-		QueryID:     QueryIDOrMint(req.GetQueryId()),
+		NamespaceID:     namespace.ID,
+		WorkflowID:      req.GetWorkflowId(),
+		RunID:           runID,
+		Type:            req.GetQueryType(),
+		Input:           req.GetInput().GetData(),
+		QueryID:         QueryIDOrMint(req.GetQueryId()),
+		RejectCondition: req.GetRejectCondition(),
 	})
 	if err != nil {
-		return nil, ExecutionError(err)
+		return nil, ExecutionError(ctx, err)
+	}
+	if outcome.Rejected {
+		return &chronos.QueryWorkflowResponse{
+			Rejected:       true,
+			RejectedStatus: outcome.RejectedStatus,
+		}, nil
 	}
 	return &chronos.QueryWorkflowResponse{
 		Answer: &chronos.Payload{
@@ -65,9 +79,15 @@ func (h WorkflowHandler) UpdateWorkflow(ctx context.Context, req *chronos.Update
 	if _, err := RequireKey(ctx, req.GetNamespace(), "write"); err != nil {
 		return nil, err
 	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+		return nil, err
+	}
+	if err := requireWorkflowID(req.GetWorkflowId()); err != nil {
+		return nil, err
+	}
+	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
 	if err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	var runID uuid.UUID
 	if req.GetRunId() != "" {
@@ -77,6 +97,13 @@ func (h WorkflowHandler) UpdateWorkflow(ctx context.Context, req *chronos.Update
 		}
 		runID = parsed
 	}
+	// Empty update ID is minted (upstream
+	// workflow_handler.go:5620-5622) and returned in the
+	// response so the caller can poll it.
+	updateID := req.GetRequestId()
+	if updateID == "" {
+		updateID = uuid.NewV7().String()
+	}
 	resp, err := h.Engine.UpdateWorkflow(ctx, &execution.UpdateRequest{
 		NamespaceID: namespace.ID,
 		WorkflowID:  req.GetWorkflowId(),
@@ -84,13 +111,13 @@ func (h WorkflowHandler) UpdateWorkflow(ctx context.Context, req *chronos.Update
 		Name:        req.GetUpdateName(),
 		Input:       req.GetInput().GetData(),
 		Identity:    req.GetIdentity(),
-		RequestID:   req.GetRequestId(),
-		UpdateID:    req.GetRequestId(),
+		RequestID:   updateID,
+		UpdateID:    updateID,
 		Headers:     req.GetHeaders(),
 		WaitStage:   req.GetWaitStage(),
 	})
 	if err != nil {
-		return nil, ExecutionError(err)
+		return nil, ExecutionError(ctx, err)
 	}
 	return &chronos.UpdateWorkflowResponse{
 		UpdateId:     resp.UpdateID,
@@ -106,9 +133,15 @@ func (h WorkflowHandler) PollUpdate(ctx context.Context, req *chronos.PollUpdate
 	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+		return nil, err
+	}
+	if err := requireWorkflowID(req.GetWorkflowId()); err != nil {
+		return nil, err
+	}
+	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
 	if err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	var runID uuid.UUID
 	if req.GetRunId() != "" {
@@ -118,7 +151,13 @@ func (h WorkflowHandler) PollUpdate(ctx context.Context, req *chronos.PollUpdate
 		}
 		runID = parsed
 	}
-	resp, err := h.Engine.PollUpdateLongPoll(ctx, &execution.UpdateRequest{
+	// Server-capped 60s long-poll (upstream
+	// workflow_handler.go:5698-5699 WithTimeout
+	// DefaultLongPollTimeout): the engine returns the last
+	// known stage on deadline (soft timeout), never an error.
+	pollCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	resp, err := h.Engine.PollUpdateLongPoll(pollCtx, &execution.UpdateRequest{
 		NamespaceID: namespace.ID,
 		WorkflowID:  req.GetWorkflowId(),
 		RunID:       runID,
@@ -126,7 +165,7 @@ func (h WorkflowHandler) PollUpdate(ctx context.Context, req *chronos.PollUpdate
 		RequestID:   req.GetUpdateId(),
 	})
 	if err != nil {
-		return nil, ExecutionError(err)
+		return nil, ExecutionError(ctx, err)
 	}
 	return &chronos.PollUpdateResponse{
 		Stage:        resp.Stage,

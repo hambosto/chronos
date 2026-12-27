@@ -124,10 +124,20 @@ message QueryWorkflowRequest {
   Payload input = 4;
   string run_id = 5;
   string query_id = 6;
+  // Client reject condition (upstream QueryRejectCondition):
+  // "" / "none" dispatches always; "not_open" rejects any
+  // non-running workflow in-band; "not_completed_cleanly"
+  // rejects non-running workflows that did not complete.
+  string reject_condition = 7;
 }
 
 message QueryWorkflowResponse {
   Payload answer = 1;
+  // In-band rejection (upstream QueryRejected): set instead of
+  // answer when the reject condition fires; rejected_status
+  // carries the Chronos execution status string.
+  bool rejected = 2;
+  string rejected_status = 3;
 }
 
 message UpdateWorkflowRequest {

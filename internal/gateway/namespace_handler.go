@@ -57,7 +57,7 @@ func (h NamespaceHandler) RegisterNamespace(ctx context.Context, req *chronos.Re
 		Data:             req.GetData(),
 	})
 	if err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	return &chronos.RegisterNamespaceResponse{
 		Id:   namespaceID.String(),
@@ -70,6 +70,11 @@ func (h NamespaceHandler) DescribeNamespace(ctx context.Context, req *chronos.De
 	if err := RequireSystemKey(ctx, "read", "describe namespace"); err != nil {
 		return nil, err
 	}
+	// Both name and id set is ambiguous (upstream
+	// errBothNamespaceIDAndNameSet, namespace_validator.go:41).
+	if req.GetId() != "" && req.GetName() != "" {
+		return nil, fmt.Errorf("describe namespace: %w", connect.NewError(connect.CodeInvalidArgument, "only one of namespace name or id should be set"))
+	}
 	if req.GetId() != "" {
 		id, parseErr := uuid.Parse(req.GetId())
 		if parseErr != nil {
@@ -77,7 +82,7 @@ func (h NamespaceHandler) DescribeNamespace(ctx context.Context, req *chronos.De
 		}
 		namespace, err := h.Admin.DescribeNamespaceByID(ctx, id)
 		if err != nil {
-			return nil, AdminError(err)
+			return nil, AdminError(ctx, err)
 		}
 		return &chronos.DescribeNamespaceResponse{NamespaceInfo: h.Info(&namespace)}, nil
 	}
@@ -87,7 +92,7 @@ func (h NamespaceHandler) DescribeNamespace(ctx context.Context, req *chronos.De
 	}
 	namespace, err := h.Admin.DescribeNamespace(ctx, name)
 	if err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	return &chronos.DescribeNamespaceResponse{NamespaceInfo: h.Info(&namespace)}, nil
 }
@@ -108,7 +113,7 @@ func (h NamespaceHandler) ListNamespaces(ctx context.Context, req *chronos.ListN
 	}
 	rows, err := h.Admin.ListNamespacesAfter(ctx, "", limit+1, req.GetPageToken())
 	if err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	nextToken := ""
 	if len(rows) > int(limit) {
@@ -131,7 +136,7 @@ func (h NamespaceHandler) UpdateNamespace(ctx context.Context, req *chronos.Upda
 		return nil, err
 	}
 	if err := h.Admin.UpdateNamespace(ctx, req.GetName(), req.GetDescription()); err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	return &chronos.UpdateNamespaceResponse{}, nil
 }
@@ -142,7 +147,7 @@ func (h NamespaceHandler) DeprecateNamespace(ctx context.Context, req *chronos.D
 		return nil, err
 	}
 	if err := h.Admin.DeprecateNamespace(ctx, req.GetName()); err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	return &chronos.DeprecateNamespaceResponse{}, nil
 }
@@ -153,7 +158,7 @@ func (h NamespaceHandler) DeleteNamespace(ctx context.Context, req *chronos.Dele
 		return nil, err
 	}
 	if err := h.Admin.DeleteNamespace(ctx, req.GetName(), req.GetConfirm()); err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	return &chronos.DeleteNamespaceResponse{}, nil
 }

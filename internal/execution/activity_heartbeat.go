@@ -2,12 +2,14 @@ package execution
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
 	"uuid"
 
 	"github.com/hambosto/chronos/internal/persistence"
+	"github.com/hambosto/chronos/internal/settings"
 )
 
 // HeartbeatRequest carries one activity heartbeat by token
@@ -47,9 +49,22 @@ func (s *Service) RecordHeartbeat(ctx context.Context, req HeartbeatRequest) (He
 	}
 	var response HeartbeatResponse
 	err = s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
-		row, act, mutable, _, err := s.LockedActivity(ctx, txn.Rows, decoded)
+		row, act, mutable, actKey, err := s.LockedActivity(ctx, txn.Rows, decoded)
 		if err != nil {
 			return err
+		}
+		// Oversize heartbeat details fail the activity
+		// immediately (upstream HeartbeatExceedsLimit,
+		// workflow_handler.go:1658-1672) and the response
+		// reports CancelRequested=true with success.
+		limits := settings.Defaults()
+		if limits.CheckPayload(int64(len(req.Details))).Level == settings.LevelError {
+			failure := ServerFailurePayload("HeartbeatExceedsLimit")
+			if _, resolveErr := s.ResolveActivityFailure(ctx, &txn, &row, &mutable, act, actKey, jsontext.Value(failure), "ServerError", ""); resolveErr != nil {
+				return resolveErr
+			}
+			response = HeartbeatResponse{CancelRequested: true}
+			return nil
 		}
 		response, err = s.ApplyHeartbeat(ctx, &txn, &row, &mutable, act, req.Details)
 		return err
@@ -100,6 +115,15 @@ func (s *Service) RecordHeartbeatByID(ctx context.Context, req HeartbeatByIDRequ
 		act, open := mutable.Activities[req.ActivityID]
 		if !open || act.Status != ActivityStatusRunning {
 			return ErrStaleActivityToken
+		}
+		limits := settings.Defaults()
+		if limits.CheckPayload(int64(len(req.Details))).Level == settings.LevelError {
+			failure := ServerFailurePayload("HeartbeatExceedsLimit")
+			if _, resolveErr := s.ResolveActivityFailure(ctx, &txn, &row, &mutable, act, req.ActivityID, jsontext.Value(failure), "ServerError", ""); resolveErr != nil {
+				return resolveErr
+			}
+			response = HeartbeatResponse{CancelRequested: true}
+			return nil
 		}
 		response, err = s.ApplyHeartbeat(ctx, &txn, &row, &mutable, act, req.Details)
 		return err

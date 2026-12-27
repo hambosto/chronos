@@ -41,6 +41,26 @@ var ErrNilContext = errors.New("administration: context must not be nil")
 // ErrInvalidName reports an empty or over-long namespace name.
 var ErrInvalidName = errors.New("administration: invalid namespace name")
 
+// ErrNamespaceInvalidState reports an operation against a
+// namespace in a state that forbids it (upstream
+// NamespaceInvalidState, namespace_validator.go:445-465):
+// carries the namespace name and current state for the typed
+// detail.
+var ErrNamespaceInvalidState = errors.New("administration: namespace invalid state")
+
+// NamespaceInvalidStateError carries namespace + state for the
+// NamespaceInvalidStateFailure detail.
+type NamespaceInvalidStateError struct {
+	Namespace string
+	State     string
+}
+
+// Error returns the sentinel message.
+func (e *NamespaceInvalidStateError) Error() string { return ErrNamespaceInvalidState.Error() }
+
+// Unwrap exposes the sentinel for errors.Is.
+func (e *NamespaceInvalidStateError) Unwrap() error { return ErrNamespaceInvalidState }
+
 // Retention bounds (Appendix A): default 72h, minimum 1h local / 24h global.
 const (
 	DefaultRetentionSeconds   = 72 * 60 * 60

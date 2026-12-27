@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 	"uuid"
 
@@ -88,9 +89,9 @@ func (h WorkerHandler) PollWorkflowTasks(ctx context.Context, req *chronos.PollW
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
 	if err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	timeout := time.Duration(req.GetTimeoutSeconds()) * time.Second
 	claimed, err := h.WorkflowTasks.PollWorkflowTask(ctx, dispatch.PollRequest{
@@ -176,7 +177,7 @@ func (h WorkerHandler) RequireWorkerForToken(ctx context.Context, token []byte, 
 	}
 	ns, err := h.Admin.DescribeNamespaceByID(ctx, namespaceID)
 	if err != nil {
-		return AdminError(err)
+		return AdminError(ctx, err)
 	}
 	if err := key.RequireNamespace(ns.Name, "worker"); err != nil {
 		return err
@@ -266,9 +267,12 @@ func (h WorkerHandler) DescribeTaskQueue(ctx context.Context, req *chronos.Descr
 	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+		return nil, err
+	}
+	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
 	if err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	kind := req.GetKind()
 	kind = cmp.Or(kind, "workflow")
@@ -318,6 +322,15 @@ func WorkerError(err error) error {
 		return connect.NewError(connect.CodeInvalidArgument, err.Error())
 	case errors.Is(err, execution.ErrQueryNotFound):
 		return connect.NewError(connect.CodeFailedPrecondition, "query not found")
+	case errors.Is(err, execution.ErrLimitExceeded):
+		// Interim mapping (complete paths convert oversize to a
+		// recorded failure before this point; identifier limits
+		// surface here): identifier-too-long is InvalidArgument
+		// upstream, payloads keep ResourceExhausted.
+		if strings.Contains(err.Error(), "IdentifierTooLong") {
+			return connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+		return Exhausted("PayloadsTooLarge", err.Error())
 	case errors.Is(err, administration.ErrNamespaceNotFound), errors.Is(err, execution.ErrNamespaceNotFound):
 		return connect.NewError(connect.CodeNotFound, "namespace not found")
 	case errors.Is(err, persistence.ErrNilContext):

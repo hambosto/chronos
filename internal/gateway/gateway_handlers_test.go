@@ -394,16 +394,16 @@ func TestUnimplementedHandlerContracts(t *testing.T) {
 	if code := connect.CodeOf(gateway.AuthenticationError(persistence.ErrNoRows)); code != connect.CodeInternal {
 		t.Errorf("AuthenticationError(other) code = %v, want Internal", code)
 	}
-	if code := connect.CodeOf(gateway.AdminError(administration.ErrNamespaceNotFound)); code != connect.CodeNotFound {
+	if code := connect.CodeOf(gateway.AdminError(context.Background(), administration.ErrNamespaceNotFound)); code != connect.CodeNotFound {
 		t.Errorf("AdminError(ErrNamespaceNotFound) code = %v, want NotFound", code)
 	}
-	if code := connect.CodeOf(gateway.AdminError(administration.ErrNamespaceExists)); code != connect.CodeAlreadyExists {
+	if code := connect.CodeOf(gateway.AdminError(context.Background(), administration.ErrNamespaceExists)); code != connect.CodeAlreadyExists {
 		t.Errorf("AdminError(ErrNamespaceExists) code = %v, want AlreadyExists", code)
 	}
-	if code := connect.CodeOf(gateway.AdminError(administration.ErrInvalidRetention)); code != connect.CodeInvalidArgument {
+	if code := connect.CodeOf(gateway.AdminError(context.Background(), administration.ErrInvalidRetention)); code != connect.CodeInvalidArgument {
 		t.Errorf("AdminError(ErrInvalidRetention) code = %v, want InvalidArgument", code)
 	}
-	if code := connect.CodeOf(gateway.AdminError(persistence.ErrNoRows)); code != connect.CodeInternal {
+	if code := connect.CodeOf(gateway.AdminError(context.Background(), persistence.ErrNoRows)); code != connect.CodeInternal {
 		t.Errorf("AdminError(other) code = %v, want Internal", code)
 	}
 }

@@ -3,6 +3,7 @@ package execution
 import (
 	"cmp"
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -16,6 +17,13 @@ import (
 // ErrInvalidUpdate reports a malformed update request (empty
 // name or update ID; section 7.6).
 var ErrInvalidUpdate = errors.New("execution: invalid update request")
+
+// ErrUpdateAdmittedWait reports a wait_stage=admitted request:
+// upstream rejects ADMITTED wait with PermissionDenied
+// (service/frontend/errors.go:114; UpdateWorkflowHandler
+// stage gate) — carrying the stage in the message is the
+// gateway's cue to map PermissionDenied, not InvalidArgument.
+var ErrUpdateAdmittedWait = errors.New("execution: update wait_stage admitted is not supported")
 
 // UpdateLimitExceededReason is the wire reject reason for the
 // recorded/in-flight update caps (§7.9).
@@ -131,6 +139,8 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 	req.WaitStage = cmp.Or(req.WaitStage, UpdateStageCompleted)
 	switch req.WaitStage {
 	case UpdateStageAccepted, UpdateStageCompleted:
+	case UpdateStageAdmitted:
+		return UpdateResponse{}, ErrUpdateAdmittedWait
 	default:
 		return UpdateResponse{}, ErrInvalidUpdate
 	}
@@ -216,9 +226,35 @@ func (s *Service) UpdateWorkflow(ctx context.Context, req *UpdateRequest) (Updat
 			}
 			return fmt.Errorf("execution: recorded update limit exceeded: %w", ErrRecordedUpdateLimit)
 		}
+		// In-flight payload-size cap (upstream
+		// history.maxInFlightUpdatePayloads, registry.go:
+		// 451-472): admitted-but-uncompleted update inputs
+		// (pending Input bytes; accepted updates' inputs are
+		// not retained in mutable state, so the pending fold is
+		// the enforceable majority) plus the new input must not
+		// reach the cap; zero disables.
+		if limits.MaxInFlightUpdatePayloads > 0 {
+			inFlightBytes := int64(len(req.Input))
+			for _, pending := range mutable.PendingUpdates {
+				inFlightBytes += int64(len(pending.Input))
+			}
+			if inFlightBytes >= limits.MaxInFlightUpdatePayloads {
+				if req.WaitStage == UpdateStageAccepted {
+					*alreadyAccepted = UpdateResponse{
+						UpdateID:     req.UpdateID,
+						Stage:        UpdateStageRejected,
+						RejectReason: UpdateLimitExceededReason,
+					}
+				}
+				return fmt.Errorf("execution: in-flight update payload limit exceeded: %w", ErrRecordedUpdateLimit)
+			}
+		}
 		// In-flight cap (Appendix A: 10 pending+accepted): the
-		// NEW update is rejected the same way.
-		inFlight := int64(len(mutable.PendingUpdates) + len(mutable.AcceptedUpdates))
+		// NEW update is rejected the same way. Prospective
+		// count (upstream registry.go:434-449 rejects when
+		// inFlight >= max): the 11th admission is refused, so
+		// check inFlight+1 against the strict-greater checker.
+		inFlight := int64(len(mutable.PendingUpdates) + len(mutable.AcceptedUpdates) + 1)
 		if verdict := limits.CheckInFlightUpdates(inFlight); verdict.Level == settings.LevelError {
 			if req.WaitStage == UpdateStageAccepted {
 				*alreadyAccepted = UpdateResponse{
@@ -407,15 +443,22 @@ func (s *Service) PollUpdateLongPoll(ctx context.Context, req *UpdateRequest) (U
 			RejectReason: outcome.RejectReason,
 		}, nil
 	case <-ctx.Done():
-		return UpdateResponse{}, fmt.Errorf("poll update: %w", ctx.Err())
+		// Soft timeout (upstream pollupdate/api.go:68-79):
+		// return the last known stage as a non-error response
+		// instead of surfacing the context error. The gateway
+		// bounds the poll at 60s; expiry yields the current
+		// stage (admitted/accepted) with no outcome payload.
+		return resp, nil
 	}
 }
 
 // PollUpdate reads one update's stage without registering a
 // waiter (section 7.6): admitted while pending, accepted
-// after acceptance, completed outcomes ride waiter delivery
-// only — a poll after completion reports completed with no
-// payload (the UpdateWorkflow caller holds the outcome).
+// after acceptance; a completed poll after the waiter missed
+// re-reads the outcome from the UpdateCompleted event attrs
+// (complete_update.go stores result-or-failure under
+// "outcome") so fresh polls carry the same payload as the
+// waiter path (upstream registry.go:497-523).
 func (s *Service) PollUpdate(ctx context.Context, req *UpdateRequest) (UpdateResponse, error) {
 	if ctx == nil {
 		return UpdateResponse{}, persistence.ErrNilContext
@@ -464,10 +507,33 @@ func (s *Service) PollUpdate(ctx context.Context, req *UpdateRequest) (UpdateRes
 				continue
 			}
 			var attrs struct {
-				UpdateID string `json:"update_id"`
+				UpdateID string         `json:"update_id"`
+				Outcome  jsontext.Value `json:"outcome"`
+				Result   jsontext.Value `json:"result"`
+				Failure  jsontext.Value `json:"failure"`
 			}
 			if jsonErr := json.Unmarshal(history[idx].Data, &attrs); jsonErr == nil && attrs.UpdateID == req.UpdateID {
 				resp.Stage = UpdateStageCompleted
+				// Explicit result/failure (current writer);
+				// legacy outcome-only events fall back the
+				// waiter way: a failure-shaped payload
+				// ({type,message}) rides FailureData, anything
+				// else rides OutcomeData.
+				if len(attrs.Result) > 0 || len(attrs.Failure) > 0 {
+					resp.OutcomeData = []byte(attrs.Result)
+					resp.FailureData = []byte(attrs.Failure)
+				} else {
+					var shape struct {
+						Type    string `json:"type"`
+						Message string `json:"message"`
+					}
+					if len(attrs.Outcome) > 0 && json.Unmarshal(attrs.Outcome, &shape) == nil &&
+						shape.Type != "" && shape.Message != "" {
+						resp.FailureData = []byte(attrs.Outcome)
+					} else {
+						resp.OutcomeData = []byte(attrs.Outcome)
+					}
+				}
 			}
 		}
 		if resp.Stage == UpdateStageAdmitted {

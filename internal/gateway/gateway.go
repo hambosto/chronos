@@ -116,22 +116,43 @@ func (k VerifiedKey) Allows(namespace, permission string) bool {
 // permission, as a connect error at the gateway boundary.
 func (k VerifiedKey) RequireNamespace(namespace, permission string) error {
 	if !k.Allows(namespace, permission) {
-		return connect.NewError(connect.CodePermissionDenied, "forbidden")
+		return WithDetail(connect.NewError(connect.CodePermissionDenied, "forbidden"), &chronos.PermissionDeniedFailure{Reason: "forbidden"})
 	}
 	return nil
 }
 
 // RequireSystem reports whether the key carries the system role
-// (cluster-scoped APIs, section 7.13), as a connect error.
+// at the requested permission rank (cluster-scoped APIs,
+// section 7.13; upstream system-role bitmask numeric compare,
+// default_authorizer.go:47-64): a system-scoped reader does NOT
+// pass an admin-gated call.
 func (k VerifiedKey) RequireSystem(permission string) error {
+	denied := func() error {
+		return WithDetail(connect.NewError(connect.CodePermissionDenied, "forbidden"), &chronos.PermissionDeniedFailure{Reason: "forbidden"})
+	}
 	if permission == "read" {
 		if !k.HasSystemRole() && len(k.Namespaces) != 0 {
-			return connect.NewError(connect.CodePermissionDenied, "forbidden")
+			return denied()
 		}
 		return nil
 	}
 	if !k.HasSystemRole() {
-		return connect.NewError(connect.CodePermissionDenied, "forbidden")
+		return denied()
+	}
+	// Rank check against the same hierarchy Allows uses.
+	rank := map[string]int{
+		"reader": RankRead, ReadPermission: RankRead,
+		"writer": RankWrite, "write": RankWrite,
+		"worker": RankWorker, "operator": RankOperator,
+		"admin": RankAdmin,
+	}
+	got, gotRanked := rank[k.Role]
+	want, wantRanked := rank[permission]
+	if gotRanked && wantRanked && got < want {
+		return denied()
+	}
+	if !gotRanked && k.Role != permission {
+		return denied()
 	}
 	return nil
 }

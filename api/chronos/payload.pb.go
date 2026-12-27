@@ -74,11 +74,14 @@ func (x *Payload) GetData() []byte {
 }
 
 type WorkflowExecutionAlreadyStartedFailure struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Message       string                 `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
-	WorkflowId    string                 `protobuf:"bytes,2,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Message             string                 `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
+	WorkflowId          string                 `protobuf:"bytes,2,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
+	RunId               string                 `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	FirstExecutionRunId string                 `protobuf:"bytes,4,opt,name=first_execution_run_id,json=firstExecutionRunId,proto3" json:"first_execution_run_id,omitempty"`
+	StartRequestId      string                 `protobuf:"bytes,5,opt,name=start_request_id,json=startRequestId,proto3" json:"start_request_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *WorkflowExecutionAlreadyStartedFailure) Reset() {
@@ -121,6 +124,27 @@ func (x *WorkflowExecutionAlreadyStartedFailure) GetMessage() string {
 func (x *WorkflowExecutionAlreadyStartedFailure) GetWorkflowId() string {
 	if x != nil {
 		return x.WorkflowId
+	}
+	return ""
+}
+
+func (x *WorkflowExecutionAlreadyStartedFailure) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *WorkflowExecutionAlreadyStartedFailure) GetFirstExecutionRunId() string {
+	if x != nil {
+		return x.FirstExecutionRunId
+	}
+	return ""
+}
+
+func (x *WorkflowExecutionAlreadyStartedFailure) GetStartRequestId() string {
+	if x != nil {
+		return x.StartRequestId
 	}
 	return ""
 }
@@ -169,6 +193,146 @@ func (x *NamespaceNotFoundFailure) GetNamespace() string {
 	return ""
 }
 
+type NamespaceAlreadyExistsFailure struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Namespace     string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NamespaceAlreadyExistsFailure) Reset() {
+	*x = NamespaceAlreadyExistsFailure{}
+	mi := &file_chronos_payload_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NamespaceAlreadyExistsFailure) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NamespaceAlreadyExistsFailure) ProtoMessage() {}
+
+func (x *NamespaceAlreadyExistsFailure) ProtoReflect() protoreflect.Message {
+	mi := &file_chronos_payload_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NamespaceAlreadyExistsFailure.ProtoReflect.Descriptor instead.
+func (*NamespaceAlreadyExistsFailure) Descriptor() ([]byte, []int) {
+	return file_chronos_payload_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *NamespaceAlreadyExistsFailure) GetNamespace() string {
+	if x != nil {
+		return x.Namespace
+	}
+	return ""
+}
+
+type NamespaceInvalidStateFailure struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Namespace     string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	State         string                 `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NamespaceInvalidStateFailure) Reset() {
+	*x = NamespaceInvalidStateFailure{}
+	mi := &file_chronos_payload_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NamespaceInvalidStateFailure) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NamespaceInvalidStateFailure) ProtoMessage() {}
+
+func (x *NamespaceInvalidStateFailure) ProtoReflect() protoreflect.Message {
+	mi := &file_chronos_payload_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NamespaceInvalidStateFailure.ProtoReflect.Descriptor instead.
+func (*NamespaceInvalidStateFailure) Descriptor() ([]byte, []int) {
+	return file_chronos_payload_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *NamespaceInvalidStateFailure) GetNamespace() string {
+	if x != nil {
+		return x.Namespace
+	}
+	return ""
+}
+
+func (x *NamespaceInvalidStateFailure) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+type PermissionDeniedFailure struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Reason        string                 `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PermissionDeniedFailure) Reset() {
+	*x = PermissionDeniedFailure{}
+	mi := &file_chronos_payload_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PermissionDeniedFailure) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PermissionDeniedFailure) ProtoMessage() {}
+
+func (x *PermissionDeniedFailure) ProtoReflect() protoreflect.Message {
+	mi := &file_chronos_payload_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PermissionDeniedFailure.ProtoReflect.Descriptor instead.
+func (*PermissionDeniedFailure) Descriptor() ([]byte, []int) {
+	return file_chronos_payload_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *PermissionDeniedFailure) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 type QueryFailedFailure struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Message       string                 `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
@@ -178,7 +342,7 @@ type QueryFailedFailure struct {
 
 func (x *QueryFailedFailure) Reset() {
 	*x = QueryFailedFailure{}
-	mi := &file_chronos_payload_proto_msgTypes[3]
+	mi := &file_chronos_payload_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -190,7 +354,7 @@ func (x *QueryFailedFailure) String() string {
 func (*QueryFailedFailure) ProtoMessage() {}
 
 func (x *QueryFailedFailure) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_payload_proto_msgTypes[3]
+	mi := &file_chronos_payload_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -203,7 +367,7 @@ func (x *QueryFailedFailure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryFailedFailure.ProtoReflect.Descriptor instead.
 func (*QueryFailedFailure) Descriptor() ([]byte, []int) {
-	return file_chronos_payload_proto_rawDescGZIP(), []int{3}
+	return file_chronos_payload_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *QueryFailedFailure) GetMessage() string {
@@ -217,13 +381,14 @@ type ResourceExhaustedFailure struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Cause         string                 `protobuf:"bytes,1,opt,name=cause,proto3" json:"cause,omitempty"`
 	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	Scope         string                 `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ResourceExhaustedFailure) Reset() {
 	*x = ResourceExhaustedFailure{}
-	mi := &file_chronos_payload_proto_msgTypes[4]
+	mi := &file_chronos_payload_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -235,7 +400,7 @@ func (x *ResourceExhaustedFailure) String() string {
 func (*ResourceExhaustedFailure) ProtoMessage() {}
 
 func (x *ResourceExhaustedFailure) ProtoReflect() protoreflect.Message {
-	mi := &file_chronos_payload_proto_msgTypes[4]
+	mi := &file_chronos_payload_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -248,7 +413,7 @@ func (x *ResourceExhaustedFailure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceExhaustedFailure.ProtoReflect.Descriptor instead.
 func (*ResourceExhaustedFailure) Descriptor() ([]byte, []int) {
-	return file_chronos_payload_proto_rawDescGZIP(), []int{4}
+	return file_chronos_payload_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ResourceExhaustedFailure) GetCause() string {
@@ -265,6 +430,13 @@ func (x *ResourceExhaustedFailure) GetMessage() string {
 	return ""
 }
 
+func (x *ResourceExhaustedFailure) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
 var File_chronos_payload_proto protoreflect.FileDescriptor
 
 const file_chronos_payload_proto_rawDesc = "" +
@@ -275,18 +447,29 @@ const file_chronos_payload_proto_rawDesc = "" +
 	"\x04data\x18\x02 \x01(\fR\x04data\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"c\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd9\x01\n" +
 	"&WorkflowExecutionAlreadyStartedFailure\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
-	"workflowId\"8\n" +
+	"workflowId\x12\x15\n" +
+	"\x06run_id\x18\x03 \x01(\tR\x05runId\x123\n" +
+	"\x16first_execution_run_id\x18\x04 \x01(\tR\x13firstExecutionRunId\x12(\n" +
+	"\x10start_request_id\x18\x05 \x01(\tR\x0estartRequestId\"8\n" +
 	"\x18NamespaceNotFoundFailure\x12\x1c\n" +
-	"\tnamespace\x18\x01 \x01(\tR\tnamespace\".\n" +
+	"\tnamespace\x18\x01 \x01(\tR\tnamespace\"=\n" +
+	"\x1dNamespaceAlreadyExistsFailure\x12\x1c\n" +
+	"\tnamespace\x18\x01 \x01(\tR\tnamespace\"R\n" +
+	"\x1cNamespaceInvalidStateFailure\x12\x1c\n" +
+	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x14\n" +
+	"\x05state\x18\x02 \x01(\tR\x05state\"1\n" +
+	"\x17PermissionDeniedFailure\x12\x16\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\".\n" +
 	"\x12QueryFailedFailure\x12\x18\n" +
-	"\amessage\x18\x01 \x01(\tR\amessage\"J\n" +
+	"\amessage\x18\x01 \x01(\tR\amessage\"`\n" +
 	"\x18ResourceExhaustedFailure\x12\x14\n" +
 	"\x05cause\x18\x01 \x01(\tR\x05cause\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessageB\x80\x01\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\x12\x14\n" +
+	"\x05scope\x18\x03 \x01(\tR\x05scopeB\x80\x01\n" +
 	"\vcom.chronosB\fPayloadProtoP\x01Z'github.com/hambosto/chronos/api/chronos\xa2\x02\x03CXX\xaa\x02\aChronos\xca\x02\aChronos\xe2\x02\x13Chronos\\GPBMetadata\xea\x02\aChronosb\x06proto3"
 
 var (
@@ -301,17 +484,20 @@ func file_chronos_payload_proto_rawDescGZIP() []byte {
 	return file_chronos_payload_proto_rawDescData
 }
 
-var file_chronos_payload_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_chronos_payload_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_chronos_payload_proto_goTypes = []any{
 	(*Payload)(nil), // 0: chronos.Payload
 	(*WorkflowExecutionAlreadyStartedFailure)(nil), // 1: chronos.WorkflowExecutionAlreadyStartedFailure
 	(*NamespaceNotFoundFailure)(nil),               // 2: chronos.NamespaceNotFoundFailure
-	(*QueryFailedFailure)(nil),                     // 3: chronos.QueryFailedFailure
-	(*ResourceExhaustedFailure)(nil),               // 4: chronos.ResourceExhaustedFailure
-	nil,                                            // 5: chronos.Payload.MetadataEntry
+	(*NamespaceAlreadyExistsFailure)(nil),          // 3: chronos.NamespaceAlreadyExistsFailure
+	(*NamespaceInvalidStateFailure)(nil),           // 4: chronos.NamespaceInvalidStateFailure
+	(*PermissionDeniedFailure)(nil),                // 5: chronos.PermissionDeniedFailure
+	(*QueryFailedFailure)(nil),                     // 6: chronos.QueryFailedFailure
+	(*ResourceExhaustedFailure)(nil),               // 7: chronos.ResourceExhaustedFailure
+	nil,                                            // 8: chronos.Payload.MetadataEntry
 }
 var file_chronos_payload_proto_depIdxs = []int32{
-	5, // 0: chronos.Payload.metadata:type_name -> chronos.Payload.MetadataEntry
+	8, // 0: chronos.Payload.metadata:type_name -> chronos.Payload.MetadataEntry
 	1, // [1:1] is the sub-list for method output_type
 	1, // [1:1] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
@@ -330,7 +516,7 @@ func file_chronos_payload_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_chronos_payload_proto_rawDesc), len(file_chronos_payload_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

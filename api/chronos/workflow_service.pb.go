@@ -754,15 +754,20 @@ func (x *SignalOrStartWorkflowResponse) GetRunId() string {
 }
 
 type QueryWorkflowRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Namespace     string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
-	WorkflowId    string                 `protobuf:"bytes,2,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
-	QueryType     string                 `protobuf:"bytes,3,opt,name=query_type,json=queryType,proto3" json:"query_type,omitempty"`
-	Input         *Payload               `protobuf:"bytes,4,opt,name=input,proto3" json:"input,omitempty"`
-	RunId         string                 `protobuf:"bytes,5,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	QueryId       string                 `protobuf:"bytes,6,opt,name=query_id,json=queryId,proto3" json:"query_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Namespace  string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	WorkflowId string                 `protobuf:"bytes,2,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
+	QueryType  string                 `protobuf:"bytes,3,opt,name=query_type,json=queryType,proto3" json:"query_type,omitempty"`
+	Input      *Payload               `protobuf:"bytes,4,opt,name=input,proto3" json:"input,omitempty"`
+	RunId      string                 `protobuf:"bytes,5,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	QueryId    string                 `protobuf:"bytes,6,opt,name=query_id,json=queryId,proto3" json:"query_id,omitempty"`
+	// Client reject condition (upstream QueryRejectCondition):
+	// "" / "none" dispatches always; "not_open" rejects any
+	// non-running workflow in-band; "not_completed_cleanly"
+	// rejects non-running workflows that did not complete.
+	RejectCondition string `protobuf:"bytes,7,opt,name=reject_condition,json=rejectCondition,proto3" json:"reject_condition,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *QueryWorkflowRequest) Reset() {
@@ -837,11 +842,23 @@ func (x *QueryWorkflowRequest) GetQueryId() string {
 	return ""
 }
 
+func (x *QueryWorkflowRequest) GetRejectCondition() string {
+	if x != nil {
+		return x.RejectCondition
+	}
+	return ""
+}
+
 type QueryWorkflowResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Answer        *Payload               `protobuf:"bytes,1,opt,name=answer,proto3" json:"answer,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Answer *Payload               `protobuf:"bytes,1,opt,name=answer,proto3" json:"answer,omitempty"`
+	// In-band rejection (upstream QueryRejected): set instead of
+	// answer when the reject condition fires; rejected_status
+	// carries the Chronos execution status string.
+	Rejected       bool   `protobuf:"varint,2,opt,name=rejected,proto3" json:"rejected,omitempty"`
+	RejectedStatus string `protobuf:"bytes,3,opt,name=rejected_status,json=rejectedStatus,proto3" json:"rejected_status,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *QueryWorkflowResponse) Reset() {
@@ -879,6 +896,20 @@ func (x *QueryWorkflowResponse) GetAnswer() *Payload {
 		return x.Answer
 	}
 	return nil
+}
+
+func (x *QueryWorkflowResponse) GetRejected() bool {
+	if x != nil {
+		return x.Rejected
+	}
+	return false
+}
+
+func (x *QueryWorkflowResponse) GetRejectedStatus() string {
+	if x != nil {
+		return x.RejectedStatus
+	}
+	return ""
 }
 
 type UpdateWorkflowRequest struct {
@@ -3508,7 +3539,7 @@ const file_chronos_workflow_service_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"6\n" +
 	"\x1dSignalOrStartWorkflowResponse\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xce\x01\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xf9\x01\n" +
 	"\x14QueryWorkflowRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
@@ -3517,9 +3548,12 @@ const file_chronos_workflow_service_proto_rawDesc = "" +
 	"query_type\x18\x03 \x01(\tR\tqueryType\x12&\n" +
 	"\x05input\x18\x04 \x01(\v2\x10.chronos.PayloadR\x05input\x12\x15\n" +
 	"\x06run_id\x18\x05 \x01(\tR\x05runId\x12\x19\n" +
-	"\bquery_id\x18\x06 \x01(\tR\aqueryId\"A\n" +
+	"\bquery_id\x18\x06 \x01(\tR\aqueryId\x12)\n" +
+	"\x10reject_condition\x18\a \x01(\tR\x0frejectCondition\"\x86\x01\n" +
 	"\x15QueryWorkflowResponse\x12(\n" +
-	"\x06answer\x18\x01 \x01(\v2\x10.chronos.PayloadR\x06answer\"\x93\x03\n" +
+	"\x06answer\x18\x01 \x01(\v2\x10.chronos.PayloadR\x06answer\x12\x1a\n" +
+	"\brejected\x18\x02 \x01(\bR\brejected\x12'\n" +
+	"\x0frejected_status\x18\x03 \x01(\tR\x0erejectedStatus\"\x93\x03\n" +
 	"\x15UpdateWorkflowRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +

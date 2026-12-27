@@ -20,9 +20,9 @@ func (h WorkerHandler) PollActivityTasks(ctx context.Context, req *chronos.PollA
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
 	if err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	timeout := time.Duration(req.GetTimeoutSeconds()) * time.Second
 	claimed, err := h.ActivityTasks.PollActivityTask(ctx, dispatch.PollRequest{
@@ -103,15 +103,31 @@ func (h WorkerHandler) RecordHeartbeat(ctx context.Context, req *chronos.RecordH
 	}, nil
 }
 
+// requireActivityIDs rejects empty activity/workflow IDs on
+// by-ID activity RPCs (upstream errActivityIDNotSet /
+// errWorkflowIDNotSet, workflow_handler.go:1595-1605).
+func requireActivityIDs(workflowID, activityID string) error {
+	if activityID == "" {
+		return fmt.Errorf("activity: %w", connect.NewError(connect.CodeInvalidArgument, "activity_id is required"))
+	}
+	if workflowID == "" {
+		return fmt.Errorf("activity: %w", connect.NewError(connect.CodeInvalidArgument, "workflow_id is required"))
+	}
+	return nil
+}
+
 // RecordHeartbeatById stores heartbeat details addressed by
 // workflow and activity ID.
 func (h WorkerHandler) RecordHeartbeatById(ctx context.Context, req *chronos.RecordHeartbeatByIdRequest) (*chronos.RecordHeartbeatByIdResponse, error) { //nolint:revive,staticcheck // implements the generated handler; wire RPC names stay unchanged (DECISIONS G-015)
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err := requireActivityIDs(req.GetWorkflowId(), req.GetActivityId()); err != nil {
+		return nil, err
+	}
+	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
 	if err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	response, err := h.ActivityTasks.RecordHeartbeatByID(ctx, execution.HeartbeatByIDRequest{
 		NamespaceID: namespace.ID,
@@ -134,9 +150,12 @@ func (h WorkerHandler) CompleteActivityById(ctx context.Context, req *chronos.Co
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err := requireActivityIDs(req.GetWorkflowId(), req.GetActivityId()); err != nil {
+		return nil, err
+	}
+	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
 	if err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	var runID uuid.UUID
 	if req.GetRunId() != "" {
@@ -164,9 +183,12 @@ func (h WorkerHandler) FailActivityById(ctx context.Context, req *chronos.FailAc
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err := requireActivityIDs(req.GetWorkflowId(), req.GetActivityId()); err != nil {
+		return nil, err
+	}
+	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
 	if err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	var runID uuid.UUID
 	if req.GetRunId() != "" {
@@ -210,9 +232,12 @@ func (h WorkerHandler) CancelActivityById(ctx context.Context, req *chronos.Canc
 	if _, err := RequireKey(ctx, req.GetNamespace(), "worker"); err != nil {
 		return nil, err
 	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err := requireActivityIDs(req.GetWorkflowId(), req.GetActivityId()); err != nil {
+		return nil, err
+	}
+	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
 	if err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	var runID uuid.UUID
 	if req.GetRunId() != "" {

@@ -28,25 +28,41 @@ type ActivityFailRequest struct {
 	Failure     []byte
 }
 
+// ServerFailurePayload builds one recorded server-failure
+// payload (upstream failure.NewServerFailure(reason, nonRetryable)):
+// reason names the conversion (CompleteResultExceedsLimit /
+// FailureExceedsLimit / HeartbeatExceedsLimit). The failure
+// type for retry classification is "ServerError".
+func ServerFailurePayload(reason string) []byte {
+	return []byte(fmt.Sprintf(`{"type":"ServerError","message":%q,"non_retryable":true}`, reason))
+}
+
 // CompleteActivity records ActivityCompleted for the token's
 // attempt and delivers it (buffered behind an outstanding
 // workflow task, or appended with a fresh workflow task).
+// An oversize result converts to a server-failure activity
+// failure and the call still succeeds (upstream
+// CompleteResultExceedsLimit conversion,
+// workflow_handler.go:1742-1766).
 func (s *Service) CompleteActivity(ctx context.Context, req ActivityCompleteRequest) error {
 	if ctx == nil {
 		return persistence.ErrNilContext
-	}
-	limits := settings.Defaults()
-	if verdict := limits.CheckPayload(int64(len(req.Result))); verdict.Level == settings.LevelError {
-		return fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
 	}
 	decoded, err := DecodeActivityTaskToken(req.Token)
 	if err != nil {
 		return err
 	}
+	limits := settings.Defaults()
+	oversize := limits.CheckPayload(int64(len(req.Result))).Level == settings.LevelError
 	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
 		row, act, mutable, key, err := s.LockedActivity(ctx, txn.Rows, decoded)
 		if err != nil {
 			return err
+		}
+		if oversize {
+			failure := ServerFailurePayload("CompleteResultExceedsLimit")
+			_, resolveErr := s.ResolveActivityFailure(ctx, &txn, &row, &mutable, act, key, jsontext.Value(failure), "ServerError", "")
+			return resolveErr
 		}
 		result := req.Result
 		if len(result) == 0 {
@@ -88,6 +104,14 @@ func (s *Service) FailActivity(ctx context.Context, req ActivityFailRequest) err
 		failure := req.Failure
 		if len(failure) == 0 {
 			failure = []byte("null")
+		}
+		// Oversize failure truncates to a server failure with
+		// the original as cause (upstream FailureExceedsLimit,
+		// workflow_handler.go:1977-1983); the call succeeds.
+		limits := settings.Defaults()
+		if limits.CheckPayload(int64(len(failure))).Level == settings.LevelError {
+			failure = ServerFailurePayload("FailureExceedsLimit")
+			failureType = "ServerError"
 		}
 		_, resolveErr := s.ResolveActivityFailure(ctx, &txn, &row, &mutable, act, key, jsontext.Value(failure), failureType, "")
 		return resolveErr

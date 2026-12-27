@@ -18,10 +18,26 @@ message Payload {
 message WorkflowExecutionAlreadyStartedFailure {
   string message = 1;
   string workflow_id = 2;
+  string run_id = 3;
+  string first_execution_run_id = 4;
+  string start_request_id = 5;
 }
 
 message NamespaceNotFoundFailure {
   string namespace = 1;
+}
+
+message NamespaceAlreadyExistsFailure {
+  string namespace = 1;
+}
+
+message NamespaceInvalidStateFailure {
+  string namespace = 1;
+  string state = 2;
+}
+
+message PermissionDeniedFailure {
+  string reason = 1;
 }
 
 message QueryFailedFailure {
@@ -31,4 +47,5 @@ message QueryFailedFailure {
 message ResourceExhaustedFailure {
   string cause = 1;
   string message = 2;
+  string scope = 3;
 }

@@ -15,7 +15,7 @@ Generated from `proto/chronos/` by `scripts/generate_api_docs.py` (run via `make
 | [health_service](health_service.md) | 1 | 2 |
 | [jobs_service](jobs_service.md) | 1 | 22 |
 | [namespace_service](namespace_service.md) | 1 | 21 |
-| [payload](payload.md) | 0 | 5 |
+| [payload](payload.md) | 0 | 7 |
 | [release_service](release_service.md) | 1 | 38 |
 | [schedule_service](schedule_service.md) | 1 | 16 |
 | [trigger_service](trigger_service.md) | 1 | 8 |

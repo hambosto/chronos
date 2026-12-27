@@ -44,6 +44,11 @@ const (
 	HistorySizeSuggestValue    = 4 << 20
 	MaxTotalUpdatesValue       = 2000
 	MaxInFlightUpdatesValue    = 10
+	// MaxInFlightUpdatePayloadsValue caps total in-flight update
+	// payload bytes (upstream history.maxInFlightUpdatePayloads
+	// default 20MiB, zero disables;
+	// common/dynamicconfig/constants.go:2771-2775).
+	MaxInFlightUpdatePayloadsValue = 20 << 20
 	MaxPendingActivitiesValue  = 2000
 	MaxPendingChildrenValue    = 2000
 	MaxPendingSignalsValue     = 2000
@@ -74,6 +79,7 @@ type Limits struct {
 	HistorySizeSuggest    int64
 	MaxTotalUpdates       int64
 	MaxInFlightUpdates    int64
+	MaxInFlightUpdatePayloads int64
 	MaxPendingActivities  int64
 	MaxPendingChildren    int64
 	MaxPendingSignals     int64
@@ -100,8 +106,9 @@ func Defaults() Limits {
 		HistoryCountError:     HistoryCountErrorValue,
 		HistoryCountSuggest:   HistoryCountSuggestValue,
 		HistorySizeSuggest:    HistorySizeSuggestValue,
-		MaxTotalUpdates:       MaxTotalUpdatesValue,
-		MaxInFlightUpdates:    MaxInFlightUpdatesValue,
+		MaxTotalUpdates:           MaxTotalUpdatesValue,
+		MaxInFlightUpdates:        MaxInFlightUpdatesValue,
+		MaxInFlightUpdatePayloads: MaxInFlightUpdatePayloadsValue,
 		MaxPendingActivities:  MaxPendingActivitiesValue,
 		MaxPendingChildren:    MaxPendingChildrenValue,
 		MaxPendingSignals:     MaxPendingSignalsValue,
@@ -129,16 +136,19 @@ func (l *Limits) CheckIdentifier(length int) Verdict {
 }
 
 // CheckPayload evaluates one payload size against the warn/error
-// thresholds (Appendix A pipeline step 2).
+// thresholds (Appendix A pipeline step 2). Upstream uses strict
+// greater-than at both thresholds (common/util.go:623-635:
+// warn only when size exceeds warn, error only when exceeds
+// error), so exactly-at-threshold is OK/warn respectively.
 func (l *Limits) CheckPayload(size int64) Verdict {
-	if size >= l.PayloadErrorBytes {
+	if size > l.PayloadErrorBytes {
 		return Verdict{
 			Level: LevelError,
 			Warn:  true,
 			Cause: PayloadsTooLargeCause,
 		}
 	}
-	if size >= l.PayloadWarnBytes {
+	if size > l.PayloadWarnBytes {
 		return Verdict{
 			Level: LevelWarn,
 			Warn:  true,

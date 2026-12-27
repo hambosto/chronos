@@ -61,6 +61,11 @@ func (s *Service) ApplyUpdateResponses(row *Execution, mutable *MutableState, va
 					RejectReason: string(response.Failure),
 				})
 			case StatusCompleted:
+				// Outcome carries result-or-failure for replay
+				// compat; result/failure ride explicitly so a
+				// later PollUpdate (waiter missed) reconstructs
+				// the same OutcomeData/FailureData split as the
+				// waiter path below.
 				outcomeValue := response.Result
 				if len(response.Failure) > 0 {
 					outcomeValue = response.Failure
@@ -68,11 +73,15 @@ func (s *Service) ApplyUpdateResponses(row *Execution, mutable *MutableState, va
 				data, marshalErr := json.Marshal(struct {
 					UpdateID        string         `json:"update_id"`
 					Outcome         jsontext.Value `json:"outcome"`
+					Result          jsontext.Value `json:"result,omitempty"`
+					Failure         jsontext.Value `json:"failure,omitempty"`
 					AcceptedEventID int64          `json:"accepted_event_id"`
 				}{
 					UpdateID:        updateID,
 					AcceptedEventID: completedEventID,
 					Outcome:         outcomeValue,
+					Result:          jsontext.Value(response.Result),
+					Failure:         jsontext.Value(response.Failure),
 				}, json.Deterministic(true))
 				if marshalErr != nil {
 					return nil, 0, 0, 0, fmt.Errorf("execution: update completed data: %w", marshalErr)

@@ -63,8 +63,12 @@ func (s *Service) RegisterNamespace(ctx context.Context, req RegisterRequest) (u
 	return newID, nil
 }
 
-// DescribeNamespace returns one namespace by name; deleted namespaces
-// do not describe.
+// DescribeNamespace returns one namespace by name, including
+// deleted rows (upstream DescribeNamespace is allowed on
+// DELETED; errordetails DELETED forbidden-for-most but allowed
+// for DescribeNamespace). Workflow-API resolution stays strict
+// via the persistence NamespaceID resolver (deleted /
+// soft-deleted do not resolve) and the gateway start gate.
 func (s *Service) DescribeNamespace(ctx context.Context, name string) (Namespace, error) {
 	if ctx == nil {
 		return Namespace{}, ErrNilContext
@@ -75,9 +79,6 @@ func (s *Service) DescribeNamespace(ctx context.Context, name string) (Namespace
 		if err != nil {
 			return fmt.Errorf("administration: namespace by name: %w", err)
 		}
-		if row.State == StateDeleted {
-			return ErrNamespaceNotFound
-		}
 		out = row
 		return nil
 	})
@@ -87,8 +88,8 @@ func (s *Service) DescribeNamespace(ctx context.Context, name string) (Namespace
 	return out, nil
 }
 
-// DescribeNamespaceByID returns one namespace by ID; deleted
-// namespaces do not describe.
+// DescribeNamespaceByID returns one namespace by ID, including
+// deleted rows (see DescribeNamespace).
 func (s *Service) DescribeNamespaceByID(ctx context.Context, namespaceID uuid.UUID) (Namespace, error) {
 	if ctx == nil {
 		return Namespace{}, ErrNilContext
@@ -98,9 +99,6 @@ func (s *Service) DescribeNamespaceByID(ctx context.Context, namespaceID uuid.UU
 		row, err := tx.NamespaceByID(ctx, namespaceID)
 		if err != nil {
 			return fmt.Errorf("administration: namespace by id: %w", err)
-		}
-		if row.State == StateDeleted {
-			return ErrNamespaceNotFound
 		}
 		out = row
 		return nil

@@ -44,13 +44,16 @@ func (s *Service) CompleteActivityByID(ctx context.Context, req *ActivityComplet
 		return persistence.ErrNilContext
 	}
 	limits := settings.Defaults()
-	if verdict := limits.CheckPayload(int64(len(req.Result))); verdict.Level == settings.LevelError {
-		return fmt.Errorf("execution: %s: %w", verdict.Cause, ErrLimitExceeded)
-	}
+	oversize := limits.CheckPayload(int64(len(req.Result))).Level == settings.LevelError
 	if err := s.persistence.Transact(ctx, func(ctx context.Context, txn Transaction) error {
 		row, act, mutable, actKey, err := s.LockedActivityByID(ctx, &txn, req.NamespaceID, req.WorkflowID, req.ActivityID, req.RunID)
 		if err != nil {
 			return err
+		}
+		if oversize {
+			failure := ServerFailurePayload("CompleteResultExceedsLimit")
+			_, resolveErr := s.ResolveActivityFailure(ctx, &txn, &row, &mutable, act, actKey, jsontext.Value(failure), "ServerError", "")
+			return resolveErr
 		}
 		result := req.Result
 		if len(result) == 0 {
@@ -87,6 +90,11 @@ func (s *Service) FailActivityByID(ctx context.Context, req *ActivityFailByIDReq
 		failure := req.Failure
 		if len(failure) == 0 {
 			failure = []byte("null")
+		}
+		limits := settings.Defaults()
+		if limits.CheckPayload(int64(len(failure))).Level == settings.LevelError {
+			failure = ServerFailurePayload("FailureExceedsLimit")
+			failureType = "ServerError"
 		}
 		_, resolveErr := s.ResolveActivityFailure(ctx, &txn, &row, &mutable, act, actKey, jsontext.Value(failure), failureType, "")
 		return resolveErr

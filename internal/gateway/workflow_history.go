@@ -22,9 +22,15 @@ func (h WorkflowHandler) DescribeWorkflow(ctx context.Context, req *chronos.Desc
 	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+		return nil, err
+	}
+	if err := requireWorkflowID(req.GetWorkflowId()); err != nil {
+		return nil, err
+	}
+	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
 	if err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	var runID uuid.UUID
 	if req.GetRunId() != "" {
@@ -40,7 +46,7 @@ func (h WorkflowHandler) DescribeWorkflow(ctx context.Context, req *chronos.Desc
 		RunID:       runID,
 	})
 	if err != nil {
-		return nil, ExecutionError(err)
+		return nil, ExecutionError(ctx, err)
 	}
 	return &chronos.DescribeWorkflowResponse{
 		Status:              desc.Status,
@@ -56,9 +62,15 @@ func (h WorkflowHandler) GetHistory(ctx context.Context, req *chronos.GetHistory
 	if _, err := RequireKey(ctx, req.GetNamespace(), "read"); err != nil {
 		return nil, err
 	}
-	namespace, err := h.Admin.DescribeNamespace(ctx, req.GetNamespace())
+	if err := requireNamespaceName(req.GetNamespace()); err != nil {
+		return nil, err
+	}
+	if err := requireWorkflowID(req.GetWorkflowId()); err != nil {
+		return nil, err
+	}
+	namespace, err := h.Admin.DescribeNamespace(WithNamespaceName(ctx, req.GetNamespace()), req.GetNamespace())
 	if err != nil {
-		return nil, AdminError(err)
+		return nil, AdminError(ctx, err)
 	}
 	var runID uuid.UUID
 	if req.GetRunId() != "" {
@@ -76,7 +88,7 @@ func (h WorkflowHandler) GetHistory(ctx context.Context, req *chronos.GetHistory
 		Limit:       HistoryLimit,
 	})
 	if err != nil {
-		return nil, ExecutionError(err)
+		return nil, ExecutionError(ctx, err)
 	}
 	out := make([]*chronos.Payload, 0, len(events))
 	for idx := range events {
