@@ -16,6 +16,7 @@ import (
 // matrix against running and retained closed executions, concurrent
 // same-ID races, and retained-only reuse (M1.6).
 func TestConformance_W01_W02_start(t *testing.T) {
+	t.Parallel()
 	h := NewHarness(t, "")
 	ctx := h.Context()
 	server := h.Server()

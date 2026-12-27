@@ -26,6 +26,7 @@ import (
 // counts the first try, §69(4)); no policy means no retry;
 // cancellation never retries.
 func TestConformance_W13_workflow_retry(t *testing.T) {
+	t.Parallel()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -42,19 +43,7 @@ func TestConformance_W13_workflow_retry(t *testing.T) {
 	runErr := make(chan error, 1)
 	go func() { runErr <- h.Server().Run(runCtx) }()
 	t.Cleanup(func() { h.StopTimerServer(runCancel, runErr) })
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		if i == 49 {
-			t.Fatalf("server never listened on %s: %v", addr, dialErr)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	cl := h.TimerClient(addr, "wf-retry-test")
 	// Flaky fails on attempts 1-2, succeeds on attempt 3 —
 	// keyed by input so each run is deterministic.

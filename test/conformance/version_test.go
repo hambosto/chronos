@@ -17,6 +17,7 @@ import (
 	sdkclient "github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/worker"
 	"github.com/hambosto/chronos/sdk/workflow"
+	"github.com/hambosto/chronos/test/testawait"
 )
 
 // TestConformance_W12_versions proves VersionGate and
@@ -27,6 +28,7 @@ import (
 // this run, and errors below the minimum; ChangeGate is
 // the boolean form.
 func TestConformance_W12_versions(t *testing.T) {
+	t.Parallel()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -41,19 +43,7 @@ func TestConformance_W12_versions(t *testing.T) {
 	runErr := make(chan error, 1)
 	go func() { runErr <- h.Server().Run(runCtx) }()
 	t.Cleanup(func() { h.StopTimerServer(runCancel, runErr) })
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		if i == 49 {
-			t.Fatalf("server never listened on %s: %v", addr, dialErr)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	cl := h.TimerClient(addr, "version-test")
 
 	// Live-head recording: new change records maxSupported.
@@ -84,7 +74,12 @@ func TestConformance_W12_versions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("execute GateWF: %v", err)
 	}
-	time.Sleep(500 * time.Millisecond)
+	h.Await(func(at *testawait.T) {
+		hist, herr := cl.GetHistory(at.Context(), "gate-1")
+		if herr != nil || !slices.ContainsFunc(hist, func(e sdkclient.HistoryEvent) bool { return e.Type == "WorkflowTaskStarted" }) {
+			at.Fatalf("gate-1 not started: %v", herr)
+		}
+	})
 	if err := cl.SignalWorkflow(ctx, "gate-1", "finish", "now", sdkclient.SignalOptions{}); err != nil {
 		t.Fatalf("signal finish: %v", err)
 	}
@@ -157,7 +152,12 @@ func TestConformance_W12_versions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("execute AbsentGateWF (old code): %v", err)
 	}
-	time.Sleep(600 * time.Millisecond)
+	h.Await(func(at *testawait.T) {
+		hist, herr := cl.GetHistory(at.Context(), "gate-absent-1")
+		if herr != nil || !slices.ContainsFunc(hist, func(e sdkclient.HistoryEvent) bool { return e.Type == "WorkflowTaskStarted" }) {
+			at.Fatalf("gate-absent-1 not started: %v", herr)
+		}
+	})
 	h.RunTimerWorker(cl, "version-queue-absent", "version-worker-new", func(w *worker.Worker) error {
 		return w.RegisterWorkflow("AbsentGateWF", func(wctx workflow.Context, _ any) (any, error) {
 			version, err := workflow.VersionGate(wctx, "never-recorded", -1, 5)
@@ -181,7 +181,6 @@ func TestConformance_W12_versions(t *testing.T) {
 	// Stop the old-code worker so only new code can claim
 	// the finish-signal task (deploy simulation).
 	oldWorker.Stop()
-	time.Sleep(300 * time.Millisecond)
 	// Wait for the new-code worker to appear as a poller.
 	dispatcher := h.Server().Dispatcher()
 	for i := 0; i < 50; i++ {
@@ -196,7 +195,6 @@ func TestConformance_W12_versions(t *testing.T) {
 		if found {
 			break
 		}
-		time.Sleep(100 * time.Millisecond)
 	}
 	if err := cl.SignalWorkflow(ctx, "gate-absent-1", "finish", "go", sdkclient.SignalOptions{}); err != nil {
 		t.Fatalf("signal gate-absent finish: %v", err)

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ import (
 	sdkclient "github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/worker"
 	"github.com/hambosto/chronos/sdk/workflow"
+	"github.com/hambosto/chronos/test/testawait"
 )
 
 // QueryResult carries one goroutine query outcome
@@ -39,6 +41,7 @@ type QueryResult struct {
 // __chronos_metadata, handler failures, and that queries
 // add no query event.
 func TestConformance_W05_queries(t *testing.T) {
+	t.Parallel()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -57,19 +60,7 @@ func TestConformance_W05_queries(t *testing.T) {
 	runErr := make(chan error, 1)
 	go func() { runErr <- h.Server().Run(runCtx) }()
 	t.Cleanup(func() { h.StopTimerServer(runCancel, runErr) })
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		if i == 49 {
-			t.Fatalf("server never listened on %s: %v", addr, dialErr)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	cl := h.TimerClient(addr, "query-test")
 	h.RunTimerWorker(cl, "query-queue", "query-worker", func(w *worker.Worker) error {
 		return w.RegisterWorkflow("QueryWF", func(wctx workflow.Context, _ any) (any, error) {
@@ -117,7 +108,12 @@ func TestConformance_W05_queries(t *testing.T) {
 	// Give the first task a chance to claim and park; the
 	// query must answer correctly on either timing path
 	// (buffered behind the first task or direct after it).
-	time.Sleep(300 * time.Millisecond)
+	h.Await(func(at *testawait.T) {
+		hist, herr := cl.GetHistory(at.Context(), "query-1")
+		if herr != nil || !slices.ContainsFunc(hist, func(e sdkclient.HistoryEvent) bool { return e.Type == "WorkflowTaskStarted" }) {
+			at.Fatalf("query-1 not started: %v", herr)
+		}
+	})
 	qCtx, qCancel := context.WithTimeout(ctx, 30*time.Second)
 	var status string
 	if err := cl.QueryWorkflow(qCtx, "query-1", "status", nil, &status); err != nil {
@@ -163,7 +159,13 @@ func TestConformance_W05_queries(t *testing.T) {
 	// Built-in metadata query: direct answer, no history change.
 	// Settle first: the stack-trace answer returns before the
 	// worker commits that task's completion.
-	time.Sleep(500 * time.Millisecond)
+	h.Await(func(at *testawait.T) {
+		// settle: stack-trace task completion lands
+		hist, herr := cl.GetHistory(at.Context(), "query-1")
+		if herr != nil || len(hist) < 3 {
+			at.Fatalf("query-1 not settled: %v", herr)
+		}
+	})
 	beforeMeta, err := cl.GetHistory(ctx, "query-1")
 	if err != nil {
 		t.Fatalf("history before metadata query: %v", err)
@@ -274,7 +276,21 @@ func TestConformance_W05_queries(t *testing.T) {
 			Err:     qerr,
 		}
 	}()
-	time.Sleep(300 * time.Millisecond)
+	h.Await(func(at *testawait.T) {
+		hist, herr := engine.GetHistory(at.Context(), execution.HistoryRequest{NamespaceID: nsID, WorkflowID: "wf-qraw", Limit: 100})
+		if herr != nil {
+			at.Fatalf("wf-qraw history: %v", herr)
+		}
+		found := false
+		for _, e := range hist {
+			if e.Type == execution.EventWorkflowTaskStarted {
+				found = true
+			}
+		}
+		if !found {
+			at.Fatalf("wf-qraw task not started")
+		}
+	})
 	overflowCtx, overflowCancel := context.WithTimeout(ctx, 10*time.Second)
 	_, overflowErr := engine.QueryWorkflow(overflowCtx, &execution.QueryRequest{
 		NamespaceID: nsID,

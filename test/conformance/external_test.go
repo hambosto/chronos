@@ -6,7 +6,6 @@ import (
 	"context"
 	"net"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -14,6 +13,7 @@ import (
 	sdkclient "github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/worker"
 	"github.com/hambosto/chronos/sdk/workflow"
+	"github.com/hambosto/chronos/test/testawait"
 )
 
 // TestConformance_W16_external proves external signal and
@@ -28,6 +28,7 @@ import (
 // is off, and duplicate delivery is idempotent on the
 // initiating event ID (DECISIONS §92(11)).
 func TestConformance_W16_external(t *testing.T) {
+	t.Parallel()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -45,19 +46,7 @@ func TestConformance_W16_external(t *testing.T) {
 	runErr := make(chan error, 1)
 	go func() { runErr <- h.Server().Run(runCtx) }()
 	t.Cleanup(func() { h.StopTimerServer(runCancel, runErr) })
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		if i == 49 {
-			t.Fatalf("server never listened on %s: %v", addr, dialErr)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	cl := h.TimerClient(addr, "external-test")
 	h.RunTimerWorker(cl, "ext-queue", "ext-worker", func(w *worker.Worker) error {
 		if err := w.RegisterWorkflow("Receiver", func(wctx workflow.Context, _ any) (any, error) {
@@ -252,7 +241,23 @@ func TestConformance_W16_external(t *testing.T) {
 		// (The task itself stays started — timeout-driven
 		// reschedule is the M4.2 mechanism, attempt>1 — what
 		// §92(7) forbids is the event/outbox write.)
-		time.Sleep(10 * time.Second)
+		// Semantic settle: the rejected completion reschedules the task;
+		// poll until the sender history shows the failed task instead of sleeping.
+		h.Await(func(at *testawait.T) {
+			hist, herr := engine.GetHistory(at.Context(), execution.HistoryRequest{NamespaceID: nsID, WorkflowID: "cross-sender", Limit: 100})
+			if herr != nil {
+				at.Fatalf("cross history: %v", herr)
+			}
+			found := false
+			for _, e := range hist {
+				if e.Type == execution.EventWorkflowTaskFailed || e.Type == execution.EventWorkflowTaskTimedOut {
+					found = true
+				}
+			}
+			if !found {
+				at.Fatalf("cross-sender task not yet failed")
+			}
+		})
 		history, herr := engine.GetHistory(ctx, execution.HistoryRequest{
 			NamespaceID: nsID,
 			WorkflowID:  "cross-sender",

@@ -26,6 +26,7 @@ import (
 // no gaps, and no task activity runs after its workflow
 // completed (checked via dense histories + terminal counts).
 func TestConformance_M37_chaos(t *testing.T) {
+	t.Parallel()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -54,19 +55,7 @@ func TestConformance_M37_chaos(t *testing.T) {
 			t.Error("server did not stop")
 		}
 	})
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		if i == 49 {
-			t.Fatalf("server never listened on %s: %v", addr, dialErr)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	cl, err := sdkclient.New(sdkclient.Options{
 		Host:      addr,
 		Namespace: h.Namespace(),
@@ -155,7 +144,12 @@ func TestConformance_M37_chaos(t *testing.T) {
 	// as timed out and retry) before the blocked handlers wake
 	// and return their late "killed" results — those late
 	// completions must be rejected as stale.
-	time.Sleep(1600 * time.Millisecond)
+	// Semantic wait: 1s leases lapse (same select idiom as restart tests).
+	select {
+	case <-ctx.Done():
+		t.Fatalf("chaos lease ctx: %v", ctx.Err())
+	case <-time.After(1600 * time.Millisecond):
+	}
 	close(release)
 
 	// Toxiproxy partition: front the server address, disable
@@ -193,9 +187,10 @@ func TestConformance_M37_chaos(t *testing.T) {
 	if err := proxy.Disable(); err != nil {
 		t.Fatalf("toxiproxy disable: %v", err)
 	}
-	partitionDeadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(partitionDeadline) {
-		time.Sleep(200 * time.Millisecond)
+	select {
+	case <-ctx.Done():
+		t.Fatalf("chaos partition ctx: %v", ctx.Err())
+	case <-time.After(2 * time.Second):
 	}
 	if err := proxy.Enable(); err != nil {
 		t.Fatalf("toxiproxy enable: %v", err)

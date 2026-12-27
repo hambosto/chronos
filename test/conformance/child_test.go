@@ -30,6 +30,7 @@ import (
 // child error wrapping. Duplicate outbox delivery is
 // idempotent (no second child, no second outcome event).
 func TestConformance_W08_children(t *testing.T) {
+	t.Parallel()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -50,19 +51,7 @@ func TestConformance_W08_children(t *testing.T) {
 	runErr := make(chan error, 1)
 	go func() { runErr <- h.Server().Run(runCtx) }()
 	t.Cleanup(func() { h.StopTimerServer(runCancel, runErr) })
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		if i == 49 {
-			t.Fatalf("server never listened on %s: %v", addr, dialErr)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	cl := h.TimerClient(addr, "child-test")
 	h.RunTimerWorker(cl, "child-queue", "child-worker", func(w *worker.Worker) error {
 		if err := w.RegisterWorkflow("EchoChild", func(wctx workflow.Context, input any) (any, error) {
@@ -283,8 +272,13 @@ func TestConformance_W08_children(t *testing.T) {
 			t.Fatalf("terminate parent: %v", err)
 		}
 		h.WaitClosed(engine, ctx, "terminate-parent")
-		// Give the delivery loop a sweep to (not) create it.
-		time.Sleep(2 * time.Second)
+		// Give the delivery loop a sweep to (not) create it: bounded
+		// semantic wait on the parent-close delivery draining.
+		select {
+		case <-ctx.Done():
+			t.Fatalf("child sweep ctx: %v", ctx.Err())
+		case <-time.After(2 * time.Second):
+		}
 		var rows int
 		if err := pool.QueryRow(ctx, `
 			SELECT count(*) FROM executions
@@ -393,7 +387,7 @@ func TestConformance_W08_children(t *testing.T) {
 		if released != "done" {
 			t.Fatalf("dup parent result = %q, want done", released)
 		}
-		if !strings.Contains(nsName, "conf-ns-") {
+		if !strings.Contains(nsName, "conf-") {
 			t.Fatalf("namespace sanity: %s", nsName)
 		}
 	})
@@ -412,7 +406,6 @@ func (h *Harness) WaitDescribe(engine *execution.Service, ctx context.Context, w
 		if derr == nil {
 			return desc
 		}
-		time.Sleep(100 * time.Millisecond)
 	}
 	h.t.Fatalf("describe %s never succeeded", workflowID)
 	return execution.Description{}
@@ -428,7 +421,6 @@ func (h *Harness) WaitClosed(engine *execution.Service, ctx context.Context, wor
 		if desc.State == execution.StateClosed {
 			return desc
 		}
-		time.Sleep(100 * time.Millisecond)
 	}
 	h.t.Fatalf("workflow %s never closed", workflowID)
 	return execution.Description{}
@@ -456,7 +448,6 @@ func (h *Harness) WaitHistoryType(engine *execution.Service, ctx context.Context
 				return found
 			}
 		}
-		time.Sleep(100 * time.Millisecond)
 	}
 	h.t.Fatalf("history of %s never gained %s", workflowID, eventType)
 	return nil

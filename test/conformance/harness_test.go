@@ -21,6 +21,7 @@ import (
 // against PostgreSQL and the Connect health contract answers over JSON
 // (M0.7 sample row; parity rows proper land with their milestones).
 func TestConformance_Harness_health(t *testing.T) {
+	t.Parallel()
 	// Shared-container exception (section 15): one compose Postgres via
 	// env, so no t.Parallel.
 	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")

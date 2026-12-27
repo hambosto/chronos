@@ -20,6 +20,7 @@ import (
 // add/dispatch/backlog-increase rates, kind separation, and the
 // optional report flags' base behavior.
 func TestConformance_Q02_describe(t *testing.T) {
+	t.Parallel()
 	h := NewHarness(t, "")
 	ctx := h.Context()
 	server := h.Server()

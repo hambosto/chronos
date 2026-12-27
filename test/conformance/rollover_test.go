@@ -35,6 +35,7 @@ import (
 // the 2,000-update / 10,000-signal caps reject the new item
 // without terminating (§7.9).
 func TestConformance_W09_rollover(t *testing.T) {
+	t.Parallel()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -51,19 +52,7 @@ func TestConformance_W09_rollover(t *testing.T) {
 	runErr := make(chan error, 1)
 	go func() { runErr <- h.Server().Run(runCtx) }()
 	t.Cleanup(func() { h.StopTimerServer(runCancel, runErr) })
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		if i == 49 {
-			t.Fatalf("server never listened on %s: %v", addr, dialErr)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	cl := h.TimerClient(addr, "rollover-test")
 	h.RunTimerWorker(cl, "roll-queue", "roll-worker", func(w *worker.Worker) error {
 		if err := w.RegisterWorkflow("Rolling", func(wctx workflow.Context, input any) (any, error) {
@@ -208,7 +197,11 @@ func TestConformance_W09_rollover(t *testing.T) {
 			if stamped {
 				break
 			}
-			time.Sleep(200 * time.Millisecond)
+			select {
+			case <-ctx.Done():
+				t.Fatalf("suggest poll ctx: %v", ctx.Err())
+			case <-time.After(200 * time.Millisecond):
+			}
 		}
 		if !stamped {
 			t.Fatal("no WorkflowTaskStarted carried suggest_rollover=true past 4,096 events")

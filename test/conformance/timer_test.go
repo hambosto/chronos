@@ -87,6 +87,7 @@ func (h *Harness) RunTimerWorker(cl *sdkclient.Client, queue, identity string, r
 // records TimerCanceled, never fires, and resolves its future
 // with ErrCanceled.
 func TestConformance_W07_timers(t *testing.T) {
+	t.Parallel()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -103,19 +104,7 @@ func TestConformance_W07_timers(t *testing.T) {
 	// Registered before workers so LIFO cleanup stops workers
 	// (holding long-polls) before the server shutdown.
 	t.Cleanup(func() { h.StopTimerServer(runCancel, runErr) })
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		if i == 49 {
-			t.Fatalf("server never listened on %s: %v", addr, dialErr)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	cl := h.TimerClient(addr, "timer-test")
 	h.RunTimerWorker(cl, "timer-queue", "timer-worker", func(w *worker.Worker) error {
 		if err := w.RegisterWorkflow("Sleep300", func(wctx workflow.Context, _ any) (any, error) {
@@ -287,6 +276,7 @@ func (h *Harness) ReadTimerEvents(pool *pgxpool.Pool) (map[string]time.Time, []t
 // survives a full server restart (section 7.5): the row fires
 // under the replacement server and the workflow completes.
 func TestConformance_W07_restart(t *testing.T) {
+	t.Parallel()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -300,19 +290,7 @@ func TestConformance_W07_restart(t *testing.T) {
 	runCtx1, runCancel1 := context.WithCancel(ctx)
 	runErr1 := make(chan error, 1)
 	go func() { runErr1 <- h.Server().Run(runCtx1) }()
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		if i == 49 {
-			t.Fatalf("server1 never listened on %s: %v", addr, dialErr)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	cl := h.TimerClient(addr, "timer-restart-test")
 	w1, w1Done := h.RunTimerWorker(cl, "timer-restart-queue", "restart-worker-1", func(w *worker.Worker) error {
 		return w.RegisterWorkflow("Sleep1500", func(wctx workflow.Context, _ any) (any, error) {
@@ -346,7 +324,6 @@ func TestConformance_W07_restart(t *testing.T) {
 		if time.Now().After(startedDeadline) {
 			t.Fatal("timer never started before restart")
 		}
-		time.Sleep(100 * time.Millisecond)
 	}
 	// Stop worker1 first: its long-polls would hold the HTTP
 	// shutdown (A02 restart pattern).
@@ -357,7 +334,12 @@ func TestConformance_W07_restart(t *testing.T) {
 		t.Fatal("worker1 did not stop")
 	}
 	h.StopTimerServer(runCancel1, runErr1)
-	time.Sleep(1800 * time.Millisecond)
+	// Semantic wait: let the 1.5s timer lapse while down.
+	select {
+	case <-ctx.Done():
+		t.Fatalf("timer restart ctx: %v", ctx.Err())
+	case <-time.After(1800 * time.Millisecond):
+	}
 
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
 		"persistence.dsn": h.DSN(),
@@ -375,19 +357,7 @@ func TestConformance_W07_restart(t *testing.T) {
 	runErr2 := make(chan error, 1)
 	go func() { runErr2 <- server2.Run(runCtx2) }()
 	t.Cleanup(func() { h.StopTimerServer(runCancel2, runErr2) })
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		if i == 49 {
-			t.Fatalf("server2 never listened on %s: %v", addr, dialErr)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	h.RunTimerWorker(cl, "timer-restart-queue", "restart-worker-2", func(w *worker.Worker) error {
 		return w.RegisterWorkflow("Sleep1500", func(wctx workflow.Context, _ any) (any, error) {
 			if err := workflow.Sleep(wctx, 1500*time.Millisecond); err != nil {

@@ -15,6 +15,7 @@ import (
 // overrides land with D01; remaining families land with their owning
 // milestones (DECISIONS section 61).
 func TestConformance_L02_limits(t *testing.T) {
+	t.Parallel()
 	lim := settings.Defaults()
 	cases := []struct {
 		name  string

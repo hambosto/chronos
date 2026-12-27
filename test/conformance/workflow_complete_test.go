@@ -23,6 +23,7 @@ import (
 // reschedule with later-starting-timeout extension after attempt
 // 3, and stale token/db_version/attempt rejections.
 func TestConformance_M22_complete(t *testing.T) {
+	t.Parallel()
 	h := NewHarness(t, "")
 	ctx := h.Context()
 	server := h.Server()

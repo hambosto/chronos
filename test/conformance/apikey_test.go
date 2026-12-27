@@ -5,7 +5,6 @@ package conformance_test
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -20,18 +19,13 @@ import (
 // the full role+namespace matrix, revoked/expired rejection,
 // system-role keys, and case-insensitive Bearer parsing (M1.4).
 func TestConformance_N02_apikeys(t *testing.T) {
-	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
-	}
+	t.Parallel()
 	// First-start bootstrap seeding (asserted at the end of this
-	// test) is only provable on an EMPTY database: the suite shares
-	// one DB and isolates by unique names, but the seeded
-	// bootstrap-admin key is the oldest row and falls off the
-	// newest-first List page (ListKeysLimit) once the suite mints
-	// >100 keys. Boot this scenario against a fresh per-test
-	// database instead (dropped at cleanup, after server close).
-	dsn = testdb.FreshDatabase(t, dsn, "chronos_n02")
+	// test) is only provable on a clean per-test clone (the
+	// template has no keys): the seeded bootstrap-admin key is
+	// the oldest row and would fall off the newest-first List
+	// page if the clone were shared.
+	dsn := testdb.TestDatabase(t)
 	now := time.Now() // unique-suffix timestamp only; stamps come from DB (DECISIONS section 62)
 	suffix := now.Format("150405.000000")
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{

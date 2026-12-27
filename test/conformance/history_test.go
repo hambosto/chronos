@@ -16,6 +16,7 @@ import (
 // mutable-state rebuild equality, and closed-execution immutability
 // (M1.7).
 func TestConformance_I1I2I7_history(t *testing.T) {
+	t.Parallel()
 	h := NewHarness(t, "")
 	ctx := h.Context()
 	server := h.Server()

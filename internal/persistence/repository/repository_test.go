@@ -52,10 +52,8 @@ func TestMain(m *testing.M) {
 const StateRunning = "running"
 
 func TestTransactConcurrentNoLostUpdates(t *testing.T) {
-	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
-	}
+	t.Parallel()
+	dsn := testdb.TestDatabase(t)
 	ctx := t.Context()
 	dbPool, err := pool.Open(ctx, pool.Options{
 		DSN:             dsn,

@@ -3,21 +3,21 @@
 package pool_test
 
 import (
-	"os"
 	"testing"
 	"time"
 
 	"github.com/hambosto/chronos/internal/persistence/pool"
+	"github.com/hambosto/chronos/test/testdb"
 )
 
 // TestPoolMigrate proves the embedded golang-migrate runner applies the
 // initial skeleton against PostgreSQL 17 through Pool.Migrate, and
 // that a second run is a no-change success.
 func TestPoolMigrate(t *testing.T) {
-	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
-	}
+	t.Parallel()
+	// Clone of the migrated template: Migrate must be a no-change
+	// success here (proves the template build, not just Up).
+	dsn := testdb.TestDatabase(t)
 	ctx := t.Context()
 	p, err := pool.Open(ctx, pool.Options{
 		DSN:             dsn,

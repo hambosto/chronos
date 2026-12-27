@@ -23,6 +23,7 @@ import (
 // dropped without blocking the poll, empty polls time out, and 50
 // concurrent Pollers claim 50 tasks exactly once.
 func TestConformance_Q01_poll(t *testing.T) {
+	t.Parallel()
 	h := NewHarness(t, "")
 	ctx := h.Context()
 	server := h.Server()

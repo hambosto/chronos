@@ -32,6 +32,7 @@ import (
 // times (public GetHistory serves one 1000-event page, far
 // short of this scenario).
 func TestConformance_W07_latency(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("CHRONOS_TIMER_LATENCY") != "1" {
 		t.Skip("latency gate runs via make timerlatency (no-race)")
 	}
@@ -49,19 +50,7 @@ func TestConformance_W07_latency(t *testing.T) {
 	runErr := make(chan error, 1)
 	go func() { runErr <- h.Server().Run(runCtx) }()
 	t.Cleanup(func() { h.StopTimerServer(runCancel, runErr) })
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		if i == 49 {
-			t.Fatalf("server never listened on %s: %v", addr, dialErr)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	cl := h.TimerClient(addr, "timer-latency-test")
 	const Workflows = 100
 	const TimersEach = 100
@@ -140,6 +129,10 @@ func TestConformance_W07_latency(t *testing.T) {
 			}
 			t.Fatalf("only %d/%d timers fired before deadline (partial max lag %v)", len(lags), Workflows*TimersEach, maxLag)
 		}
-		time.Sleep(500 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			t.Fatalf("latency poll ctx: %v", ctx.Err())
+		case <-time.After(500 * time.Millisecond):
+		}
 	}
 }

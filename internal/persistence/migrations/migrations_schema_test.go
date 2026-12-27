@@ -8,13 +8,14 @@ import (
 	"time"
 
 	"github.com/hambosto/chronos/internal/persistence/pool"
+	"github.com/hambosto/chronos/test/testdb"
 )
 
 func TestCoreSchemaUpDown(t *testing.T) {
-	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
-	}
+	t.Parallel()
+	// Empty database (never migrated): Up must land at version 5.
+	// This is the one scenario that must NOT use a template clone.
+	dsn := testdb.FreshDatabase(t, os.Getenv("CHRONOS_TEST_DATABASE_URL"), "chronos_schema")
 	ctx := t.Context()
 	p, err := pool.Open(ctx, pool.Options{
 		DSN:             dsn,
@@ -36,7 +37,7 @@ func TestCoreSchemaUpDown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Migrate: %v", err)
 	}
-	if version != 4 || dirty {
-		t.Errorf("version = %d dirty = %v, want 4/false (000001+000002+000003+000004)", version, dirty)
+	if version != 5 || dirty {
+		t.Errorf("version = %d dirty = %v, want 5/false (000001+...+000005)", version, dirty)
 	}
 }

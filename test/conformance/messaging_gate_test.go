@@ -64,6 +64,7 @@ func GateReplayWF(wctx workflow.Context, _ any) (any, error) {
 // markers and signals feed back positionally, and changed
 // code (different effect name) is detected.
 func TestConformance_M5_gate(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join("testdata", "replay", "signal_effect.json")
 	replayer := worker.NewWorkflowReplayer()

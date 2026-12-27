@@ -18,6 +18,7 @@ import (
 // TestConformance_W08_cancel_close proves child cancel propagation and
 // parent-close request_cancel/abandon policies (W08, section 7.7).
 func TestConformance_W08_cancel_close(t *testing.T) {
+	t.Parallel()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -37,19 +38,7 @@ func TestConformance_W08_cancel_close(t *testing.T) {
 	runErr := make(chan error, 1)
 	go func() { runErr <- h.Server().Run(runCtx) }()
 	t.Cleanup(func() { h.StopTimerServer(runCancel, runErr) })
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		if i == 49 {
-			t.Fatalf("server never listened on %s: %v", addr, dialErr)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	cl := h.TimerClient(addr, "child-test")
 	h.RunTimerWorker(cl, "child-queue", "child-worker", func(w *worker.Worker) error {
 		if err := w.RegisterWorkflow("EchoChild", func(wctx workflow.Context, input any) (any, error) {

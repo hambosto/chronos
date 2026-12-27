@@ -5,7 +5,6 @@ package conformance_test
 import (
 	"context"
 	"errors"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -24,17 +23,12 @@ import (
 // async delete confirmation, UUIDv7 IDs and namespace isolation
 // (M1.3).
 func TestConformance_N01_namespaces(t *testing.T) {
-	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
-	}
-	// The unfiltered-list assertion below is only deterministic on
-	// an EMPTY database: the suite shares one DB (isolated by
-	// unique names), and ListNamespaces' name-ordered first page
-	// (limit 100) drops this test's namespace once >100 namespaces
-	// accumulate ahead of it. Boot against a fresh per-test
-	// database instead (dropped at cleanup, after server close).
-	dsn = testdb.FreshDatabase(t, dsn, "chronos_n01")
+	t.Parallel()
+	// The unfiltered-list assertion below is only deterministic
+	// on a clean per-test clone (the template has no namespaces):
+	// ListNamespaces' name-ordered first page (limit 100) would
+	// drop this test's namespace if the clone were shared.
+	dsn := testdb.TestDatabase(t)
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
 		"persistence.dsn": dsn,
 		"server.addr":     ":0",

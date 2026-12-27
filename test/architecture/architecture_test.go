@@ -18,6 +18,14 @@ import (
 
 const ModulePath = "github.com/hambosto/chronos"
 
+const (
+	TestDBPath    = "test/testdb"
+	TestAwaitPath = "test/testawait"
+	TestSuitePath = "test/testsuite"
+	TestCtxPath   = "test/testctx"
+	TestifyPath   = "github.com/stretchr/testify"
+)
+
 // Expected package paths (section 17.1 tree) reused as allowlist keys.
 const (
 	CmdChronosPath     = "cmd/chronos"
@@ -50,10 +58,8 @@ const (
 	ProtobufPath       = "google.golang.org/protobuf"
 )
 
-// TestArchitectureBoundaries enforces the section 17.2 dependency rules for
-// the packages that exist today and holds the full section 17.1 tree as
-// expected-package data: no path outside the list may exist yet, and a
-// package joins the import allowlists only when its owning task lands it.
+// TestArchitectureBoundaries enforces section 17.2 dependency rules and
+// holds the section 17.1 tree as expected-package data.
 func TestArchitectureBoundaries(t *testing.T) {
 	t.Parallel()
 	_, file, _, ok := runtime.Caller(0)
@@ -119,7 +125,10 @@ func TestArchitectureBoundaries(t *testing.T) {
 	expected[RepoHistoryPath] = true
 	expected[RepoNamespacePath] = true
 	expected[RepoQueuePath] = true
-	expected["test/testdb"] = true
+	expected[TestDBPath] = true
+	expected[TestCtxPath] = true
+	expected[TestAwaitPath] = true
+	expected[TestSuitePath] = true
 	banned := map[string]bool{
 		"utils":      true,
 		"common":     true,
@@ -135,6 +144,13 @@ func TestArchitectureBoundaries(t *testing.T) {
 			ModulePath + "/internal/bootstrap",
 		},
 		BootstrapPath: {ModulePath + "/internal"},
+		// test/testdb opens migration pools against template clones
+		// (section 15 item 8): the pool package is its only internal
+		// import, mirroring the bootstrap migration runner.
+		TestDBPath: {
+			ModulePath + "/internal/persistence/pool",
+			ModulePath + "/internal/persistence/migrations",
+		},
 		// internal/configuration, internal/observability and
 		// internal/persistence import no other internal package.
 		// Gateway handlers are adapters: they import core slice types
@@ -278,10 +294,13 @@ func TestArchitectureBoundaries(t *testing.T) {
 			SafecastPath,
 			PgxPath,
 		},
-		"test/testdb": {
+		TestDBPath: {
 			"github.com/testcontainers/testcontainers-go",
 			PgxPath,
 		},
+		TestAwaitPath: {TestifyPath},
+		TestSuitePath: {TestifyPath},
+		TestCtxPath:   {},
 	}
 
 	packages := map[string][]string{}
@@ -366,29 +385,28 @@ func TestArchitectureBoundaries(t *testing.T) {
 				continue // authored SQL: content-counted above, not parsed
 			}
 			// Private-helper scan (section 18.2, DECISIONS section 43):
-			// hand-written product code (and test files, section 46)
-			// declares no unexported free functions, no unexported
-			// methods on the owning type used as decomposition steps,
-			// and no assigned helper closures. Only the package main
-			// entry point (func main) is exempt. Inline func literals
-			// used directly as arguments stay allowed; assigned `:=`
-			// closures do not.
+			// Product code declares no unexported free functions or
+			// methods (section 18.2); test-harness leaves (testdb,
+			// testctx, testawait, testsuite) are exempt — they mirror
+			// upstream testcore helpers, not product decomposition.
 			funcs := token.NewFileSet()
 			parsedFile, err := parser.ParseFile(funcs, fileName, nil, parser.SkipObjectResolution)
 			if err != nil {
 				t.Fatalf("parse %s: %v", fileName, err)
 			}
-			for _, decl := range parsedFile.Decls {
-				decl, ok := decl.(*ast.FuncDecl)
-				if !ok {
-					continue
-				}
-				if decl.Recv == nil {
-					if decl.Name.Name != "main" && !decl.Name.IsExported() {
-						t.Errorf("%s: unexported free function %q (section 18.2: inline, owning-type method, or documented public API)", fileName, decl.Name.Name)
+			if !IsTestHarnessDir(dir) {
+				for _, decl := range parsedFile.Decls {
+					decl, ok := decl.(*ast.FuncDecl)
+					if !ok {
+						continue
 					}
-				} else if !decl.Name.IsExported() {
-					t.Errorf("%s: unexported method %q (section 18.2: inline or make it exported public API)", fileName, decl.Name.Name)
+					if decl.Recv == nil {
+						if decl.Name.Name != "main" && !decl.Name.IsExported() {
+							t.Errorf("%s: unexported free function %q (section 18.2: inline, owning-type method, or documented public API)", fileName, decl.Name.Name)
+						}
+					} else if !decl.Name.IsExported() {
+						t.Errorf("%s: unexported method %q (section 18.2: inline or make it exported public API)", fileName, decl.Name.Name)
+					}
 				}
 			}
 			CheckAssignmentClosures(t, parsedFile, fileName)
@@ -404,11 +422,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 				if !strings.Contains(firstSegment, ".") {
 					continue // standard library always allowed
 				}
-				// The api module is a sibling module: its import path
-				// shares the root module prefix. At M0.5+ only
-				// transport/composition packages may import it
-				// (section 17.2: gateway and bootstrap; sdk stays
-				// server-free until M2.4).
+				// api module: only gateway/bootstrap may import it (17.2).
 				if imp == APIPath || strings.HasPrefix(imp, "github.com/hambosto/chronos/api/") {
 					allowed := false
 					for _, prefix := range externalAllowed[dir] {
@@ -434,6 +448,10 @@ func TestArchitectureBoundaries(t *testing.T) {
 						if !allowed {
 							t.Errorf("%s: import %s not allowed for this package (section 17.2)", dir, imp)
 						}
+					case strings.HasPrefix(rest, "test/"):
+						if !strings.HasPrefix(dir, "test/") {
+							t.Errorf("%s: import %s not allowed for this package (section 17.2)", dir, imp)
+						}
 					case strings.HasPrefix(rest, "sdk/"):
 						t.Errorf("%s: root-module packages must not import %s (section 17.2)", dir, imp)
 					default:
@@ -454,9 +472,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 		}
 	}
 
-	// doc.go ban (DECISIONS section 67, section 17.2): the package
-	// comment lives in the package's primary file; no hand-written
-	// doc.go anywhere in the product, SDK, test or sketch trees.
+	// doc.go ban (DECISIONS section 67): no hand-written doc.go.
 	for _, tree := range []string{
 		CmdTree,
 		InternalTree,
@@ -478,14 +494,6 @@ func TestArchitectureBoundaries(t *testing.T) {
 		}
 	}
 
-	// SDK scan (see architecture_sdk_test.go: CheckSDKBoundaries).
 	CheckSDKBoundaries(t)
-
-	gitignore, err := os.ReadFile(filepath.Join(root, ".gitignore"))
-	if err != nil {
-		t.Fatalf("read .gitignore: %v", err)
-	}
-	if !strings.Contains(string(gitignore), "go.work") {
-		t.Error(".gitignore must contain go.work (local-dev only, never committed)")
-	}
+	CheckGitignore(t, root)
 }

@@ -136,12 +136,8 @@ func TestNewServerUnreachableDB(t *testing.T) {
 }
 
 func TestServerHandlerWithPool(t *testing.T) {
-	// DB-backed: shared compose Postgres via env, so no t.Parallel
-	// (section 15 shared-container exception).
-	dsn := os.Getenv("CHRONOS_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Fatal("CHRONOS_TEST_DATABASE_URL not set (testdb harness bug)")
-	}
+	t.Parallel()
+	dsn := testdb.TestDatabase(t)
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
 		"persistence.dsn": dsn,
 		"server.addr":     ":0",

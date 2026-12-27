@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -19,6 +20,7 @@ import (
 	sdkclient "github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/worker"
 	"github.com/hambosto/chronos/sdk/workflow"
+	"github.com/hambosto/chronos/test/testawait"
 )
 
 // TestConformance_W11_effects proves recorded and
@@ -29,6 +31,7 @@ import (
 // record and feed back, and invalid marker input fails the
 // task with BadRecordMarkerAttributes.
 func TestConformance_W11_effects(t *testing.T) {
+	t.Parallel()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -43,19 +46,7 @@ func TestConformance_W11_effects(t *testing.T) {
 	runErr := make(chan error, 1)
 	go func() { runErr <- h.Server().Run(runCtx) }()
 	t.Cleanup(func() { h.StopTimerServer(runCancel, runErr) })
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		if i == 49 {
-			t.Fatalf("server never listened on %s: %v", addr, dialErr)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	cl := h.TimerClient(addr, "marker-test")
 
 	var effectRuns atomic.Int64
@@ -114,10 +105,11 @@ func TestConformance_W11_effects(t *testing.T) {
 	if err != nil {
 		t.Fatalf("execute EffectWF: %v", err)
 	}
-	time.Sleep(500 * time.Millisecond)
-	if effectRuns.Load() != 1 {
-		t.Fatalf("effect runs after first task = %d, want 1", effectRuns.Load())
-	}
+	h.Await(func(at *testawait.T) {
+		if effectRuns.Load() != 1 {
+			at.Fatalf("effect runs after first task = %d, want 1", effectRuns.Load())
+		}
+	})
 	// Restart the worker: the effect must feed from the
 	// marker, not re-run.
 	h.RunTimerWorker(cl, "marker-queue", "marker-worker-2", func(w *worker.Worker) error {
@@ -209,7 +201,12 @@ func TestConformance_W11_effects(t *testing.T) {
 	if err != nil {
 		t.Fatalf("execute RefreshWF: %v", err)
 	}
-	time.Sleep(500 * time.Millisecond)
+	h.Await(func(at *testawait.T) {
+		hist, herr := cl.GetHistory(at.Context(), "refresh-1")
+		if herr != nil || !slices.ContainsFunc(hist, func(e sdkclient.HistoryEvent) bool { return e.Type == "WorkflowTaskStarted" }) {
+			at.Fatalf("refresh-1 not started: %v", herr)
+		}
+	})
 	if err := cl.SignalWorkflow(ctx, "refresh-1", "finish", "a", sdkclient.SignalOptions{}); err != nil {
 		t.Fatalf("signal refresh a: %v", err)
 	}

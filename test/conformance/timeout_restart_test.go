@@ -16,6 +16,7 @@ import (
 	sdkclient "github.com/hambosto/chronos/sdk/client"
 	"github.com/hambosto/chronos/sdk/worker"
 	"github.com/hambosto/chronos/sdk/workflow"
+	"github.com/hambosto/chronos/test/testawait"
 )
 
 // TestConformance_A02_timer_restart proves due activity timers
@@ -23,6 +24,7 @@ import (
 // schedule-to-start row armed before the stop fires after the
 // new server boots on the same database.
 func TestConformance_A02_timer_restart(t *testing.T) {
+	t.Parallel()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -36,19 +38,7 @@ func TestConformance_A02_timer_restart(t *testing.T) {
 	runCtx1, runCancel1 := context.WithCancel(ctx)
 	runErr1 := make(chan error, 1)
 	go func() { runErr1 <- h.Server().Run(runCtx1) }()
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		if i == 49 {
-			t.Fatalf("server1 never listened on %s: %v", addr, dialErr)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	cl, err := sdkclient.New(sdkclient.Options{
 		Host:      addr,
 		Namespace: h.Namespace(),
@@ -97,7 +87,6 @@ func TestConformance_A02_timer_restart(t *testing.T) {
 		if time.Now().After(scheduledDeadline) {
 			t.Fatal("activity never scheduled before restart")
 		}
-		time.Sleep(100 * time.Millisecond)
 	}
 	// Stop the worker first (its long-polls would hold the HTTP
 	// shutdown), then the whole server with the STS timer
@@ -115,7 +104,12 @@ func TestConformance_A02_timer_restart(t *testing.T) {
 	case <-time.After(15 * time.Second):
 		t.Fatal("server1 did not stop")
 	}
-	time.Sleep(900 * time.Millisecond)
+	// Semantic wait: let the 600ms STS timer lapse while down.
+	select {
+	case <-ctx.Done():
+		t.Fatalf("sts restart ctx: %v", ctx.Err())
+	case <-time.After(900 * time.Millisecond):
+	}
 	cfg, err := configuration.Load(configuration.Options{Overrides: map[string]any{
 		"persistence.dsn": h.DSN(),
 		"server.addr":     addr,
@@ -139,19 +133,7 @@ func TestConformance_A02_timer_restart(t *testing.T) {
 			t.Error("server2 did not stop")
 		}
 	})
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		if i == 49 {
-			t.Fatalf("server2 never listened on %s: %v", addr, dialErr)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	w2, err := worker.New(cl, "restart-queue", worker.Options{Identity: "restart-worker-2"})
 	if err != nil {
 		t.Fatalf("worker2 New: %v", err)
@@ -178,35 +160,32 @@ func TestConformance_A02_timer_restart(t *testing.T) {
 	})
 	// The overdue STS timer fires under server2: history gains
 	// ActivityTimedOut without any dispatch.
-	deadline := time.Now().Add(30 * time.Second)
-	for {
-		history, herr := cl.GetHistory(ctx, "restart-1")
-		if herr == nil {
-			for _, event := range history {
-				if event.Type != "ActivityTimedOut" {
-					continue
-				}
-				var attrs struct {
-					Failure jsontext.Value `json:"failure"`
-				}
-				if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
-					t.Fatal(err)
-				}
-				var failure struct {
-					Kind string `json:"kind"`
-				}
-				if err := json.Unmarshal(attrs.Failure, &failure); err != nil {
-					t.Fatal(err)
-				}
-				if failure.Kind != "SCHEDULE_TO_START" {
-					t.Errorf("restart timeout kind = %q, want SCHEDULE_TO_START", failure.Kind)
-				}
-				return
+	h.Await(func(at *testawait.T) {
+		history, herr := cl.GetHistory(at.Context(), "restart-1")
+		if herr != nil {
+			at.Fatalf("restart history: %v", herr)
+		}
+		for _, event := range history {
+			if event.Type != "ActivityTimedOut" {
+				continue
 			}
+			var attrs struct {
+				Failure jsontext.Value `json:"failure"`
+			}
+			if err := json.Unmarshal(event.Data.Data, &attrs); err != nil {
+				at.Fatalf("attrs: %v", err)
+			}
+			var failure struct {
+				Kind string `json:"kind"`
+			}
+			if err := json.Unmarshal(attrs.Failure, &failure); err != nil {
+				at.Fatalf("failure: %v", err)
+			}
+			if failure.Kind != "SCHEDULE_TO_START" {
+				at.Fatalf("restart timeout kind = %q, want SCHEDULE_TO_START", failure.Kind)
+			}
+			return
 		}
-		if time.Now().After(deadline) {
-			t.Fatal("overdue timer never fired after restart")
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
+		at.Fatalf("overdue timer never fired after restart")
+	})
 }

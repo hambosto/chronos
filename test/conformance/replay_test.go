@@ -24,6 +24,7 @@ import (
 // changed code (result/type) is detected as non-determinism
 // naming the event (section 7.3).
 func TestConformance_W03_T05_replay(t *testing.T) {
+	t.Parallel()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -51,16 +52,7 @@ func TestConformance_W03_T05_replay(t *testing.T) {
 			t.Error("server did not stop")
 		}
 	})
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	cl, err := sdkclient.New(sdkclient.Options{
 		Host:      addr,
 		Namespace: nsName,

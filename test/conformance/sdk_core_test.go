@@ -22,6 +22,7 @@ import (
 // the handle, and typed error translation. Full deterministic
 // replay/commands land M2.5/M2.6.
 func TestConformance_M24_sdk_core(t *testing.T) {
+	t.Parallel()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -52,19 +53,7 @@ func TestConformance_M24_sdk_core(t *testing.T) {
 		}
 	})
 	// Wait for the HTTP listener (Run starts it in a goroutine).
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		if i == 49 {
-			t.Fatalf("server never listened on %s: %v", addr, dialErr)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	cl, err := sdkclient.New(sdkclient.Options{
 		Host:      addr,
 		Namespace: nsName,
@@ -109,7 +98,6 @@ func TestConformance_M24_sdk_core(t *testing.T) {
 		if time.Now().After(deadline) {
 			t.Fatalf("worker never polled: %v", derr)
 		}
-		time.Sleep(100 * time.Millisecond)
 	}
 	handle, err := cl.ExecuteWorkflow(ctx, &sdkclient.WorkflowOptions{
 		ID:           "hello-1",

@@ -5,7 +5,7 @@ functions in `test/conformance/` and their latest integration-run
 results. Do not hand-edit; regenerate after adding a conformance
 scenario (`make conformance` then this script).
 
-Conformance scenarios discovered: **38**.
+Conformance scenarios discovered: **39**.
 
 | Scenario | File | Status |
 | --- | --- | --- |
@@ -40,6 +40,7 @@ Conformance scenarios discovered: **38**.
 | `TestConformance_W07_timers` | `timer_test.go` | pass |
 | `TestConformance_W07_restart` | `timer_test.go` | pass |
 | `TestConformance_W06_updates` | `update_test.go` | pass |
+| `TestConformance_W06_update_validation` | `update_validate_test.go` | pass |
 | `TestConformance_W12_versions` | `version_test.go` | pass |
 | `TestConformance_M22_complete` | `workflow_complete_test.go` | pass |
 | `TestConformance_Q01_poll` | `workflow_poll_test.go` | pass |

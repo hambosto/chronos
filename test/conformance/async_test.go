@@ -27,6 +27,7 @@ var errAsyncBoom = errors.New("async boom")
 // unchanged, and late completion on a closed workflow is
 // rejected safely.
 func TestConformance_A04_async(t *testing.T) {
+	t.Parallel()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -52,19 +53,7 @@ func TestConformance_A04_async(t *testing.T) {
 			t.Error("server did not stop")
 		}
 	})
-	for i := 0; i < 50; i++ {
-		conn, dialErr := net.DialTimeout("tcp", addr, time.Second)
-		if dialErr == nil {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close listener probe: %v", err)
-			}
-			break
-		}
-		if i == 49 {
-			t.Fatalf("server never listened on %s: %v", addr, dialErr)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	h.WaitListening(addr)
 	cl, err := sdkclient.New(sdkclient.Options{
 		Host:      addr,
 		Namespace: h.Namespace(),
